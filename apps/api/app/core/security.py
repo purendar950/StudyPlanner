@@ -114,3 +114,15 @@ async def optional_user(authorization: str | None = Header(default=None)) -> Aut
         return await require_user(authorization)
     except HTTPException:
         return None
+
+
+async def require_admin(user: AuthUser = Depends(require_user)) -> AuthUser:
+    if user.role not in ("admin", "owner"):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user
+
+
+async def require_owner(user: AuthUser = Depends(require_user)) -> AuthUser:
+    if user.role != "owner":
+        raise HTTPException(status_code=403, detail="Owner access required")
+    return user

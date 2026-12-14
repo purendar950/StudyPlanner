@@ -67,6 +67,15 @@ def _chat_endpoint(base_url: str) -> str:
 
 @router.post("/chat")
 async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
+    try:
+        flags = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=60)
+        if isinstance(flags, dict) and flags.get("ai", {}).get("enabled") is False:
+            raise HTTPException(status_code=503, detail="AI Tutor is temporarily disabled by Admin.")
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
     settings = get_settings()
     custom = req.provider
 

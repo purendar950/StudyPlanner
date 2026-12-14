@@ -3,10 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bookmark, BookOpen, ClipboardCheck, Flag, Home, Layers, LogOut, Moon, Sun, User } from "lucide-react";
+import { Bookmark, BookOpen, ClipboardCheck, Flag, Home, Layers, LogOut, Moon, ShieldCheck, Sun, User, X } from "lucide-react";
 import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
+
+interface AppFlags {
+  maintenance?: { enabled?: boolean; message?: string };
+  announcement?: { enabled?: boolean; title?: string; body?: string; badge?: string; link?: string };
+}
 
 export function Navbar() {
   const pathname = usePathname();
@@ -14,14 +19,22 @@ export function Navbar() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [dark, setDark] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [flags, setFlags] = useState<AppFlags | null>(null);
+  const [annDismissed, setAnnDismissed] = useState(false);
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark-mode"));
+    fetch("/api/catalog/flags")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setFlags(d);
+      })
+      .catch(() => {});
     const sb = getSupabase();
     const initial = getLocalProfile();
     setProfile(initial);
 
-    fetchAndCacheProfile().then((p) => {
+    fetchAndCacheProfile(true).then((p) => {
       if (p) setProfile(p);
       else if (typeof window !== "undefined" && !window.location.pathname.startsWith("/test")) {
         try {
@@ -131,6 +144,11 @@ export function Navbar() {
                 <Link href="/reported" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                   <Flag size={15} /> Reports
                 </Link>
+                {(profile?.role === "admin" || profile?.role === "owner") && (
+                  <Link href="/admin" style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--primary)" }}>
+                    <ShieldCheck size={15} /> Admin
+                  </Link>
+                )}
               </nav>
             </div>
 
@@ -157,6 +175,26 @@ export function Navbar() {
             </div>
           </div>
         </header>
+      )}
+      {!hideHeader && flags?.maintenance?.enabled && !pathname?.startsWith("/admin") && (
+        <div className="no-print" style={{ background: "#b45309", color: "#fff", fontSize: 12.5, fontWeight: 700, padding: "8px 16px", textAlign: "center" }}>
+          ⚠️ {flags.maintenance.message || "Scheduled maintenance in progress."}
+        </div>
+      )}
+      {!hideHeader && flags?.announcement?.enabled && flags.announcement.title && !annDismissed && (
+        <div className="no-print" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--surface))", borderBottom: "1px solid color-mix(in srgb, var(--primary) 30%, var(--border))", padding: "7px 16px", fontSize: 12.5, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+          {flags.announcement.badge && <span className="sp-badge sp-badge-new">{flags.announcement.badge}</span>}
+          <b>{flags.announcement.title}</b>
+          {flags.announcement.body && <span style={{ color: "var(--muted)" }}>{flags.announcement.body}</span>}
+          {flags.announcement.link && (
+            <Link href={flags.announcement.link} style={{ color: "var(--primary)", fontWeight: 700, textDecoration: "underline" }}>
+              Open →
+            </Link>
+          )}
+          <button type="button" onClick={() => setAnnDismissed(true)} aria-label="Dismiss announcement" style={{ border: 0, background: "transparent", cursor: "pointer", color: "var(--muted)" }}>
+            <X size={14} />
+          </button>
+        </div>
       )}
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
     </>

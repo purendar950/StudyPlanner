@@ -66,6 +66,24 @@ async def get_quiz(
             if isinstance(pack_data, dict):
                 question_bank.update(pack_data)
 
+    # Apply sync-safe manual question overrides if present
+    try:
+        ov_doc = await b2_storage.get_json("private", "overrides/question-overrides.json", ttl=60)
+        if isinstance(ov_doc, dict):
+            for sec_val in (manifest.get("sections") or {}).values():
+                pairs = sec_val.get("questions", []) if isinstance(sec_val, dict) else (sec_val or [])
+                for pair in pairs:
+                    if isinstance(pair, (list, tuple)) and len(pair) >= 2:
+                        qid = str(pair[1])
+                        if qid in ov_doc and isinstance(ov_doc[qid], dict) and isinstance(ov_doc[qid].get("patch"), dict):
+                            base_q = dict(question_bank.get(qid) or {})
+                            base_q.update(ov_doc[qid]["patch"])
+                            question_bank[qid] = base_q
+    except FileNotFoundError:
+        pass
+    except Exception:
+        pass
+
     try:
         assembled = assemble_question_bank_v4(manifest, question_bank, section_filter=section)
     except KeyError as exc:

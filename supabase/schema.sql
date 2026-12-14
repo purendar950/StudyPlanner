@@ -237,3 +237,20 @@ create policy "Users read own profile" on public.profiles
 drop policy if exists "Users read own passes" on public.user_passes;
 create policy "Users read own passes" on public.user_passes
   for select using (auth.uid() = user_id);
+
+-- 6. Admin Audit Log (append-only via backend service_role)
+create table if not exists public.admin_audit_logs (
+  id bigserial primary key,
+  actor_id uuid references public.profiles(id) on delete set null,
+  actor_username text not null default '',
+  action text not null,
+  target_type text not null default '',
+  target_id text not null default '',
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_admin_audit_created
+  on public.admin_audit_logs (created_at desc);
+
+alter table public.admin_audit_logs enable row level security;

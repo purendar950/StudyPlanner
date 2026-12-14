@@ -5,6 +5,24 @@ from app.core.b2 import b2_storage
 router = APIRouter(prefix="/api/catalog", tags=["catalog"])
 
 
+DEFAULT_APP_FLAGS = {
+    "maintenance": {"enabled": False, "message": "Scheduled maintenance in progress. Please check back shortly."},
+    "ai": {"enabled": True, "daily_limit": 0},
+    "announcement": {"enabled": False, "title": "", "body": "", "badge": "NEW", "link": ""},
+}
+
+
+@router.get("/flags")
+async def get_app_flags():
+    try:
+        data = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=60)
+        if isinstance(data, dict):
+            return {**DEFAULT_APP_FLAGS, **data}
+    except Exception:
+        pass
+    return DEFAULT_APP_FLAGS
+
+
 @router.get("/home")
 async def get_home_config():
     try:

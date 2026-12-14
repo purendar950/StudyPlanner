@@ -1,0 +1,649 @@
+import asyncio
+from datetime import datetime, timedelta, timezone
+import json
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+
+from app.core.b2 import b2_storage
+from app.core.security import AuthUser, require_admin, require_owner
+from app.core.supabase_db import db
+
+router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+OVERRIDES_KEY = "overrides/question-overrides.json"
+FLAGS_KEY = "catalog/app-flags.json"
+DEFAULT_FLAGS = {
+    "maintenance": {"enabled": False, "message": "Scheduled maintenance in progress. Please check back shortly."},
+    "ai": {"enabled": True, "daily_limit": 0},
+    "announcement": {"enabled": False, "title": "", "body": "", "badge": "NEW", "link": ""},
+}
+
+
+async def _log_audit(actor: AuthUser, action: str, target_type: str = "", target_id: str = "", details: dict[str, Any] | None = None) -> None:
+    try:
+        await db.insert(
+            "admin_audit_logs",
+            {
+                "actor_id": actor.id,
+                "actor_username": actor.username or actor.email or actor.id,
+                "action": action,
+                "target_type": target_type,
+                "target_id": target_id,
+                "details": details or {},
+            },
+        )
+    except Exception:
+        pass
+
+
+async def _load_overrides() -> dict[str, Any]:
+    try:
+        doc = await b2_storage.get_json("private", OVERRIDES_KEY, ttl=30)
+        return doc if isinstance(doc, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except Exception:
+        return {}
+
+
+async def _save_overrides(doc: dict[str, Any]) -> None:
+    raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    await b2_storage.upload_bytes("private", OVERRIDES_KEY, raw, "application/json")
+    b2_storage.purge_cache(OVERRIDES_KEY)
+
+
+async def _find_question_pack(quid: str) -> tuple[str | None, dict[str, Any] | None]:
+    # Check small packs first (`custom`, `qb/packs`, `cop`, then `ssc`/`rrb` packs)
+    candidates: list[str] = []
+    for prefix in ("packs/custom-", "qb/packs/", "packs/cop-", "packs/ssc-", "packs/rrb-", "packs/"):
+        try:
+            keys = await b2_storage.list_keys("private", prefix)
+            for k in keys:
+                if k.endswith(".json") and k not in candidates:
+                    candidates.append(k)
+        except Exception:
+            continue
+
+    batch_size = 8
+    for i in range(0, len(candidates), batch_size):
+        batch = candidates[i : i + batch_size]
+        results = await asyncio.gather(*[b2_storage.get_json("private", pk) for pk in batch], return_exceptions=True)
+        for pk, pack in zip(batch, results):
+            if isinstance(pack, dict) and quid in pack and isinstance(pack[quid], dict):
+                return pk, pack
+    return None, None
+
+
+class ReportReplyReq(BaseModel):
+    report_id: int
+    text: str = ""
+    status: str = "replied"  # review | replied | fixed
+
+
+class SaveQuestionOverrideReq(BaseModel):
+    quid: str
+    pack_key: str = ""
+    reason: str = ""
+    subject: str = ""
+    topic: str = ""
+    question_en: str = ""
+    question_hi: str = ""
+    option_1_en: str = ""
+    option_1_hi: str = ""
+    option_2_en: str = ""
+    option_2_hi: str = ""
+    option_3_en: str = ""
+    option_3_hi: str = ""
+    option_4_en: str = ""
+    option_4_hi: str = ""
+    answer: str = "1"
+    solution_en: str = ""
+    solution_hi: str = ""
+    question_image: str = ""
+    solution_image: str = ""
+
+
+class GrantPassReq(BaseModel):
+    user_id: str
+    package_id: str = "all-access"
+    days: int = 30
+    revoke: bool = False
+
+
+class SetRoleReq(BaseModel):
+    user_id: str
+    role: str  # user | admin | owner
+
+
+class AppFlagsReq(BaseModel):
+    maintenance: dict[str, Any]
+    ai: dict[str, Any]
+    announcement: dict[str, Any]
+
+
+class CatalogToggleReq(BaseModel):
+    quiz_id: str
+    make_type: str  # free | paid
+    pkg: str = "ssc"
+
+
+class ImportCustomQuizReq(BaseModel):
+    id: str
+    title: str
+    attempts_key: str = "custom"
+    quiz_type: str = "free"
+    duration_minutes: int = 15
+    correct_score: float = 2.0
+    negative_score: float = 0.5
+    section_name: str = "General"
+    questions: list[dict[str, Any]]
+
+
+@router.get("/whoami")
+async def admin_whoami(user: AuthUser = Depends(require_admin)):
+    return {
+        "ok": True,
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "username": user.username,
+            "full_name": user.full_name,
+            "role": user.role,
+        },
+    }
+
+
+@router.get("/overview")
+async def admin_overview(user: AuthUser = Depends(require_admin)):
+    _, users_total = await db.select("profiles", select="id", limit=1, count_exact=True)
+    _, paid_total = await db.select("profiles", select="id", filters={"is_paid": "eq.true"}, limit=1, count_exact=True)
+    _, attempts_total = await db.select("attempts", select="id", limit=1, count_exact=True)
+
+    since_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    _, attempts_24h = await db.select(
+        "attempts",
+        select="id",
+        filters={"created_at": f"gte.{since_24h}"},
+        limit=1,
+        count_exact=True,
+    )
+    _, open_reports = await db.select(
+        "question_reports",
+        select="id",
+        filters={"status": "eq.review"},
+        limit=1,
+        count_exact=True,
+    )
+
+    # Suspected wrong-key detector: questions with high wrong count relative to correct count
+    stats_rows, _ = await db.select(
+        "question_stats",
+        select="quiz_id,local_id,correct_count,wrong_count,skip_count",
+        order="wrong_count.desc",
+        limit=40,
+    )
+    suspects = [
+        r
+        for r in stats_rows
+        if int(r.get("wrong_count") or 0) >= 5
+        and int(r.get("wrong_count") or 0) > int(r.get("correct_count") or 0) * 2
+    ][:12]
+
+    overrides = await _load_overrides()
+    return {
+        "ok": True,
+        "kpis": {
+            "total_users": users_total or 0,
+            "paid_users": paid_total or 0,
+            "total_attempts": attempts_total or 0,
+            "attempts_24h": attempts_24h or 0,
+            "open_reports": open_reports or 0,
+            "overrides_count": len(overrides),
+        },
+        "suspect_wrong_keys": suspects,
+    }
+
+
+@router.get("/reports")
+async def admin_list_reports(
+    status: str = Query("review"),
+    q: str = Query(""),
+    offset: int = Query(0, ge=0),
+    user: AuthUser = Depends(require_admin),
+):
+    filters: dict[str, str] = {}
+    if status in ("review", "replied", "fixed"):
+        filters["status"] = f"eq.{status}"
+    if q.strip():
+        clean = q.strip().replace(",", " ")
+        filters["or"] = f"(quid.ilike.*{clean}*,quiz_id.ilike.*{clean}*)"
+
+    rows, total = await db.select(
+        "question_reports",
+        select="id,user_id,quid,quiz_id,section,local_id,status,seen_by_user,chat,created_at,updated_at",
+        filters=filters or None,
+        order="updated_at.desc",
+        limit=30,
+        offset=offset,
+        count_exact=True,
+    )
+
+    user_ids = sorted({str(r["user_id"]) for r in rows if r.get("user_id")})
+    prof_map: dict[str, dict[str, Any]] = {}
+    if user_ids:
+        profs, _ = await db.select(
+            "profiles",
+            select="id,email,username,full_name",
+            filters={"id": f"in.({','.join(user_ids)})"},
+        )
+        prof_map = {str(p["id"]): p for p in profs}
+
+    for r in rows:
+        p = prof_map.get(str(r.get("user_id")), {})
+        r["reporter"] = {
+            "email": p.get("email") or "",
+            "username": p.get("username") or p.get("full_name") or "Student",
+        }
+
+    return {"ok": True, "items": rows, "total": total or len(rows)}
+
+
+@router.get("/reports/proof")
+async def admin_report_proof_url(key: str = Query(...), user: AuthUser = Depends(require_admin)):
+    if not key.startswith("report-proofs/"):
+        raise HTTPException(status_code=400, detail="Invalid proof key")
+    url = await b2_storage.presign_get("private", key, expires_in=300)
+    if not url:
+        raise HTTPException(status_code=404, detail="Proof image unavailable")
+    return {"ok": True, "url": url}
+
+
+@router.post("/reports/reply")
+async def admin_reply_report(body: ReportReplyReq, user: AuthUser = Depends(require_admin)):
+    if body.status not in ("review", "replied", "fixed"):
+        raise HTTPException(status_code=400, detail="Invalid status")
+
+    rows, _ = await db.select(
+        "question_reports",
+        select="id,quid,chat,status",
+        filters={"id": f"eq.{body.report_id}"},
+        limit=1,
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    chat = list(rows[0].get("chat") or [])
+    if body.text.strip():
+        chat.append(
+            {
+                "from": "admin",
+                "by": user.username or user.email or "Admin",
+                "text": body.text.strip(),
+                "at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await db.update(
+        "question_reports",
+        filters={"id": f"eq.{body.report_id}"},
+        payload={
+            "chat": chat,
+            "status": body.status,
+            "seen_by_user": False,
+            "updated_at": now_iso,
+        },
+    )
+    await _log_audit(
+        user,
+        "report.reply",
+        "question_report",
+        str(body.report_id),
+        {"quid": rows[0].get("quid"), "status": body.status},
+    )
+    return {"ok": True, "chat": chat, "status": body.status}
+
+
+@router.get("/questions/lookup")
+async def admin_lookup_question(
+    quid: str = Query(""),
+    quiz_id: str = Query(""),
+    user: AuthUser = Depends(require_admin),
+):
+    overrides = await _load_overrides()
+
+    if quiz_id.strip():
+        clean_id = "".join(c for c in quiz_id.strip() if c.isalnum() or c in ("-", "_"))
+        try:
+            manifest = await b2_storage.get_json("private", f"tests/{clean_id}.json")
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=f"Test '{clean_id}' not found") from exc
+
+        pack_keys = list(manifest.get("pack_keys") or [])
+        bank: dict[str, Any] = {}
+        if pack_keys:
+            packs = await asyncio.gather(*[b2_storage.get_json("private", pk) for pk in pack_keys], return_exceptions=True)
+            for pk, p in zip(pack_keys, packs):
+                if isinstance(p, dict):
+                    for qk, qv in p.items():
+                        if isinstance(qv, dict):
+                            bank[qk] = {**qv, "_pack_key": pk}
+
+        items: list[dict[str, Any]] = []
+        for sec_name, sec_val in (manifest.get("sections") or {}).items():
+            pairs = sec_val.get("questions", []) if isinstance(sec_val, dict) else (sec_val or [])
+            for pair in pairs:
+                if isinstance(pair, (list, tuple)) and len(pair) >= 2:
+                    lid, qk = str(pair[0]), str(pair[1])
+                    raw = dict(bank.get(qk) or {})
+                    ov = overrides.get(qk)
+                    if ov and isinstance(ov.get("patch"), dict):
+                        raw.update(ov["patch"])
+                    items.append({
+                        "local_id": lid,
+                        "section": sec_name,
+                        "quid": qk,
+                        "has_override": qk in overrides,
+                        "data": raw,
+                    })
+        return {"ok": True, "mode": "quiz", "quiz_id": clean_id, "meta": manifest.get("meta") or {}, "items": items}
+
+    target_quid = quid.strip()
+    if not target_quid:
+        raise HTTPException(status_code=400, detail="Provide quid or quiz_id")
+
+    pk, pack = await _find_question_pack(target_quid)
+    if not pk or not pack:
+        raise HTTPException(status_code=404, detail=f"Question '{target_quid}' not found in B2 packs")
+
+    raw = dict(pack[target_quid])
+    ov = overrides.get(target_quid)
+    if ov and isinstance(ov.get("patch"), dict):
+        raw.update(ov["patch"])
+
+    return {
+        "ok": True,
+        "mode": "single",
+        "quid": target_quid,
+        "pack_key": pk,
+        "has_override": target_quid in overrides,
+        "override_meta": ov,
+        "data": raw,
+    }
+
+
+@router.post("/questions/save")
+async def admin_save_question(body: SaveQuestionOverrideReq, user: AuthUser = Depends(require_admin)):
+    target_quid = body.quid.strip()
+    if not target_quid:
+        raise HTTPException(status_code=400, detail="quid is required")
+
+    pack_key = body.pack_key.strip()
+    pack_data: dict[str, Any] | None = None
+    if pack_key:
+        try:
+            loaded = await b2_storage.get_json("private", pack_key)
+            if isinstance(loaded, dict) and target_quid in loaded:
+                pack_data = dict(loaded)
+        except Exception:
+            pack_data = None
+
+    if pack_data is None:
+        found_pk, found_pack = await _find_question_pack(target_quid)
+        if not found_pk or not found_pack:
+            raise HTTPException(status_code=404, detail=f"Question '{target_quid}' not found")
+        pack_key = found_pk
+        pack_data = dict(found_pack)
+
+    existing_q = dict(pack_data.get(target_quid) or {})
+    patch = {
+        "subject": body.subject.strip() or existing_q.get("subject", ""),
+        "topic": body.topic.strip() or existing_q.get("topic", ""),
+        "question": {"en": body.question_en, "hi": body.question_hi},
+        "option_1": {"en": body.option_1_en, "hi": body.option_1_hi},
+        "option_2": {"en": body.option_2_en, "hi": body.option_2_hi},
+        "option_3": {"en": body.option_3_en, "hi": body.option_3_hi},
+        "option_4": {"en": body.option_4_en, "hi": body.option_4_hi},
+        "answer": str(body.answer).strip() or "1",
+        "solution_text": {"en": body.solution_en, "hi": body.solution_hi},
+        "question_image": body.question_image.strip(),
+        "solution_image": body.solution_image.strip(),
+    }
+
+    # 1. Update B2 pack immediately
+    existing_q.update(patch)
+    pack_data[target_quid] = existing_q
+    raw_pack = json.dumps(pack_data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    await b2_storage.upload_bytes("private", pack_key, raw_pack, "application/json")
+    b2_storage.purge_cache(pack_key)
+
+    # 2. Save sync-safe persistent override
+    overrides = await _load_overrides()
+    overrides[target_quid] = {
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "updated_by": user.username or user.email,
+        "reason": body.reason.strip() or "Admin edit",
+        "pack_key": pack_key,
+        "patch": patch,
+    }
+    await _save_overrides(overrides)
+
+    await _log_audit(
+        user,
+        "question.edit",
+        "question",
+        target_quid,
+        {"pack_key": pack_key, "answer": patch["answer"], "reason": body.reason},
+    )
+    return {"ok": True, "quid": target_quid, "pack_key": pack_key}
+
+
+@router.get("/overrides")
+async def admin_list_overrides(user: AuthUser = Depends(require_admin)):
+    doc = await _load_overrides()
+    items = [{"quid": k, **v} for k, v in doc.items()]
+    items.sort(key=lambda x: str(x.get("updated_at") or ""), reverse=True)
+    return {"ok": True, "items": items}
+
+
+@router.delete("/overrides/{quid}")
+async def admin_delete_override(quid: str, user: AuthUser = Depends(require_admin)):
+    doc = await _load_overrides()
+    if quid not in doc:
+        raise HTTPException(status_code=404, detail="Override not found")
+    del doc[quid]
+    await _save_overrides(doc)
+    await _log_audit(user, "override.remove", "question", quid, {})
+    return {"ok": True}
+
+
+@router.get("/users")
+async def admin_search_users(q: str = Query(""), limit: int = Query(30, ge=1, le=100), user: AuthUser = Depends(require_admin)):
+    filters = None
+    clean = q.strip().replace(",", " ")
+    if clean:
+        filters = {"or": f"(email.ilike.*{clean}*,username.ilike.*{clean}*,full_name.ilike.*{clean}*,mobile.ilike.*{clean}*)"}
+
+    rows, total = await db.select(
+        "profiles",
+        select="id,email,username,full_name,mobile,role,is_paid,expires_at,created_at,user_passes(package_id,exp)",
+        filters=filters,
+        order="created_at.desc",
+        limit=limit,
+        count_exact=True,
+    )
+    return {"ok": True, "users": rows, "total": total or len(rows)}
+
+
+@router.post("/users/grant-pass")
+async def admin_grant_pass(body: GrantPassReq, user: AuthUser = Depends(require_admin)):
+    if body.revoke:
+        await db.delete("user_passes", {"user_id": f"eq.{body.user_id}"})
+        await db.update("profiles", {"id": f"eq.{body.user_id}"}, {"is_paid": False, "expires_at": None})
+        await _log_audit(user, "user.revoke_pass", "profile", body.user_id, {})
+        return {"ok": True}
+
+    exp_iso = (datetime.now(timezone.utc) + timedelta(days=max(1, body.days))).isoformat()
+    # Ensure package exists
+    pkg_rows, _ = await db.select("packages", select="id", filters={"id": f"eq.{body.package_id}"}, limit=1)
+    if not pkg_rows:
+        await db.insert("packages", {"id": body.package_id, "name": body.package_id.replace("-", " ").title()})
+        for p in ("ssc", "railway", "cop", "ib", "dsssb"):
+            try:
+                await db.insert("package_items", {"package_id": body.package_id, "pkg": p}, upsert=True)
+            except Exception:
+                pass
+
+    await db.insert(
+        "user_passes",
+        {"user_id": body.user_id, "package_id": body.package_id, "exp": exp_iso},
+        upsert=True,
+    )
+    await db.update("profiles", {"id": f"eq.{body.user_id}"}, {"is_paid": True, "expires_at": exp_iso})
+    await _log_audit(user, "user.grant_pass", "profile", body.user_id, {"package_id": body.package_id, "days": body.days})
+    return {"ok": True, "exp": exp_iso}
+
+
+@router.post("/users/role")
+async def admin_set_role(body: SetRoleReq, user: AuthUser = Depends(require_owner)):
+    if body.role not in ("user", "admin", "owner"):
+        raise HTTPException(status_code=400, detail="Role must be user, admin, or owner")
+    if body.user_id == user.id and body.role != "owner":
+        raise HTTPException(status_code=400, detail="Cannot demote your own active owner account")
+
+    rows = await db.update("profiles", {"id": f"eq.{body.user_id}"}, {"role": body.role})
+    if not rows:
+        raise HTTPException(status_code=404, detail="User not found")
+    await _log_audit(user, "user.role_change", "profile", body.user_id, {"role": body.role})
+    return {"ok": True, "role": body.role}
+
+
+@router.get("/flags")
+async def admin_get_flags(user: AuthUser = Depends(require_admin)):
+    try:
+        data = await b2_storage.get_json("public", FLAGS_KEY, ttl=10)
+        if isinstance(data, dict):
+            return {"ok": True, "flags": {**DEFAULT_FLAGS, **data}}
+    except Exception:
+        pass
+    return {"ok": True, "flags": DEFAULT_FLAGS}
+
+
+@router.post("/flags")
+async def admin_save_flags(body: AppFlagsReq, user: AuthUser = Depends(require_admin)):
+    doc = {
+        "maintenance": body.maintenance,
+        "ai": body.ai,
+        "announcement": body.announcement,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    await b2_storage.upload_bytes("public", FLAGS_KEY, raw, "application/json")
+    b2_storage.purge_cache(FLAGS_KEY)
+    await _log_audit(user, "flags.update", "app_flags", FLAGS_KEY, doc)
+    return {"ok": True, "flags": doc}
+
+
+@router.post("/catalog/toggle")
+async def admin_toggle_quiz_paid(body: CatalogToggleReq, user: AuthUser = Depends(require_admin)):
+    if body.make_type not in ("free", "paid"):
+        raise HTTPException(status_code=400, detail="make_type must be free or paid")
+    clean_id = "".join(c for c in body.quiz_id if c.isalnum() or c in ("-", "_"))
+    key = f"tests/{clean_id}.json"
+    try:
+        manifest = await b2_storage.get_json("private", key)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"Test '{clean_id}' not found") from exc
+
+    manifest = dict(manifest)
+    meta = dict(manifest.get("meta") or {})
+    meta["type"] = body.make_type
+    if body.make_type == "paid":
+        meta["pkg"] = body.pkg or meta.get("pkg") or "ssc"
+    manifest["meta"] = meta
+    raw = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    await b2_storage.upload_bytes("private", key, raw, "application/json")
+    b2_storage.purge_cache(key)
+    await _log_audit(user, "quiz.toggle_paid", "test", clean_id, {"type": body.make_type, "pkg": meta.get("pkg")})
+    return {"ok": True, "quiz_id": clean_id, "type": body.make_type}
+
+
+@router.post("/quiz/import")
+async def admin_import_custom_quiz(body: ImportCustomQuizReq, user: AuthUser = Depends(require_admin)):
+    clean_id = "".join(c for c in body.id.strip() if c.isalnum() or c in ("-", "_"))
+    if not clean_id or not body.questions:
+        raise HTTPException(status_code=400, detail="Valid quiz id and non-empty questions list required")
+
+    pack_key = "packs/custom-admin-qb.json"
+    try:
+        pack = dict(await b2_storage.get_json("private", pack_key))
+    except FileNotFoundError:
+        pack = {}
+
+    sec_pairs: list[list[str]] = []
+    for idx, rq in enumerate(body.questions, 1):
+        qid = str(rq.get("quid") or rq.get("qid") or f"{clean_id}-Q{idx:03d}")
+        if "o" in rq and isinstance(rq["o"], list):
+            opts = rq["o"]
+            oh = rq.get("oh") or ["", "", "", ""]
+            ans = str(int(rq.get("a", 0)) + 1)
+            q_obj = {
+                "subject": rq.get("sb") or body.section_name,
+                "topic": rq.get("tp") or body.section_name,
+                "question": {"en": rq.get("q", ""), "hi": rq.get("qh", "")},
+                "option_1": {"en": opts[0] if len(opts) > 0 else "", "hi": oh[0] if len(oh) > 0 else ""},
+                "option_2": {"en": opts[1] if len(opts) > 1 else "", "hi": oh[1] if len(oh) > 1 else ""},
+                "option_3": {"en": opts[2] if len(opts) > 2 else "", "hi": oh[2] if len(oh) > 2 else ""},
+                "option_4": {"en": opts[3] if len(opts) > 3 else "", "hi": oh[3] if len(oh) > 3 else ""},
+                "answer": ans,
+                "solution_text": {"en": rq.get("s", ""), "hi": rq.get("sh", "")},
+            }
+        else:
+            q_obj = dict(rq)
+        pack[qid] = q_obj
+        sec_pairs.append([f"q{idx}", qid])
+
+    raw_pack = json.dumps(pack, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    await b2_storage.upload_bytes("private", pack_key, raw_pack, "application/json")
+    b2_storage.purge_cache(pack_key)
+
+    sec_key = body.section_name.strip() or "General"
+    manifest = {
+        "meta": {
+            "id": clean_id,
+            "title": body.title.strip() or clean_id,
+            "attemptsKey": body.attempts_key.strip().lower() or "custom",
+            "type": "paid" if body.quiz_type == "paid" else "free",
+            "duration_seconds": max(1, body.duration_minutes) * 60,
+            "correct_score": body.correct_score,
+            "negative_score": body.negative_score,
+            "section_order": [sec_key],
+        },
+        "pack_keys": [pack_key],
+        "sections": {sec_key: sec_pairs},
+    }
+    test_key = f"tests/{clean_id}.json"
+    await b2_storage.upload_bytes("private", test_key, json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), "application/json")
+    b2_storage.purge_cache(test_key)
+    await _log_audit(user, "quiz.import", "test", clean_id, {"questions": len(sec_pairs)})
+    return {"ok": True, "quiz_id": clean_id, "questions": len(sec_pairs), "url": f"/test?id={clean_id}&run=cbt"}
+
+
+@router.post("/cache/purge")
+async def admin_purge_cache(prefix: str | None = Query(default=None), user: AuthUser = Depends(require_admin)):
+    cleared = b2_storage.purge_cache(prefix)
+    await _log_audit(user, "cache.purge", "b2_cache", prefix or "ALL", {"cleared": cleared})
+    return {"ok": True, "cleared": cleared}
+
+
+@router.get("/audit")
+async def admin_audit_logs(limit: int = Query(50, ge=1, le=200), user: AuthUser = Depends(require_admin)):
+    rows, _ = await db.select(
+        "admin_audit_logs",
+        select="id,actor_username,action,target_type,target_id,details,created_at",
+        order="created_at.desc",
+        limit=limit,
+    )
+    return {"ok": True, "items": rows}
