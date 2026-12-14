@@ -1181,12 +1181,13 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         },
     )
 
-    # Write local preview copy of public catalog/v2 into b2-seed/public/catalog/v2
-    v2_seed_dir = out_dir / "public"
-    for rel, raw in public_files.items():
-        dest = v2_seed_dir / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(raw)
+    # Write local preview copy of public catalog/v2 into b2-seed/public AND apps/web/src/data/v2
+    for target_dir in (out_dir / "public", STUDYPLANNER_ROOT / "apps" / "web" / "src" / "data" / "v2"):
+        for rel, raw in public_files.items():
+            sub_rel = rel.replace("catalog/v2/", "") if "apps" in target_dir.parts else rel
+            dest = target_dir / sub_rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(raw)
 
     return public_files, private_files
 

@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const FASTAPI_INTERNAL_URL = (process.env.FASTAPI_INTERNAL_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/**": ["./src/data/v2/**/*.json"],
+  },
   async rewrites() {
     return [
       {

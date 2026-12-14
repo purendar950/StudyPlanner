@@ -403,22 +403,82 @@ export function buildNode(raw: RawHubNode, parent: HubNode | null = null): HubNo
   return node;
 }
 
+export function seedV2NodesCache(map: Record<string, RawHubNode>): void {
+  for (const [k, v] of Object.entries(map || {})) {
+    const clean = k.replace(/^\/+/, "").replace(/^v2\//, "");
+    if (v && !nodeMemoryCache.has(clean)) {
+      nodeMemoryCache.set(clean, v);
+    }
+  }
+}
+
+export function getV2NodeSync(srcPath: string): RawHubNode | null {
+  const clean = srcPath.replace(/^\/+/, "").replace(/^v2\//, "");
+  const mem = nodeMemoryCache.get(clean);
+  if (mem) return mem;
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem(`${NODE_CACHE_PREFIX}${clean}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { t?: number; d?: RawHubNode };
+        if (parsed?.d) {
+          nodeMemoryCache.set(clean, parsed.d);
+          return parsed.d;
+        }
+      }
+    } catch {}
+  }
+  return null;
+}
+
+function mergeRawIntoNode(node: HubNode, raw: RawHubNode): void {
+  if (!node.title && raw.title) node.title = raw.title;
+  if (!node.unit && raw.unit) node.unit = raw.unit;
+  if (!node.view && raw.view) node.view = raw.view;
+  if (!node.intro && raw.intro) node.intro = raw.intro;
+  if (!node.introSub && raw.introSub) node.introSub = raw.introSub;
+  if (!node.pageTitle && raw.pageTitle) node.pageTitle = raw.pageTitle;
+  if (!node.attemptsKey && raw.attemptsKey) node.attemptsKey = raw.attemptsKey;
+  if (!node.pkg && raw.pkg) node.pkg = raw.pkg;
+  if (raw.config) node.config = { ...node.config, ...raw.config };
+  ingestRaw(node, raw);
+  node.loaded = true;
+}
+
+export function ensureNodeLoadedSync(node: HubNode): boolean {
+  if (node.loaded || !node.src) {
+    node.loaded = true;
+    return true;
+  }
+  const raw = getV2NodeSync(node.src);
+  if (!raw) return false;
+  mergeRawIntoNode(node, raw);
+  return true;
+}
+
 export async function fetchV2NodeJson(srcPath: string): Promise<RawHubNode> {
   const clean = srcPath.replace(/^\/+/, "").replace(/^v2\//, "");
   const mem = nodeMemoryCache.get(clean);
   if (mem) return mem;
 
-  await spStore.ready;
   const cacheKey = `${NODE_CACHE_PREFIX}${clean}`;
   let cached: { t: number; d: RawHubNode } | null = null;
-  try {
-    const raw = spStore.get(cacheKey);
-    if (raw) cached = JSON.parse(raw);
-  } catch {}
+  if (typeof window !== "undefined") {
+    try {
+      const rawLs = localStorage.getItem(cacheKey);
+      if (rawLs) cached = JSON.parse(rawLs);
+    } catch {}
+  }
+  if (!cached) {
+    await spStore.ready;
+    try {
+      const raw = spStore.get(cacheKey);
+      if (raw) cached = JSON.parse(raw);
+    } catch {}
+  }
 
-  if (cached && Date.now() - cached.t <= NODE_TTL_MS && cached.d) {
+  if (cached && Date.now() - (cached.t || 0) <= NODE_TTL_MS && cached.d) {
     nodeMemoryCache.set(clean, cached.d);
-    // Background refresh without blocking UI
     apiJson<RawHubNode>(`/catalog/v2/node/${clean}`)
       .then((fresh) => {
         nodeMemoryCache.set(clean, fresh);
@@ -440,22 +500,9 @@ export async function fetchV2NodeJson(srcPath: string): Promise<RawHubNode> {
 }
 
 export async function ensureNodeLoaded(node: HubNode): Promise<HubNode> {
-  if (node.loaded || !node.src) {
-    node.loaded = true;
-    return node;
-  }
-  const raw = await fetchV2NodeJson(node.src);
-  if (!node.title && raw.title) node.title = raw.title;
-  if (!node.unit && raw.unit) node.unit = raw.unit;
-  if (!node.view && raw.view) node.view = raw.view;
-  if (!node.intro && raw.intro) node.intro = raw.intro;
-  if (!node.introSub && raw.introSub) node.introSub = raw.introSub;
-  if (!node.pageTitle && raw.pageTitle) node.pageTitle = raw.pageTitle;
-  if (!node.attemptsKey && raw.attemptsKey) node.attemptsKey = raw.attemptsKey;
-  if (!node.pkg && raw.pkg) node.pkg = raw.pkg;
-  if (raw.config) node.config = { ...node.config, ...raw.config };
-  ingestRaw(node, raw);
-  node.loaded = true;
+  if (ensureNodeLoadedSync(node)) return node;
+  const raw = await fetchV2NodeJson(node.src!);
+  mergeRawIntoNode(node, raw);
   return node;
 }
 
