@@ -1,8 +1,8 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { Bookmark, CheckCircle2, Clock, Flag, Globe, Send, Trophy } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Bookmark, CheckCircle2, Flag, Globe, Maximize2, Pause, Play, Trophy, X } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
@@ -12,6 +12,8 @@ import type {
   QuizQuestion,
   RankSummary,
   StoredResultRecord,
+  TestInterfaceMode,
+  TestRunMode,
   TopperEntry,
 } from "@/lib/types";
 import { MathText, pickLang } from "@/components/MathText";
@@ -37,13 +39,19 @@ function fmtTime(sec: number): string {
 }
 
 function TestEngineInner() {
+  const router = useRouter();
   const sp = useSearchParams();
   const quizId = sp.get("id") || "";
   const sectionParam = sp.get("section") || "";
-  const isTcs = (sp.get("interface") || "").toLowerCase() === "tcs";
+  const initialIface: TestInterfaceMode = (sp.get("interface") || "").toLowerCase() === "tcs" ? "tcs" : "ediquity";
+  const rawRun = sp.get("run");
+  const runMode: TestRunMode =
+    rawRun === "practice" || rawRun === "practice_notimer" ? rawRun : "cbt";
+  const customMins = Number(sp.get("mins") || 0);
   const isReattempt = sp.get("mode") === "reattempt";
   const effectiveQuizId = sectionParam ? `${quizId}-${sectionParam.replace(/\s+/g, "").toLowerCase()}` : quizId;
 
+  const [iface, setIface] = useState<TestInterfaceMode>(initialIface);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [quiz, setQuiz] = useState<AssembledQuiz | null>(null);
@@ -54,11 +62,20 @@ function TestEngineInner() {
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [marked, setMarked] = useState<Record<string, boolean>>({});
+  const [visited, setVisited] = useState<Record<string, boolean>>({});
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [qTime, setQTime] = useState<Record<string, number>>({});
   const [secTime, setSecTime] = useState<Record<string, number>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
 
   const [viewMode, setViewMode] = useState<"quiz" | "result" | "solution">("quiz");
+  const [paused, setPaused] = useState(false);
+  const [reattemptToggle, setReattemptToggle] = useState(false);
+  const [palCollapsed, setPalCollapsed] = useState(false);
+  const [mobPalOpen, setMobPalOpen] = useState(false);
+  const [palFilter, setPalFilter] = useState<"all" | "answered" | "unanswered" | "marked" | "saved">("all");
+  const [qScale, setQScale] = useState(1);
   const [lang, setLang] = useState<"en" | "hi" | "bilingual">("en");
   const [resultRecord, setResultRecord] = useState<StoredResultRecord | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -75,12 +92,16 @@ function TestEngineInner() {
   const qTimeRef = useRef(qTime);
   const secTimeRef = useRef(secTime);
   const secondsLeftRef = useRef(secondsLeft);
+  const elapsedRef = useRef(elapsed);
   answersRef.current = answers;
   markedRef.current = marked;
   qTimeRef.current = qTime;
   secTimeRef.current = secTime;
   secondsLeftRef.current = secondsLeft;
+  elapsedRef.current = elapsed;
 
+  const isPractice = runMode === "practice" || runMode === "practice_notimer";
+  const isNoTimer = runMode === "practice_notimer";
   const profile = typeof window !== "undefined" ? getLocalProfile() : null;
   const username = profile?.username || "Guest";
   const stateKey = `state_${username}_${effectiveQuizId}`;
@@ -91,6 +112,10 @@ function TestEngineInner() {
     setToast(msg);
     setTimeout(() => setToast(""), 2600);
   };
+
+  useEffect(() => {
+    setIface(initialIface);
+  }, [initialIface]);
 
   useEffect(() => {
     let active = true;
@@ -123,18 +148,16 @@ function TestEngineInner() {
         setSectionNames(names);
         setSections(map);
         setActiveSection(names[0] || "");
-        const totalSec = Number(loaded.meta.duration_seconds || 900);
+        const totalSec = customMins > 0 ? customMins * 60 : Number(loaded.meta.duration_seconds || 900);
 
         if (isReattempt) {
           spStore.remove(resultKey);
           spStore.remove(stateKey);
         }
 
-        // 1. Check local result first
         let savedRaw = !isReattempt ? spStore.get(resultKey) : null;
         const localStateRaw = spStore.get(stateKey);
 
-        // 2. Cloud recovery if no local result and no in-progress state
         if (!savedRaw && !isReattempt && !localStateRaw) {
           const xAttempt = res.headers.get("X-SP-Attempt");
           if (xAttempt !== "0") {
@@ -155,13 +178,7 @@ function TestEngineInner() {
 
             if (cloud.found && cloud.responseStream) {
               const dec = decodeResponseStream(cloud.responseStream, names, map);
-              const computed = computeQuizScores(
-                names,
-                map,
-                dec.answers,
-                {},
-                loaded.meta.qualifying_sections || []
-              );
+              const computed = computeQuizScores(names, map, dec.answers, {}, loaded.meta.qualifying_sections || []);
               const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[] }>(
                 `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${cloud.timeTaken || 0}&total_marks=${computed.maxTotalMarks}`
               );
@@ -196,14 +213,13 @@ function TestEngineInner() {
           }
         }
 
-        if (savedRaw) {
+        if (savedRaw && !isPractice) {
           const parsed = JSON.parse(savedRaw) as StoredResultRecord;
           const dec = decodeResponseStream(parsed.payload.responseStream, names, map);
           setAnswers(dec.answers);
           setMarked(dec.marked);
           setQTime(dec.questionTime);
 
-          // Answer-key rescore check (updates DB in place if score drifted)
           const rescored = computeQuizScores(
             names,
             map,
@@ -232,23 +248,25 @@ function TestEngineInner() {
               spStore.set(resultKey, JSON.stringify(parsed));
             }
           }
-
           setResultRecord(parsed);
           setViewMode("result");
         } else if (localStateRaw) {
           const st = JSON.parse(localStateRaw);
           setAnswers(st.answers || {});
           setMarked(st.marked || {});
+          setVisited(st.visited || {});
+          setChecked(st.checked || {});
           setQTime(st.qTime || {});
           setSecTime(st.secTime || {});
           setSecondsLeft(typeof st.secondsLeft === "number" ? st.secondsLeft : totalSec);
+          setElapsed(typeof st.elapsed === "number" ? st.elapsed : 0);
           setViewMode("quiz");
         } else {
           setSecondsLeft(totalSec);
+          setElapsed(0);
           setViewMode("quiz");
         }
 
-        // Load saved quids status
         const allQuids = names.flatMap((n) => (map[n] || []).map((q) => q.quid)).filter(Boolean);
         apiJson<{ saved: Record<string, number> }>("/saved/status", {
           method: "POST",
@@ -266,24 +284,25 @@ function TestEngineInner() {
     return () => {
       active = false;
     };
-  }, [quizId, sectionParam, effectiveQuizId, isReattempt, resultKey, stateKey, username]);
+  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isPractice, customMins, resultKey, stateKey, username]);
 
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
+
+  // Mark active question visited
+  useEffect(() => {
+    if (currentQ && viewMode === "quiz") {
+      setVisited((prev) => (prev[currentQ.id] ? prev : { ...prev, [currentQ.id]: true }));
+    }
+  }, [currentQ, viewMode]);
 
   const submitQuiz = useCallback(async () => {
     if (!quiz || submitting) return;
     setSubmitting(true);
     try {
-      const totalSec = Number(quiz.meta.duration_seconds || 900);
-      const timeTaken = Math.max(0, totalSec - secondsLeftRef.current);
-      const stream = encodeResponseStream(
-        sectionNames,
-        sections,
-        answersRef.current,
-        qTimeRef.current,
-        markedRef.current
-      );
+      const totalSec = customMins > 0 ? customMins * 60 : Number(quiz.meta.duration_seconds || 900);
+      const timeTaken = isNoTimer ? elapsedRef.current : Math.max(0, totalSec - secondsLeftRef.current);
+      const stream = encodeResponseStream(sectionNames, sections, answersRef.current, qTimeRef.current, markedRef.current);
       const scores = computeQuizScores(
         sectionNames,
         sections,
@@ -355,34 +374,83 @@ function TestEngineInner() {
     } finally {
       setSubmitting(false);
     }
-  }, [quiz, submitting, sectionNames, sections, effectiveQuizId, username, resultKey, qsumKey, stateKey]);
+  }, [quiz, submitting, customMins, isNoTimer, sectionNames, sections, effectiveQuizId, username, resultKey, qsumKey, stateKey]);
 
-  // Countdown + per-question timer while in active quiz
+  // Timer tick (countdown in cbt/practice, count-up in practice_notimer)
   useEffect(() => {
-    if (viewMode !== "quiz" || !quiz || !currentQ) return;
+    if (viewMode !== "quiz" || !quiz || !currentQ || paused) return;
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          submitQuiz();
-          return 0;
-        }
-        return prev - 1;
-      });
+      if (isNoTimer) {
+        setElapsed((prev) => prev + 1);
+      } else {
+        setSecondsLeft((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            submitQuiz();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }
       setQTime((prev) => ({ ...prev, [currentQ.id]: (prev[currentQ.id] || 0) + 1 }));
       setSecTime((prev) => ({ ...prev, [activeSection]: (prev[activeSection] || 0) + 1 }));
     }, 1000);
     return () => clearInterval(timer);
-  }, [viewMode, quiz, currentQ, activeSection, submitQuiz]);
+  }, [viewMode, quiz, currentQ, activeSection, paused, isNoTimer, submitQuiz]);
 
-  // Persist local mid-test state
+  // Persist mid-test state
   useEffect(() => {
     if (viewMode !== "quiz" || !quiz) return;
-    spStore.set(
-      stateKey,
-      JSON.stringify({ answers, marked, qTime, secTime, secondsLeft })
-    );
-  }, [viewMode, quiz, answers, marked, qTime, secTime, secondsLeft, stateKey]);
+    spStore.set(stateKey, JSON.stringify({ answers, marked, visited, checked, qTime, secTime, secondsLeft, elapsed }));
+  }, [viewMode, quiz, answers, marked, visited, checked, qTime, secTime, secondsLeft, elapsed, stateKey]);
+
+  const moveNext = () => {
+    if (qIdx < activeQuestions.length - 1) {
+      setQIdx(qIdx + 1);
+    } else {
+      const sIdx = sectionNames.indexOf(activeSection);
+      if (sIdx >= 0 && sIdx < sectionNames.length - 1) {
+        setActiveSection(sectionNames[sIdx + 1]);
+        setQIdx(0);
+      }
+    }
+  };
+
+  const movePrev = () => {
+    if (qIdx > 0) {
+      setQIdx(qIdx - 1);
+    } else {
+      const sIdx = sectionNames.indexOf(activeSection);
+      if (sIdx > 0) {
+        const prevSec = sectionNames[sIdx - 1];
+        setActiveSection(prevSec);
+        setQIdx(Math.max(0, (sections[prevSec] || []).length - 1));
+      }
+    }
+  };
+
+  const getQuestionState = (q: QuizQuestion) => {
+    const hasAns = answers[q.id] != null;
+    if (viewMode === "solution") {
+      if (!hasAns) return "skip";
+      return answers[q.id] === String(q.answer) ? "right" : "wrong";
+    }
+    const isMarked = !!marked[q.id];
+    const isVis = !!visited[q.id];
+    if (hasAns && isMarked) return "amr";
+    if (isMarked) return "mr";
+    if (hasAns) return "ans";
+    if (isVis) return "na";
+    return "nv";
+  };
+
+  const counts = useMemo(() => {
+    const c = { nv: 0, na: 0, ans: 0, mr: 0, amr: 0, right: 0, wrong: 0, skip: 0 };
+    for (const q of activeQuestions) c[getQuestionState(q)]++;
+    return c;
+  }, [activeQuestions, answers, marked, visited, viewMode]);
+
+  const totalAnsweredAll = useMemo(() => Object.keys(answers).length, [answers]);
 
   const toggleSaveQuestion = async (q: QuizQuestion) => {
     if (savedQuids.has(q.quid)) {
@@ -447,9 +515,14 @@ function TestEngineInner() {
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)" }}>ATTEMPT #{payload.atNo || 1}</div>
             <h1 style={{ margin: "4px 0 0", fontSize: 22 }}>{quiz.meta.title}</h1>
           </div>
-          <button type="button" className="sp-btn sp-btn-primary" onClick={() => setViewMode("solution")}>
-            View Solutions
-          </button>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="sp-btn" onClick={() => router.push("/exams/mocks?exam=cgl&b=ssc")}>
+              Back to Mocks
+            </button>
+            <button type="button" className="sp-btn sp-btn-primary" onClick={() => setViewMode("solution")}>
+              View Solutions
+            </button>
+          </div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
@@ -517,220 +590,428 @@ function TestEngineInner() {
     );
   }
 
-  return (
-    <div className="sp-container">
-      {/* Header bar */}
-      <div className="sp-card" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14, padding: "12px 16px" }}>
-        <div>
-          <div style={{ fontWeight: 800, fontSize: 16 }}>{quiz.meta.title}</div>
-          <div style={{ fontSize: 12, color: "var(--muted)" }}>
-            Mode: {isTcs ? "TCS" : "EDIQUITY"} {viewMode === "solution" ? "• Solution Review" : ""}
-          </div>
-        </div>
+  const showSolutionNow =
+    viewMode === "solution" || (isPractice && !!currentQ && !!checked[currentQ.id]);
+  const answerLocked =
+    viewMode === "quiz" && isPractice && !!currentQ && !!checked[currentQ.id] && answers[currentQ.id] != null && !reattemptToggle;
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+  return (
+    <div className={`cbt-shell ${iface === "tcs" ? "ui-tcs" : ""}`} style={{ ["--qscale" as string]: qScale }}>
+      {/* Top Wrap: Header Row 1 + EDIQUITY Action Row 2 */}
+      <div className="cbt-top-wrap">
+        <div className="cbt-hdr">
+          <div className="cbt-sp-brand">
+            <div className="cbt-sp-logo">SP</div>
+            <span>STUDYPLANNER</span>
+          </div>
+
+          <button type="button" className="sp-btn" style={{ padding: "5px 9px", fontSize: 12 }} onClick={() => setQScale((s) => Math.max(0.8, +(s - 0.1).toFixed(1)))}>A−</button>
+          <button type="button" className="sp-btn" style={{ padding: "5px 9px", fontSize: 12 }} onClick={() => setQScale(1)}>{Math.round(qScale * 100)}%</button>
+          <button type="button" className="sp-btn" style={{ padding: "5px 9px", fontSize: 12 }} onClick={() => setQScale((s) => Math.min(1.4, +(s + 0.1).toFixed(1)))}>A+</button>
+
           <button
             type="button"
             className="sp-btn"
-            onClick={() => setLang((l) => (l === "en" ? "hi" : l === "hi" ? "bilingual" : "en"))}
+            style={{ padding: "5px 10px", fontSize: 12 }}
+            onClick={() => setIface((i) => (i === "ediquity" ? "tcs" : "ediquity"))}
+            title="Switch between EDIQUITY and TCS interface"
           >
-            <Globe size={15} /> {lang.toUpperCase()}
+            Engine: {iface.toUpperCase()}
           </button>
+
+          <button
+            type="button"
+            className="sp-btn"
+            style={{ padding: "5px 9px", fontSize: 12 }}
+            onClick={() => {
+              if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+              else document.exitFullscreen?.().catch(() => {});
+            }}
+            aria-label="Fullscreen"
+          >
+            <Maximize2 size={14} />
+          </button>
+
+          <div className="cbt-center-title">
+            <strong>{quiz.meta.title}</strong>
+            <span>{runMode === "practice" ? "Practice Mode" : runMode === "practice_notimer" ? "No-Timer Practice" : "Timed CBT"}</span>
+          </div>
+
           {viewMode === "quiz" ? (
             <>
-              <span className="sp-btn" style={{ cursor: "default" }}>
-                <Clock size={15} /> {fmtTime(secondsLeft)}
-              </span>
-              <button type="button" className="sp-btn sp-btn-emerald" disabled={submitting} onClick={submitQuiz}>
-                <Send size={15} /> {submitting ? "Submitting..." : "Submit"}
+              <button type="button" className="pause-pill" onClick={() => setPaused((p) => !p)}>
+                {paused ? <Play size={13} /> : <Pause size={13} />} {paused ? "Resume" : "Pause"}
               </button>
+              <div className="timer-pill">
+                <small>{isNoTimer ? "Time Used" : "Time Left"}</small>
+                <strong>{fmtTime(isNoTimer ? elapsed : secondsLeft)}</strong>
+              </div>
             </>
           ) : (
             <button type="button" className="sp-btn sp-btn-primary" onClick={() => setViewMode("result")}>
-              Back to Analysis
+              Analysis
             </button>
           )}
+
+          <button type="button" className="sp-btn mob-pal-btn" onClick={() => setMobPalOpen(true)}>
+            ☰
+          </button>
+        </div>
+
+        {/* EDIQUITY Row 2 Action Bar */}
+        <div className="ed-action-row">
+          <div className="ed-action-btns">
+            <button type="button" onClick={movePrev}>Previous</button>
+            {viewMode === "quiz" && currentQ && (
+              <>
+                <button
+                  type="button"
+                  className={marked[currentQ.id] ? "active-mark" : ""}
+                  onClick={() => setMarked((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }))}
+                >
+                  {marked[currentQ.id] ? "Unmark Review" : "Mark for Review"}
+                </button>
+                {isPractice && (
+                  <label className="reattempt-sw" style={{ color: "var(--text)" }}>
+                    <input type="checkbox" checked={reattemptToggle} onChange={(e) => setReattemptToggle(e.target.checked)} />
+                    Reattempt
+                  </label>
+                )}
+              </>
+            )}
+            <button type="button" onClick={moveNext}>{isPractice || viewMode === "solution" ? "Next" : "Save & Next"}</button>
+            {viewMode === "quiz" && (
+              <button type="button" disabled={submitting} onClick={submitQuiz}>
+                {submitting ? "Submitting..." : isPractice ? "Summary" : "Submit Test"}
+              </button>
+            )}
+          </div>
+          <div className="ed-ans-count">
+            Total Questions answered: <b>{totalAnsweredAll}</b>
+          </div>
         </div>
       </div>
 
-      {/* Section tabs */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
-        {sectionNames.map((name) => (
-          <button
-            key={name}
-            type="button"
-            className={`sp-btn ${activeSection === name ? "sp-btn-primary" : ""}`}
-            onClick={() => {
-              setActiveSection(name);
-              setQIdx(0);
-            }}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
+      {/* Main Content + Right Palette */}
+      <div className={`cbt-main-wrap ${palCollapsed ? "pal-collapsed" : ""}`}>
+        <main className="cbt-main">
+          <div className="sec-row">
+            <div className="sec-pills">
+              {sectionNames.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={`sec-pill ${activeSection === name ? "active" : ""}`}
+                  onClick={() => {
+                    setActiveSection(name);
+                    setQIdx(0);
+                  }}
+                >
+                  {name.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            {viewMode === "quiz" && !isNoTimer && (
+              <div className="last-mins">Last {Math.max(1, Math.ceil(secondsLeft / 60))} Minutes</div>
+            )}
+          </div>
 
-      {/* Main CBT Grid */}
-      <div className={`cbt-layout ${isTcs ? "ui-tcs" : ""}`}>
-        <div className="sp-card cbt-main" style={{ display: "grid", gap: 14 }}>
           {currentQ && (
-            <>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--border)", paddingBottom: 10 }}>
-                <span style={{ fontWeight: 800 }}>
-                  Question {qIdx + 1} of {activeQuestions.length}
-                </span>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <span className="sp-badge sp-badge-free">+{currentQ.correct_score} / -{currentQ.negative_score}</span>
-                  <button type="button" className="sp-btn" style={{ padding: "6px 10px" }} onClick={() => toggleSaveQuestion(currentQ)}>
-                    <Bookmark size={14} fill={savedQuids.has(currentQ.quid) ? "currentColor" : "none"} />
+            <div className="qbox">
+              <div className="qbox-head">
+                <strong>Question: {qIdx + 1}</strong>
+                <span className="qtimer-badge">: {fmtTime(qTime[currentQ.id] || 0)}</span>
+                <span className="sp-badge sp-badge-free">+{currentQ.correct_score} / -{currentQ.negative_score}</span>
+                <div className="qbox-acts">
+                  <button
+                    type="button"
+                    className="sp-btn"
+                    style={{ padding: "5px 10px", fontSize: 12 }}
+                    onClick={() => setLang((l) => (l === "en" ? "hi" : l === "hi" ? "bilingual" : "en"))}
+                  >
+                    <Globe size={13} /> {lang.toUpperCase()}
                   </button>
-                  <button type="button" className="sp-btn" style={{ padding: "6px 10px" }} onClick={() => setReportOpen(true)}>
-                    <Flag size={14} />
+                  <button
+                    type="button"
+                    className="sp-btn"
+                    style={{ padding: "5px 10px", fontSize: 12 }}
+                    onClick={() => toggleSaveQuestion(currentQ)}
+                  >
+                    <Bookmark size={13} fill={savedQuids.has(currentQ.quid) ? "currentColor" : "none"} />
+                    {savedQuids.has(currentQ.quid) ? "Saved" : "Save"}
+                  </button>
+                  <button
+                    type="button"
+                    className="sp-btn"
+                    style={{ padding: "5px 10px", fontSize: 12, color: "var(--rose)" }}
+                    onClick={() => setReportOpen(true)}
+                  >
+                    <Flag size={13} /> Report
                   </button>
                 </div>
               </div>
 
-              <MathText html={pickLang(currentQ.question, lang)} />
+              <div className="qbox-body">
+                <MathText html={pickLang(currentQ.question, lang)} />
+              </div>
 
-              <div style={{ display: "grid", gap: 10 }}>
+              <div className="cbt-opts">
                 {(["1", "2", "3", "4"] as const).map((opt) => {
                   const optData = currentQ[`option_${opt}` as keyof QuizQuestion] as { en: string; hi: string };
                   const selected = answers[currentQ.id] === opt;
-                  const isCorrect = viewMode === "solution" && String(currentQ.answer) === opt;
-                  const isWrongSelected = viewMode === "solution" && selected && !isCorrect;
+                  const isCorrect = showSolutionNow && String(currentQ.answer) === opt;
+                  const isWrongSelected = showSolutionNow && selected && !isCorrect;
+                  const cls = [
+                    "cbt-opt",
+                    isCorrect ? "correct" : isWrongSelected ? "wrong" : selected ? "selected" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ");
 
                   return (
                     <button
                       key={opt}
                       type="button"
-                      disabled={viewMode !== "quiz"}
-                      onClick={() => setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }))}
-                      className="sp-card"
-                      style={{
-                        textAlign: "left",
-                        cursor: viewMode === "quiz" ? "pointer" : "default",
-                        display: "flex",
-                        gap: 12,
-                        alignItems: "flex-start",
-                        padding: 12,
-                        borderColor: isCorrect
-                          ? "var(--emerald)"
-                          : isWrongSelected
-                          ? "var(--rose)"
-                          : selected
-                          ? "var(--primary)"
-                          : "var(--border)",
-                        background: isCorrect
-                          ? "var(--emerald-soft)"
-                          : isWrongSelected
-                          ? "var(--rose-soft)"
-                          : selected
-                          ? "var(--primary-soft)"
-                          : "var(--surface)",
+                      disabled={viewMode !== "quiz" || answerLocked}
+                      onClick={() => {
+                        setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }));
+                        if (isPractice) setChecked((prev) => ({ ...prev, [currentQ.id]: true }));
                       }}
+                      className={cls}
                     >
-                      <span style={{ fontWeight: 800 }}>{opt}.</span>
-                      <MathText html={pickLang(optData, lang)} />
+                      <span className="radio" />
+                      <span style={{ flex: 1 }}>
+                        <MathText html={pickLang(optData, lang)} />
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
-              {viewMode === "solution" && (
-                <div className="sp-card" style={{ background: "var(--surface-2)" }}>
-                  <div style={{ fontWeight: 800, marginBottom: 6, display: "flex", alignItems: "center", gap: 6, color: "var(--emerald)" }}>
-                    <CheckCircle2 size={16} /> Correct Option: {currentQ.answer} (Your time: {qTime[currentQ.id] || 0}s)
+              {viewMode === "quiz" && (
+                <div className="ed-clear-wrap">
+                  <button
+                    type="button"
+                    className="btn-clear-red"
+                    disabled={answerLocked}
+                    onClick={() => {
+                      setAnswers((prev) => {
+                        const n = { ...prev };
+                        delete n[currentQ.id];
+                        return n;
+                      });
+                      setChecked((prev) => {
+                        const n = { ...prev };
+                        delete n[currentQ.id];
+                        return n;
+                      });
+                    }}
+                  >
+                    Clear Response
+                  </button>
+                </div>
+              )}
+
+              {showSolutionNow && (
+                <div className="sol-box">
+                  <div style={{ fontWeight: 800, marginBottom: 8, display: "flex", alignItems: "center", gap: 6, color: "var(--emerald)" }}>
+                    <CheckCircle2 size={16} /> Correct Option: {currentQ.answer} (Time spent: {qTime[currentQ.id] || 0}s)
                   </div>
                   <MathText html={pickLang(currentQ.solution_text, lang)} />
                 </div>
               )}
-
-              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, paddingTop: 8 }}>
-                <div style={{ display: "flex", gap: 8 }}>
-                  {viewMode === "quiz" && (
-                    <>
-                      <button
-                        type="button"
-                        className="sp-btn"
-                        onClick={() => setMarked((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }))}
-                      >
-                        {marked[currentQ.id] ? "Unmark Review" : "Mark for Review"}
-                      </button>
-                      <button
-                        type="button"
-                        className="sp-btn"
-                        onClick={() =>
-                          setAnswers((prev) => {
-                            const next = { ...prev };
-                            delete next[currentQ.id];
-                            return next;
-                          })
-                        }
-                      >
-                        Clear
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button type="button" className="sp-btn" disabled={qIdx === 0} onClick={() => setQIdx((i) => Math.max(0, i - 1))}>
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    className="sp-btn sp-btn-primary"
-                    disabled={qIdx >= activeQuestions.length - 1}
-                    onClick={() => setQIdx((i) => Math.min(activeQuestions.length - 1, i + 1))}
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            </>
+            </div>
           )}
-        </div>
+        </main>
 
-        {/* Question Palette */}
-        <aside className="sp-card cbt-palette">
-          <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 12 }}>Question Palette</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
-            {activeQuestions.map((q, idx) => {
-              const isAns = !!answers[q.id];
-              const isMrk = !!marked[q.id];
-              const bg = isMrk
-                ? "var(--purple)"
-                : isAns
-                ? "var(--emerald)"
-                : "var(--surface-2)";
-              const color = isMrk || isAns ? "#fff" : "var(--text)";
-
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => setQIdx(idx)}
-                  style={{
-                    height: 36,
-                    borderRadius: 8,
-                    border: idx === qIdx ? "2px solid var(--primary)" : "1px solid var(--border)",
-                    background: bg,
-                    color,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                  }}
-                >
-                  {idx + 1}
+        {/* Right Question Palette */}
+        {!palCollapsed && (
+          <aside className={`cbt-pal ${mobPalOpen ? "mob-open" : ""}`}>
+            {mobPalOpen && (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", borderBottom: "1px solid var(--border)", fontWeight: 800 }}>
+                <span>Question Palette</span>
+                <button type="button" onClick={() => setMobPalOpen(false)} style={{ border: 0, background: "transparent", cursor: "pointer", color: "var(--text)" }}>
+                  <X size={18} />
                 </button>
-              );
-            })}
-          </div>
-        </aside>
+              </div>
+            )}
+
+            {/* TCS 5-State Legend */}
+            <div className="pal-legend">
+              {viewMode === "solution" ? (
+                <>
+                  <div className="lg"><span className="tcs-ico s-ans" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.right}</span><span>Correct</span></div>
+                  <div className="lg"><span className="tcs-ico s-na" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.wrong}</span><span>Incorrect</span></div>
+                  <div className="lg full"><span className="tcs-ico s-nv" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.skip}</span><span>Not Attempted</span></div>
+                </>
+              ) : (
+                <>
+                  <div className="lg"><span className="tcs-ico s-ans" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.ans}</span><span>Answered</span></div>
+                  <div className="lg"><span className="tcs-ico s-na" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.na}</span><span>Not Answered</span></div>
+                  <div className="lg"><span className="tcs-ico s-nv" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.nv}</span><span>Not Visited</span></div>
+                  <div className="lg"><span className="tcs-ico s-mr" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.mr}</span><span>Marked for Review</span></div>
+                  <div className="lg full"><span className="tcs-ico s-amr" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.amr}</span><span>Answered &amp; Marked for Review</span></div>
+                </>
+              )}
+            </div>
+
+            <div className="pal-sec-lbl">
+              <span>{iface === "tcs" ? `SECTION: ${activeSection}` : activeSection.toUpperCase()}</span>
+            </div>
+
+            {viewMode === "quiz" && (
+              <div className="pal-filters">
+                {(["all", "answered", "unanswered", "marked", "saved"] as const).map((f) => (
+                  <button key={f} type="button" className={palFilter === f ? "on" : ""} onClick={() => setPalFilter(f)}>
+                    {f[0].toUpperCase() + f.slice(1)}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="tcs-choose">Choose a Question</div>
+
+            <div className="pal-grid">
+              {activeQuestions.map((q, idx) => {
+                if (viewMode === "quiz" && palFilter !== "all") {
+                  if (palFilter === "answered" && !answers[q.id]) return null;
+                  if (palFilter === "unanswered" && !!answers[q.id]) return null;
+                  if (palFilter === "marked" && !marked[q.id]) return null;
+                  if (palFilter === "saved" && !savedQuids.has(q.quid)) return null;
+                }
+                const st = getQuestionState(q);
+                const curCls = idx === qIdx ? "current" : "";
+
+                if (iface === "tcs") {
+                  const tcsCls =
+                    st === "right" || st === "ans"
+                      ? "s-ans"
+                      : st === "wrong" || st === "na"
+                      ? "s-na"
+                      : st === "mr"
+                      ? "s-mr"
+                      : st === "amr"
+                      ? "s-amr"
+                      : "s-nv";
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      className={`tcs-ico ${tcsCls} ${curCls}`}
+                      onClick={() => {
+                        setQIdx(idx);
+                        setMobPalOpen(false);
+                      }}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                }
+
+                const edCls =
+                  st === "right"
+                    ? "sol-right"
+                    : st === "wrong"
+                    ? "sol-wrong"
+                    : st === "skip"
+                    ? "sol-skip"
+                    : st;
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    className={`ed-btn ${edCls} ${curCls}`}
+                    onClick={() => {
+                      setQIdx(idx);
+                      setMobPalOpen(false);
+                    }}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+
+            {viewMode === "quiz" && (
+              <div className="pal-foot">
+                <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} disabled={submitting} onClick={submitQuiz}>
+                  {submitting ? "Submitting..." : isPractice ? "Summary" : "Submit Test"}
+                </button>
+              </div>
+            )}
+          </aside>
+        )}
+
+        <button
+          type="button"
+          className="tcs-pal-tab"
+          onClick={() => setPalCollapsed((c) => !c)}
+          aria-label="Toggle Question Palette"
+        >
+          {palCollapsed ? "‹" : "›"}
+        </button>
       </div>
+
+      {/* Bottom Fixed Bar (TCS always + Mobile always) */}
+      <div className="cbt-fbar">
+        {viewMode === "quiz" && currentQ ? (
+          <>
+            <button
+              type="button"
+              className={`btn-tcs-mark ${marked[currentQ.id] ? "active-mark" : ""}`}
+              onClick={() => {
+                setMarked((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }));
+                if (iface === "tcs") moveNext();
+              }}
+            >
+              🏳 {iface === "tcs" ? (marked[currentQ.id] ? "Unmark & Next" : "Mark for Review & Next") : marked[currentQ.id] ? "Unmark" : "Mark"}
+            </button>
+            <button
+              type="button"
+              className="btn-tcs-clear"
+              disabled={answerLocked}
+              onClick={() => {
+                setAnswers((prev) => {
+                  const n = { ...prev };
+                  delete n[currentQ.id];
+                  return n;
+                });
+                setChecked((prev) => {
+                  const n = { ...prev };
+                  delete n[currentQ.id];
+                  return n;
+                });
+              }}
+            >
+              Clear Response
+            </button>
+            <button type="button" className="btn-tcs-prev" onClick={movePrev}>‹ Previous</button>
+            <button type="button" className="btn-tcs-next" onClick={moveNext}>{isPractice ? "Next ›" : "Save & Next ›"}</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn-tcs-prev" style={{ marginLeft: 0 }} onClick={movePrev}>‹ Previous</button>
+            <button type="button" className="btn-tcs-next" style={{ marginLeft: "auto" }} onClick={moveNext}>Next ›</button>
+          </>
+        )}
+      </div>
+
+      {/* Pause Overlay */}
+      {paused && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 110, background: "rgba(15,23,42,0.75)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div className="sp-card" style={{ maxWidth: 360, width: "100%", textAlign: "center" }}>
+            <h2 style={{ margin: "0 0 8px" }}>Test Paused</h2>
+            <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--muted)" }}>Your timer and answers are safely paused.</p>
+            <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} onClick={() => setPaused(false)}>
+              Resume Test
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Report Modal */}
       {reportOpen && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 95, background: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div style={{ position: "fixed", inset: 0, zIndex: 115, background: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
           <form onSubmit={handleReportSubmit} className="sp-card" style={{ width: "100%", maxWidth: 420, display: "grid", gap: 10 }}>
             <h3 style={{ margin: 0 }}>Report Question</h3>
             <select
@@ -761,7 +1042,7 @@ function TestEngineInner() {
       )}
 
       {toast && (
-        <div style={{ position: "fixed", bottom: 20, left: "50%", transform: "translateX(-50%)", background: "#0f172a", color: "#fff", padding: "10px 18px", borderRadius: 999, fontWeight: 600, fontSize: 13 }}>
+        <div style={{ position: "fixed", bottom: 72, left: "50%", transform: "translateX(-50%)", background: "#0f172a", color: "#fff", padding: "10px 18px", borderRadius: 999, fontWeight: 600, fontSize: 13, zIndex: 120 }}>
           {toast}
         </div>
       )}

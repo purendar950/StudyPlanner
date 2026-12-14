@@ -6,7 +6,7 @@ import { CheckCircle2, Lock, Play, RotateCw, Search } from "lucide-react";
 import { apiJson } from "@/lib/api";
 import { spStore } from "@/lib/sp-store";
 import { getLocalProfile, hasPassFor } from "@/lib/supabase";
-import type { TestInterfaceMode } from "@/lib/types";
+import type { TestInterfaceMode, TestRunMode } from "@/lib/types";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
 
 interface MockItem {
@@ -78,14 +78,23 @@ function MocksContent() {
     }
   };
 
-  const launchTest = (item: MockItem, mode: TestInterfaceMode, reattempt = false) => {
+  const launchTest = (
+    item: MockItem,
+    opts: { iface: TestInterfaceMode; runMode: TestRunMode; mins?: number },
+    reattempt = false
+  ) => {
     const profile = getLocalProfile();
     if (!profile) {
       window.dispatchEvent(new Event("spOpenAuth"));
       return;
     }
-    const qs = new URLSearchParams({ id: item.id, ak: catalog?.attemptsKey || "default" });
-    if (mode === "tcs") qs.set("interface", "tcs");
+    const qs = new URLSearchParams({
+      id: item.id,
+      ak: catalog?.attemptsKey || "default",
+      run: opts.runMode,
+    });
+    if (opts.iface === "tcs") qs.set("interface", "tcs");
+    if (opts.mins && opts.mins > 0) qs.set("mins", String(opts.mins));
     if (reattempt) qs.set("mode", "reattempt");
     router.push(`/test?${qs.toString()}`);
   };
@@ -177,7 +186,7 @@ function MocksContent() {
                         </button>
                       )}
                       {att && isOpen && (
-                        <button type="button" className="sp-btn" onClick={() => launchTest(item, "ediquity", true)}>
+                        <button type="button" className="sp-btn" onClick={() => launchTest(item, { iface: "ediquity", runMode: "cbt" }, true)}>
                           Reattempt
                         </button>
                       )}
@@ -193,9 +202,10 @@ function MocksContent() {
       <InterfacePickerModal
         open={!!pickerItem}
         title={pickerItem?.title || ""}
+        defaultMinutes={pickerItem?.durationMinutes || 15}
         onClose={() => setPickerItem(null)}
-        onConfirm={(mode) => {
-          if (pickerItem) launchTest(pickerItem, mode);
+        onConfirm={(opts) => {
+          if (pickerItem) launchTest(pickerItem, opts);
           setPickerItem(null);
         }}
       />

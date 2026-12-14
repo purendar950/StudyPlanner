@@ -122,3 +122,4 @@ export interface UserProfile {
 }
 
 export type TestInterfaceMode = "ediquity" | "tcs";
+export type TestRunMode = "cbt" | "practice" | "practice_notimer";
