@@ -169,7 +169,7 @@ class B2NativeUploader:
         bucket_id = self.auth["bucket_ids"][bucket_name]
         sha1 = hashlib.sha1(body).hexdigest()
         encoded_name = urllib.parse.quote(key.lstrip("/"), safe="/-_.~")
-        for attempt in range(5):
+        for attempt in range(7):
             upload_url, up_token = self._get_upload_slot(bucket_id, force_refresh=(attempt > 0))
             req = urllib.request.Request(
                 upload_url,
@@ -188,15 +188,17 @@ class B2NativeUploader:
                     if resp.status == 200:
                         return
             except urllib.error.HTTPError as exc:
-                # 401/500/503 from B2 storage pod requires grabbing a fresh uploadUrl
-                if attempt == 4:
-                    err_body = exc.read().decode("utf-8", errors="replace")
+                err_body = exc.read().decode("utf-8", errors="replace")
+                if attempt == 6:
                     raise RuntimeError(f"B2 upload failed ({exc.code}) for {key}: {err_body}") from exc
-                time.sleep(0.35 * (attempt + 1))
+                wait = float(exc.headers.get("Retry-After") or 0) if exc.code == 429 else 0.0
+                if wait <= 0:
+                    wait = min(20.0, (1.5 ** (attempt + 1))) if exc.code == 429 else 0.5 * (attempt + 1)
+                time.sleep(wait)
             except Exception:
-                if attempt == 4:
+                if attempt == 6:
                     raise
-                time.sleep(0.35 * (attempt + 1))
+                time.sleep(0.5 * (attempt + 1))
 
 
 def load_env_file(path: Path) -> dict[str, str]:
@@ -899,7 +901,7 @@ def main() -> None:
     parser.add_argument("--env-file", type=Path, default=None)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--public-only", action="store_true")
-    parser.add_argument("--workers", type=int, default=24)
+    parser.add_argument("--workers", type=int, default=10)
     args = parser.parse_args()
 
     print(f"Reading SSC datasets from: {args.rrb_dir}", flush=True)
