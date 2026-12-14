@@ -1,0 +1,217 @@
+import ipaddress
+import socket
+from urllib.parse import urlparse
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from app.core.b2 import b2_storage
+from app.core.config import get_settings
+from app.core.security import AuthUser, require_user
+from app.services.quiz_assembler import LANG_FIELDS, STR_FIELDS, _fill_lang
+
+router = APIRouter(prefix="/api/ai", tags=["ai"])
+
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class CustomProviderConfig(BaseModel):
+    baseUrl: str = ""
+    apiKey: str = ""
+    model: str = ""
+
+
+class AiChatRequest(BaseModel):
+    messages: list[ChatMessage] = Field(..., min_length=1, max_length=24)
+    provider: CustomProviderConfig | None = None
+    temperature: float = 0.45
+    max_tokens: int = 1200
+
+
+class AiModelsRequest(BaseModel):
+    baseUrl: str
+    apiKey: str = ""
+
+
+def _validate_public_https(raw_url: str) -> str:
+    url = raw_url.strip().rstrip("/")
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise HTTPException(status_code=400, detail="Custom AI Base URL must use HTTPS.")
+    host = parsed.hostname.lower()
+    if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local"):
+        raise HTTPException(status_code=400, detail="Localhost/private URLs are not allowed.")
+    try:
+        for res in socket.getaddrinfo(host, None):
+            ip_str = res[4][0]
+            ip = ipaddress.ip_address(ip_str)
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+                raise HTTPException(status_code=400, detail="Private IP endpoints are not allowed.")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not resolve provider host: {host}") from exc
+    return url
+
+
+def _chat_endpoint(base_url: str) -> str:
+    clean = base_url.rstrip("/")
+    if clean.endswith("/chat/completions") or clean == "https://text.pollinations.ai/openai":
+        return clean
+    return f"{clean}/chat/completions"
+
+
+@router.post("/chat")
+async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
+    settings = get_settings()
+    custom = req.provider
+
+    if custom and custom.baseUrl.strip():
+        base_url = _validate_public_https(custom.baseUrl)
+        api_key = custom.apiKey.strip()
+        model = custom.model.strip() or "gpt-4o-mini"
+        prov_label = urlparse(base_url).hostname or "Custom"
+    elif settings.ai_api_key:
+        base_url = settings.ai_base_url.strip()
+        api_key = settings.ai_api_key.strip()
+        model = settings.ai_model.strip() or "openai"
+        prov_label = "Server AI"
+    else:
+        base_url = "https://text.pollinations.ai/openai"
+        api_key = ""
+        model = "openai"
+        prov_label = "Built-in Free"
+
+    endpoint = _chat_endpoint(base_url)
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    if "openrouter.ai" in endpoint.lower():
+        headers["HTTP-Referer"] = "https://study-planner-sepia.vercel.app"
+        headers["X-Title"] = "StudyPlanner AI Tutor"
+
+    payload = {
+        "model": model,
+        "messages": [{"role": m.role, "content": m.content} for m in req.messages],
+        "temperature": max(0.0, min(1.2, req.temperature)),
+        "max_tokens": min(2500, max(200, req.max_tokens)),
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            res = await client.post(endpoint, headers=headers, json=payload)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="AI provider timed out — please retry or switch provider.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"AI network error: {exc}") from exc
+
+    if res.status_code >= 400:
+        detail = res.text[:240]
+        try:
+            err_json = res.json()
+            detail = err_json.get("error", {}).get("message") or err_json.get("detail") or detail
+        except Exception:
+            pass
+        raise HTTPException(status_code=502, detail=f"{prov_label} ({res.status_code}): {detail}")
+
+    data = res.json()
+    reply = ""
+    choices = data.get("choices") or []
+    if choices:
+        reply = (choices[0].get("message") or {}).get("content") or ""
+    elif isinstance(data.get("text"), str):
+        reply = data["text"]
+    if not reply:
+        raise HTTPException(status_code=502, detail="AI returned an empty response.")
+
+    return {"reply": reply.strip(), "provider": prov_label, "model": model}
+
+
+@router.post("/models")
+async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(require_user)):
+    base_url = _validate_public_https(req.baseUrl)
+    endpoint = f"{base_url}/models"
+    headers = {"Accept": "application/json"}
+    if req.apiKey.strip():
+        headers["Authorization"] = f"Bearer {req.apiKey.strip()}"
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            res = await client.get(endpoint, headers=headers)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to contact provider: {exc}") from exc
+
+    if res.status_code >= 400:
+        raise HTTPException(status_code=res.status_code, detail=f"Provider error {res.status_code}")
+
+    data = res.json()
+    raw_list = data.get("data") or data.get("models") or []
+    ids = []
+    for item in raw_list:
+        mid = item.get("id") if isinstance(item, dict) else str(item)
+        if mid and not any(skip in mid.lower() for skip in ("whisper", "tts", "dall-e", "embedding", "moderation")):
+            ids.append(mid)
+    return {"models": sorted(set(ids))[:80]}
+
+
+@router.get("/related-pyqs")
+async def get_related_pyqs(
+    quiz_id: str = Query(default=""),
+    topic: str = Query(default=""),
+    subject: str = Query(default=""),
+    exclude: str = Query(default=""),
+    limit: int = Query(default=3, ge=1, le=6),
+    user: AuthUser = Depends(require_user),
+):
+    """Fetch real related PYQs on the same topic from Backblaze B2 Question Bank packs."""
+    clean_quiz = "".join(c for c in quiz_id if c.isalnum() or c in ("-", "_"))
+    pack_candidates: list[str] = []
+
+    if clean_quiz:
+        try:
+            manifest = await b2_storage.get_json("private", f"tests/{clean_quiz}.json")
+            pack_candidates.extend((manifest.get("pack_keys") or [])[:4])
+        except Exception:
+            pass
+
+    if not pack_candidates:
+        prefix = "rrb" if clean_quiz.upper().startswith(("RRB", "NTPC", "ALP", "GROUP")) else "ssc"
+        pack_candidates = [f"packs/{prefix}-qb-001.json", f"packs/{prefix}-qb-002.json"]
+
+    want_topic = topic.strip().lower()
+    want_subj = subject.strip().lower()
+    matches: list[dict] = []
+    fallback_subj: list[dict] = []
+
+    for pk in pack_candidates:
+        try:
+            pack = await b2_storage.get_json("private", pk)
+        except Exception:
+            continue
+        if not isinstance(pack, dict):
+            continue
+        for qid, body in pack.items():
+            if qid == exclude or not isinstance(body, dict):
+                continue
+            q_tp = str(body.get("topic") or "").strip().lower()
+            q_sb = str(body.get("subject") or "").strip().lower()
+            item = {
+                "quid": qid,
+                "topic": body.get("topic") or topic,
+                "subject": body.get("subject") or subject,
+                "answer": str(body.get("answer") or "1"),
+                **{f: _fill_lang(body.get(f)) for f in LANG_FIELDS},
+                **{f: body.get(f, "") for f in STR_FIELDS},
+            }
+            if want_topic and (want_topic in q_tp or q_tp in want_topic):
+                matches.append(item)
+                if len(matches) >= limit:
+                    return {"items": matches[:limit]}
+            elif want_subj and (want_subj in q_sb or q_sb in want_subj) and len(fallback_subj) < limit:
+                fallback_subj.append(item)
+
+    return {"items": (matches + fallback_subj)[:limit]}

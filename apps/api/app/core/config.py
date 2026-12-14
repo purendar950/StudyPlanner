@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     free_saved_limit: int = 50
     paid_saved_limit: int = 5000
 
+    ai_base_url: str = "https://text.pollinations.ai/openai"
+    ai_api_key: str = ""
+    ai_model: str = "openai"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

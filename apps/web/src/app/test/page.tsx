@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, CheckCircle2, Flag, Globe, Maximize2, Pause, Play, X } from "lucide-react";
+import { Bookmark, CheckCircle2, Flag, Globe, Maximize2, Pause, Play, Sparkles, X } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
@@ -19,6 +19,7 @@ import type {
 import { MathText, pickImg, pickLang } from "@/components/MathText";
 import { WelcomeInstructions } from "@/components/test/WelcomeInstructions";
 import { AttemptListEntry, ResultDashboard } from "@/components/test/ResultDashboard";
+import { AiTutorModal } from "@/components/ai/AiTutorModal";
 
 function normalizeSections(quiz: AssembledQuiz): { names: string[]; map: Record<string, QuizQuestion[]> } {
   const names = Object.keys(quiz.sections || {});
@@ -94,6 +95,7 @@ function TestEngineInner() {
   const [reportReason, setReportReason] = useState("Wrong Answer");
   const [reportDetails, setReportDetails] = useState("");
   const [reportFile, setReportFile] = useState<File | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const [toast, setToast] = useState("");
 
   const touchRef = useRef<{ x: number; y: number; t: number }>({ x: 0, y: 0, t: 0 });
@@ -852,6 +854,14 @@ function TestEngineInner() {
                   </button>
                   <button
                     type="button"
+                    className="sp-btn ai-trigger-btn"
+                    style={{ padding: "5px 10px", fontSize: 12 }}
+                    onClick={() => setAiOpen(true)}
+                  >
+                    <Sparkles size={13} /> Ask AI
+                  </button>
+                  <button
+                    type="button"
                     className="sp-btn"
                     style={{ padding: "5px 10px", fontSize: 12, color: "var(--rose)" }}
                     onClick={() => setReportOpen(true)}
@@ -1239,6 +1249,24 @@ function TestEngineInner() {
           </form>
         </div>
       )}
+
+      <AiTutorModal
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        question={currentQ}
+        qNum={qIdx + 1}
+        quizId={quiz?.meta.id}
+        showCheck={showSolutionNow}
+        mode={runMode}
+        lang={lang}
+        onReveal={() => {
+          if (!currentQ) return;
+          if (isPractice) setChecked((prev) => ({ ...prev, [currentQ.id]: true }));
+          if (viewMode === "solution" && reattemptToggle) {
+            setSolRevealed((prev) => ({ ...prev, [currentQ.id]: true }));
+          }
+        }}
+      />
 
       {toast && (
         <div style={{ position: "fixed", bottom: 72, left: "50%", transform: "translateX(-50%)", background: "#0f172a", color: "#fff", padding: "10px 18px", borderRadius: 999, fontWeight: 600, fontSize: 13, zIndex: 120 }}>

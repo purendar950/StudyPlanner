@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookmarkMinus, Printer } from "lucide-react";
+import { BookmarkMinus, Printer, Sparkles } from "lucide-react";
 import { apiJson } from "@/lib/api";
 import type { QuizQuestion } from "@/lib/types";
 import { MathText, pickImg, pickLang } from "@/components/MathText";
+import { AiTutorModal } from "@/components/ai/AiTutorModal";
 
 interface SavedTree {
   paid: boolean;
@@ -19,6 +20,7 @@ export default function SavedPage() {
   const [selectedFid, setSelectedFid] = useState<number | null>(null);
   const [questions, setQuestions] = useState<Record<string, QuizQuestion>>({});
   const [err, setErr] = useState("");
+  const [aiTarget, setAiTarget] = useState<{ q: QuizQuestion; num: number } | null>(null);
 
   useEffect(() => {
     apiJson<SavedTree>("/saved/tree")
@@ -75,16 +77,25 @@ export default function SavedPage() {
       </div>
 
       <div style={{ display: "grid", gap: 12 }}>
-        {visibleItems.map((it) => {
+        {visibleItems.map((it, idx) => {
           const q = questions[it.quid];
           if (!q) return null;
           return (
             <div key={it.quid} className="sp-card" style={{ display: "grid", gap: 10 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span className="sp-badge sp-badge-new">{it.quid}</span>
-                <button type="button" className="sp-btn" onClick={() => unsave(it.quid)}>
-                  <BookmarkMinus size={14} /> Remove
-                </button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="sp-btn ai-trigger-btn"
+                    onClick={() => setAiTarget({ q, num: idx + 1 })}
+                  >
+                    <Sparkles size={14} /> Ask AI
+                  </button>
+                  <button type="button" className="sp-btn" onClick={() => unsave(it.quid)}>
+                    <BookmarkMinus size={14} /> Remove
+                  </button>
+                </div>
               </div>
               <MathText html={pickLang(q.question, "en")} />
               {pickImg(q.question_image, "en") && (
@@ -101,6 +112,16 @@ export default function SavedPage() {
           );
         })}
       </div>
+
+      <AiTutorModal
+        open={!!aiTarget}
+        onClose={() => setAiTarget(null)}
+        question={aiTarget?.q || null}
+        qNum={aiTarget?.num || 1}
+        showCheck={true}
+        mode="practice"
+        lang="en"
+      />
     </div>
   );
 }
