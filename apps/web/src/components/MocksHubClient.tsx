@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Calendar,
@@ -578,6 +579,20 @@ export function MocksHubClient({
           </div>
         )}
       </header>
+
+      {exam.toLowerCase() === "vocab" && (
+        <div className="vm-hero" style={{ marginBottom: 14 }}>
+          <div>
+            <h2 style={{ margin: "0 0 4px", fontSize: 16 }}>SSC 2025–26 Interactive Vocab Matrix</h2>
+            <p style={{ margin: 0, fontSize: 12, opacity: 0.9 }}>
+              5,445 A–Z Study Entries · Flashcard Trainer · Word Dossier · Hindi + Vocab AI Tutor
+            </p>
+          </div>
+          <Link href="/vocab" className="sp-btn" style={{ background: "#fff", color: "#312e81", borderColor: "#fff" }}>
+            Open Full Vocab Matrix →
+          </Link>
+        </div>
+      )}
 
       {loading && !screenAnchor && (
         <div className="mmh-nav-list">

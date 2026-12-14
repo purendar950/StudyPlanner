@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Search, X } from "lucide-react";
+import { BookOpen, ChevronRight, Search, X } from "lucide-react";
 import { apiJson } from "@/lib/api";
 import type { ServerBoardExamItem, ServerBoardSummary } from "@/lib/catalog-server";
 import { BoardIcon } from "@/components/BoardIcon";
@@ -170,6 +170,31 @@ export function HomeClient({
           );
         })}
       </div>
+
+      {!q && (
+        <div style={{ marginTop: 18 }}>
+          <div className="mmh-divider">Special Study Tools</div>
+          <div className="mmh-nav-list">
+            <Link href="/vocab" className="mmh-nav-card">
+              <span className="mmh-ico-wrap mmh-ico-violet">
+                <BookOpen size={20} />
+              </span>
+              <span className="mmh-nc-body">
+                <span className="mmh-nc-title">
+                  <span>VOCAB MATRIX (SSC 2025–26)</span>
+                  <span className="mmh-nc-badge new">NEW</span>
+                </span>
+                <span className="mmh-nc-meta">
+                  5,445 A–Z Words · Flashcards · High-Freq 4×+ · Word AI Tutor · 2,903 PYQs
+                </span>
+              </span>
+              <span className="mmh-nc-chev">
+                <ChevronRight size={18} />
+              </span>
+            </Link>
+          </div>
+        </div>
+      )}
 
       {matchingExams.length > 0 && (
         <div style={{ marginTop: 22 }}>

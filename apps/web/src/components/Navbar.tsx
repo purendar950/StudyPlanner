@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bookmark, ClipboardCheck, Flag, Home, Layers, LogOut, Moon, Sun, User } from "lucide-react";
+import { Bookmark, BookOpen, ClipboardCheck, Flag, Home, Layers, LogOut, Moon, Sun, User } from "lucide-react";
 import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
@@ -118,6 +118,9 @@ export function Navbar() {
                 </Link>
                 <Link href="/exams?b=ssc" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                   <Layers size={15} /> Exams
+                </Link>
+                <Link href="/vocab" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <BookOpen size={15} /> Vocab
                 </Link>
                 <Link href="/attempts" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                   <ClipboardCheck size={15} /> My Attempts
