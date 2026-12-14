@@ -14,9 +14,30 @@ export function Navbar() {
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark-mode"));
-    setProfile(getLocalProfile());
+    const sb = getSupabase();
+    const initial = getLocalProfile();
+    setProfile(initial);
+
     fetchAndCacheProfile().then((p) => {
       if (p) setProfile(p);
+      else if (typeof window !== "undefined" && !window.location.pathname.startsWith("/test")) {
+        try {
+          if (!localStorage.getItem("sp_auth_seen_v1")) {
+            setTimeout(() => {
+              if (!getLocalProfile()) setAuthOpen(true);
+            }, 700);
+          }
+        } catch {}
+      }
+    });
+
+    const authSub = sb?.auth.onAuthStateChange((_ev, session) => {
+      if (session?.user) {
+        fetchAndCacheProfile(true).then((p) => p && setProfile(p));
+      } else {
+        clearLocalProfile();
+        setProfile(null);
+      }
     });
 
     const onUpdate = () => setProfile(getLocalProfile());
@@ -24,6 +45,7 @@ export function Navbar() {
     window.addEventListener("spProfileUpdated", onUpdate);
     window.addEventListener("spOpenAuth", onOpenAuth);
     return () => {
+      authSub?.data.subscription.unsubscribe();
       window.removeEventListener("spProfileUpdated", onUpdate);
       window.removeEventListener("spOpenAuth", onOpenAuth);
     };
@@ -110,7 +132,7 @@ export function Navbar() {
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span className={`sp-badge ${profile.is_paid ? "sp-badge-pro" : "sp-badge-free"}`}>
                   <User size={12} style={{ marginRight: 4 }} />
-                  {profile.username || "User"}
+                  {profile.full_name || profile.username || "User"}
                 </span>
                 <button type="button" className="sp-btn" onClick={handleLogout} title="Logout" style={{ padding: "8px 10px" }}>
                   <LogOut size={15} />

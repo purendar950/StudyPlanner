@@ -108,10 +108,12 @@ export async function fetchAndCacheProfile(force = false): Promise<UserProfile |
       })
     : [];
 
+  const emailVal = row?.email || user.email || "";
+  const fallbackName = emailVal ? emailVal.split("@")[0] : "Aspirant";
   const profile: UserProfile = {
     id: user.id,
-    email: row?.email || user.email || "",
-    username: row?.username || (user.user_metadata?.username as string) || "",
+    email: emailVal,
+    username: row?.username || (user.user_metadata?.username as string) || fallbackName,
     full_name: row?.full_name || (user.user_metadata?.full_name as string) || "",
     mobile: row?.mobile || (user.user_metadata?.mobile as string) || "",
     role: row?.role || "user",
@@ -120,8 +122,6 @@ export async function fetchAndCacheProfile(force = false): Promise<UserProfile |
     passes,
   };
 
-  if (profile.username) {
-    saveLocalProfile(profile);
-  }
+  saveLocalProfile(profile);
   return profile;
 }

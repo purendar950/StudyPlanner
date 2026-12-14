@@ -1,223 +1,358 @@
 "use client";
 
-import { useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { fetchAndCacheProfile, getSupabase } from "@/lib/supabase";
 
-export function AuthModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [mode, setMode] = useState<"login" | "signup">("login");
-  const [identifier, setIdentifier] = useState("");
-  const [email, setEmail] = useState("");
-  const [username, setUsername] = useState("");
+const AUTH_SEEN_KEY = "sp_auth_seen_v1";
+
+function passwordStrength(pw: string): number {
+  let score = 0;
+  if (pw.length >= 6) score++;
+  if (pw.length >= 10 && /[A-Za-z]/.test(pw) && /\d/.test(pw)) score++;
+  if (pw.length >= 12 && /[^A-Za-z0-9]/.test(pw)) score++;
+  return score;
+}
+
+export function AuthModal({
+  open,
+  initialStage = "welcome",
+  initialMode = "signin",
+  onClose,
+}: {
+  open: boolean;
+  initialStage?: "welcome" | "form";
+  initialMode?: "signin" | "signup";
+  onClose: () => void;
+}) {
+  const [stage, setStage] = useState<"welcome" | "form">(initialStage);
+  const [mode, setMode] = useState<"signin" | "signup">(initialMode);
+
   const [fullName, setFullName] = useState("");
-  const [mobile, setMobile] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null);
+  const [showPw, setShowPw] = useState(false);
+  const [remember, setRemember] = useState(true);
+
   const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setStage(initialStage);
+      setMode(initialMode);
+      setMsg(null);
+      setBusy(false);
+    }
+  }, [open, initialStage, initialMode]);
 
   if (!open) return null;
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const sb = getSupabase();
-    if (!sb) {
-      setMsg({ text: "Configure NEXT_PUBLIC_SUPABASE_URL & ANON_KEY in .env.local first.", err: true });
-      return;
-    }
-    setBusy(true);
-    setMsg(null);
+  const markSeenAndClose = () => {
     try {
-      let targetEmail = identifier.trim();
-      if (!targetEmail.includes("@")) {
-        const { data: resolved, error: rpcErr } = await sb.rpc("get_login_email", { p_identifier: targetEmail });
-        if (rpcErr || !resolved) throw new Error("No account found for that username or mobile.");
-        targetEmail = String(resolved);
-      }
-      const { error } = await sb.auth.signInWithPassword({ email: targetEmail, password });
-      if (error) throw error;
-      await fetchAndCacheProfile(true);
-      onClose();
-    } catch (err: unknown) {
-      setMsg({ text: err instanceof Error ? err.message : "Login failed", err: true });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSignup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const sb = getSupabase();
-    if (!sb) {
-      setMsg({ text: "Configure NEXT_PUBLIC_SUPABASE_URL & ANON_KEY in .env.local first.", err: true });
-      return;
-    }
-    setBusy(true);
-    setMsg(null);
-    try {
-      const { data: avail, error: checkErr } = await sb.rpc("check_availability", {
-        p_email: email.trim(),
-        p_username: username.trim(),
-        p_mobile: mobile.trim(),
-      });
-      if (checkErr) throw checkErr;
-      if (avail?.email_taken) throw new Error("Email is already registered.");
-      if (avail?.username_taken) throw new Error("Username is already taken.");
-      if (avail?.mobile_taken) throw new Error("Mobile number is already registered.");
-
-      const { error } = await sb.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: {
-            username: username.trim(),
-            full_name: fullName.trim(),
-            mobile: mobile.trim(),
-          },
-        },
-      });
-      if (error) throw error;
-      setMsg({ text: "Signup successful! Check your email for verification, or login if auto-confirmed." });
-      await fetchAndCacheProfile(true);
-    } catch (err: unknown) {
-      setMsg({ text: err instanceof Error ? err.message : "Signup failed", err: true });
-    } finally {
-      setBusy(false);
-    }
+      localStorage.setItem(AUTH_SEEN_KEY, "1");
+    } catch {}
+    onClose();
   };
 
   const handleGoogle = async () => {
     const sb = getSupabase();
-    if (!sb) return;
-    await sb.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.href },
-    });
+    if (!sb) {
+      setStage("form");
+      setMode("signin");
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    try {
+      try {
+        localStorage.setItem(AUTH_SEEN_KEY, "1");
+      } catch {}
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin + window.location.pathname },
+      });
+      if (error) throw error;
+    } catch (err: unknown) {
+      setBusy(false);
+      setMsg({ text: "Google sign-in failed: " + (err instanceof Error ? err.message : String(err)) });
+    }
   };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const sb = getSupabase();
+    if (!sb) {
+      setMsg({ text: "Supabase is not configured in environment variables." });
+      return;
+    }
+    const rawId = identifier.trim();
+    if (!rawId || !password) {
+      setMsg({ text: "Enter your email and password." });
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+
+    try {
+      if (mode === "signin") {
+        let targetEmail = rawId;
+        if (!targetEmail.includes("@")) {
+          const { data: resolved, error: rpcErr } = await sb.rpc("get_login_email", { p_identifier: targetEmail });
+          if (rpcErr || !resolved) throw new Error("No account found for that username or mobile.");
+          targetEmail = String(resolved);
+        }
+        const { data, error } = await sb.auth.signInWithPassword({ email: targetEmail, password });
+        if (error) throw error;
+        if (!data.session) throw new Error("Sign in did not return a session.");
+        await fetchAndCacheProfile(true);
+        markSeenAndClose();
+      } else {
+        if (!rawId.includes("@")) {
+          throw new Error("Please enter a valid email address to create an account.");
+        }
+        const { data, error } = await sb.auth.signUp({
+          email: rawId,
+          password,
+          options: {
+            data: { full_name: fullName.trim() },
+          },
+        });
+        if (error) throw error;
+
+        if (!data.session) {
+          setMsg({
+            text: "Account created. Please check your inbox to confirm your email, then sign in.",
+            ok: true,
+          });
+          setMode("signin");
+          setBusy(false);
+          return;
+        }
+        await fetchAndCacheProfile(true);
+        markSeenAndClose();
+      }
+    } catch (err: unknown) {
+      setMsg({ text: err instanceof Error ? err.message : String(err) });
+      setBusy(false);
+    }
+  };
+
+  const strength = passwordStrength(password);
 
   return (
     <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 100,
-        background: "rgba(15,23,42,0.55)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 16,
+      className="sp-auth-ov"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) markSeenAndClose();
       }}
     >
-      <div className="sp-card" style={{ width: "100%", maxWidth: 420, position: "relative" }}>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          style={{ position: "absolute", top: 14, right: 14, background: "transparent", border: 0, cursor: "pointer", color: "var(--muted)" }}
-        >
-          <X size={18} />
-        </button>
-
-        <h2 style={{ margin: "0 0 6px", fontSize: 20 }}>
-          {mode === "login" ? "Login to StudyPlanner" : "Create StudyPlanner Account"}
-        </h2>
-        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--muted)" }}>
-          Sync your mock attempts, saved questions, and all-India rank across devices.
-        </p>
-
-        <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-          <button type="button" className={`sp-btn ${mode === "login" ? "sp-btn-primary" : ""}`} style={{ flex: 1 }} onClick={() => setMode("login")}>
-            Login
+      {stage === "welcome" ? (
+        <div className="wm-card" role="dialog" aria-modal="true" aria-label="Welcome">
+          <button type="button" className="wm-x" onClick={markSeenAndClose} aria-label="Close">
+            ×
           </button>
-          <button type="button" className={`sp-btn ${mode === "signup" ? "sp-btn-primary" : ""}`} style={{ flex: 1 }} onClick={() => setMode("signup")}>
-            Sign Up
+          <div className="wm-logo">SP</div>
+          <div className="wm-brand">
+            <span style={{ color: "var(--text)" }}>STUDY</span>
+            <span style={{ color: "#059669" }}>PLANNER</span>
+          </div>
+          <h2>Welcome Back</h2>
+          <p className="wm-sub">Choose how you want to sign in to your account.</p>
+
+          <button type="button" className="wm-btn wm-google" disabled={busy} onClick={handleGoogle}>
+            <span style={{ color: "#4285F4", fontWeight: 900, marginRight: 6 }}>G</span>
+            {busy ? "Redirecting to Google…" : "Sign in with Google"}
+            <span className="wm-rec">RECOMMENDED</span>
           </button>
-        </div>
 
-        {mode === "login" ? (
-          <form onSubmit={handleLogin} style={{ display: "grid", gap: 10 }}>
-            <input
-              required
-              placeholder="Email, Username, or Mobile"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
-            />
-            <input
-              required
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
-            />
-            <button type="submit" disabled={busy} className="sp-btn sp-btn-primary">
-              {busy ? "Signing in..." : "Login"}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleSignup} style={{ display: "grid", gap: 10 }}>
-            <input
-              required
-              placeholder="Full Name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
-            />
-            <input
-              required
-              placeholder="Unique Username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
-            />
-            <input
-              required
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
-            />
-            <input
-              required
-              placeholder="10-Digit Mobile"
-              value={mobile}
-              onChange={(e) => setMobile(e.target.value)}
-              style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
-            />
-            <input
-              required
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
-            />
-            <button type="submit" disabled={busy} className="sp-btn sp-btn-primary">
-              {busy ? "Creating Account..." : "Register"}
-            </button>
-          </form>
-        )}
+          <div className="wm-or">OR</div>
 
-        <button type="button" onClick={handleGoogle} className="sp-btn" style={{ width: "100%", marginTop: 10 }}>
-          Continue with Google
-        </button>
-
-        {msg && (
-          <div
-            style={{
-              marginTop: 12,
-              padding: 10,
-              borderRadius: 10,
-              fontSize: 13,
-              background: msg.err ? "var(--rose-soft)" : "var(--emerald-soft)",
-              color: msg.err ? "var(--rose)" : "var(--emerald)",
+          <button
+            type="button"
+            className="wm-btn wm-email"
+            onClick={() => {
+              setStage("form");
+              setMode("signin");
+              setMsg(null);
             }}
           >
-            {msg.text}
+            👤 Sign in with Email, Mobile or Username
+          </button>
+
+          <div className="wm-new">
+            New aspirant?{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setStage("form");
+                setMode("signup");
+                setMsg(null);
+              }}
+            >
+              Create New Account
+            </button>
           </div>
-        )}
-      </div>
+
+          <div className="wm-links">
+            <span>Terms</span>
+            <span>Privacy</span>
+            <span>Refunds</span>
+            <span>About</span>
+            <span>Contact</span>
+          </div>
+
+          <button type="button" className="wm-guest" onClick={markSeenAndClose}>
+            Continue as guest
+          </button>
+
+          <div className="wm-msg">{msg?.text || ""}</div>
+        </div>
+      ) : (
+        <div className="au-wrap" role="dialog" aria-modal="true" aria-label="Account access">
+          <button type="button" className="au-x" onClick={markSeenAndClose} aria-label="Close">
+            ×
+          </button>
+
+          <div className="au-side">
+            <div>
+              <div className="au-brand-row">
+                <div className="au-brand-logo">SP</div>
+                <span className="au-brand-word">STUDYPLANNER</span>
+              </div>
+              <div style={{ marginTop: 18 }}>
+                <span className="au-lock">🔒 Secure account access</span>
+              </div>
+            </div>
+
+            <div>
+              <h1>
+                Your practice,
+                <br />
+                everywhere.
+              </h1>
+              <p>
+                Sign in to keep your mock attempts, answers, scores and revision progress in sync across all your devices.
+              </p>
+              <div className="au-trust">
+                <span>✓ End-to-end account isolation</span>
+                <span>✓ Your attempts, just for you</span>
+                <span>✓ Offline cache, syncs when online</span>
+              </div>
+            </div>
+
+            <small>EDIQUITY · TCS · RAILWAY &amp; SSC</small>
+          </div>
+
+          <div className="au-formbox">
+            <form className="au-form" onSubmit={handleSubmit}>
+              <div className="au-tabs">
+                <button
+                  type="button"
+                  className={`au-tab ${mode === "signin" ? "on" : ""}`}
+                  onClick={() => {
+                    setMode("signin");
+                    setMsg(null);
+                  }}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  className={`au-tab ${mode === "signup" ? "on" : ""}`}
+                  onClick={() => {
+                    setMode("signup");
+                    setMsg(null);
+                  }}
+                >
+                  Create account
+                </button>
+              </div>
+
+              <h2>{mode === "signin" ? "Welcome back" : "Create your account"}</h2>
+              <p className="au-sub">
+                {mode === "signin"
+                  ? "Sign in to sync your attempts across devices."
+                  : "One account for all your practice progress."}
+              </p>
+
+              {mode === "signup" && (
+                <label className="au-fld">
+                  Full name
+                  <input
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Your name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                  />
+                </label>
+              )}
+
+              <label className="au-fld">
+                {mode === "signin" ? "Email, Mobile or Username" : "Email address"}
+                <input
+                  type={mode === "signup" ? "email" : "text"}
+                  autoComplete={mode === "signup" ? "email" : "username"}
+                  required
+                  placeholder={mode === "signin" ? "you@example.com or username" : "you@example.com"}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                />
+              </label>
+
+              <label className="au-fld">
+                Password
+                <div className="au-pw">
+                  <input
+                    type={showPw ? "text" : "password"}
+                    autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                    required
+                    minLength={6}
+                    placeholder="At least 6 characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="au-eye"
+                    aria-label="Show password"
+                    onClick={() => setShowPw((s) => !s)}
+                  >
+                    {showPw ? "🙈" : "👁"}
+                  </button>
+                </div>
+              </label>
+
+              <div className="au-strength">
+                {[0, 1, 2].map((i) => (
+                  <i key={i} className={i < strength ? (strength < 2 ? "mid" : "on") : ""} />
+                ))}
+              </div>
+
+              <label className="au-remember">
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                Keep me signed in on this device
+              </label>
+
+              <div className={`au-err ${msg?.ok ? "ok" : ""}`}>{msg?.text || ""}</div>
+
+              <button type="submit" className="au-btn" disabled={busy}>
+                {busy ? "Please wait…" : mode === "signin" ? "Sign in →" : "Create account →"}
+              </button>
+
+              <button type="button" className="au-skip" onClick={markSeenAndClose}>
+                Continue without signing in
+              </button>
+
+              <div className="au-foot">
+                Your practice data stays yours.
+                <br />
+                Protected by Supabase Row Level Security.
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
