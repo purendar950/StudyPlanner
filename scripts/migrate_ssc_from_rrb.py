@@ -409,9 +409,29 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
     for gk_chunk in sorted((rrb_dir / "chunks" / "examwise" / "ssc").glob("*/*.js")):
         ingest_examwise_arr(load_js_assignment(gk_chunk), "GK")
 
-    # ── 4. Shard QBank into ~500-question packs & assign pack lookup ──────────
+    # ── 4. Shard QBank clustered by quiz order (~500 Qs/pack -> 1-2 packs per test) ──
     shard_size = 500
-    all_qids = sorted(qbank_all.keys())
+    ordered_qids: list[str] = []
+    seen_qids: set[str] = set()
+    for qz in chapter_quizzes + ai_quizzes:
+        for part in qz.get("parts") or []:
+            for qid in part.get("qids") or []:
+                sq = str(qid)
+                if sq in qbank_all and sq not in seen_qids:
+                    seen_qids.add(sq)
+                    ordered_qids.append(sq)
+    for m in examwise_mocks.values():
+        for qids in m["sections"].values():
+            for qid in qids:
+                if qid in qbank_all and qid not in seen_qids:
+                    seen_qids.add(qid)
+                    ordered_qids.append(qid)
+    for qid in sorted(qbank_all.keys()):
+        if qid not in seen_qids:
+            seen_qids.add(qid)
+            ordered_qids.append(qid)
+
+    all_qids = ordered_qids
     qid_to_pack: dict[str, str] = {}
     for idx in range(0, len(all_qids), shard_size):
         pack_num = (idx // shard_size) + 1

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 import json
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -54,12 +55,16 @@ async def get_quiz(
                 headers={"X-SP-Pkg": ",".join(required_pkgs)},
             )
 
-    # 3. Load referenced Question Bank packs from Backblaze B2 (cached)
+    # 3. Load referenced Question Bank packs from Backblaze B2 concurrently (cached)
+    pack_keys = list(manifest.get("pack_keys") or [])
     question_bank: dict = {}
-    for pack_key in manifest.get("pack_keys") or []:
-        pack_data = await b2_storage.get_json("private", pack_key)
-        if isinstance(pack_data, dict):
-            question_bank.update(pack_data)
+    if pack_keys:
+        packs = await asyncio.gather(
+            *[b2_storage.get_json("private", pk) for pk in pack_keys]
+        )
+        for pack_data in packs:
+            if isinstance(pack_data, dict):
+                question_bank.update(pack_data)
 
     try:
         assembled = assemble_question_bank_v4(manifest, question_bank, section_filter=section)
