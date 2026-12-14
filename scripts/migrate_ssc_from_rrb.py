@@ -200,6 +200,51 @@ class B2NativeUploader:
                     raise
                 time.sleep(0.5 * (attempt + 1))
 
+    def list_files(self, bucket_name: str, prefix: str = "") -> dict[str, tuple[str, str]]:
+        """Return {fileName: (fileId, contentSha1)} for all current files under prefix."""
+        bucket_id = self.auth["bucket_ids"][bucket_name]
+        out: dict[str, tuple[str, str]] = {}
+        next_name: str | None = prefix or None
+        while True:
+            payload: dict = {"bucketId": bucket_id, "maxFileCount": 1000}
+            if prefix:
+                payload["prefix"] = prefix
+            if next_name:
+                payload["startFileName"] = next_name
+            req = urllib.request.Request(
+                self.auth["apiUrl"] + "/b2api/v2/b2_list_file_names",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Authorization": self.auth["token"]},
+            )
+            res = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
+            for f in res.get("files") or []:
+                out[f["fileName"]] = (f["fileId"], f.get("contentSha1") or "")
+            next_name = res.get("nextFileName")
+            if not next_name:
+                break
+        return out
+
+    def delete_file(self, file_name: str, file_id: str) -> None:
+        for attempt in range(5):
+            req = urllib.request.Request(
+                self.auth["apiUrl"] + "/b2api/v2/b2_delete_file_version",
+                data=json.dumps({"fileName": file_name, "fileId": file_id}).encode("utf-8"),
+                headers={"Authorization": self.auth["token"]},
+            )
+            try:
+                urllib.request.urlopen(req, timeout=30).read()
+                return
+            except urllib.error.HTTPError as exc:
+                if exc.code in (400, 404):
+                    return
+                if attempt == 4:
+                    raise
+                time.sleep(0.5 * (attempt + 1))
+            except Exception:
+                if attempt == 4:
+                    raise
+                time.sleep(0.5 * (attempt + 1))
+
 
 def load_env_file(path: Path) -> dict[str, str]:
     env = dict(os.environ)
@@ -336,7 +381,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         "items": [
             {"id": "ssc-sub", "title": "CHAPTER WISE PYQ", "subtitle": "All Exams Together", "icon": "book-open", "badge": "", "src": "ssc-sub-data.json"},
             {"id": "exam-ssc-sub", "title": "CHAPTER WISE PYQ (EXAM WISE)", "subtitle": "Exam Wise Folder", "icon": "layers", "badge": "New", "src": "exam-ssc-sub-data.json"},
-            {"id": "ssc-sub-top", "title": "SSC TOP QUESTIONS", "subtitle": "All SSC Exams Top Questions", "icon": "star", "badge": "New", "src": "ssc-sub-top-data.json"},
+            {"id": "ssc-sub-top", "title": "SSC TOP QUESTIONS", "subtitle": "All SSC Exams Top Questions", "icon": "star", "badge": "Coming Soon", "comingSoon": True, "src": "ssc-sub-top-data.json"},
             {"id": "cgl", "title": "SSC CGL", "subtitle": "Combined Graduate Level", "icon": "grad-cap", "badge": "", "src": "cgl-data.json"},
             {"id": "chsl", "title": "SSC CHSL", "subtitle": "Combined Higher Secondary Level", "icon": "notebook", "badge": "", "src": "chsl-data.json"},
             {"id": "mts", "title": "SSC MTS", "subtitle": "Multi Tasking Staff", "icon": "briefcase", "badge": "", "src": "mts-data.json"},
@@ -360,10 +405,8 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         for qz in data.get("quizzes") or []:
             chapter_quizzes.append(qz)
 
-    ai_data = load_js_assignment(rrb_dir / "data-ssc-ai-quiz.js")
-    for qid, raw_q in (ai_data.get("qbank") or {}).items():
-        qbank_all[qid] = convert_question(raw_q)
-    ai_quizzes = ai_data.get("quizzes") or []
+    # Removed All PYQs Till 2024 (data-ssc-ai-quiz.js) per user request
+    ai_quizzes: list[dict] = []
 
     # ── 3. Load Exam-wise 4-subject shifts into unified qbank & mocks ─────────
     # map: mock_id -> { meta: {...}, sections: { SEC_NAME: [qid, ...] } }
@@ -844,25 +887,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         },
     )
 
-    # 7C. ssc-sub-top (SSC TOP QUESTIONS from data-ssc-ai-quiz.js)
-    put_pub(
-        "catalog/v2/ssc-sub-top-2024.json",
-        {
-            "pkg": "ssc",
-            "view": "cards",
-            "unit": "subjects",
-            "config": {
-                "partQs": 25,
-                "marksPerQ": 2,
-                "partSuffixId": "-part-",
-                "partSuffixLink": "&section=PART-",
-                "partSuffixTitle": " PART-",
-                "full_link": "test.html",
-                "subject_link": "test.html",
-            },
-            "children": build_subject_children(ai_quizzes),
-        },
-    )
+    # 7C. ssc-sub-top (All PYQs Till 2024 removed)
     put_pub(
         "catalog/v2/ssc-sub-top-data.json",
         {
@@ -872,16 +897,9 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             "unit": "years",
             "title": "SSC TOP QUESTIONS",
             "pageTitle": "SSC Top Questions",
-            "introSub": "Curated SSC PYQs till 2024",
+            "introSub": "Tests coming soon",
             "config": {"full_link": "test.html", "subject_link": "test.html"},
-            "children": [
-                {
-                    "id": "till-2024",
-                    "title": "All PYQs Till 2024",
-                    "src": "ssc-sub-top-2024.json",
-                    "meta": "Explore topics",
-                }
-            ],
+            "children": [],
         },
     )
 
@@ -927,26 +945,57 @@ def main() -> None:
     priv_bucket = env.get("B2_PRIVATE_BUCKET", "studyplanner-private-29f43ac").replace("\\n", "").strip()
 
     uploader = B2NativeUploader(key_id, app_key)
+    existing_pub = uploader.list_files(pub_bucket, "catalog/v2/")
+    existing_priv = {} if args.public_only else {
+        **uploader.list_files(priv_bucket, "packs/ssc-"),
+        **uploader.list_files(priv_bucket, "tests/"),
+    }
+
     jobs: list[tuple[str, str, bytes]] = []
+    skipped = 0
     for rel, raw in public_files.items():
-        jobs.append((pub_bucket, rel, raw))
+        sha1 = hashlib.sha1(raw).hexdigest()
+        if existing_pub.get(rel, ("", ""))[1] == sha1:
+            skipped += 1
+        else:
+            jobs.append((pub_bucket, rel, raw))
+
     if not args.public_only:
         for rel, raw in private_files.items():
-            jobs.append((priv_bucket, rel, raw))
+            sha1 = hashlib.sha1(raw).hexdigest()
+            if existing_priv.get(rel, ("", ""))[1] == sha1:
+                skipped += 1
+            else:
+                jobs.append((priv_bucket, rel, raw))
 
-    print(f"Uploading {len(jobs)} files via B2 Native API with {args.workers} threads...", flush=True)
+    # Delete stale SSC-AI / old top-2024 / extra shard keys no longer generated
+    stale: list[tuple[str, str]] = []
+    if "catalog/v2/ssc-sub-top-2024.json" in existing_pub:
+        stale.append(("catalog/v2/ssc-sub-top-2024.json", existing_pub["catalog/v2/ssc-sub-top-2024.json"][0]))
+    if not args.public_only:
+        for k, (fid, _) in existing_priv.items():
+            if k.startswith("tests/SSC-AI-") or (k.startswith("packs/ssc-qb-") and k not in private_files):
+                stale.append((k, fid))
+
+    if stale:
+        print(f"Removing {len(stale)} obsolete files from Backblaze B2...", flush=True)
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            list(pool.map(lambda it: uploader.delete_file(it[0], it[1]), stale))
+
+    print(f"Uploading {len(jobs)} changed files (skipped {skipped} unchanged) with {args.workers} threads...", flush=True)
     up0 = time.time()
     done = 0
-    with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futs = [
-            pool.submit(uploader.upload, bkt, key, raw)
-            for bkt, key, raw in jobs
-        ]
-        for fut in as_completed(futs):
-            fut.result()
-            done += 1
-            if done % 200 == 0 or done == len(jobs):
-                print(f"  Uploaded {done}/{len(jobs)} ({time.time()-up0:.1f}s)", flush=True)
+    if jobs:
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            futs = [
+                pool.submit(uploader.upload, bkt, key, raw)
+                for bkt, key, raw in jobs
+            ]
+            for fut in as_completed(futs):
+                fut.result()
+                done += 1
+                if done % 200 == 0 or done == len(jobs):
+                    print(f"  Uploaded {done}/{len(jobs)} ({time.time()-up0:.1f}s)", flush=True)
 
     print("Backblaze B2 SSC migration complete.", flush=True)
 
