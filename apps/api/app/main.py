@@ -1,0 +1,44 @@
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.b2 import b2_storage
+from app.core.config import get_settings
+from app.core.security import AuthUser, require_user
+from app.routers import attempts, catalog, quizzes, reports, saved
+
+settings = get_settings()
+
+app = FastAPI(
+    title="StudyPlanner API",
+    version="1.0.0",
+    description="FastAPI + Backblaze B2 + Supabase backend for StudyPlanner CBT & Study Platform",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["X-SP-Access", "X-SP-Attempt", "X-SP-AK", "X-SP-Pkg"],
+)
+
+app.include_router(catalog.router)
+app.include_router(quizzes.router)
+app.include_router(attempts.router)
+app.include_router(saved.router)
+app.include_router(reports.router)
+
+
+@app.get("/health")
+@app.get("/api/health")
+async def health():
+    return {"status": "ok", "b2_enabled": settings.b2_enabled}
+
+
+@app.post("/api/admin/cache-purge")
+async def purge_b2_cache(prefix: str | None = None, user: AuthUser = Depends(require_user)):
+    if user.role not in ("admin", "owner"):
+        raise HTTPException(status_code=403, detail="Admin role required")
+    cleared = b2_storage.purge_cache(prefix)
+    return {"ok": True, "cleared": cleared}

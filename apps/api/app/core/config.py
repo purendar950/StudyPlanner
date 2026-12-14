@@ -1,0 +1,48 @@
+from functools import lru_cache
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_env: str = "development"
+    cors_origins: str = "http://localhost:3000"
+
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+    supabase_jwt_secret: str = ""
+
+    b2_endpoint: str = "https://s3.us-west-004.backblazeb2.com"
+    b2_region: str = "us-west-004"
+    b2_key_id: str = ""
+    b2_application_key: str = ""
+    b2_private_bucket: str = "studyplanner-private"
+    b2_public_bucket: str = "studyplanner-public"
+    b2_local_fallback_dir: str = "../../b2-seed"
+
+    cache_ttl_seconds: int = 300
+    free_saved_limit: int = 50
+    paid_saved_limit: int = 5000
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def b2_enabled(self) -> bool:
+        return bool(self.b2_key_id and self.b2_application_key and self.b2_endpoint)
+
+    @property
+    def fallback_root(self) -> Path:
+        base = Path(__file__).resolve().parents[2]
+        local_in_api = (base / "b2-seed").resolve()
+        if local_in_api.is_dir():
+            return local_in_api
+        return (base / self.b2_local_fallback_dir).resolve()
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

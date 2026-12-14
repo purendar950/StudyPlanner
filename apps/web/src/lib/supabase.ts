@@ -1,0 +1,127 @@
+"use client";
+
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { UserPass, UserProfile } from "./types";
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const VAULT_KEY = "sp_vault";
+const VAULT_SALT = "sp_vault_key_99";
+
+let _client: SupabaseClient | null = null;
+
+export function getSupabase(): SupabaseClient | null {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
+  if (!_client) {
+    _client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+  return _client;
+}
+
+export function getLocalProfile(): UserProfile | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(VAULT_KEY);
+    if (!raw) return null;
+    const decoded = decodeURIComponent(escape(atob(raw))).replace(VAULT_SALT, "");
+    const parsed = JSON.parse(decoded) as UserProfile;
+    return parsed && parsed.id ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocalProfile(profile: UserProfile): void {
+  if (typeof window === "undefined") return;
+  const json = JSON.stringify(profile) + VAULT_SALT;
+  const encoded = btoa(unescape(encodeURIComponent(json)));
+  try {
+    localStorage.setItem(VAULT_KEY, encoded);
+    localStorage.setItem("sp_ek", JSON.stringify({ u: profile.id, ek: profile.username }));
+    window.dispatchEvent(new Event("spProfileUpdated"));
+  } catch {}
+}
+
+export function clearLocalProfile(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(VAULT_KEY);
+    localStorage.removeItem("sp_ek");
+    window.dispatchEvent(new Event("spProfileUpdated"));
+  } catch {}
+}
+
+export function hasPassFor(pkgs: string | string[] | undefined, profile?: UserProfile | null): boolean {
+  const p = profile ?? getLocalProfile();
+  if (!p) return false;
+  const nowS = Math.floor(Date.now() / 1000);
+  const req = Array.isArray(pkgs) ? pkgs : pkgs ? [pkgs] : [];
+  if (Array.isArray(p.passes) && p.passes.length) {
+    return p.passes.some((pass) => pass.exp > nowS && (!req.length || req.some((r) => pass.includes.includes(r))));
+  }
+  return Boolean(p.is_paid);
+}
+
+export function updatePassesFromHeader(rawHeader: string | null): void {
+  if (!rawHeader) return;
+  try {
+    const passes = JSON.parse(rawHeader) as UserPass[];
+    const p = getLocalProfile();
+    if (!p || !Array.isArray(passes)) return;
+    saveLocalProfile({ ...p, passes, is_paid: passes.some((x) => x.exp > Math.floor(Date.now() / 1000)) });
+  } catch {}
+}
+
+export async function fetchAndCacheProfile(force = false): Promise<UserProfile | null> {
+  const client = getSupabase();
+  if (!client) return null;
+  const { data: sessionData } = await client.auth.getSession();
+  const user = sessionData.session?.user;
+  if (!user) {
+    clearLocalProfile();
+    return null;
+  }
+  const existing = getLocalProfile();
+  if (!force && existing && existing.id === user.id && existing.username) {
+    return existing;
+  }
+
+  const { data: row } = await client
+    .from("profiles")
+    .select("id,email,username,full_name,mobile,role,is_paid,expires_at,user_passes(package_id,exp,packages(name,package_items(pkg)))")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const passes: UserPass[] = Array.isArray((row as Record<string, unknown> | null)?.user_passes)
+    ? ((row as Record<string, unknown>).user_passes as Array<Record<string, unknown>>).map((up) => {
+        const pk = (up.packages as Record<string, unknown>) || {};
+        const items = Array.isArray(pk.package_items)
+          ? (pk.package_items as Array<{ pkg?: string }>).map((x) => x.pkg || "").filter(Boolean)
+          : [];
+        const expMs = up.exp ? Date.parse(String(up.exp)) : 0;
+        return {
+          id: String(up.package_id),
+          name: String(pk.name || up.package_id),
+          exp: Math.floor(expMs / 1000),
+          includes: items.sort(),
+        };
+      })
+    : [];
+
+  const profile: UserProfile = {
+    id: user.id,
+    email: row?.email || user.email || "",
+    username: row?.username || (user.user_metadata?.username as string) || "",
+    full_name: row?.full_name || (user.user_metadata?.full_name as string) || "",
+    mobile: row?.mobile || (user.user_metadata?.mobile as string) || "",
+    role: row?.role || "user",
+    is_paid: Boolean(row?.is_paid) || passes.some((x) => x.exp > Math.floor(Date.now() / 1000)),
+    expires_at: row?.expires_at || null,
+    passes,
+  };
+
+  if (profile.username) {
+    saveLocalProfile(profile);
+  }
+  return profile;
+}

@@ -1,0 +1,239 @@
+-- StudyPlanner Supabase PostgreSQL Schema
+-- Run this in Supabase SQL Editor.
+
+create extension if not exists pgcrypto;
+
+-- 1. User Profiles (synced from auth.users metadata)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  username text unique,
+  full_name text,
+  mobile text unique,
+  role text not null default 'user' check (role in ('user', 'admin', 'owner')),
+  is_paid boolean not null default false,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create or replace function public.handle_auth_user_sync()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_username text;
+  v_full_name text;
+  v_mobile text;
+begin
+  v_username := nullif(trim(new.raw_user_meta_data ->> 'username'), '');
+  v_full_name := nullif(trim(new.raw_user_meta_data ->> 'full_name'), '');
+  v_mobile := nullif(trim(new.raw_user_meta_data ->> 'mobile'), '');
+
+  insert into public.profiles (id, email, username, full_name, mobile)
+  values (new.id, new.email, v_username, v_full_name, v_mobile)
+  on conflict (id) do update set
+    email = coalesce(excluded.email, public.profiles.email),
+    username = coalesce(excluded.username, public.profiles.username),
+    full_name = coalesce(excluded.full_name, public.profiles.full_name),
+    mobile = coalesce(excluded.mobile, public.profiles.mobile),
+    updated_at = now();
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_or_updated on auth.users;
+create trigger on_auth_user_created_or_updated
+after insert or update of email, raw_user_meta_data on auth.users
+for each row execute function public.handle_auth_user_sync();
+
+-- Availability & login-email lookup RPCs (mirrors Mock Matrix Hub)
+create or replace function public.check_availability(
+  p_email text default '',
+  p_username text default '',
+  p_mobile text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email_taken boolean := false;
+  v_username_taken boolean := false;
+  v_mobile_taken boolean := false;
+begin
+  if coalesce(trim(p_email), '') <> '' then
+    select exists(select 1 from public.profiles where lower(email) = lower(trim(p_email))) into v_email_taken;
+  end if;
+  if coalesce(trim(p_username), '') <> '' then
+    select exists(select 1 from public.profiles where lower(username) = lower(trim(p_username))) into v_username_taken;
+  end if;
+  if coalesce(trim(p_mobile), '') <> '' then
+    select exists(select 1 from public.profiles where mobile = trim(p_mobile)) into v_mobile_taken;
+  end if;
+  return jsonb_build_object(
+    'email_taken', v_email_taken,
+    'username_taken', v_username_taken,
+    'mobile_taken', v_mobile_taken
+  );
+end;
+$$;
+
+create or replace function public.get_login_email(p_identifier text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text;
+  v_id text := trim(coalesce(p_identifier, ''));
+begin
+  if v_id = '' then return null; end if;
+  select email into v_email
+  from public.profiles
+  where lower(email) = lower(v_id)
+     or lower(username) = lower(v_id)
+     or mobile = v_id
+  limit 1;
+  return v_email;
+end;
+$$;
+
+grant execute on function public.check_availability(text, text, text) to anon, authenticated;
+grant execute on function public.get_login_email(text) to anon, authenticated;
+
+-- 2. Packages & Passes
+create table if not exists public.packages (
+  id text primary key,
+  name text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.package_items (
+  package_id text not null references public.packages(id) on delete cascade,
+  pkg text not null,
+  primary key (package_id, pkg)
+);
+
+create table if not exists public.package_plans (
+  id text primary key,
+  package_id text not null references public.packages(id) on delete cascade,
+  plan_name text not null,
+  duration_days int not null,
+  price_inr numeric(10,2) not null,
+  sale_price numeric(10,2),
+  sale_till timestamptz,
+  is_active boolean not null default true
+);
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  plan_id text references public.package_plans(id),
+  order_id text unique,
+  amount_paid numeric(10,2) not null,
+  status text not null default 'created',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.user_passes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  package_id text not null references public.packages(id) on delete cascade,
+  exp timestamptz not null,
+  last_payment_id uuid references public.payments(id),
+  unique (user_id, package_id)
+);
+
+-- 3. Attempts, Ranking & Question Stats
+create table if not exists public.attempts (
+  id bigserial primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  username text not null,
+  quiz_id text not null,
+  attempts_key text not null default 'default',
+  at_no int not null,
+  score numeric(8,2) not null,
+  total_marks numeric(8,2) not null default 0,
+  correct int not null default 0,
+  wrong int not null default 0,
+  time_taken int not null default 0,
+  response_stream text not null,
+  sections jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  unique (user_id, quiz_id, at_no)
+);
+
+-- Fast rank/percentile & toppers index
+create index if not exists idx_attempts_rank
+  on public.attempts (quiz_id, score desc, time_taken asc);
+
+create index if not exists idx_attempts_user_quiz
+  on public.attempts (user_id, quiz_id, at_no desc);
+
+create index if not exists idx_attempts_user_key
+  on public.attempts (user_id, attempts_key);
+
+create table if not exists public.question_stats (
+  quiz_id text not null,
+  local_id text not null,
+  correct_count int not null default 0,
+  wrong_count int not null default 0,
+  skip_count int not null default 0,
+  primary key (quiz_id, local_id)
+);
+
+-- 4. Saved Questions
+create table if not exists public.saved_folders (
+  id bigserial primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  subject text not null,
+  topic text not null,
+  unique (user_id, subject, topic)
+);
+
+create table if not exists public.saved_questions (
+  id bigserial primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  folder_id bigint not null references public.saved_folders(id) on delete cascade,
+  quid text not null,
+  saved_at timestamptz not null default now(),
+  unique (user_id, quid)
+);
+
+-- 5. Question Reports & Chat
+create table if not exists public.question_reports (
+  id bigserial primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  quid text not null,
+  quiz_id text not null,
+  section text,
+  local_id text,
+  status text not null default 'review' check (status in ('review', 'replied', 'fixed')),
+  seen_by_user boolean not null default true,
+  chat jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, quid)
+);
+
+-- Row Level Security (FastAPI uses service_role; clients read own profile/passes)
+alter table public.profiles enable row level security;
+alter table public.user_passes enable row level security;
+alter table public.attempts enable row level security;
+alter table public.saved_folders enable row level security;
+alter table public.saved_questions enable row level security;
+alter table public.question_reports enable row level security;
+
+drop policy if exists "Users read own profile" on public.profiles;
+create policy "Users read own profile" on public.profiles
+  for select using (auth.uid() = id);
+
+drop policy if exists "Users read own passes" on public.user_passes;
+create policy "Users read own passes" on public.user_passes
+  for select using (auth.uid() = user_id);

@@ -1,0 +1,273 @@
+from typing import Any
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+
+from app.core.security import AuthUser, require_user
+from app.core.supabase_db import db
+
+router = APIRouter(prefix="/api/attempts", tags=["attempts"])
+
+
+class AttemptStatusReq(BaseModel):
+    attempts_key: str
+
+
+class SaveAttemptReq(BaseModel):
+    quizId: str
+    attemptsKey: str = "default"
+    score: float
+    totalMarks: float = 0
+    correct: int
+    wrong: int
+    timeTaken: int
+    responseStream: str
+    sections: dict[str, Any] = {}
+
+
+class UpdateAttemptReq(BaseModel):
+    quizId: str
+    atNo: int
+    score: float
+    totalMarks: float = 0
+    correct: int
+    wrong: int
+    sections: dict[str, Any] = {}
+
+
+async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int, full_marks: float = 0) -> dict[str, Any]:
+    _, total_count = await db.select(
+        "attempts",
+        select="id",
+        filters={"quiz_id": f"eq.{quiz_id}"},
+        limit=1,
+        count_exact=True,
+    )
+    total = total_count or 0
+
+    _, higher_score_count = await db.select(
+        "attempts",
+        select="id",
+        filters={"quiz_id": f"eq.{quiz_id}", "score": f"gt.{score}"},
+        limit=1,
+        count_exact=True,
+    )
+    _, tie_faster_count = await db.select(
+        "attempts",
+        select="id",
+        filters={"quiz_id": f"eq.{quiz_id}", "score": f"eq.{score}", "time_taken": f"lt.{time_taken}"},
+        limit=1,
+        count_exact=True,
+    )
+    rank = (higher_score_count or 0) + (tie_faster_count or 0) + 1 if total > 0 else 0
+    percentile = f"{((total - rank) / total * 100):.2f}" if total > 0 and rank > 0 else "0.00"
+
+    top_rows, _ = await db.select(
+        "attempts",
+        select="username,score,time_taken,correct,wrong,sections",
+        filters={"quiz_id": f"eq.{quiz_id}"},
+        order="score.desc,time_taken.asc",
+        limit=10,
+    )
+    toppers = [
+        {
+            "name": r.get("username") or "Aspirant",
+            "score": float(r.get("score") or 0),
+            "timeTaken": int(r.get("time_taken") or 0),
+            "correct": int(r.get("correct") or 0),
+            "wrong": int(r.get("wrong") or 0),
+            "sections": r.get("sections") or {},
+        }
+        for r in top_rows
+    ]
+
+    # Average score of serious attempts (> 25% of full_marks, matching MMH's avgScore rule)
+    avg_score = None
+    threshold = full_marks * 0.25 if full_marks > 0 else 0
+    score_rows, _ = await db.select(
+        "attempts",
+        select="score",
+        filters={"quiz_id": f"eq.{quiz_id}", "score": f"gt.{threshold}"} if full_marks > 0 else {"quiz_id": f"eq.{quiz_id}"},
+        limit=1000,
+    )
+    if score_rows:
+        avg_score = round(sum(float(r["score"]) for r in score_rows) / len(score_rows), 2)
+
+    q_stats_rows, _ = await db.select(
+        "question_stats",
+        select="local_id,correct_count,wrong_count,skip_count",
+        filters={"quiz_id": f"eq.{quiz_id}"},
+    )
+    question_stats = {
+        r["local_id"]: {
+            "correct": r["correct_count"],
+            "wrong": r["wrong_count"],
+            "skip": r["skip_count"],
+        }
+        for r in q_stats_rows
+    }
+
+    return {
+        "rank": rank,
+        "percentile": percentile,
+        "total": total,
+        "avgScore": avg_score,
+        "toppers": toppers,
+        "questionStats": question_stats,
+    }
+
+
+@router.post("/status")
+async def get_attempted_status(body: AttemptStatusReq, user: AuthUser = Depends(require_user)):
+    rows, _ = await db.select(
+        "attempts",
+        select="quiz_id,score,created_at,at_no",
+        filters={"user_id": f"eq.{user.id}", "attempts_key": f"eq.{body.attempts_key.lower()}"},
+        order="at_no.desc",
+        limit=1000,
+    )
+    results: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        qid = r["quiz_id"]
+        if qid not in results:
+            results[qid] = {
+                "score": float(r["score"]),
+                "createdAt": r["created_at"],
+                "atNo": r["at_no"],
+            }
+    return {"results": results}
+
+
+@router.post("/save")
+async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_user)):
+    existing, _ = await db.select(
+        "attempts",
+        select="at_no",
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}"},
+        order="at_no.desc",
+        limit=1,
+    )
+    next_at_no = (int(existing[0]["at_no"]) + 1) if existing else 1
+
+    inserted = await db.insert(
+        "attempts",
+        {
+            "user_id": user.id,
+            "username": user.username,
+            "quiz_id": body.quizId,
+            "attempts_key": body.attemptsKey.lower(),
+            "at_no": next_at_no,
+            "score": round(body.score, 2),
+            "total_marks": round(body.totalMarks, 2),
+            "correct": body.correct,
+            "wrong": body.wrong,
+            "time_taken": body.timeTaken,
+            "response_stream": body.responseStream,
+            "sections": body.sections,
+        },
+    )
+    row = inserted[0]
+    analytics = await _compute_rank_and_toppers(body.quizId, body.score, body.timeTaken, body.totalMarks)
+    return {
+        "atNo": row["at_no"],
+        "createdAt": row["created_at"],
+        **analytics,
+    }
+
+
+@router.put("/update")
+async def update_attempt(body: UpdateAttemptReq, user: AuthUser = Depends(require_user)):
+    rows = await db.update(
+        "attempts",
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}", "at_no": f"eq.{body.atNo}"},
+        payload={
+            "score": round(body.score, 2),
+            "correct": body.correct,
+            "wrong": body.wrong,
+            "sections": body.sections,
+        },
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Attempt not found")
+    row = rows[0]
+    return await _compute_rank_and_toppers(body.quizId, body.score, int(row["time_taken"]), body.totalMarks)
+
+
+@router.get("/latest")
+async def get_latest_attempt(quiz_id: str = Query(...), user: AuthUser = Depends(require_user)):
+    rows, _ = await db.select(
+        "attempts",
+        select="at_no,score,correct,wrong,time_taken,response_stream,sections,created_at",
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{quiz_id}"},
+        order="at_no.desc",
+        limit=1,
+    )
+    if not rows:
+        return {"found": False}
+    r = rows[0]
+    return {
+        "found": True,
+        "atNo": r["at_no"],
+        "score": float(r["score"]),
+        "correct": r["correct"],
+        "wrong": r["wrong"],
+        "timeTaken": r["time_taken"],
+        "responseStream": r["response_stream"],
+        "sections": r["sections"],
+        "createdAt": r["created_at"],
+    }
+
+
+@router.get("/by-no")
+async def get_attempt_by_no(quiz_id: str = Query(...), at_no: int = Query(...), user: AuthUser = Depends(require_user)):
+    rows, _ = await db.select(
+        "attempts",
+        select="at_no,score,correct,wrong,time_taken,response_stream,sections,created_at",
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{quiz_id}", "at_no": f"eq.{at_no}"},
+        limit=1,
+    )
+    if not rows:
+        return {"found": False}
+    r = rows[0]
+    return {
+        "found": True,
+        "atNo": r["at_no"],
+        "score": float(r["score"]),
+        "correct": r["correct"],
+        "wrong": r["wrong"],
+        "timeTaken": r["time_taken"],
+        "responseStream": r["response_stream"],
+        "sections": r["sections"],
+        "createdAt": r["created_at"],
+    }
+
+
+@router.get("/list")
+async def list_attempts(quiz_id: str = Query(...), user: AuthUser = Depends(require_user)):
+    rows, _ = await db.select(
+        "attempts",
+        select="at_no,score,time_taken,created_at",
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{quiz_id}"},
+        order="at_no.desc",
+        limit=50,
+    )
+    return {
+        "attempts": [
+            {
+                "atNo": r["at_no"],
+                "score": float(r["score"]),
+                "timeTaken": r["time_taken"],
+                "createdAt": r["created_at"],
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.get("/rank-and-toppers")
+async def rank_and_toppers(
+    quiz_id: str = Query(...),
+    score: float = Query(...),
+    time_taken: int = Query(0),
+    total_marks: float = Query(0),
+):
+    return await _compute_rank_and_toppers(quiz_id, score, time_taken, total_marks)

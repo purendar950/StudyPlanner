@@ -1,0 +1,124 @@
+export interface LangText {
+  en: string;
+  hi: string;
+}
+
+export interface QuizQuestion {
+  id: string;
+  quid: string;
+  quiz_id?: string;
+  subject?: string;
+  topic?: string;
+  question: LangText;
+  option_1: LangText;
+  option_2: LangText;
+  option_3: LangText;
+  option_4: LangText;
+  option_5?: LangText | string;
+  question_image?: string;
+  option_image_1?: string;
+  option_image_2?: string;
+  option_image_3?: string;
+  option_image_4?: string;
+  answer: string;
+  solution_text: LangText;
+  solution_image?: string;
+  correct_score: number;
+  negative_score: number;
+}
+
+export interface QuizSectionObject {
+  time_seconds?: number;
+  questions: QuizQuestion[];
+}
+
+export type QuizSectionValue = QuizQuestion[] | QuizSectionObject;
+
+export interface QuizMeta {
+  id: string;
+  title: string;
+  attemptsKey?: string;
+  type?: "free" | "paid";
+  pkg?: string | string[];
+  duration_seconds: number;
+  correct_score?: number;
+  negative_score?: number;
+  section_order?: string[];
+  qualifying_sections?: string[];
+  optional_subject?: string;
+}
+
+export interface AssembledQuiz {
+  meta: QuizMeta;
+  sections: Record<string, QuizSectionValue>;
+}
+
+export interface SectionScore {
+  score: number;
+  total: number;
+  correct: number;
+  wrong: number;
+  unattempted: number;
+  timeTaken: number;
+}
+
+export interface RankSummary {
+  rank: number;
+  percentile: string;
+  total: number;
+  avgScore: number | null;
+}
+
+export interface TopperEntry {
+  name: string;
+  score: number;
+  timeTaken: number;
+  correct: number;
+  wrong: number;
+  sections: Record<string, Partial<SectionScore>>;
+}
+
+export interface StoredAttemptPayload {
+  name: string;
+  score: number;
+  total: number;
+  correct: number;
+  wrong: number;
+  timeTaken: number;
+  quizId: string;
+  attemptsKey: string;
+  sections: Record<string, SectionScore>;
+  responseStream: string;
+  submittedAt: number;
+  atNo: number | null;
+  createdAt?: string;
+}
+
+export interface StoredResultRecord {
+  submitted: true;
+  payload: StoredAttemptPayload;
+  rankData: RankSummary;
+  toppersList: TopperEntry[];
+  questionStats?: Record<string, { correct: number; wrong: number; skip: number }>;
+}
+
+export interface UserPass {
+  id: string;
+  name: string;
+  exp: number;
+  includes: string[];
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  username: string;
+  full_name: string;
+  mobile?: string;
+  role: string;
+  is_paid: boolean;
+  expires_at?: string | null;
+  passes: UserPass[];
+}
+
+export type TestInterfaceMode = "ediquity" | "tcs";

@@ -1,0 +1,138 @@
+{
+  "Q1000000001": {
+    "subject": "Quantitative Aptitude",
+    "topic": "Percentage",
+    "question": {
+      "en": "If the price of sugar increases by 25%, by what percentage must a household reduce its consumption so that expenditure remains unchanged?",
+      "hi": "यदि चीनी की कीमत में 25% की वृद्धि होती है, तो किसी परिवार को अपनी खपत में कितने प्रतिशत की कमी करनी चाहिए ताकि व्यय अपरिवर्तित रहे?"
+    },
+    "option_1": { "en": "15%", "hi": "15%" },
+    "option_2": { "en": "20%", "hi": "20%" },
+    "option_3": { "en": "25%", "hi": "25%" },
+    "option_4": { "en": "30%", "hi": "30%" },
+    "answer": "2",
+    "solution_text": {
+      "en": "Reduction = (25 / 125) × 100 = 20%.",
+      "hi": "कमी = (25 / 125) × 100 = 20%।"
+    }
+  },
+  "Q1000000002": {
+    "subject": "Quantitative Aptitude",
+    "topic": "Algebra",
+    "question": {
+      "en": "If \\(x + \\frac{1}{x} = 5\\), find the value of \\(x^2 + \\frac{1}{x^2}\\).",
+      "hi": "यदि \\(x + \\frac{1}{x} = 5\\) है, तो \\(x^2 + \\frac{1}{x^2}\\) का मान ज्ञात करें।"
+    },
+    "option_1": { "en": "21", "hi": "21" },
+    "option_2": { "en": "23", "hi": "23" },
+    "option_3": { "en": "25", "hi": "25" },
+    "option_4": { "en": "27", "hi": "27" },
+    "answer": "2",
+    "solution_text": {
+      "en": "\\(x^2 + \\frac{1}{x^2} = 5^2 - 2 = 25 - 2 = 23\\).",
+      "hi": "\\(x^2 + \\frac{1}{x^2} = 5^2 - 2 = 25 - 2 = 23\\)।"
+    }
+  },
+  "Q1000000003": {
+    "subject": "Reasoning",
+    "topic": "Number Series",
+    "question": {
+      "en": "Find the next number in the series: 3, 7, 15, 31, 63, ?",
+      "hi": "श्रृंखला में अगली संख्या ज्ञात करें: 3, 7, 15, 31, 63, ?"
+    },
+    "option_1": { "en": "95", "hi": "95" },
+    "option_2": { "en": "125", "hi": "125" },
+    "option_3": { "en": "127", "hi": "127" },
+    "option_4": { "en": "131", "hi": "131" },
+    "answer": "3",
+    "solution_text": {
+      "en": "Pattern is \\(2n + 1\\): \\(63 \\times 2 + 1 = 127\\).",
+      "hi": "पैटर्न \\(2n + 1\\) है: \\(63 \\times 2 + 1 = 127\\)।"
+    }
+  },
+  "Q1000000004": {
+    "subject": "Reasoning",
+    "topic": "Coding-Decoding",
+    "question": {
+      "en": "In a code language, STUDY is written as TUVEZ. How is PLAN written?",
+      "hi": "एक कूट भाषा में STUDY को TUVEZ लिखा जाता है। PLAN को कैसे लिखा जाएगा?"
+    },
+    "option_1": { "en": "QMBO", "hi": "QMBO" },
+    "option_2": { "en": "QMBP", "hi": "QMBP" },
+    "option_3": { "en": "QLBO", "hi": "QLBO" },
+    "option_4": { "en": "RMBO", "hi": "RMBO" },
+    "answer": "1",
+    "solution_text": {
+      "en": "Each letter shifts +1: P→Q, L→M, A→B, N→O ⇒ QMBO.",
+      "hi": "प्रत्येक अक्षर +1 बढ़ता है: P→Q, L→M, A→B, N→O ⇒ QMBO।"
+    }
+  },
+  "Q1000000005": {
+    "subject": "General Awareness",
+    "topic": "Polity",
+    "question": {
+      "en": "Which Article of the Indian Constitution deals with the Right to Constitutional Remedies?",
+      "hi": "भारतीय संविधान का कौन सा अनुच्छेद संवैधानिक उपचारों के अधिकार से संबंधित है?"
+    },
+    "option_1": { "en": "Article 19", "hi": "अनुच्छेद 19" },
+    "option_2": { "en": "Article 21", "hi": "अनुच्छेद 21" },
+    "option_3": { "en": "Article 32", "hi": "अनुच्छेद 32" },
+    "option_4": { "en": "Article 44", "hi": "अनुच्छेद 44" },
+    "answer": "3",
+    "solution_text": {
+      "en": "Article 32 empowers citizens to move the Supreme Court for enforcement of Fundamental Rights.",
+      "hi": "अनुच्छेद 32 नागरिकों को मौलिक अधिकारों के प्रवर्तन हेतु सर्वोच्च न्यायालय जाने का अधिकार देता है।"
+    }
+  },
+  "Q1000000006": {
+    "subject": "General Awareness",
+    "topic": "Geography",
+    "question": {
+      "en": "Which river is known as the 'Sorrow of Bihar'?",
+      "hi": "किस नदी को 'बिहार का शोक' कहा जाता है?"
+    },
+    "option_1": { "en": "Gandak", "hi": "गंडक" },
+    "option_2": { "en": "Kosi", "hi": "कोसी" },
+    "option_3": { "en": "Son", "hi": "सोन" },
+    "option_4": { "en": "Ghaghara", "hi": "घाघरा" },
+    "answer": "2",
+    "solution_text": {
+      "en": "The Kosi river frequently changes its course and causes devastating floods in Bihar.",
+      "hi": "कोसी नदी बार-बार अपना मार्ग बदलती है और बिहार में बाढ़ का कारण बनती है।"
+    }
+  },
+  "Q1000000007": {
+    "subject": "English",
+    "topic": "Synonyms",
+    "question": {
+      "en": "Select the most appropriate synonym of the word: EPHEMERAL",
+      "hi": "EPHEMERAL शब्द का सर्वाधिक उपयुक्त समानार्थी चुनें:"
+    },
+    "option_1": { "en": "Eternal", "hi": "Eternal" },
+    "option_2": { "en": "Transitory", "hi": "Transitory" },
+    "option_3": { "en": "Rigid", "hi": "Rigid" },
+    "option_4": { "en": "Abundant", "hi": "Abundant" },
+    "answer": "2",
+    "solution_text": {
+      "en": "Ephemeral means lasting for a very short time, synonymous with transitory.",
+      "hi": "Ephemeral का अर्थ अल्पकालिक होता है, जो Transitory के समान है।"
+    }
+  },
+  "Q1000000008": {
+    "subject": "English",
+    "topic": "Idioms",
+    "question": {
+      "en": "What does the idiom 'Bite the bullet' mean?",
+      "hi": "मुहावरे 'Bite the bullet' का क्या अर्थ है?"
+    },
+    "option_1": { "en": "Avoid a difficult situation", "hi": "कठिन परिस्थिति से बचना" },
+    "option_2": { "en": "Face a painful situation with courage", "hi": "साहस के साथ कठिन स्थिति का सामना करना" },
+    "option_3": { "en": "Celebrate prematurely", "hi": "समय से पहले जश्न मनाना" },
+    "option_4": { "en": "Speak without thinking", "hi": "बिना सोचे बोलना" },
+    "answer": "2",
+    "solution_text": {
+      "en": "To 'bite the bullet' means to endure a difficult or unpleasant situation bravely.",
+      "hi": "'Bite the bullet' का अर्थ है किसी कठिन या अप्रिय परिस्थिति का साहसपूर्वक सामना करना।"
+    }
+  }
+}
