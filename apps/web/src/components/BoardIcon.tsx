@@ -156,7 +156,13 @@ export function BoardIcon({
   } else if (key.includes("general-awareness") || key === "gk") {
     Icon = Globe;
     tone = "amber";
-  } else if (key === "computer") {
+  } else if (
+    key === "computer" ||
+    key === "cop" ||
+    key === "upp-cop" ||
+    key === "cop-section" ||
+    icon === "laptop"
+  ) {
     Icon = Monitor;
     tone = "teal";
   } else if (icon === "landmark") {
