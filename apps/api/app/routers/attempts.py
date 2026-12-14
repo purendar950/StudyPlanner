@@ -34,6 +34,14 @@ class UpdateAttemptReq(BaseModel):
     sections: dict[str, Any] = {}
 
 
+def _calc_percentile(rank: int, total: int) -> str:
+    if total <= 0 or rank <= 0:
+        return "0.00"
+    if total == 1:
+        return "100.00"
+    return f"{(max(0, total - rank) / (total - 1) * 100):.2f}"
+
+
 async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int, full_marks: float = 0) -> dict[str, Any]:
     _, total_count = await db.select(
         "attempts",
@@ -59,7 +67,7 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
         count_exact=True,
     )
     rank = (higher_score_count or 0) + (tie_faster_count or 0) + 1 if total > 0 else 0
-    percentile = f"{((total - rank) / total * 100):.2f}" if total > 0 and rank > 0 else "0.00"
+    percentile = _calc_percentile(rank, total)
 
     top_rows, _ = await db.select(
         "attempts",
@@ -80,17 +88,39 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
         for r in top_rows
     ]
 
-    # Average score of serious attempts (> 25% of full_marks, matching MMH's avgScore rule)
-    avg_score = None
-    threshold = full_marks * 0.25 if full_marks > 0 else 0
-    score_rows, _ = await db.select(
+    all_rows, _ = await db.select(
         "attempts",
-        select="score",
-        filters={"quiz_id": f"eq.{quiz_id}", "score": f"gt.{threshold}"} if full_marks > 0 else {"quiz_id": f"eq.{quiz_id}"},
-        limit=1000,
+        select="score,time_taken,correct,wrong",
+        filters={"quiz_id": f"eq.{quiz_id}"},
+        limit=2000,
     )
-    if score_rows:
-        avg_score = round(sum(float(r["score"]) for r in score_rows) / len(score_rows), 2)
+
+    threshold = full_marks * 0.25 if full_marks > 0 else float("-inf")
+    serious_scores = [float(r["score"]) for r in all_rows if r.get("score") is not None and float(r["score"]) > threshold]
+    if not serious_scores and all_rows:
+        serious_scores = [float(r["score"]) for r in all_rows if r.get("score") is not None]
+    avg_score = round(sum(serious_scores) / len(serious_scores), 2) if serious_scores else None
+
+    times = [int(r.get("time_taken") or 0) for r in all_rows if int(r.get("time_taken") or 0) > 0]
+    avg_time = round(sum(times) / len(times)) if times else None
+
+    accs = []
+    for r in all_rows:
+        c = int(r.get("correct") or 0)
+        w = int(r.get("wrong") or 0)
+        if c + w > 0:
+            accs.append(c / (c + w) * 100.0)
+    avg_acc = round(sum(accs) / len(accs), 1) if accs else None
+
+    buckets: list[dict[str, Any]] = []
+    if full_marks > 0 and all_rows:
+        labels = ["0–20%", "20–40%", "40–60%", "60–80%", "80–100%"]
+        counts = [0, 0, 0, 0, 0]
+        for r in all_rows:
+            pct = max(0.0, min(100.0, float(r.get("score") or 0) / full_marks * 100.0))
+            b_idx = min(4, int(pct // 20))
+            counts[b_idx] += 1
+        buckets = [{"label": lbl, "count": cnt} for lbl, cnt in zip(labels, counts)]
 
     q_stats_rows, _ = await db.select(
         "question_stats",
@@ -111,6 +141,10 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
         "percentile": percentile,
         "total": total,
         "avgScore": avg_score,
+        "avgTime": avg_time,
+        "avgAcc": avg_acc,
+        "topperScore": toppers[0]["score"] if toppers else float(score),
+        "buckets": buckets,
         "toppers": toppers,
         "questionStats": question_stats,
     }
@@ -290,24 +324,63 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
             continue
         by_quiz.setdefault(qid, []).append(r)
 
+    # Batch compute real rank, percentile & topper score across all attempted quizzes
+    rank_pool: dict[str, list[tuple[float, int]]] = {}
+    qids = list(by_quiz.keys())[:100]
+    if qids:
+        try:
+            in_expr = ",".join(qids)
+            pool_rows, _ = await db.select(
+                "attempts",
+                select="quiz_id,score,time_taken",
+                filters={"quiz_id": f"in.({in_expr})"},
+                limit=5000,
+            )
+            for pr in pool_rows:
+                pqid = str(pr.get("quiz_id") or "")
+                if pqid:
+                    rank_pool.setdefault(pqid, []).append(
+                        (float(pr.get("score") or 0), int(pr.get("time_taken") or 0))
+                    )
+        except Exception:
+            pass
+
     items: list[dict[str, Any]] = []
     for qid, q_rows in by_quiz.items():
         latest = q_rows[0]
         prev = q_rows[1] if len(q_rows) > 1 else None
+        my_score = float(latest.get("score") or 0)
+        my_time = int(latest.get("time_taken") or 0)
+
+        pool = rank_pool.get(qid, [])
+        tot_n = len(pool)
+        rank = 0
+        percentile = "0.00"
+        top_score: float | None = None
+        if tot_n > 0:
+            higher = sum(1 for s, t in pool if s > my_score or (s == my_score and t < my_time))
+            rank = higher + 1
+            percentile = _calc_percentile(rank, tot_n)
+            top_score = max(s for s, _ in pool)
+
         items.append(
             {
                 "quizId": qid,
                 "attemptsKey": str(latest.get("attempts_key") or "default").lower(),
                 "atNo": int(latest.get("at_no") or 1),
                 "attemptCount": len(q_rows),
-                "score": float(latest.get("score") or 0),
+                "score": my_score,
                 "prevScore": float(prev["score"]) if prev and prev.get("score") is not None else None,
                 "totalMarks": float(latest.get("total_marks") or 0),
                 "correct": int(latest.get("correct") or 0),
                 "wrong": int(latest.get("wrong") or 0),
-                "timeTaken": int(latest.get("time_taken") or 0),
+                "timeTaken": my_time,
                 "sections": latest.get("sections") or {},
                 "createdAt": latest.get("created_at"),
+                "rank": rank,
+                "totalAttempts": tot_n,
+                "percentile": percentile,
+                "topScore": top_score,
             }
         )
 

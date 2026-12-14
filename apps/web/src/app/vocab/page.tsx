@@ -38,6 +38,7 @@ import {
 } from "@/lib/vocab-engine";
 import { VocabWordModal, WordTitle } from "@/components/vocab/VocabWordModal";
 import { VocabFlashcardPane } from "@/components/vocab/VocabFlashcardPane";
+import { recordRecentVisit } from "@/lib/recent-tracker";
 
 type HubView = "hub" | "az" | "star" | "flash" | "quiz";
 type TopicTab = "list" | "flash" | "quiz";
@@ -95,6 +96,15 @@ function VocabMatrixInner() {
 
   useEffect(() => {
     setProg(loadVocabProg());
+    recordRecentVisit({
+      id: "vocab",
+      title: "VOCAB MATRIX (SSC 2025–26)",
+      subtitle: "5,445 Words · Flashcards · 2,903 PYQs",
+      href: "/vocab",
+      board: "ssc",
+      kind: "tool",
+      icon: "book-open",
+    });
   }, []);
 
   useEffect(() => {

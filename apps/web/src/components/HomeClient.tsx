@@ -3,9 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Search, X } from "lucide-react";
+import { ChevronRight, Clock, Search, TrendingUp, X } from "lucide-react";
 import { apiJson } from "@/lib/api";
 import type { FeaturedCardItem, ServerBoardExamItem, ServerBoardSummary } from "@/lib/catalog-server";
+import {
+  clearRecentVisits,
+  formatVisitAgo,
+  readRecentVisits,
+  type RecentVisitEntry,
+} from "@/lib/recent-tracker";
 import { BoardIcon } from "@/components/BoardIcon";
 
 const DEFAULT_FEATURED: FeaturedCardItem[] = [
@@ -55,6 +61,13 @@ export function HomeClient({
   });
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
+  const [recentVisits, setRecentVisits] = useState<RecentVisitEntry[]>([]);
+  const [recentMode, setRecentMode] = useState<"recent" | "most">("recent");
+  const [recentExpanded, setRecentExpanded] = useState(false);
+
+  useEffect(() => {
+    setRecentVisits(readRecentVisits());
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -103,6 +116,14 @@ export function HomeClient({
     () => visibleBoards.reduce((sum, b) => sum + Number(b.examCount || 0), 0) || 36,
     [visibleBoards]
   );
+
+  const displayedRecent = useMemo(() => {
+    const base =
+      recentMode === "most"
+        ? [...recentVisits].sort((a, b) => b.n - a.n || b.at - a.at)
+        : recentVisits;
+    return recentExpanded ? base.slice(0, 8) : base.slice(0, 2);
+  }, [recentVisits, recentMode, recentExpanded]);
 
   const q = query.trim().toLowerCase();
   const filteredBoards = useMemo(() => {
@@ -162,6 +183,98 @@ export function HomeClient({
           </button>
         )}
       </div>
+
+      {!q && recentVisits.length > 0 && (
+        <div style={{ marginBottom: 18 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              flexWrap: "wrap",
+              marginBottom: 8,
+            }}
+          >
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <button
+                type="button"
+                className={`mmh-pill ${recentMode === "recent" ? "active" : ""}`}
+                style={{ padding: "5px 11px", fontSize: 12 }}
+                onClick={() => setRecentMode("recent")}
+              >
+                <Clock size={12} /> Recent Exams
+              </button>
+              <button
+                type="button"
+                className={`mmh-pill ${recentMode === "most" ? "active" : ""}`}
+                style={{ padding: "5px 11px", fontSize: 12 }}
+                onClick={() => setRecentMode("most")}
+              >
+                <TrendingUp size={12} /> Most Visited
+              </button>
+            </div>
+            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              {recentVisits.length > 2 && (
+                <button
+                  type="button"
+                  onClick={() => setRecentExpanded((v) => !v)}
+                  style={{
+                    border: 0,
+                    background: "transparent",
+                    color: "var(--primary)",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  {recentExpanded ? "Show less" : `Show more (${recentVisits.length - 2})`}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  clearRecentVisits();
+                  setRecentVisits([]);
+                }}
+                style={{
+                  border: 0,
+                  background: "transparent",
+                  color: "var(--muted)",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <div className="mmh-nav-list">
+            {displayedRecent.map((item, idx) => (
+              <Link key={item.href} href={item.href} className="mmh-nav-card">
+                <BoardIcon id={item.id} icon={item.icon} idx={idx} />
+                <span className="mmh-nc-body">
+                  <span className="mmh-nc-title">
+                    <span>{item.title}</span>
+                    {recentMode === "most" && item.n > 1 && (
+                      <span className="mmh-nc-badge new">{item.n}× VISITS</span>
+                    )}
+                  </span>
+                  <span className="mmh-nc-meta">
+                    {item.subtitle ? `${item.subtitle} · ` : ""}
+                    {formatVisitAgo(item.at)}
+                  </span>
+                </span>
+                <span className="mmh-nc-chev">
+                  <ChevronRight size={18} />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="mmh-nav-list">
         {filteredBoards.map((board, idx) => {

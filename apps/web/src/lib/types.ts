@@ -67,6 +67,10 @@ export interface RankSummary {
   percentile: string;
   total: number;
   avgScore: number | null;
+  avgTime?: number | null;
+  avgAcc?: number | null;
+  topperScore?: number | null;
+  buckets?: Array<{ label: string; count: number }>;
 }
 
 export interface TopperEntry {

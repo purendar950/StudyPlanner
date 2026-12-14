@@ -194,7 +194,8 @@ export function ResultDashboard({
   const pacePct = metrics.avgPace > 0 ? Math.min(100, Math.round((Math.min(60, metrics.avgPace) / 60) * 100)) : 0;
   const weakFocus = metrics.topics.filter((t) => t.scorePct < 100).slice(0, 3);
 
-  const activeSecStat = cmpScope.startsWith("sec:") ? payload.sections[cmpScope.slice(4)] : null;
+  const activeSecName = cmpScope.startsWith("sec:") ? cmpScope.slice(4) : null;
+  const activeSecStat = activeSecName ? payload.sections[activeSecName] : null;
   const cmpUserScore = activeSecStat ? activeSecStat.score : payload.score;
   const cmpMaxScore = activeSecStat ? activeSecStat.total : payload.total;
   const cmpUserAcc = activeSecStat
@@ -202,8 +203,39 @@ export function ResultDashboard({
       ? +((activeSecStat.correct / (activeSecStat.correct + activeSecStat.wrong)) * 100).toFixed(1)
       : 0
     : metrics.acc;
+  const cmpUserTime = activeSecStat ? activeSecStat.timeTaken : payload.timeTaken;
   const cmpCutScore = +(cmpMaxScore * (cutoff / Math.max(1, payload.total))).toFixed(2);
-  const cmpTargetScore = +(cmpMaxScore * 0.9).toFixed(2);
+
+  // Real Topper (#1) & Average Comparison
+  const topperOne = toppersList[0] || null;
+  const topperSec = activeSecName && topperOne?.sections ? topperOne.sections[activeSecName] : null;
+  const cmpTopScore = activeSecName
+    ? (typeof topperSec?.score === "number" ? topperSec.score : +(cmpMaxScore * 0.9).toFixed(2))
+    : (typeof topperOne?.score === "number" ? topperOne.score : rankData.topperScore ?? +(cmpMaxScore * 0.9).toFixed(2));
+  const cmpTopAcc = (() => {
+    if (activeSecName && topperSec) {
+      const c = Number(topperSec.correct || 0);
+      const w = Number(topperSec.wrong || 0);
+      return c + w > 0 ? +((c / (c + w)) * 100).toFixed(1) : 90;
+    }
+    if (topperOne) {
+      const attT = Number(topperOne.correct || 0) + Number(topperOne.wrong || 0);
+      return attT > 0 ? +((Number(topperOne.correct || 0) / attT) * 100).toFixed(1) : 90;
+    }
+    return 90;
+  })();
+  const cmpTopTime = activeSecName
+    ? Number(topperSec?.timeTaken || 0)
+    : Number(topperOne?.timeTaken || 0);
+
+  const cmpAvgScore = activeSecName
+    ? +(cmpMaxScore * ((rankData.avgScore ?? payload.score) / Math.max(1, payload.total))).toFixed(2)
+    : (rankData.avgScore ?? payload.score);
+  const cmpAvgAcc = rankData.avgAcc ?? metrics.acc;
+  const cmpAvgTime = rankData.avgTime ?? payload.timeTaken;
+  const maxTimeCmp = Math.max(1, cmpUserTime, cmpTopTime, cmpAvgTime);
+  const gapToTopper = +(cmpTopScore - cmpUserScore).toFixed(2);
+  const maxBucketCount = Math.max(1, ...(rankData.buckets || []).map((b) => b.count));
 
   return (
     <div className="res-wrap">
@@ -260,6 +292,43 @@ export function ResultDashboard({
           <button type="button" className="sp-btn" onClick={onReattempt}>
             ↺ Reattempt
           </button>
+        </div>
+      </div>
+
+      {/* All-India Rank, Percentile & Topper Gap Strip */}
+      <div className="att-stats-grid" style={{ marginBottom: 14 }}>
+        <div className="att-stat">
+          <b style={{ color: "var(--primary)" }}>
+            #{rankData.rank || 1} <small style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>/ {Math.max(1, rankData.total)}</small>
+          </b>
+          <span>All-India Rank</span>
+        </div>
+        <div className="att-stat">
+          <b style={{ color: "var(--emerald)" }}>{rankData.percentile}%</b>
+          <span>Percentile</span>
+        </div>
+        <div className="att-stat">
+          <b style={{ color: "var(--amber)" }}>
+            {topperOne ? topperOne.score : (rankData.topperScore ?? payload.score)}
+            <small style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>/{payload.total}</small>
+          </b>
+          <span>Topper #1 Score</span>
+        </div>
+        <div className="att-stat">
+          <b>{rankData.avgScore !== null ? rankData.avgScore : payload.score}</b>
+          <span>Class Average</span>
+        </div>
+        <div className="att-stat">
+          <b style={{ color: topperOne && topperOne.score > payload.score ? "var(--rose)" : "var(--emerald)" }}>
+            {topperOne && topperOne.score > payload.score
+              ? `-${+(topperOne.score - payload.score).toFixed(2)}`
+              : "Rank #1 🏆"}
+          </b>
+          <span>Gap to Topper</span>
+        </div>
+        <div className="att-stat">
+          <b>{rankData.avgAcc !== null && rankData.avgAcc !== undefined ? `${rankData.avgAcc}%` : `${metrics.acc}%`}</b>
+          <span>Avg Accuracy</span>
         </div>
       </div>
 
@@ -464,10 +533,13 @@ export function ResultDashboard({
         </div>
       </div>
 
-      {/* Compare With Benchmarks */}
+      {/* Compare With Topper, Average & Cut Off */}
       <section className="res-panel">
         <div className="res-sec-head">
-          <h3>Compare With Benchmarks</h3>
+          <h3>Compare With Topper &amp; Average</h3>
+          <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>
+            {gapToTopper > 0 ? `${gapToTopper} marks behind #1` : "Matching #1 Score 🏆"}
+          </span>
         </div>
         <div className="res-cmp-tabs">
           <button type="button" className={`sp-btn ${cmpScope === "overall" ? "sp-btn-primary" : ""}`} style={{ padding: "5px 12px", fontSize: 12 }} onClick={() => setCmpScope("overall")}>
@@ -481,54 +553,146 @@ export function ResultDashboard({
         </div>
         <div className="res-cmp-legend">
           <span><i style={{ background: "#2563eb" }} /> YOU</span>
+          <span><i style={{ background: "#10b981" }} /> TOPPER #1</span>
+          <span><i style={{ background: "#f59e0b" }} /> AVERAGE</span>
           <span><i style={{ background: "#7c3aed" }} /> CUT OFF</span>
-          <span><i style={{ background: "#f59e0b" }} /> TARGET GOAL (90%)</span>
         </div>
         <div className="res-cmp-list">
           <div className="res-cmp-row">
             <div className="res-cmp-lbl">Score</div>
             <div className="res-cmp-bars">
               <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: `${cmpMaxScore ? Math.max(2, (cmpUserScore / cmpMaxScore) * 100) : 2}%`, background: "#2563eb" }} /></div>
+              <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: `${cmpMaxScore ? Math.max(2, (cmpTopScore / cmpMaxScore) * 100) : 2}%`, background: "#10b981" }} /></div>
+              <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: `${cmpMaxScore ? Math.max(2, (cmpAvgScore / cmpMaxScore) * 100) : 2}%`, background: "#f59e0b" }} /></div>
               <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: `${cmpMaxScore ? Math.max(2, (cmpCutScore / cmpMaxScore) * 100) : 2}%`, background: "#7c3aed" }} /></div>
-              <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: "90%", background: "#f59e0b" }} /></div>
             </div>
             <div className="res-cmp-vals">
               <span>{cmpUserScore}</span>
+              <span style={{ color: "#10b981" }}>{cmpTopScore}</span>
+              <span style={{ color: "#d97706" }}>{cmpAvgScore}</span>
               <span style={{ color: "#7c3aed" }}>{cmpCutScore}</span>
-              <span style={{ color: "#d97706" }}>{cmpTargetScore}</span>
             </div>
           </div>
           <div className="res-cmp-row">
             <div className="res-cmp-lbl">Accuracy</div>
             <div className="res-cmp-bars">
               <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: `${Math.max(2, cmpUserAcc)}%`, background: "#2563eb" }} /></div>
+              <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: `${Math.max(2, cmpTopAcc)}%`, background: "#10b981" }} /></div>
+              <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: `${Math.max(2, cmpAvgAcc)}%`, background: "#f59e0b" }} /></div>
               <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: "65%", background: "#7c3aed" }} /></div>
-              <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: "90%", background: "#f59e0b" }} /></div>
             </div>
             <div className="res-cmp-vals">
               <span>{cmpUserAcc}%</span>
+              <span style={{ color: "#10b981" }}>{cmpTopAcc}%</span>
+              <span style={{ color: "#d97706" }}>{cmpAvgAcc}%</span>
               <span style={{ color: "#7c3aed" }}>65%</span>
-              <span style={{ color: "#d97706" }}>90%</span>
+            </div>
+          </div>
+          <div className="res-cmp-row">
+            <div className="res-cmp-lbl">Time</div>
+            <div className="res-cmp-bars">
+              <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: `${Math.max(4, (cmpUserTime / maxTimeCmp) * 100)}%`, background: "#2563eb" }} /></div>
+              <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: `${Math.max(4, (cmpTopTime / maxTimeCmp) * 100)}%`, background: "#10b981" }} /></div>
+              <div className="res-cmp-track"><div className="res-cmp-fill" style={{ width: `${Math.max(4, (cmpAvgTime / maxTimeCmp) * 100)}%`, background: "#f59e0b" }} /></div>
+            </div>
+            <div className="res-cmp-vals">
+              <span>{fmtTime(cmpUserTime)}</span>
+              <span style={{ color: "#10b981" }}>{cmpTopTime > 0 ? fmtTime(cmpTopTime) : "—"}</span>
+              <span style={{ color: "#d97706" }}>{cmpAvgTime > 0 ? fmtTime(cmpAvgTime) : "—"}</span>
             </div>
           </div>
         </div>
+
+        {(rankData.buckets || []).length > 0 && (
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+            <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8, color: "var(--muted)" }}>
+              Score Distribution Across {Math.max(1, rankData.total)} Attempt(s)
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 8, alignItems: "end" }}>
+              {(rankData.buckets || []).map((b, bi) => {
+                const userPct = payload.total > 0 ? Math.max(0, Math.min(100, (payload.score / payload.total) * 100)) : 0;
+                const isMine = Math.min(4, Math.floor(userPct / 20)) === bi;
+                const barH = Math.max(6, Math.round((b.count / maxBucketCount) * 44));
+                return (
+                  <div key={b.label} style={{ textAlign: "center", display: "grid", gap: 4 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: isMine ? "var(--primary)" : "var(--muted)" }}>{b.count}</div>
+                    <div style={{ height: 48, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+                      <div
+                        style={{
+                          width: "70%",
+                          height: barH,
+                          borderRadius: 6,
+                          background: isMine ? "var(--primary)" : "var(--surface-2)",
+                          border: `1px solid ${isMine ? "var(--primary)" : "var(--border)"}`,
+                        }}
+                      />
+                    </div>
+                    <div style={{ fontSize: 10.5, fontWeight: isMine ? 800 : 600, color: isMine ? "var(--primary)" : "var(--muted)" }}>
+                      {b.label}{isMine ? " • You" : ""}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Toppers Leaderboard */}
       <section className="res-panel">
         <div className="res-sec-head">
           <h3 style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <Trophy size={16} color="var(--amber)" /> Toppers Leaderboard
+            <Trophy size={16} color="var(--amber)" /> Toppers Leaderboard (Top 10)
           </h3>
+          <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>
+            Your Rank: #{rankData.rank || 1} of {Math.max(1, rankData.total)}
+          </span>
         </div>
-        <div style={{ display: "grid", gap: 8 }}>
-          {toppersList.map((t, i) => (
-            <div key={`${t.name}-${i}`} style={{ display: "flex", justifyContent: "space-between", padding: "9px 12px", borderRadius: 10, background: "var(--surface-2)" }}>
-              <span style={{ fontWeight: 700 }}>#{i + 1} {t.name}</span>
-              <span>{t.score} pts · {fmtTime(t.timeTaken)}</span>
-            </div>
-          ))}
-        </div>
+        {toppersList.length === 0 ? (
+          <div style={{ fontSize: 13, color: "var(--muted)" }}>Submit an online attempt to appear on the leaderboard.</div>
+        ) : (
+          <div style={{ display: "grid", gap: 8 }}>
+            {toppersList.map((t, i) => {
+              const tAtt = Number(t.correct || 0) + Number(t.wrong || 0);
+              const tAcc = tAtt > 0 ? Math.round((Number(t.correct || 0) / tAtt) * 100) : 0;
+              const isMe = t.name === payload.name && Math.abs(t.score - payload.score) < 0.01;
+              return (
+                <div
+                  key={`${t.name}-${i}`}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    background: isMe ? "color-mix(in srgb, var(--primary) 12%, var(--surface-2))" : "var(--surface-2)",
+                    border: isMe ? "1px solid var(--primary)" : "1px solid var(--border)",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span className={`sp-badge ${i === 0 ? "sp-badge-pro" : ""}`}>#{i + 1}</span>
+                    <span style={{ fontWeight: 800, fontSize: 13.5 }}>
+                      {t.name} {isMe ? "(You)" : ""}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: 12, fontSize: 12.5, alignItems: "center", flexWrap: "wrap" }}>
+                    <b style={{ color: i === 0 ? "var(--emerald)" : "var(--text)" }}>
+                      {t.score}/{payload.total}
+                    </b>
+                    {tAtt > 0 && (
+                      <span style={{ color: "var(--muted)" }}>
+                        {t.correct}✓ · {t.wrong}✗ ({tAcc}%)
+                      </span>
+                    )}
+                    <span style={{ color: "var(--muted)" }}>{fmtTime(t.timeTaken)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Modal for Topic / Question Breakdown */}

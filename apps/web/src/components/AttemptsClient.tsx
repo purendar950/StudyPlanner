@@ -41,6 +41,10 @@ interface AttemptRowApi {
   timeTaken: number;
   sections: Record<string, unknown>;
   createdAt: string;
+  rank?: number;
+  totalAttempts?: number;
+  percentile?: string;
+  topScore?: number | null;
 }
 
 interface AttLocalMeta {
@@ -723,6 +727,16 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
                               <span><ListChecks size={13} /> {r.qs} Qs</span>
                               <span><Clock size={13} /> {r.time}</span>
                               {r.marks > 0 && <span><Target size={13} /> {numStr(r.marks)} Marks</span>}
+                              {r.raw.rank && r.raw.totalAttempts ? (
+                                <span style={{ color: "var(--primary)", fontWeight: 700 }}>
+                                  Rank #{r.raw.rank}/{r.raw.totalAttempts} · {r.raw.percentile}%ile
+                                </span>
+                              ) : null}
+                              {typeof r.raw.topScore === "number" && (
+                                <span style={{ color: "var(--emerald)", fontWeight: 700 }}>
+                                  Top: {numStr(r.raw.topScore)}
+                                </span>
+                              )}
                             </div>
                           </div>
 

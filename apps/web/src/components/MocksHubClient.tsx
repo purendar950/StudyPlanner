@@ -38,6 +38,7 @@ import {
   visibleChildren,
 } from "@/lib/hub-engine";
 import { spStore } from "@/lib/sp-store";
+import { recordRecentVisit } from "@/lib/recent-tracker";
 import { getLocalProfile } from "@/lib/supabase";
 import type { TestInterfaceMode, TestRunMode } from "@/lib/types";
 import { BoardIcon } from "@/components/BoardIcon";
@@ -254,6 +255,19 @@ export function MocksHubClient({
       spStore.set(cacheKey, JSON.stringify({ workerSynced: true, worker: res.results || {}, local: {} }));
     } catch {}
   }, []);
+
+  useEffect(() => {
+    if (!root) return;
+    recordRecentVisit({
+      id: root.id,
+      title: root.title || exam.toUpperCase(),
+      subtitle: `${board.toUpperCase()} · Exam Hub`,
+      href: `/exams/mocks?${encodeURIComponent(exam)}&b=${encodeURIComponent(board)}`,
+      board,
+      kind: "exam",
+      icon: root.icon || exam,
+    });
+  }, [root, exam, board]);
 
   useEffect(() => {
     let active = true;

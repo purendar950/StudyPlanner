@@ -32,6 +32,19 @@ function normalizeSections(quiz: AssembledQuiz): { names: string[]; map: Record<
   return { names, map };
 }
 
+function toRankSummary(r: RankSummary): RankSummary {
+  return {
+    rank: r.rank,
+    percentile: r.percentile,
+    total: r.total,
+    avgScore: r.avgScore,
+    avgTime: r.avgTime ?? null,
+    avgAcc: r.avgAcc ?? null,
+    topperScore: r.topperScore ?? null,
+    buckets: r.buckets || [],
+  };
+}
+
 function fmtTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
   const h = Math.floor(s / 3600);
@@ -229,12 +242,7 @@ function TestEngineInner() {
                   atNo: cloud.atNo || null,
                   createdAt: cloud.createdAt,
                 },
-                rankData: {
-                  rank: rankRes.rank,
-                  percentile: rankRes.percentile,
-                  total: rankRes.total,
-                  avgScore: rankRes.avgScore,
-                },
+                rankData: toRankSummary(rankRes),
                 toppersList: rankRes.toppers || [],
               };
               savedRaw = JSON.stringify(rec);
@@ -273,7 +281,7 @@ function TestEngineInner() {
             if (upd) {
               parsed.payload.score = rescored.totalMarks;
               parsed.payload.sections = rescored.sectionalData;
-              parsed.rankData = { rank: upd.rank, percentile: upd.percentile, total: upd.total, avgScore: upd.avgScore };
+              parsed.rankData = toRankSummary(upd);
               parsed.toppersList = upd.toppers || [];
               spStore.set(resultKey, JSON.stringify(parsed));
             }
@@ -281,6 +289,22 @@ function TestEngineInner() {
           setResultRecord(parsed);
           setViewMode("result");
           loadAttemptList();
+          if (quizId !== "saved-custom") {
+            apiJson<RankSummary & { toppers: TopperEntry[] }>(
+              `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${parsed.payload.score}&time_taken=${parsed.payload.timeTaken}&total_marks=${parsed.payload.total}`
+            )
+              .then((fresh) => {
+                if (!active) return;
+                const nextRec: StoredResultRecord = {
+                  ...parsed,
+                  rankData: toRankSummary(fresh),
+                  toppersList: fresh.toppers || parsed.toppersList || [],
+                };
+                setResultRecord(nextRec);
+                spStore.set(resultKey, JSON.stringify(nextRec));
+              })
+              .catch(() => {});
+          }
         } else if (localStateRaw) {
           const st = JSON.parse(localStateRaw);
           setAnswers(st.answers || {});
@@ -393,12 +417,7 @@ function TestEngineInner() {
           atNo: saved.atNo,
           createdAt: saved.createdAt,
         },
-        rankData: {
-          rank: saved.rank,
-          percentile: saved.percentile,
-          total: saved.total,
-          avgScore: saved.avgScore,
-        },
+        rankData: toRankSummary(saved as RankSummary),
         toppersList: saved.toppers || [],
         questionStats: saved.questionStats,
       };
@@ -536,12 +555,7 @@ function TestEngineInner() {
           atNo: res.atNo,
           createdAt: res.createdAt,
         },
-        rankData: {
-          rank: rankRes.rank,
-          percentile: rankRes.percentile,
-          total: rankRes.total,
-          avgScore: rankRes.avgScore,
-        },
+        rankData: toRankSummary(rankRes),
         toppersList: rankRes.toppers || [],
       });
     } catch {}
