@@ -3,10 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, ChevronRight, Search, X } from "lucide-react";
+import { ChevronRight, Search, X } from "lucide-react";
 import { apiJson } from "@/lib/api";
-import type { ServerBoardExamItem, ServerBoardSummary } from "@/lib/catalog-server";
+import type { FeaturedCardItem, ServerBoardExamItem, ServerBoardSummary } from "@/lib/catalog-server";
 import { BoardIcon } from "@/components/BoardIcon";
+
+const DEFAULT_FEATURED: FeaturedCardItem[] = [
+  {
+    id: "vocab-matrix",
+    title: "VOCAB MATRIX (SSC 2025–26)",
+    subtitle: "5,445 A–Z Words · Flashcards · High-Freq 4×+ · Word AI Tutor · 2,903 PYQs",
+    icon: "book-open",
+    badge: "NEW",
+    href: "/vocab",
+    tone: "violet",
+  },
+];
 
 export function HomeClient({
   initialBoards,
@@ -29,12 +41,34 @@ export function HomeClient({
     return initialBoards;
   });
   const [allExams, setAllExams] = useState<ServerBoardExamItem[]>(initialExams);
+  const [featuredCards, setFeaturedCards] = useState<FeaturedCardItem[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("sp_v2_featured");
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed?.cards) && parsed.cards.length) return parsed.cards;
+        }
+      } catch {}
+    }
+    return DEFAULT_FEATURED;
+  });
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
 
   useEffect(() => {
     let active = true;
     // Background refresh against Backblaze B2 without ever blanking already-rendered SSR cards
+    apiJson<{ cards?: FeaturedCardItem[] }>("/catalog/v2/featured")
+      .then((res) => {
+        if (!active || !Array.isArray(res?.cards)) return;
+        setFeaturedCards(res.cards);
+        try {
+          localStorage.setItem("sp_v2_featured", JSON.stringify(res));
+        } catch {}
+      })
+      .catch(() => {});
+
     apiJson<{ boards: ServerBoardSummary[] }>("/catalog/v2/boards")
       .then(async (res) => {
         if (!active || !res?.boards?.length) return;
@@ -45,7 +79,7 @@ export function HomeClient({
 
         const examLists = await Promise.all(
           res.boards
-            .filter((b) => !b.comingSoon)
+            .filter((b) => !b.comingSoon && !b.hidden)
             .map((b) =>
               apiJson<{ items?: ServerBoardExamItem[] }>(`/catalog/v2/board/${encodeURIComponent(b.id)}`)
                 .then((d) => (d.items || []).map((it) => ({ ...it, boardId: b.id })))
@@ -62,30 +96,34 @@ export function HomeClient({
     };
   }, []);
 
+  const visibleBoards = useMemo(() => boards.filter((b) => !b.hidden), [boards]);
+  const visibleFeatured = useMemo(() => featuredCards.filter((c) => !c.hidden), [featuredCards]);
+
   const totalExams = useMemo(
-    () => boards.reduce((sum, b) => sum + Number(b.examCount || 0), 0) || 36,
-    [boards]
+    () => visibleBoards.reduce((sum, b) => sum + Number(b.examCount || 0), 0) || 36,
+    [visibleBoards]
   );
 
   const q = query.trim().toLowerCase();
   const filteredBoards = useMemo(() => {
-    if (!q) return boards;
-    return boards.filter(
+    if (!q) return visibleBoards;
+    return visibleBoards.filter(
       (b) =>
         b.title.toLowerCase().includes(q) ||
         b.subtitle.toLowerCase().includes(q) ||
         b.id.toLowerCase().includes(q)
     );
-  }, [boards, q]);
+  }, [visibleBoards, q]);
 
   const matchingExams = useMemo(() => {
     if (q.length < 2) return [];
     return allExams
       .filter(
         (it) =>
-          it.title.toLowerCase().includes(q) ||
-          (it.subtitle || "").toLowerCase().includes(q) ||
-          it.id.toLowerCase().includes(q)
+          !it.hidden &&
+          (it.title.toLowerCase().includes(q) ||
+            (it.subtitle || "").toLowerCase().includes(q) ||
+            it.id.toLowerCase().includes(q))
       )
       .slice(0, 12);
   }, [allExams, q]);
@@ -100,7 +138,7 @@ export function HomeClient({
       <div className="mmh-intro">
         <div className="mmh-intro-title">Choose Your Exam</div>
         <div className="mmh-intro-sub">
-          {boards.length} boards · {totalExams} exams
+          {visibleBoards.length} boards · {totalExams} exams
         </div>
       </div>
 
@@ -139,7 +177,7 @@ export function HomeClient({
                 className="mmh-nav-card is-soon"
                 onClick={() => notifySoon(board.title)}
               >
-                <BoardIcon id={board.id} icon={board.icon} idx={idx} />
+                <BoardIcon id={board.id} icon={board.icon} idx={idx} logo={board.logo} />
                 <span className="mmh-nc-body">
                   <span className="mmh-nc-title">
                     <span>{board.title}</span>
@@ -153,7 +191,7 @@ export function HomeClient({
 
           return (
             <Link key={board.id} href={`/exams?b=${encodeURIComponent(board.id)}`} className="mmh-nav-card">
-              <BoardIcon id={board.id} icon={board.icon} idx={idx} />
+              <BoardIcon id={board.id} icon={board.icon} idx={idx} logo={board.logo} />
               <span className="mmh-nc-body">
                 <span className="mmh-nc-title">
                   <span>{board.title}</span>
@@ -171,27 +209,50 @@ export function HomeClient({
         })}
       </div>
 
-      {!q && (
+      {!q && visibleFeatured.length > 0 && (
         <div style={{ marginTop: 18 }}>
           <div className="mmh-divider">Special Study Tools</div>
           <div className="mmh-nav-list">
-            <Link href="/vocab" className="mmh-nav-card">
-              <span className="mmh-ico-wrap mmh-ico-violet">
-                <BookOpen size={20} />
-              </span>
-              <span className="mmh-nc-body">
-                <span className="mmh-nc-title">
-                  <span>VOCAB MATRIX (SSC 2025–26)</span>
-                  <span className="mmh-nc-badge new">NEW</span>
-                </span>
-                <span className="mmh-nc-meta">
-                  5,445 A–Z Words · Flashcards · High-Freq 4×+ · Word AI Tutor · 2,903 PYQs
-                </span>
-              </span>
-              <span className="mmh-nc-chev">
-                <ChevronRight size={18} />
-              </span>
-            </Link>
+            {visibleFeatured.map((fc, idx) => {
+              const badgeTxt = fc.badge || (fc.comingSoon ? "COMING SOON" : "");
+              const isSoonBadge = /soon/i.test(badgeTxt) || Boolean(fc.comingSoon);
+              if (fc.comingSoon) {
+                return (
+                  <button
+                    key={fc.id}
+                    type="button"
+                    className="mmh-nav-card is-soon"
+                    onClick={() => notifySoon(fc.title)}
+                  >
+                    <BoardIcon id={fc.id} icon={fc.icon} idx={idx} toneOverride={fc.tone} />
+                    <span className="mmh-nc-body">
+                      <span className="mmh-nc-title">
+                        <span>{fc.title}</span>
+                        {badgeTxt && <span className="mmh-nc-badge soon">{badgeTxt}</span>}
+                      </span>
+                      <span className="mmh-nc-meta">{fc.subtitle}</span>
+                    </span>
+                  </button>
+                );
+              }
+              return (
+                <Link key={fc.id} href={fc.href || "/vocab"} className="mmh-nav-card">
+                  <BoardIcon id={fc.id} icon={fc.icon} idx={idx} toneOverride={fc.tone} />
+                  <span className="mmh-nc-body">
+                    <span className="mmh-nc-title">
+                      <span>{fc.title}</span>
+                      {badgeTxt && (
+                        <span className={`mmh-nc-badge ${isSoonBadge ? "soon" : "new"}`}>{badgeTxt}</span>
+                      )}
+                    </span>
+                    <span className="mmh-nc-meta">{fc.subtitle}</span>
+                  </span>
+                  <span className="mmh-nc-chev">
+                    <ChevronRight size={18} />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       )}

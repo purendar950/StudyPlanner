@@ -130,6 +130,49 @@ class CatalogToggleReq(BaseModel):
     src_file: str = ""
 
 
+class SaveCardReq(BaseModel):
+    level: str  # board | exam | featured
+    board_id: str = ""
+    id: str
+    title: str
+    subtitle: str = ""
+    icon: str = "layers"
+    logo: str = ""
+    badge: str = ""
+    comingSoon: bool = False
+    hidden: bool = False
+    href: str = ""
+    tone: str = "violet"
+    src: str = ""
+    auto_init_hub: bool = True
+    hub_unit: str = "sets"
+    attempts_key: str = ""
+
+
+class ReorderCardReq(BaseModel):
+    level: str  # board | exam | featured
+    board_id: str = ""
+    id: str
+    direction: str  # up | down
+
+
+class DeleteCardReq(BaseModel):
+    level: str  # board | exam | featured
+    board_id: str = ""
+    id: str
+
+
+class AttachQuizToCardReq(BaseModel):
+    quiz_id: str
+    title: str = ""
+    board_id: str
+    exam_id: str
+    src_file: str = ""
+    list_key: str = "full_mocks"
+    kind: str = "full"  # full | subject
+    quiz_type: str = ""  # optional free | paid override
+
+
 class ImportCustomQuizReq(BaseModel):
     id: str
     title: str
@@ -140,6 +183,11 @@ class ImportCustomQuizReq(BaseModel):
     negative_score: float = 0.5
     section_name: str = "General"
     questions: list[dict[str, Any]]
+    attach_board: str = ""
+    attach_exam_id: str = ""
+    attach_src: str = ""
+    attach_list_key: str = "full_mocks"
+    attach_kind: str = "full"
 
 
 @router.get("/whoami")
@@ -715,8 +763,408 @@ async def admin_import_custom_quiz(body: ImportCustomQuizReq, user: AuthUser = D
     test_key = f"tests/{clean_id}.json"
     await b2_storage.upload_bytes("private", test_key, json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), "application/json")
     b2_storage.purge_cache(test_key)
-    await _log_audit(user, "quiz.import", "test", clean_id, {"questions": len(sec_pairs)})
-    return {"ok": True, "quiz_id": clean_id, "questions": len(sec_pairs), "url": f"/test?id={clean_id}&run=cbt"}
+
+    attached_to = None
+    if body.attach_exam_id.strip() or body.attach_src.strip():
+        quiz_entry = {
+            "id": clean_id,
+            "title": manifest["meta"]["title"],
+            "type": manifest["meta"]["type"],
+            "releaseDate": "",
+            "qs": len(sec_pairs),
+            "time": f"{max(1, body.duration_minutes)} Min",
+            "marks": round(len(sec_pairs) * float(body.correct_score), 1),
+        }
+        attached_to = await _attach_quiz_to_exam_hub(
+            quiz_entry=quiz_entry,
+            board_id=body.attach_board.strip(),
+            exam_id=body.attach_exam_id.strip(),
+            src_file=body.attach_src.strip(),
+            list_key=body.attach_list_key.strip() or "full_mocks",
+            kind="subject" if body.attach_kind == "subject" else "full",
+        )
+
+    await _log_audit(user, "quiz.import", "test", clean_id, {"questions": len(sec_pairs), "attached_to": attached_to})
+    return {"ok": True, "quiz_id": clean_id, "questions": len(sec_pairs), "url": f"/test?id={clean_id}&run=cbt", "attached_to": attached_to}
+
+
+def _slug_id(raw: str) -> str:
+    return "".join(c for c in raw.strip().lower() if c.isalnum() or c in ("-", "_"))
+
+
+async def _upload_public_json(key: str, doc: Any) -> None:
+    raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    await b2_storage.upload_bytes("public", key, raw, "application/json")
+    b2_storage.purge_cache(key)
+
+
+async def _get_boards_doc() -> dict[str, Any]:
+    try:
+        doc = await b2_storage.get_json("public", "catalog/v2/boards.json", ttl=0)
+        if isinstance(doc, dict) and isinstance(doc.get("boards"), list):
+            return {"boards": list(doc["boards"])}
+    except Exception:
+        pass
+    return {"boards": []}
+
+
+async def _get_featured_doc() -> dict[str, Any]:
+    from app.routers.catalog import DEFAULT_FEATURED_CARDS
+    try:
+        doc = await b2_storage.get_json("public", "catalog/v2/featured-cards.json", ttl=0)
+        if isinstance(doc, dict) and isinstance(doc.get("cards"), list):
+            return {"cards": list(doc["cards"])}
+    except Exception:
+        pass
+    return {"cards": [dict(c) for c in DEFAULT_FEATURED_CARDS["cards"]]}
+
+
+async def _get_board_doc(board_id: str, fallback_title: str = "", fallback_sub: str = "") -> dict[str, Any]:
+    clean_b = _slug_id(board_id)
+    key = f"catalog/v2/{clean_b}.json"
+    try:
+        doc = await b2_storage.get_json("public", key, ttl=0)
+        if isinstance(doc, dict):
+            return {
+                "board": str(doc.get("board") or clean_b),
+                "title": str(doc.get("title") or fallback_title or clean_b.upper()),
+                "subtitle": str(doc.get("subtitle") or fallback_sub),
+                "items": list(doc.get("items") or []),
+            }
+    except FileNotFoundError:
+        pass
+    return {
+        "board": clean_b,
+        "title": fallback_title or clean_b.upper(),
+        "subtitle": fallback_sub,
+        "items": [],
+    }
+
+
+async def _attach_quiz_to_exam_hub(
+    quiz_entry: dict[str, Any],
+    board_id: str,
+    exam_id: str,
+    src_file: str = "",
+    list_key: str = "full_mocks",
+    kind: str = "full",
+) -> dict[str, str]:
+    clean_b = _slug_id(board_id) if board_id else ""
+    clean_e = _slug_id(exam_id) if exam_id else ""
+    resolved_src = src_file.replace("v2/", "").lstrip("/")
+    exam_title = clean_e.upper()
+
+    if not resolved_src and clean_b and clean_e:
+        bdoc = await _get_board_doc(clean_b)
+        for it in bdoc.get("items", []):
+            if str(it.get("id", "")).lower() == clean_e:
+                resolved_src = str(it.get("src") or "").replace("v2/", "").lstrip("/")
+                exam_title = str(it.get("title") or exam_title)
+                break
+    if not resolved_src:
+        resolved_src = f"{clean_e or 'custom'}-data.json"
+
+    pub_key = f"catalog/v2/{resolved_src}"
+    try:
+        hub = dict(await b2_storage.get_json("public", pub_key, ttl=0))
+    except FileNotFoundError:
+        hub = {
+            "pkg": clean_b or "custom",
+            "attemptsKey": clean_e or "custom",
+            "view": "tabs",
+            "unit": "sets",
+            "title": exam_title,
+            "pageTitle": exam_title,
+            "lists": {},
+        }
+
+    target_label = "Full Mocks" if kind == "full" else "Chapter & Practice Sets"
+    clean_lk = _slug_id(list_key) or ("full_mocks" if kind == "full" else "chapter_sets")
+
+    def _upsert_in_lists(container: dict[str, Any]) -> None:
+        lists = container.get("lists")
+        if not isinstance(lists, dict):
+            lists = {}
+            container["lists"] = lists
+        grp = lists.get(clean_lk)
+        if not isinstance(grp, dict):
+            grp = {"label": target_label, "kind": kind, "items": []}
+            lists[clean_lk] = grp
+        items = list(grp.get("items") or [])
+        items = [x for x in items if str(x.get("id") or "") != quiz_entry["id"]]
+        items.insert(0, quiz_entry)
+        grp["items"] = items
+
+    has_children = bool(hub.get("children"))
+    if has_children and not isinstance(hub.get("lists"), dict):
+        children = hub["children"]
+        if isinstance(children, list):
+            custom_node = next((c for c in children if isinstance(c, dict) and str(c.get("id")) == "custom-added"), None)
+            if not custom_node:
+                custom_node = {"id": "custom-added", "title": "Added Tests", "meta": "Admin Uploaded Mocks", "lists": {}}
+                children.insert(0, custom_node)
+            _upsert_in_lists(custom_node)
+        elif isinstance(children, dict):
+            custom_node = children.get("custom-added")
+            if not isinstance(custom_node, dict):
+                custom_node = {"id": "custom-added", "title": "Added Tests", "meta": "Admin Uploaded Mocks", "lists": {}}
+                children["custom-added"] = custom_node
+            _upsert_in_lists(custom_node)
+    else:
+        if not hub.get("view"):
+            hub["view"] = "tabs"
+        _upsert_in_lists(hub)
+
+    await _upload_public_json(pub_key, hub)
+    return {"board": clean_b, "exam": clean_e, "src": resolved_src, "list_key": clean_lk}
+
+
+@router.get("/cards")
+async def admin_list_cards(user: AuthUser = Depends(require_admin)):
+    boards_doc, featured_doc = await asyncio.gather(_get_boards_doc(), _get_featured_doc())
+    boards = boards_doc.get("boards", [])
+    catalog_results = await asyncio.gather(
+        *[_get_board_doc(str(b.get("id") or ""), str(b.get("title") or ""), str(b.get("subtitle") or "")) for b in boards if b.get("id")],
+        return_exceptions=True,
+    )
+    board_catalogs: dict[str, Any] = {}
+    for res in catalog_results:
+        if isinstance(res, dict) and res.get("board"):
+            board_catalogs[res["board"]] = res
+
+    return {
+        "ok": True,
+        "boards": boards,
+        "featured": featured_doc.get("cards", []),
+        "board_catalogs": board_catalogs,
+    }
+
+
+@router.post("/cards/save")
+async def admin_save_card(body: SaveCardReq, user: AuthUser = Depends(require_admin)):
+    clean_id = _slug_id(body.id)
+    if not clean_id or not body.title.strip():
+        raise HTTPException(status_code=400, detail="Valid card id and title are required")
+
+    if body.level == "board":
+        bdoc = await _get_boards_doc()
+        boards = list(bdoc.get("boards", []))
+        existing_idx = next((i for i, b in enumerate(boards) if _slug_id(str(b.get("id") or "")) == clean_id), -1)
+        board_cat = await _get_board_doc(clean_id, body.title.strip(), body.subtitle.strip())
+        entry = {
+            "id": clean_id,
+            "title": body.title.strip(),
+            "subtitle": body.subtitle.strip(),
+            "logo": body.logo.strip(),
+            "icon": body.icon.strip() or "layers",
+            "badge": body.badge.strip(),
+            "comingSoon": bool(body.comingSoon),
+            "hidden": bool(body.hidden),
+            "examCount": len(board_cat.get("items", [])) if existing_idx < 0 else boards[existing_idx].get("examCount", len(board_cat.get("items", []))),
+        }
+        if existing_idx >= 0:
+            boards[existing_idx] = entry
+        else:
+            boards.append(entry)
+        await _upload_public_json("catalog/v2/boards.json", {"boards": boards})
+        # Ensure board catalog json exists
+        try:
+            await b2_storage.get_json("public", f"catalog/v2/{clean_id}.json", ttl=0)
+        except FileNotFoundError:
+            await _upload_public_json(f"catalog/v2/{clean_id}.json", board_cat)
+
+        await _log_audit(user, "card.save", "board", clean_id, entry)
+        return {"ok": True, "level": "board", "card": entry}
+
+    if body.level == "exam":
+        clean_b = _slug_id(body.board_id)
+        if not clean_b:
+            raise HTTPException(status_code=400, detail="board_id is required for exam card")
+        bcat = await _get_board_doc(clean_b)
+        items = list(bcat.get("items", []))
+        src_file = (body.src.strip() or f"{clean_id}-data.json").replace("v2/", "").lstrip("/")
+        if not src_file.endswith(".json"):
+            src_file = f"{src_file}.json"
+        entry = {
+            "id": clean_id,
+            "title": body.title.strip(),
+            "subtitle": body.subtitle.strip(),
+            "icon": body.icon.strip() or "layers",
+            "badge": body.badge.strip(),
+            "comingSoon": bool(body.comingSoon),
+            "hidden": bool(body.hidden),
+            "src": src_file,
+        }
+        idx = next((i for i, it in enumerate(items) if _slug_id(str(it.get("id") or "")) == clean_id), -1)
+        if idx >= 0:
+            items[idx] = entry
+        else:
+            items.append(entry)
+        bcat["items"] = items
+        await _upload_public_json(f"catalog/v2/{clean_b}.json", bcat)
+
+        # Update examCount in boards.json
+        bdoc = await _get_boards_doc()
+        boards = list(bdoc.get("boards", []))
+        for b in boards:
+            if _slug_id(str(b.get("id") or "")) == clean_b:
+                b["examCount"] = len([x for x in items if not x.get("hidden")])
+        await _upload_public_json("catalog/v2/boards.json", {"boards": boards})
+
+        if body.auto_init_hub:
+            hub_key = f"catalog/v2/{src_file}"
+            try:
+                await b2_storage.get_json("public", hub_key, ttl=0)
+            except FileNotFoundError:
+                await _upload_public_json(
+                    hub_key,
+                    {
+                        "pkg": clean_b,
+                        "attemptsKey": _slug_id(body.attempts_key) or clean_id,
+                        "view": "tabs",
+                        "unit": body.hub_unit.strip() or "sets",
+                        "title": body.title.strip(),
+                        "pageTitle": body.title.strip(),
+                        "description": body.subtitle.strip(),
+                        "lists": {
+                            "full_mocks": {"label": "Full Mocks", "kind": "full", "items": []},
+                            "chapter_sets": {"label": "Chapter & Practice Sets", "kind": "subject", "items": []},
+                        },
+                    },
+                )
+
+        await _log_audit(user, "card.save", f"board:{clean_b}", clean_id, entry)
+        return {"ok": True, "level": "exam", "board_id": clean_b, "card": entry}
+
+    if body.level == "featured":
+        fdoc = await _get_featured_doc()
+        cards = list(fdoc.get("cards", []))
+        entry = {
+            "id": clean_id,
+            "title": body.title.strip(),
+            "subtitle": body.subtitle.strip(),
+            "icon": body.icon.strip() or "sparkles",
+            "badge": body.badge.strip(),
+            "href": body.href.strip() or "/vocab",
+            "tone": body.tone.strip() or "violet",
+            "comingSoon": bool(body.comingSoon),
+            "hidden": bool(body.hidden),
+        }
+        idx = next((i for i, c in enumerate(cards) if _slug_id(str(c.get("id") or "")) == clean_id), -1)
+        if idx >= 0:
+            cards[idx] = entry
+        else:
+            cards.append(entry)
+        await _upload_public_json("catalog/v2/featured-cards.json", {"cards": cards})
+        await _log_audit(user, "card.save", "featured", clean_id, entry)
+        return {"ok": True, "level": "featured", "card": entry}
+
+    raise HTTPException(status_code=400, detail="level must be board, exam, or featured")
+
+
+@router.post("/cards/reorder")
+async def admin_reorder_card(body: ReorderCardReq, user: AuthUser = Depends(require_admin)):
+    clean_id = _slug_id(body.id)
+    delta = -1 if body.direction == "up" else 1
+
+    def _swap(arr: list[dict[str, Any]]) -> bool:
+        idx = next((i for i, x in enumerate(arr) if _slug_id(str(x.get("id") or "")) == clean_id), -1)
+        if idx < 0:
+            return False
+        nxt = idx + delta
+        if nxt < 0 or nxt >= len(arr):
+            return False
+        arr[idx], arr[nxt] = arr[nxt], arr[idx]
+        return True
+
+    if body.level == "board":
+        doc = await _get_boards_doc()
+        arr = list(doc.get("boards", []))
+        if _swap(arr):
+            await _upload_public_json("catalog/v2/boards.json", {"boards": arr})
+    elif body.level == "exam":
+        clean_b = _slug_id(body.board_id)
+        doc = await _get_board_doc(clean_b)
+        arr = list(doc.get("items", []))
+        if _swap(arr):
+            doc["items"] = arr
+            await _upload_public_json(f"catalog/v2/{clean_b}.json", doc)
+    elif body.level == "featured":
+        doc = await _get_featured_doc()
+        arr = list(doc.get("cards", []))
+        if _swap(arr):
+            await _upload_public_json("catalog/v2/featured-cards.json", {"cards": arr})
+    else:
+        raise HTTPException(status_code=400, detail="Invalid level")
+
+    await _log_audit(user, "card.reorder", body.level, clean_id, {"direction": body.direction, "board_id": body.board_id})
+    return {"ok": True}
+
+
+@router.post("/cards/delete")
+async def admin_delete_card(body: DeleteCardReq, user: AuthUser = Depends(require_admin)):
+    clean_id = _slug_id(body.id)
+    if body.level == "board":
+        doc = await _get_boards_doc()
+        boards = [b for b in doc.get("boards", []) if _slug_id(str(b.get("id") or "")) != clean_id]
+        await _upload_public_json("catalog/v2/boards.json", {"boards": boards})
+    elif body.level == "exam":
+        clean_b = _slug_id(body.board_id)
+        doc = await _get_board_doc(clean_b)
+        items = [it for it in doc.get("items", []) if _slug_id(str(it.get("id") or "")) != clean_id]
+        doc["items"] = items
+        await _upload_public_json(f"catalog/v2/{clean_b}.json", doc)
+        bdoc = await _get_boards_doc()
+        for b in bdoc.get("boards", []):
+            if _slug_id(str(b.get("id") or "")) == clean_b:
+                b["examCount"] = len([x for x in items if not x.get("hidden")])
+        await _upload_public_json("catalog/v2/boards.json", bdoc)
+    elif body.level == "featured":
+        doc = await _get_featured_doc()
+        cards = [c for c in doc.get("cards", []) if _slug_id(str(c.get("id") or "")) != clean_id]
+        await _upload_public_json("catalog/v2/featured-cards.json", {"cards": cards})
+    else:
+        raise HTTPException(status_code=400, detail="Invalid level")
+
+    await _log_audit(user, "card.delete", body.level, clean_id, {"board_id": body.board_id})
+    return {"ok": True}
+
+
+@router.post("/cards/attach-quiz")
+async def admin_attach_quiz_to_card(body: AttachQuizToCardReq, user: AuthUser = Depends(require_admin)):
+    clean_qid = "".join(c for c in body.quiz_id.strip() if c.isalnum() or c in ("-", "_"))
+    if not clean_qid:
+        raise HTTPException(status_code=400, detail="Valid quiz_id required")
+    try:
+        manifest = await b2_storage.get_json("private", f"tests/{clean_qid}.json")
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"Test '{clean_qid}' not found in B2") from exc
+
+    meta = dict(manifest.get("meta") or {})
+    sections = manifest.get("sections") or {}
+    total_qs = sum(len(v) for v in sections.values() if isinstance(v, list)) or int(meta.get("qs") or 0)
+    dur_mins = max(1, round(int(meta.get("duration_seconds") or 900) / 60))
+    c_score = float(meta.get("correct_score") or 2.0)
+    quiz_type = body.quiz_type if body.quiz_type in ("free", "paid") else str(meta.get("type") or "free")
+    quiz_entry = {
+        "id": clean_qid,
+        "title": body.title.strip() or str(meta.get("title") or clean_qid),
+        "type": quiz_type,
+        "releaseDate": "",
+        "qs": total_qs,
+        "time": f"{dur_mins} Min",
+        "marks": round(total_qs * c_score, 1),
+    }
+    attached_to = await _attach_quiz_to_exam_hub(
+        quiz_entry=quiz_entry,
+        board_id=body.board_id,
+        exam_id=body.exam_id,
+        src_file=body.src_file,
+        list_key=body.list_key,
+        kind="subject" if body.kind == "subject" else "full",
+    )
+    await _log_audit(user, "card.attach_quiz", f"{body.board_id}:{body.exam_id}", clean_qid, attached_to)
+    return {"ok": True, "attached_to": attached_to, "quiz": quiz_entry}
 
 
 @router.post("/cache/purge")

@@ -21,8 +21,10 @@ export interface ServerBoardSummary {
   title: string;
   subtitle: string;
   icon?: string;
+  logo?: string;
   badge?: string;
   comingSoon?: boolean;
+  hidden?: boolean;
   examCount?: number;
 }
 
@@ -33,8 +35,21 @@ export interface ServerBoardExamItem {
   icon?: string;
   badge?: string;
   comingSoon?: boolean;
+  hidden?: boolean;
   src?: string;
   boardId?: string;
+}
+
+export interface FeaturedCardItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon?: string;
+  badge?: string;
+  href: string;
+  tone?: string;
+  comingSoon?: boolean;
+  hidden?: boolean;
 }
 
 export interface ServerBoardCatalog {

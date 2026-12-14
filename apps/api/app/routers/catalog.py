@@ -12,10 +12,27 @@ DEFAULT_APP_FLAGS = {
 }
 
 
+DEFAULT_FEATURED_CARDS = {
+    "cards": [
+        {
+            "id": "vocab-matrix",
+            "title": "VOCAB MATRIX (SSC 2025–26)",
+            "subtitle": "5,445 A–Z Words · Flashcards · High-Freq 4×+ · Word AI Tutor · 2,903 PYQs",
+            "icon": "book-open",
+            "badge": "NEW",
+            "href": "/vocab",
+            "tone": "violet",
+            "comingSoon": False,
+            "hidden": False,
+        }
+    ]
+}
+
+
 @router.get("/flags")
 async def get_app_flags():
     try:
-        data = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=60)
+        data = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=30)
         if isinstance(data, dict):
             return {**DEFAULT_APP_FLAGS, **data}
     except Exception:
@@ -26,15 +43,26 @@ async def get_app_flags():
 @router.get("/home")
 async def get_home_config():
     try:
-        return await b2_storage.get_json("public", "catalog/home-config.json")
+        return await b2_storage.get_json("public", "catalog/home-config.json", ttl=30)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="home-config.json not found") from exc
+
+
+@router.get("/v2/featured")
+async def get_v2_featured():
+    try:
+        data = await b2_storage.get_json("public", "catalog/v2/featured-cards.json", ttl=15)
+        if isinstance(data, dict) and isinstance(data.get("cards"), list):
+            return data
+    except Exception:
+        pass
+    return DEFAULT_FEATURED_CARDS
 
 
 @router.get("/v2/boards")
 async def get_v2_boards():
     try:
-        return await b2_storage.get_json("public", "catalog/v2/boards.json")
+        return await b2_storage.get_json("public", "catalog/v2/boards.json", ttl=15)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="boards.json not found") from exc
 
@@ -43,7 +71,7 @@ async def get_v2_boards():
 async def get_v2_board(board: str):
     clean = "".join(c for c in board.lower() if c.isalnum() or c in ("-", "_"))
     try:
-        return await b2_storage.get_json("public", f"catalog/v2/{clean}.json")
+        return await b2_storage.get_json("public", f"catalog/v2/{clean}.json", ttl=15)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=f"Board '{clean}' not found") from exc
 
@@ -64,7 +92,7 @@ async def get_v2_node(node_path: str):
     if not rel.endswith(".json"):
         rel = f"{rel}.json"
     try:
-        return await b2_storage.get_json("public", f"catalog/v2/{rel}")
+        return await b2_storage.get_json("public", f"catalog/v2/{rel}", ttl=15)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=f"Catalog node '{rel}' not found") from exc
 

@@ -61,7 +61,7 @@ export function ExamsClient({
   }, [board]);
 
   const items = useMemo(() => {
-    const list = data?.items || [];
+    const list = (data?.items || []).filter((it) => !it.hidden);
     const q = query.trim().toLowerCase();
     if (!q) return list;
     return list.filter(

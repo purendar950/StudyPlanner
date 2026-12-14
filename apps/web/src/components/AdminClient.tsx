@@ -11,6 +11,8 @@ import {
   ExternalLink,
   FilePlus2,
   Flag,
+  LayoutGrid,
+  Link2,
   Megaphone,
   RefreshCw,
   Search,
@@ -21,9 +23,10 @@ import {
 } from "lucide-react";
 import { apiJson } from "@/lib/api";
 import type { AdminCatalogTestRow, ServerBoardSummary } from "@/lib/catalog-server";
+import { AdminCardsTab, type AdminCardsPayload } from "@/components/AdminCardsTab";
 import { getLocalProfile } from "@/lib/supabase";
 
-type AdminTab = "overview" | "reports" | "questions" | "users" | "catalog" | "flags";
+type AdminTab = "overview" | "cards" | "reports" | "questions" | "users" | "catalog" | "flags";
 
 interface OverviewData {
   kpis: {
@@ -91,6 +94,57 @@ function getLangStr(v: unknown, k: "en" | "hi"): string {
   if (typeof v === "string") return k === "en" ? v : "";
   if (typeof v === "object") return String((v as Record<string, unknown>)[k] || "");
   return "";
+}
+
+interface ParsedQuickQuestion {
+  q: string;
+  o: string[];
+  a: number;
+  s: string;
+}
+
+function parseQuickQaText(raw: string): ParsedQuickQuestion[] {
+  const blocks = raw
+    .trim()
+    .split(/\n\s*(?=(?:Q(?:\s*\d+)?\s*[:.)]|\d+[.)]\s))/i)
+    .map((b) => b.trim())
+    .filter(Boolean);
+  const out: ParsedQuickQuestion[] = [];
+  for (const blk of blocks) {
+    const lines = blk.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length < 3) continue;
+    const qLines: string[] = [];
+    const opts: string[] = [];
+    let ans = 0;
+    const solLines: string[] = [];
+    let mode: "q" | "sol" = "q";
+    for (const line of lines) {
+      const optM = line.match(/^(?:\(?([A-Da-d1-4])\)?[).:\-]\s+)(.+)$/);
+      const ansM = line.match(/^(?:Ans(?:wer)?|Correct)\s*[:.\-]\s*(.+)$/i);
+      const solM = line.match(/^(?:Sol(?:ution)?|Exp(?:lanation)?)\s*[:.\-]\s*(.+)$/i);
+      if (ansM) {
+        const val = ansM[1].trim().toUpperCase();
+        if (/^[A-D]/.test(val)) ans = val.charCodeAt(0) - 65;
+        else if (/^[1-4]/.test(val)) ans = Math.max(0, Math.min(3, Number(val[0]) - 1));
+        mode = "sol";
+      } else if (solM) {
+        solLines.push(solM[1].trim());
+        mode = "sol";
+      } else if (optM && opts.length < 4) {
+        opts.push(optM[2].trim());
+        mode = "q";
+      } else if (mode === "sol") {
+        solLines.push(line);
+      } else {
+        qLines.push(qLines.length === 0 ? line.replace(/^(?:Q(?:\s*\d+)?\s*[:.)]|\d+[.)])\s*/i, "") : line);
+      }
+    }
+    if (qLines.length && opts.length >= 2) {
+      while (opts.length < 4) opts.push("");
+      out.push({ q: qLines.join(" "), o: opts.slice(0, 4), a: ans, s: solLines.join(" ") });
+    }
+  }
+  return out;
 }
 
 export function AdminClient({
@@ -167,8 +221,28 @@ export function AdminClient({
   const [impId, setImpId] = useState("");
   const [impTitle, setImpTitle] = useState("");
   const [impSection, setImpSection] = useState("General");
+  const [impMode, setImpMode] = useState<"json" | "text">("text");
+  const [impType, setImpType] = useState<"free" | "paid">("free");
+  const [impDuration, setImpDuration] = useState(15);
+  const [impCorrect, setImpCorrect] = useState(2);
+  const [impNeg, setImpNeg] = useState(0.5);
   const [impJson, setImpJson] = useState("");
+  const [impAttachBoard, setImpAttachBoard] = useState("");
+  const [impAttachExam, setImpAttachExam] = useState("");
+  const [impAttachKind, setImpAttachKind] = useState<"full" | "subject">("full");
   const [impResultUrl, setImpResultUrl] = useState("");
+
+  // Cards Manager + Attach Quiz to Card
+  const [cardsData, setCardsData] = useState<AdminCardsPayload>({
+    boards,
+    featured: [],
+    board_catalogs: {},
+  });
+  const [loadingCards, setLoadingCards] = useState(false);
+  const [attachingQuizId, setAttachingQuizId] = useState("");
+  const [attachBoard, setAttachBoard] = useState(boards[0]?.id || "ssc");
+  const [attachExam, setAttachExam] = useState("");
+  const [attachKind, setAttachKind] = useState<"full" | "subject">("full");
 
   // Flags & Audit
   const [flags, setFlags] = useState({
@@ -226,6 +300,21 @@ export function AdminClient({
     setAuditLogs(aRes.items || []);
   }, []);
 
+  const loadCardsData = useCallback(async () => {
+    setLoadingCards(true);
+    try {
+      const res = await apiJson<AdminCardsPayload>("/admin/cards");
+      setCardsData({
+        boards: res.boards || [],
+        featured: res.featured || [],
+        board_catalogs: res.board_catalogs || {},
+      });
+    } catch {}
+    finally {
+      setLoadingCards(false);
+    }
+  }, []);
+
   useEffect(() => {
     const prof = getLocalProfile();
     if (!prof?.id) {
@@ -238,20 +327,22 @@ export function AdminClient({
         setRole(res.user.role);
         setAuthErr("");
         loadOverview();
+        loadCardsData();
       })
       .catch((e: unknown) => {
         setAuthErr(e instanceof Error ? e.message : "403 Admin Access Required");
       })
       .finally(() => setChecking(false));
-  }, [loadOverview]);
+  }, [loadOverview, loadCardsData]);
 
   useEffect(() => {
     if (!role) return;
     if (tab === "overview") loadOverview();
+    else if (tab === "cards") loadCardsData();
     else if (tab === "reports") loadReports();
     else if (tab === "questions") loadOverrides();
     else if (tab === "users") loadUsers(userSearch);
-    else if (tab === "catalog") loadQuizStats();
+    else if (tab === "catalog") { loadQuizStats(); loadCardsData(); }
     else if (tab === "flags") loadFlagsAndAudit();
   }, [tab, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -446,6 +537,9 @@ export function AdminClient({
       {/* Tabs */}
       <div className="att-chips-row">
         <button type="button" className={`att-chip ${tab === "overview" ? "is-on" : ""}`} onClick={() => setTab("overview")}><Activity size={13} /> Overview</button>
+        <button type="button" className={`att-chip ${tab === "cards" ? "is-on" : ""}`} onClick={() => setTab("cards")}>
+          <LayoutGrid size={13} /> Cards <span>{cardsData.boards.length}</span>
+        </button>
         <button type="button" className={`att-chip ${tab === "catalog" ? "is-on" : ""}`} onClick={() => setTab("catalog")}>
           <Database size={13} /> Exams & Tests DB <span>{catalogTests.length.toLocaleString()}</span>
         </button>
@@ -456,6 +550,16 @@ export function AdminClient({
         <button type="button" className={`att-chip ${tab === "users" ? "is-on" : ""}`} onClick={() => setTab("users")}><Users size={13} /> Users & Passes</button>
         <button type="button" className={`att-chip ${tab === "flags" ? "is-on" : ""}`} onClick={() => setTab("flags")}><Megaphone size={13} /> Flags & Audit</button>
       </div>
+
+      {/* CARDS MANAGER & CREATOR */}
+      {tab === "cards" && (
+        <AdminCardsTab
+          cardsData={cardsData}
+          loadingCards={loadingCards}
+          onReload={loadCardsData}
+          onToast={showToast}
+        />
+      )}
 
       {/* OVERVIEW */}
       {tab === "overview" && overview && (
@@ -628,6 +732,27 @@ export function AdminClient({
                       </button>
                       <button
                         type="button"
+                        className="sp-btn"
+                        style={{ padding: "5px 10px", fontSize: 12 }}
+                        onClick={() => {
+                          if (attachingQuizId === row.id) {
+                            setAttachingQuizId("");
+                            return;
+                          }
+                          const defBoard = cardsData.boards.some((b) => b.id === row.board)
+                            ? row.board
+                            : cardsData.boards[0]?.id || "ssc";
+                          setAttachBoard(defBoard);
+                          const firstExam = cardsData.board_catalogs[defBoard]?.items?.[0]?.id || "";
+                          setAttachExam(firstExam);
+                          setAttachKind(row.kind === "sub" ? "subject" : "full");
+                          setAttachingQuizId(row.id);
+                        }}
+                      >
+                        <Link2 size={12} /> Attach to Card
+                      </button>
+                      <button
+                        type="button"
                         className="sp-btn sp-btn-primary"
                         style={{ padding: "5px 10px", fontSize: 12 }}
                         onClick={() => {
@@ -641,6 +766,74 @@ export function AdminClient({
                         <ExternalLink size={12} /> Open
                       </Link>
                     </div>
+                    {attachingQuizId === row.id && (
+                      <div style={{ width: "100%", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", paddingTop: 8, borderTop: "1px dashed var(--border)" }}>
+                        <select
+                          className="adm-inp"
+                          style={{ minWidth: 160 }}
+                          value={attachBoard}
+                          onChange={(e) => {
+                            const nb = e.target.value;
+                            setAttachBoard(nb);
+                            setAttachExam(cardsData.board_catalogs[nb]?.items?.[0]?.id || "");
+                          }}
+                        >
+                          {cardsData.boards.map((b) => (
+                            <option key={b.id} value={b.id}>{b.title}</option>
+                          ))}
+                        </select>
+                        <select
+                          className="adm-inp"
+                          style={{ flex: 1, minWidth: 180 }}
+                          value={attachExam}
+                          onChange={(e) => setAttachExam(e.target.value)}
+                        >
+                          {(cardsData.board_catalogs[attachBoard]?.items || []).map((ex) => (
+                            <option key={ex.id} value={ex.id}>{ex.title} ({ex.id})</option>
+                          ))}
+                        </select>
+                        <select
+                          className="adm-inp"
+                          style={{ width: 150 }}
+                          value={attachKind}
+                          onChange={(e) => setAttachKind(e.target.value as "full" | "subject")}
+                        >
+                          <option value="full">Full Mocks Tab</option>
+                          <option value="subject">Chapter Sets Tab</option>
+                        </select>
+                        <button
+                          type="button"
+                          className="sp-btn sp-btn-primary"
+                          style={{ padding: "6px 12px", fontSize: 12 }}
+                          onClick={async () => {
+                            if (!attachExam) {
+                              showToast("Select target Exam Card first");
+                              return;
+                            }
+                            try {
+                              await apiJson("/admin/cards/attach-quiz", {
+                                method: "POST",
+                                body: JSON.stringify({
+                                  quiz_id: row.id,
+                                  title: row.title,
+                                  board_id: attachBoard,
+                                  exam_id: attachExam,
+                                  list_key: attachKind === "full" ? "full_mocks" : "chapter_sets",
+                                  kind: attachKind,
+                                  quiz_type: isPaid ? "paid" : "free",
+                                }),
+                              });
+                              setAttachingQuizId("");
+                              showToast(`Attached ${row.id} to ${attachExam}!`);
+                            } catch (err: unknown) {
+                              showToast(err instanceof Error ? err.message : "Attach failed");
+                            }
+                          }}
+                        >
+                          Link Test Live
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -661,37 +854,136 @@ export function AdminClient({
             onSubmit={async (e) => {
               e.preventDefault();
               try {
-                const parsed = JSON.parse(impJson);
-                const qArr = Array.isArray(parsed) ? parsed : parsed.questions || [];
-                const res = await apiJson<{ url: string; questions: number }>("/admin/quiz/import", {
+                let qArr: unknown[] = [];
+                if (impMode === "text") {
+                  qArr = parseQuickQaText(impJson);
+                  if (!qArr.length) {
+                    showToast("No valid Q&A blocks found. Use Q: / A) B) C) D) / Ans: format.");
+                    return;
+                  }
+                } else {
+                  const parsed = JSON.parse(impJson);
+                  qArr = Array.isArray(parsed) ? parsed : parsed.questions || [];
+                }
+                const res = await apiJson<{ url: string; questions: number; attached_to?: { exam?: string } | null }>("/admin/quiz/import", {
                   method: "POST",
                   body: JSON.stringify({
                     id: impId,
                     title: impTitle,
+                    quiz_type: impType,
+                    duration_minutes: Number(impDuration) || 15,
+                    correct_score: Number(impCorrect) || 2,
+                    negative_score: Number(impNeg) || 0,
                     section_name: impSection,
                     questions: qArr,
+                    attach_board: impAttachBoard,
+                    attach_exam_id: impAttachExam,
+                    attach_list_key: impAttachKind === "full" ? "full_mocks" : "chapter_sets",
+                    attach_kind: impAttachKind,
                   }),
                 });
                 setImpResultUrl(res.url);
-                showToast(`Imported ${res.questions} questions live!`);
+                showToast(
+                  res.attached_to?.exam
+                    ? `Published ${res.questions} Qs & attached to ${res.attached_to.exam}!`
+                    : `Imported ${res.questions} questions live!`
+                );
               } catch (err: unknown) {
-                showToast(err instanceof Error ? err.message : "Invalid JSON or upload failed");
+                showToast(err instanceof Error ? err.message : "Invalid input or upload failed");
               }
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 800 }}>
-              <FilePlus2 size={16} /> Import Custom Quiz JSON directly to Backblaze B2
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 800 }}>
+                <FilePlus2 size={16} /> Publish Quiz to B2 & Attach to Exam Card
+              </div>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button
+                  type="button"
+                  className={`att-chip ${impMode === "text" ? "is-on" : ""}`}
+                  onClick={() => setImpMode("text")}
+                >
+                  Quick Q&A Text {impMode === "text" && impJson.trim() ? `(${parseQuickQaText(impJson).length} Qs)` : ""}
+                </button>
+                <button
+                  type="button"
+                  className={`att-chip ${impMode === "json" ? "is-on" : ""}`}
+                  onClick={() => setImpMode("json")}
+                >
+                  Raw JSON
+                </button>
+              </div>
             </div>
+
             <div className="adm-2col">
               <input className="adm-inp" required placeholder="Quiz ID (e.g. LIVE-MOCK-01)" value={impId} onChange={(e) => setImpId(e.target.value)} />
               <input className="adm-inp" required placeholder="Quiz Title" value={impTitle} onChange={(e) => setImpTitle(e.target.value)} />
             </div>
-            <input className="adm-inp" placeholder="Section Name (default: General)" value={impSection} onChange={(e) => setImpSection(e.target.value)} />
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <input className="adm-inp" style={{ flex: 2, minWidth: 150 }} placeholder="Section Name (default: General)" value={impSection} onChange={(e) => setImpSection(e.target.value)} />
+              <select className="adm-inp" style={{ width: 110 }} value={impType} onChange={(e) => setImpType(e.target.value as "free" | "paid")}>
+                <option value="free">FREE</option>
+                <option value="paid">PAID</option>
+              </select>
+              <input className="adm-inp" type="number" style={{ width: 100 }} min={1} placeholder="Mins" value={impDuration} onChange={(e) => setImpDuration(Number(e.target.value))} title="Duration in minutes" />
+              <input className="adm-inp" type="number" step="0.25" style={{ width: 90 }} placeholder="+Marks" value={impCorrect} onChange={(e) => setImpCorrect(Number(e.target.value))} title="Marks per correct" />
+              <input className="adm-inp" type="number" step="0.25" style={{ width: 90 }} placeholder="-Neg" value={impNeg} onChange={(e) => setImpNeg(Number(e.target.value))} title="Negative marks" />
+            </div>
+
+            {/* Attach to Card Selector */}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", padding: "8px 10px", borderRadius: 10, background: "var(--surface-2)" }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)" }}>Attach to Card:</span>
+              <select
+                className="adm-inp"
+                style={{ minWidth: 150 }}
+                value={impAttachBoard}
+                onChange={(e) => {
+                  const nb = e.target.value;
+                  setImpAttachBoard(nb);
+                  setImpAttachExam(nb ? cardsData.board_catalogs[nb]?.items?.[0]?.id || "" : "");
+                }}
+              >
+                <option value="">Standalone (no card attach)</option>
+                {cardsData.boards.map((b) => (
+                  <option key={b.id} value={b.id}>{b.title}</option>
+                ))}
+              </select>
+              {impAttachBoard && (
+                <>
+                  <select
+                    className="adm-inp"
+                    style={{ flex: 1, minWidth: 170 }}
+                    value={impAttachExam}
+                    onChange={(e) => setImpAttachExam(e.target.value)}
+                  >
+                    <option value="">Select Exam Card...</option>
+                    {(cardsData.board_catalogs[impAttachBoard]?.items || []).map((ex) => (
+                      <option key={ex.id} value={ex.id}>{ex.title} ({ex.id})</option>
+                    ))}
+                  </select>
+                  <select
+                    className="adm-inp"
+                    style={{ width: 145 }}
+                    value={impAttachKind}
+                    onChange={(e) => setImpAttachKind(e.target.value as "full" | "subject")}
+                  >
+                    <option value="full">Full Mocks Tab</option>
+                    <option value="subject">Chapter Sets Tab</option>
+                  </select>
+                </>
+              )}
+            </div>
+
             <textarea
               className="adm-inp"
               required
-              rows={5}
-              placeholder='Paste JSON array of questions: [{"q":"...","o":["A","B","C","D"],"a":0,"s":"..."}]'
+              rows={6}
+              placeholder={
+                impMode === "text"
+                  ? "Q: What is the SI unit of force?\nA) Joule\nB) Newton\nC) Watt\nD) Pascal\nAns: B\nSol: Newton (N) is the SI unit of force."
+                  : 'Paste JSON array of questions: [{"q":"...","o":["A","B","C","D"],"a":0,"s":"..."}]'
+              }
               value={impJson}
               onChange={(e) => setImpJson(e.target.value)}
             />

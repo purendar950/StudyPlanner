@@ -276,10 +276,17 @@ export function MocksHubClient({
         } else {
           try {
             const cachedBrd = localStorage.getItem(`sp_v2_board:${board}`);
-            const brd = cachedBrd
-              ? JSON.parse(cachedBrd)
-              : await apiJson<{ items?: ServerBoardExamItem[] }>(`/catalog/v2/board/${encodeURIComponent(board)}`);
-            const found = (brd?.items || []).find((it: ServerBoardExamItem) => it.id.toLowerCase() === exam.toLowerCase());
+            const parsedCached = cachedBrd ? JSON.parse(cachedBrd) : null;
+            let found = (parsedCached?.items || []).find(
+              (it: ServerBoardExamItem) => it.id.toLowerCase() === exam.toLowerCase()
+            );
+            if (!found) {
+              const brd = await apiJson<{ items?: ServerBoardExamItem[] }>(`/catalog/v2/board/${encodeURIComponent(board)}`);
+              try {
+                localStorage.setItem(`sp_v2_board:${board}`, JSON.stringify(brd));
+              } catch {}
+              found = (brd?.items || []).find((it: ServerBoardExamItem) => it.id.toLowerCase() === exam.toLowerCase());
+            }
             if (found) {
               itemMeta = found;
               if (found.src) srcFile = found.src;

@@ -30,11 +30,26 @@ export function BoardIcon({
   id,
   icon,
   idx = 0,
+  toneOverride,
+  logo,
 }: {
   id?: string;
   icon?: string;
   idx?: number;
+  toneOverride?: string;
+  logo?: string;
 }) {
+  if (logo && /^(https?:\/\/|\/)/i.test(logo.trim())) {
+    return (
+      <span className="mmh-ico-wrap mmh-ico-emblem" aria-hidden="true">
+        <img
+          src={logo.trim()}
+          alt=""
+          style={{ width: 42, height: 42, borderRadius: 11, objectFit: "cover", display: "block" }}
+        />
+      </span>
+    );
+  }
   const key = (id || icon || "").toLowerCase();
 
   // Official-style circular emblem badges for SSC & Railway on the Home Screen
@@ -168,13 +183,36 @@ export function BoardIcon({
   } else if (icon === "landmark") {
     Icon = Landmark;
     tone = "blue";
+  } else if (icon === "award") {
+    Icon = Award;
+    tone = "amber";
+  } else if (icon === "atom") {
+    Icon = Atom;
+    tone = "emerald";
+  } else if (icon === "puzzle") {
+    Icon = Puzzle;
+    tone = "violet";
+  } else if (icon === "calendar") {
+    Icon = Calendar;
+    tone = "blue";
+  } else if (icon === "sparkles") {
+    Icon = Sparkles;
+    tone = "violet";
+  } else if (icon === "calculator") {
+    Icon = Calculator;
+    tone = "blue";
   } else if (key === "ntpc") {
     Icon = TrainFront;
     tone = "blue";
   }
 
+  const finalTone =
+    toneOverride && ["blue", "teal", "amber", "violet", "emerald"].includes(toneOverride)
+      ? toneOverride
+      : tone;
+
   return (
-    <span className={`mmh-ico-wrap mmh-ico-${tone}`} aria-hidden="true">
+    <span className={`mmh-ico-wrap mmh-ico-${finalTone}`} aria-hidden="true">
       <Icon size={20} strokeWidth={2.1} />
     </span>
   );
