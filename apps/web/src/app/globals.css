@@ -2581,3 +2581,32 @@ html:not(.dark-mode) .mmh-mock-card.is-recommended {
 .animate-spin {
   animation: spSpin 0.9s linear infinite;
 }
+
+.sp-q-img,
+.qbox-body img,
+.sol-box img {
+  display: block;
+  max-width: 100%;
+  max-height: 290px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin-top: 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 5px;
+}
+
+.sp-opt-img,
+.cbt-opt img {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin-top: 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 4px;
+}

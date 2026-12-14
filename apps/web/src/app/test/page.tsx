@@ -16,7 +16,7 @@ import type {
   TestRunMode,
   TopperEntry,
 } from "@/lib/types";
-import { MathText, pickLang } from "@/components/MathText";
+import { MathText, pickImg, pickLang } from "@/components/MathText";
 import { WelcomeInstructions } from "@/components/test/WelcomeInstructions";
 import { AttemptListEntry, ResultDashboard } from "@/components/test/ResultDashboard";
 
@@ -863,11 +863,20 @@ function TestEngineInner() {
 
               <div className="qbox-body">
                 <MathText html={pickLang(currentQ.question, lang)} />
+                {pickImg(currentQ.question_image, lang) && (
+                  <img
+                    src={pickImg(currentQ.question_image, lang)}
+                    alt="Question diagram"
+                    className="sp-q-img"
+                    loading="lazy"
+                  />
+                )}
               </div>
 
               <div className="cbt-opts">
                 {(["1", "2", "3", "4"] as const).map((opt) => {
                   const optData = currentQ[`option_${opt}` as keyof QuizQuestion] as { en: string; hi: string };
+                  const optImg = currentQ[`option_image_${opt}` as keyof QuizQuestion] as string | undefined;
                   const selected = answers[currentQ.id] === opt;
                   const isCorrect = showSolutionNow && String(currentQ.answer) === opt;
                   const isWrongSelected = showSolutionNow && selected && !isCorrect;
@@ -893,6 +902,9 @@ function TestEngineInner() {
                       <span className="radio" />
                       <span style={{ flex: 1 }}>
                         <MathText html={pickLang(optData, lang)} />
+                        {optImg && (
+                          <img src={optImg} alt={`Option ${opt}`} className="sp-opt-img" loading="lazy" />
+                        )}
                       </span>
                     </button>
                   );
@@ -929,6 +941,14 @@ function TestEngineInner() {
                     <CheckCircle2 size={16} /> Correct Option: {currentQ.answer} (Time spent: {qTime[currentQ.id] || 0}s)
                   </div>
                   <MathText html={pickLang(currentQ.solution_text, lang)} />
+                  {pickImg(currentQ.solution_image, lang) && (
+                    <img
+                      src={pickImg(currentQ.solution_image, lang)}
+                      alt="Solution diagram"
+                      className="sp-q-img"
+                      loading="lazy"
+                    />
+                  )}
                 </div>
               )}
             </div>

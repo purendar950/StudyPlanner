@@ -23,6 +23,15 @@ export function pickLang(val: LangText | string | undefined, lang: "en" | "hi" |
   return en || hi;
 }
 
+export function pickImg(val: LangText | string | undefined, lang: "en" | "hi" | "bilingual"): string {
+  if (!val) return "";
+  if (typeof val === "string") return val.trim();
+  const en = (val.en || "").trim();
+  const hi = (val.hi || "").trim();
+  if (lang === "hi") return hi || en;
+  return en || hi;
+}
+
 export function MathText({ html, className }: { html: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
 

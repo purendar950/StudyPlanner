@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { BookmarkMinus, Printer } from "lucide-react";
 import { apiJson } from "@/lib/api";
 import type { QuizQuestion } from "@/lib/types";
-import { MathText, pickLang } from "@/components/MathText";
+import { MathText, pickImg, pickLang } from "@/components/MathText";
 
 interface SavedTree {
   paid: boolean;
@@ -87,10 +87,16 @@ export default function SavedPage() {
                 </button>
               </div>
               <MathText html={pickLang(q.question, "en")} />
+              {pickImg(q.question_image, "en") && (
+                <img src={pickImg(q.question_image, "en")} alt="Question diagram" className="sp-q-img" loading="lazy" />
+              )}
               <div style={{ fontSize: 13, color: "var(--emerald)", fontWeight: 700 }}>
                 Answer: Option {q.answer}
               </div>
               <MathText html={pickLang(q.solution_text, "en")} />
+              {pickImg(q.solution_image, "en") && (
+                <img src={pickImg(q.solution_image, "en")} alt="Solution diagram" className="sp-q-img" loading="lazy" />
+              )}
             </div>
           );
         })}

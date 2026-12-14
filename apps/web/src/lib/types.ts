@@ -15,14 +15,14 @@ export interface QuizQuestion {
   option_3: LangText;
   option_4: LangText;
   option_5?: LangText | string;
-  question_image?: string;
+  question_image?: string | LangText;
   option_image_1?: string;
   option_image_2?: string;
   option_image_3?: string;
   option_image_4?: string;
   answer: string;
   solution_text: LangText;
-  solution_image?: string;
+  solution_image?: string | LangText;
   correct_score: number;
   negative_score: number;
 }

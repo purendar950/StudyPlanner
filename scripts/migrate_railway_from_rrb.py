@@ -229,10 +229,24 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
     gc_quizzes: list[dict] = []
     gc_path = rrb_dir / "data-rrb-gc-maths.js"
     if gc_path.is_file():
+        gc_img_map: dict[str, object] = {}
+        dec = json.JSONDecoder()
+        for img_fp in sorted((rrb_dir / "chunks" / "rrb-gc-math").glob("img_*.js")):
+            txt = img_fp.read_text(encoding="utf-8")
+            idx = txt.find("{", txt.find("Object.assign"))
+            if idx >= 0:
+                obj, _ = dec.raw_decode(txt, idx)
+                if isinstance(obj, dict):
+                    gc_img_map.update(obj)
+
         gc_data = ssc_mod.load_js_assignment(gc_path)
         for qid, raw_q in (gc_data.get("qbank") or {}).items():
             if qid not in qbank_all:
-                qbank_all[qid] = ssc_mod.convert_question(raw_q, default_subject="Math")
+                conv = ssc_mod.convert_question(raw_q, default_subject="Math")
+                num_key = str(qid).replace("RRBGC_", "")
+                if num_key in gc_img_map and not conv.get("question_image"):
+                    conv["question_image"] = gc_img_map[num_key]
+                qbank_all[qid] = conv
         for ch in gc_data.get("chapters") or []:
             parts = []
             for s in ch.get("sets") or []:
