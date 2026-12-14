@@ -224,6 +224,34 @@ class B2NativeUploader:
                 break
         return out
 
+    def list_all_versions(self, bucket_name: str, prefix: str = "") -> list[tuple[str, str]]:
+        """Return [(fileName, fileId), ...] across ALL versions under prefix."""
+        bucket_id = self.auth["bucket_ids"][bucket_name]
+        out: list[tuple[str, str]] = []
+        next_name: str | None = prefix or None
+        next_id: str | None = None
+        while True:
+            payload: dict = {"bucketId": bucket_id, "maxFileCount": 1000}
+            if prefix:
+                payload["prefix"] = prefix
+            if next_name:
+                payload["startFileName"] = next_name
+            if next_id:
+                payload["startFileId"] = next_id
+            req = urllib.request.Request(
+                self.auth["apiUrl"] + "/b2api/v2/b2_list_file_versions",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Authorization": self.auth["token"]},
+            )
+            res = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
+            for f in res.get("files") or []:
+                out.append((f["fileName"], f["fileId"]))
+            next_name = res.get("nextFileName")
+            next_id = res.get("nextFileId")
+            if not next_name:
+                break
+        return out
+
     def delete_file(self, file_name: str, file_id: str) -> None:
         for attempt in range(5):
             req = urllib.request.Request(
@@ -968,14 +996,17 @@ def main() -> None:
             else:
                 jobs.append((priv_bucket, rel, raw))
 
-    # Delete stale SSC-AI / old top-2024 / extra shard keys no longer generated
+    # Delete ALL versions of stale SSC-AI / old top-2024 / extra shard keys
     stale: list[tuple[str, str]] = []
-    if "catalog/v2/ssc-sub-top-2024.json" in existing_pub:
-        stale.append(("catalog/v2/ssc-sub-top-2024.json", existing_pub["catalog/v2/ssc-sub-top-2024.json"][0]))
+    for fname, fid in uploader.list_all_versions(pub_bucket, "catalog/v2/ssc-sub-top-2024"):
+        if fname == "catalog/v2/ssc-sub-top-2024.json":
+            stale.append((fname, fid))
     if not args.public_only:
-        for k, (fid, _) in existing_priv.items():
-            if k.startswith("tests/SSC-AI-") or (k.startswith("packs/ssc-qb-") and k not in private_files):
-                stale.append((k, fid))
+        for fname, fid in uploader.list_all_versions(priv_bucket, "tests/SSC-AI-"):
+            stale.append((fname, fid))
+        for fname, fid in uploader.list_all_versions(priv_bucket, "packs/ssc-qb-"):
+            if fname not in private_files:
+                stale.append((fname, fid))
 
     if stale:
         print(f"Removing {len(stale)} obsolete files from Backblaze B2...", flush=True)
