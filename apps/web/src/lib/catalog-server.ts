@@ -122,12 +122,12 @@ export function preloadServerMocksContext(
   // If cur uses view === "chips", preload first selectable child chain too
   let guard = 0;
   while (cur && cur.view === "chips" && guard++ < 6) {
-    const arr = Array.isArray(cur.children)
+    const arr: RawHubNode[] = Array.isArray(cur.children)
       ? cur.children
       : cur.children && typeof cur.children === "object"
         ? Object.entries(cur.children).map(([id, v]) => ({ id, ...v }))
         : [];
-    const first = arr.find((c) => !c.comingSoon && !c.hidden) || arr[0];
+    const first: RawHubNode | undefined = arr.find((c) => !c.comingSoon && !c.hidden) || arr[0];
     if (!first) break;
     if (first.src) {
       const fSrc = first.src.replace(/^v2\//, "");
