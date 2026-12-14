@@ -1,119 +1,257 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ArrowRight, BookOpen, CheckCircle2, Sparkles, Trophy } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronRight, Search, X } from "lucide-react";
 import { apiJson } from "@/lib/api";
+import { spStore } from "@/lib/sp-store";
+import { BoardIcon } from "@/components/BoardIcon";
 
-interface HomeConfig {
-  stats: Array<{ id: string; label: string; value: number; suffix: string }>;
-  recommendations: Array<{ id: string; title: string; subtitle: string; url: string }>;
-  whatsNew: Array<{ id: string; title: string; date: string; url: string }>;
+interface BoardSummary {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon?: string;
+  badge?: string;
+  comingSoon?: boolean;
+  examCount?: number;
 }
 
+interface BoardExamItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  badge?: string;
+  comingSoon?: boolean;
+  boardId: string;
+}
+
+const DEFAULT_BOARDS: BoardSummary[] = [
+  { id: "ssc", title: "SSC EXAMS", subtitle: "CGL, CHSL, MTS, CPO, STENO, PHASE...", icon: "landmark", examCount: 10 },
+  { id: "railway", title: "RAILWAY EXAMS", subtitle: "NTPC, Group D, ALP, RPF...", icon: "train-front", examCount: 8 },
+  { id: "ib", title: "IB EXAMS", subtitle: "ACIO, Security Assistant, MTS", icon: "shield-star", badge: "New", examCount: 3 },
+  { id: "dsssb", title: "DSSSB EXAMS", subtitle: "ASO, JJA, Junior Assistant, Patwari, MTS", icon: "briefcase", badge: "New", examCount: 5 },
+  { id: "state", title: "STATE EXAMS", subtitle: "PCS, Police, Patwari & State Govt...", icon: "map", badge: "COMING SOON", comingSoon: true, examCount: 4 },
+];
+
 export default function HomePage() {
-  const [cfg, setCfg] = useState<HomeConfig | null>(null);
+  const router = useRouter();
+  const [boards, setBoards] = useState<BoardSummary[]>(DEFAULT_BOARDS);
+  const [allExams, setAllExams] = useState<BoardExamItem[]>([]);
+  const [query, setQuery] = useState("");
+  const [toast, setToast] = useState("");
 
   useEffect(() => {
-    apiJson<HomeConfig>("/catalog/home").then(setCfg).catch(() => {});
+    let active = true;
+    async function load() {
+      await spStore.ready;
+      try {
+        const cached = spStore.get("sp_v2_boards");
+        if (cached && active) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed?.boards) && parsed.boards.length) setBoards(parsed.boards);
+        }
+      } catch {}
+
+      try {
+        const res = await apiJson<{ boards: BoardSummary[] }>("/catalog/v2/boards");
+        if (!active || !res?.boards?.length) return;
+        setBoards(res.boards);
+        spStore.set("sp_v2_boards", JSON.stringify(res));
+
+        const examLists = await Promise.all(
+          res.boards
+            .filter((b) => !b.comingSoon)
+            .map((b) =>
+              apiJson<{ items?: BoardExamItem[] }>(`/catalog/v2/board/${encodeURIComponent(b.id)}`)
+                .then((d) => (d.items || []).map((it) => ({ ...it, boardId: b.id })))
+                .catch(() => [] as BoardExamItem[])
+            )
+        );
+        if (active) setAllExams(examLists.flat());
+      } catch {}
+    }
+    load();
+    return () => {
+      active = false;
+    };
   }, []);
 
+  const totalExams = useMemo(
+    () => boards.reduce((sum, b) => sum + Number(b.examCount || 0), 0) || 30,
+    [boards]
+  );
+
+  const q = query.trim().toLowerCase();
+  const filteredBoards = useMemo(() => {
+    if (!q) return boards;
+    return boards.filter(
+      (b) =>
+        b.title.toLowerCase().includes(q) ||
+        b.subtitle.toLowerCase().includes(q) ||
+        b.id.toLowerCase().includes(q)
+    );
+  }, [boards, q]);
+
+  const matchingExams = useMemo(() => {
+    if (q.length < 2) return [];
+    return allExams
+      .filter(
+        (it) =>
+          it.title.toLowerCase().includes(q) ||
+          (it.subtitle || "").toLowerCase().includes(q) ||
+          it.id.toLowerCase().includes(q)
+      )
+      .slice(0, 12);
+  }, [allExams, q]);
+
+  const notifySoon = (title: string) => {
+    setToast(`${title} — coming soon!`);
+    setTimeout(() => setToast(""), 2400);
+  };
+
   return (
-    <div className="sp-container" style={{ display: "grid", gap: 20 }}>
-      <section
-        className="sp-card"
-        style={{
-          background: "linear-gradient(135deg, var(--primary) 0%, #6366f1 100%)",
-          color: "#fff",
-          border: 0,
-          padding: "28px 24px",
-        }}
-      >
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, opacity: 0.9 }}>
-          <Sparkles size={14} /> STUDYPLANNER CBT PLATFORM
+    <div className="mmh-wrap">
+      <div className="mmh-intro">
+        <div className="mmh-intro-title">Choose Your Exam</div>
+        <div className="mmh-intro-sub">
+          {boards.length} boards · {totalExams} exams
         </div>
-        <h1 style={{ margin: "8px 0 8px", fontSize: 28, lineHeight: 1.2 }}>
-          Practice Smart. Track Ranks. Master Every Exam.
-        </h1>
-        <p style={{ margin: "0 0 18px", maxWidth: 640, opacity: 0.92, fontSize: 15, lineHeight: 1.5 }}>
-          Dual-interface CBT engine (EDIQUITY &amp; TCS), Backblaze B2 Question Bank v4 delivery, instant bilingual solutions, and cross-device rank sync.
-        </p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-          <Link href="/exams?b=ssc" className="sp-btn" style={{ background: "#fff", color: "#0f172a", border: 0 }}>
-            <BookOpen size={16} /> Explore Exams <ArrowRight size={15} />
-          </Link>
-          <Link
-            href="/exams/mocks?exam=cgl&b=ssc"
-            className="sp-btn"
-            style={{ background: "rgba(255,255,255,0.16)", color: "#fff", borderColor: "rgba(255,255,255,0.35)" }}
+      </div>
+
+      <div className="mmh-search-box">
+        <Search size={16} className="mmh-search-ico" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search boards or exams..."
+          className="mmh-search-input"
+          autoComplete="off"
+        />
+        {query && (
+          <button
+            type="button"
+            className="mmh-search-clear"
+            onClick={() => setQuery("")}
+            aria-label="Clear search"
           >
-            <Trophy size={16} /> Try Demo CGL Mock
-          </Link>
-        </div>
-      </section>
+            <X size={13} />
+          </button>
+        )}
+      </div>
 
-      {cfg?.stats && (
-        <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
-          {cfg.stats.map((s) => (
-            <div key={s.id} className="sp-card">
-              <div style={{ fontSize: 24, fontWeight: 800, color: "var(--primary)" }}>
-                {s.value.toLocaleString()}
-                {s.suffix}
-              </div>
-              <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>{s.label}</div>
-            </div>
-          ))}
-        </section>
-      )}
+      <div className="mmh-nav-list">
+        {filteredBoards.map((board, idx) => {
+          const isSoon = Boolean(board.comingSoon);
+          const badgeTxt = board.badge || (isSoon ? "COMING SOON" : "");
+          const isSoonBadge = /soon/i.test(badgeTxt) || isSoon;
 
-      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
-        <div className="sp-card">
-          <h2 style={{ margin: "0 0 12px", fontSize: 17 }}>Recommended Exams</h2>
-          <div style={{ display: "grid", gap: 10 }}>
-            {(cfg?.recommendations || []).map((rec) => (
-              <Link
-                key={rec.id}
-                href={rec.url}
-                className="sp-card"
-                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: 14, background: "var(--surface-2)" }}
+          if (isSoon) {
+            return (
+              <button
+                key={board.id}
+                type="button"
+                className="mmh-nav-card is-soon"
+                onClick={() => notifySoon(board.title)}
               >
-                <div>
-                  <div style={{ fontWeight: 700 }}>{rec.title}</div>
-                  <div style={{ fontSize: 12, color: "var(--muted)" }}>{rec.subtitle}</div>
-                </div>
-                <ArrowRight size={16} color="var(--primary)" />
-              </Link>
-            ))}
-          </div>
-        </div>
+                <BoardIcon id={board.id} icon={board.icon} idx={idx} />
+                <span className="mmh-nc-body">
+                  <span className="mmh-nc-title">
+                    <span>{board.title}</span>
+                    {badgeTxt && <span className="mmh-nc-badge soon">{badgeTxt}</span>}
+                  </span>
+                  <span className="mmh-nc-meta">{board.subtitle}</span>
+                </span>
+              </button>
+            );
+          }
 
-        <div className="sp-card">
-          <h2 style={{ margin: "0 0 12px", fontSize: 17 }}>What&apos;s New</h2>
-          <div style={{ display: "grid", gap: 10 }}>
-            {(cfg?.whatsNew || []).map((item) => (
-              <Link
-                key={item.id}
-                href={item.url}
-                style={{
-                  display: "flex",
-                  gap: 10,
-                  alignItems: "flex-start",
-                  padding: 12,
-                  borderRadius: 12,
-                  background: "var(--surface-2)",
-                  border: "1px solid var(--border)",
+          return (
+            <Link key={board.id} href={`/exams?b=${encodeURIComponent(board.id)}`} className="mmh-nav-card">
+              <BoardIcon id={board.id} icon={board.icon} idx={idx} />
+              <span className="mmh-nc-body">
+                <span className="mmh-nc-title">
+                  <span>{board.title}</span>
+                  {badgeTxt && (
+                    <span className={`mmh-nc-badge ${isSoonBadge ? "soon" : "new"}`}>{badgeTxt}</span>
+                  )}
+                </span>
+                <span className="mmh-nc-meta">{board.subtitle}</span>
+              </span>
+              <span className="mmh-nc-chev">
+                <ChevronRight size={18} />
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+
+      {matchingExams.length > 0 && (
+        <div style={{ marginTop: 22 }}>
+          <div className="mmh-divider">Matching Exams ({matchingExams.length})</div>
+          <div className="mmh-nav-list">
+            {matchingExams.map((item, idx) => (
+              <button
+                key={`${item.boardId}-${item.id}`}
+                type="button"
+                className={`mmh-nav-card ${item.comingSoon ? "is-soon" : ""}`}
+                onClick={() => {
+                  if (item.comingSoon) notifySoon(item.title);
+                  else router.push(`/exams/mocks?${encodeURIComponent(item.id)}&b=${encodeURIComponent(item.boardId)}`);
                 }}
               >
-                <CheckCircle2 size={16} color="var(--emerald)" style={{ marginTop: 2, flexShrink: 0 }} />
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{item.title}</div>
-                  <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>{item.date}</div>
-                </div>
-              </Link>
+                <BoardIcon id={item.id} icon={item.icon} idx={idx} />
+                <span className="mmh-nc-body">
+                  <span className="mmh-nc-title">
+                    <span>{item.title}</span>
+                    {item.badge && (
+                      <span className={`mmh-nc-badge ${/soon/i.test(item.badge) ? "soon" : "new"}`}>
+                        {item.badge}
+                      </span>
+                    )}
+                  </span>
+                  <span className="mmh-nc-meta">{item.subtitle || item.boardId.toUpperCase()}</span>
+                </span>
+                {!item.comingSoon && (
+                  <span className="mmh-nc-chev">
+                    <ChevronRight size={18} />
+                  </span>
+                )}
+              </button>
             ))}
           </div>
         </div>
-      </section>
+      )}
+
+      {q && filteredBoards.length === 0 && matchingExams.length === 0 && (
+        <div className="sp-card" style={{ textAlign: "center", color: "var(--muted)", marginTop: 14 }}>
+          No boards or exams matched &ldquo;{query}&rdquo;.
+        </div>
+      )}
+
+      {toast && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: 24,
+            left: "50%",
+            transform: "translateX(-50%)",
+            background: "var(--surface-2)",
+            color: "var(--text)",
+            border: "1px solid var(--border-strong, var(--border))",
+            padding: "10px 18px",
+            borderRadius: 999,
+            fontSize: 13,
+            fontWeight: 700,
+            zIndex: 200,
+            boxShadow: "0 12px 28px rgba(0,0,0,0.45)",
+          }}
+        >
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

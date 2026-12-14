@@ -1,85 +1,328 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, Lock, Play, RotateCw, Search } from "lucide-react";
+import {
+  Calendar,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  ListChecks,
+  RotateCw,
+  Search,
+  Share2,
+  Target,
+  X,
+  Zap,
+} from "lucide-react";
 import { apiJson } from "@/lib/api";
+import {
+  autoNodeMeta,
+  buildNode,
+  buildTabs,
+  childById,
+  countNodeMocks,
+  ensureNodeLoaded,
+  fetchV2NodeJson,
+  HubNode,
+  nearestField,
+  NormalizedMockItem,
+  singularUnit,
+  visibleChildren,
+} from "@/lib/hub-engine";
 import { spStore } from "@/lib/sp-store";
-import { getLocalProfile, hasPassFor } from "@/lib/supabase";
+import { getLocalProfile } from "@/lib/supabase";
 import type { TestInterfaceMode, TestRunMode } from "@/lib/types";
+import { BoardIcon } from "@/components/BoardIcon";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
 
-interface MockItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  type: "free" | "paid";
-  pkg?: string | string[];
-  questionsCount: number;
-  durationMinutes: number;
-  totalMarks: number;
-  tag?: string;
+interface AttemptInfo {
+  score: number;
+  createdAt?: string;
 }
 
-interface ExamCatalog {
-  exam: string;
-  title: string;
-  attemptsKey: string;
-  pkg?: string | string[];
-  categories: Array<{ id: string; title: string; items: MockItem[] }>;
+function parseExamToken(search: string): { exam: string; board: string; pIds: string[]; tab: string; sec: string } {
+  const sp = new URLSearchParams(search);
+  const board = (sp.get("b") || "ssc").toLowerCase();
+  const explicitExam = sp.get("exam");
+  let exam = explicitExam || "";
+
+  if (!exam) {
+    for (const [k] of sp.entries()) {
+      if (k && !["b", "p", "tab", "sec", "filter", "utm_source", "utm_medium", "utm_campaign"].includes(k)) {
+        exam = k;
+        break;
+      }
+    }
+  }
+  if (!exam) exam = "cgl";
+
+  const pRaw = sp.get("p") || "";
+  const pIds = pRaw
+    .split("/")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return {
+    exam,
+    board,
+    pIds,
+    tab: sp.get("tab") || "",
+    sec: sp.get("sec") || "",
+  };
 }
 
-function MocksContent() {
+function firstSelectableChip(node: HubNode): HubNode | null {
+  const kids = visibleChildren(node);
+  return kids.find((c) => !c.comingSoon) || kids[0] || null;
+}
+
+function MocksHubContent() {
   const router = useRouter();
   const sp = useSearchParams();
-  const exam = sp.get("exam") || "cgl";
+  const searchStr = sp.toString();
 
-  const [catalog, setCatalog] = useState<ExamCatalog | null>(null);
+  const { exam, board, pIds, tab: urlTab, sec: urlSec } = useMemo(
+    () => parseExamToken(searchStr),
+    [searchStr]
+  );
+
+  const [root, setRoot] = useState<HubNode | null>(null);
+  const [screenAnchor, setScreenAnchor] = useState<HubNode | null>(null);
+  const [chipChain, setChipChain] = useState<HubNode[]>([]);
+  const [activeTab, setActiveTab] = useState(urlTab);
+  const [activeSec, setActiveSec] = useState(urlSec);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "free" | "attempted">("all");
-  const [attempted, setAttempted] = useState<Record<string, { score: number; createdAt: string }>>({});
-  const [pickerItem, setPickerItem] = useState<MockItem | null>(null);
+  const [attempted, setAttempted] = useState<Record<string, AttemptInfo>>({});
   const [syncing, setSyncing] = useState(false);
+  const [pickerItem, setPickerItem] = useState<NormalizedMockItem | null>(null);
+  const [toast, setToast] = useState("");
 
-  useEffect(() => {
-    apiJson<ExamCatalog>(`/catalog/exam/${encodeURIComponent(exam)}`).then(async (cat) => {
-      setCatalog(cat);
-      await spStore.ready;
-      const profile = getLocalProfile();
-      if (!profile) return;
-      const cacheKey = `CLOUD_SYNC_${profile.username}_${cat.attemptsKey}`;
-      try {
-        const cached = JSON.parse(spStore.get(cacheKey) || "null");
-        if (cached) setAttempted({ ...(cached.worker || {}), ...(cached.local || {}) });
-      } catch {}
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2400);
+  };
 
-      try {
-        const res = await apiJson<{ results: Record<string, { score: number; createdAt: string }> }>("/attempts/status", {
-          method: "POST",
-          body: JSON.stringify({ attempts_key: cat.attemptsKey }),
-        });
-        setAttempted(res.results || {});
-        spStore.set(cacheKey, JSON.stringify({ workerSynced: true, worker: res.results || {}, local: {} }));
-      } catch {}
-    });
-  }, [exam]);
+  // Resolve active anchor + chip chain along pIds
+  const resolveTreeAtPath = useCallback(
+    async (rootNode: HubNode, ids: string[]): Promise<{ anchor: HubNode; chain: HubNode[] }> => {
+      await ensureNodeLoaded(rootNode);
+      let anchor: HubNode = rootNode;
+      const chain: HubNode[] = [];
+      let cur: HubNode = rootNode;
 
-  const handleManualSync = async () => {
-    if (!catalog) return;
-    setSyncing(true);
+      for (const seg of ids) {
+        await ensureNodeLoaded(cur);
+        const next = childById(cur, seg);
+        if (!next || next.hidden || next.comingSoon) break;
+        if (cur.view === "chips") {
+          chain.push(next);
+        } else {
+          anchor = next;
+          chain.length = 0;
+        }
+        cur = next;
+      }
+
+      // If current terminal node uses view="chips", extend down first child chips until leaf
+      await ensureNodeLoaded(anchor);
+      let tail = chain.length > 0 ? chain[chain.length - 1] : anchor;
+      let guard = 0;
+      while (guard++ < 10) {
+        await ensureNodeLoaded(tail);
+        if (tail.view !== "chips" || visibleChildren(tail).length === 0) break;
+        const autoNext = firstSelectableChip(tail);
+        if (!autoNext) break;
+        chain.push(autoNext);
+        tail = autoNext;
+      }
+      await ensureNodeLoaded(tail);
+      return { anchor, chain };
+    },
+    []
+  );
+
+  const syncAttempts = useCallback(async (ak: string) => {
+    await spStore.ready;
+    const profile = getLocalProfile();
+    if (!profile) return;
+    const cacheKey = `CLOUD_SYNC_${profile.username}_${ak}`;
     try {
-      const res = await apiJson<{ results: Record<string, { score: number; createdAt: string }> }>("/attempts/status", {
+      const cached = JSON.parse(spStore.get(cacheKey) || "null");
+      if (cached) setAttempted({ ...(cached.worker || {}), ...(cached.local || {}) });
+    } catch {}
+
+    try {
+      const res = await apiJson<{ results: Record<string, AttemptInfo> }>("/attempts/status", {
         method: "POST",
-        body: JSON.stringify({ attempts_key: catalog.attemptsKey }),
+        body: JSON.stringify({ attempts_key: ak }),
       });
       setAttempted(res.results || {});
+      spStore.set(cacheKey, JSON.stringify({ workerSynced: true, worker: res.results || {}, local: {} }));
+    } catch {}
+  }, []);
+
+  // Boot exam root once per (exam, board)
+  useEffect(() => {
+    let active = true;
+    async function boot() {
+      setLoading(true);
+      setErr("");
+      try {
+        let srcFile = `${exam}-data.json`;
+        let itemMeta: { title?: string; subtitle?: string; badge?: string; icon?: string } = {};
+        try {
+          const brd = await apiJson<{ items?: Array<{ id: string; title?: string; subtitle?: string; src?: string; icon?: string; badge?: string }> }>(
+            `/catalog/v2/board/${encodeURIComponent(board)}`
+          );
+          const found = (brd.items || []).find((it) => it.id.toLowerCase() === exam.toLowerCase());
+          if (found) {
+            itemMeta = found;
+            if (found.src) srcFile = found.src;
+          }
+        } catch {}
+
+        const rawRoot = await fetchV2NodeJson(srcFile);
+        const rootNode = buildNode({
+          ...rawRoot,
+          id: exam,
+          title: itemMeta.title || rawRoot.title || exam.toUpperCase(),
+          description: itemMeta.subtitle || rawRoot.description,
+          icon: itemMeta.icon || rawRoot.icon,
+          badge: itemMeta.badge || rawRoot.badge,
+        });
+        await ensureNodeLoaded(rootNode);
+
+        if (!active) return;
+        setRoot(rootNode);
+
+        const resolved = await resolveTreeAtPath(rootNode, pIds);
+        if (!active) return;
+        setScreenAnchor(resolved.anchor);
+        setChipChain(resolved.chain);
+
+        const ak = String(nearestField(resolved.chain[resolved.chain.length - 1] || resolved.anchor, "attemptsKey") || exam).toLowerCase();
+        syncAttempts(ak);
+      } catch (e: unknown) {
+        if (active) setErr(e instanceof Error ? e.message : "Failed to load exam catalog");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    boot();
+    return () => {
+      active = false;
+    };
+  }, [exam, board]);
+
+  // Update view when URL query path (?p=...&tab=...&sec=...) changes cleanly
+  useEffect(() => {
+    if (!root) return;
+    let active = true;
+    resolveTreeAtPath(root, pIds).then((res) => {
+      if (!active) return;
+      setScreenAnchor(res.anchor);
+      setChipChain(res.chain);
+      setActiveTab(urlTab);
+      setActiveSec(urlSec);
+      setQuery("");
+    });
+    return () => {
+      active = false;
+    };
+  }, [root, pIds.join("/"), urlTab, urlSec, resolveTreeAtPath]);
+
+  const navigateToPath = (ids: string[], nextTab = "", nextSec = "") => {
+    const parts = [encodeURIComponent(exam), `b=${encodeURIComponent(board)}`];
+    if (ids.length > 0) parts.push(`p=${ids.map(encodeURIComponent).join("/")}`);
+    if (nextTab) parts.push(`tab=${encodeURIComponent(nextTab)}`);
+    if (nextSec) parts.push(`sec=${encodeURIComponent(nextSec)}`);
+    router.push(`/exams/mocks?${parts.join("&")}`);
+  };
+
+  const terminalNode = chipChain.length > 0 ? chipChain[chipChain.length - 1] : screenAnchor;
+  const isChipsOrLeaf = Boolean(
+    screenAnchor && (screenAnchor.view === "chips" || chipChain.length > 0 || screenAnchor.lists.length > 0)
+  );
+
+  const tabs = useMemo(() => (terminalNode ? buildTabs(terminalNode) : []), [terminalNode]);
+  const currentTab = useMemo(() => {
+    if (tabs.length === 0) return null;
+    return tabs.find((t) => t.key === activeTab) || tabs[0];
+  }, [tabs, activeTab]);
+
+  const currentSecGroup = useMemo(() => {
+    if (!currentTab?.sections || currentTab.sections.length === 0) return null;
+    return currentTab.sections.find((s) => s.id === activeSec) || currentTab.sections[0];
+  }, [currentTab, activeSec]);
+
+  const displayedMocks = useMemo(() => {
+    if (!currentTab) return [];
+    const base = currentSecGroup ? currentSecGroup.items : currentTab.items;
+    const q = query.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((m) => m.title.toLowerCase().includes(q));
+  }, [currentTab, currentSecGroup, query]);
+
+  const recommendedMock = useMemo(() => {
+    if (query.trim() || displayedMocks.length === 0) return null;
+    return displayedMocks.find((m) => !attempted[m.id]) || displayedMocks[0];
+  }, [displayedMocks, attempted, query]);
+
+  // Build dynamic pill rows for every ancestor from screenAnchor through chipChain
+  const chipRows = useMemo(() => {
+    if (!screenAnchor || !isChipsOrLeaf) return [];
+    const rows: Array<{ parent: HubNode; selectedId: string; options: HubNode[] }> = [];
+    let cur: HubNode = screenAnchor;
+    for (let i = 0; i < chipChain.length; i++) {
+      if (cur.view === "chips" && visibleChildren(cur).length > 0) {
+        rows.push({
+          parent: cur,
+          selectedId: chipChain[i].id,
+          options: visibleChildren(cur),
+        });
+      }
+      cur = chipChain[i];
+    }
+    return rows;
+  }, [screenAnchor, chipChain, isChipsOrLeaf]);
+
+  const pathIdsOf = (node: HubNode): string[] => {
+    const out: string[] = [];
+    let cur: HubNode | null = node;
+    while (cur && cur.parent) {
+      out.unshift(cur.id);
+      cur = cur.parent;
+    }
+    return out;
+  };
+
+  const handleBack = () => {
+    if (!screenAnchor || screenAnchor === root) {
+      router.push(`/exams?b=${encodeURIComponent(board)}`);
+      return;
+    }
+    const parentIds = screenAnchor.parent ? pathIdsOf(screenAnchor.parent) : [];
+    navigateToPath(parentIds);
+  };
+
+  const handleManualRefresh = async () => {
+    if (!terminalNode) return;
+    setSyncing(true);
+    const ak = String(nearestField(terminalNode, "attemptsKey") || exam).toLowerCase();
+    try {
+      await syncAttempts(ak);
+      notify("Attempts synced");
     } finally {
       setSyncing(false);
     }
   };
 
   const launchTest = (
-    item: MockItem,
+    item: NormalizedMockItem,
     opts: { iface: TestInterfaceMode; runMode: TestRunMode; mins?: number },
     reattempt = false
   ) => {
@@ -88,135 +331,390 @@ function MocksContent() {
       window.dispatchEvent(new Event("spOpenAuth"));
       return;
     }
+    const ak = String(nearestField(terminalNode || root!, "attemptsKey") || exam).toLowerCase();
     const qs = new URLSearchParams({
-      id: item.id,
-      ak: catalog?.attemptsKey || "default",
+      id: item.originalId || item.id,
+      ak,
       run: opts.runMode,
     });
+    if (item.sectionParam) qs.set("section", item.sectionParam);
     if (opts.iface === "tcs") qs.set("interface", "tcs");
     if (opts.mins && opts.mins > 0) qs.set("mins", String(opts.mins));
     if (reattempt) qs.set("mode", "reattempt");
     router.push(`/test?${qs.toString()}`);
   };
 
-  const profile = typeof window !== "undefined" ? getLocalProfile() : null;
+  const copyShareUrl = (mockTitle: string) => {
+    try {
+      navigator.clipboard?.writeText(window.location.href);
+      notify(`Link copied: ${mockTitle}`);
+    } catch {
+      notify("Share link ready in address bar");
+    }
+  };
+
+  // Header title & subtitle
+  const headerTitle = useMemo(() => {
+    if (!root || !screenAnchor) return exam.toUpperCase();
+    if (screenAnchor === root && !isChipsOrLeaf) return root.pageTitle || root.title;
+    if (!isChipsOrLeaf) return screenAnchor.title;
+    const trail = [root.title];
+    let cur: HubNode | null = screenAnchor;
+    const mid: string[] = [];
+    while (cur && cur !== root) {
+      mid.unshift(cur.title);
+      cur = cur.parent;
+    }
+    return [...trail, ...mid].join(" · ");
+  }, [root, screenAnchor, isChipsOrLeaf, exam]);
+
+  const headerSub = useMemo(() => {
+    if (!screenAnchor) return "";
+    if (!isChipsOrLeaf) {
+      const kids = visibleChildren(screenAnchor);
+      const u = screenAnchor.unit || "";
+      const cnt = countNodeMocks(screenAnchor);
+      if (kids.length > 0 && u) {
+        const avail = kids.filter((k) => !k.comingSoon).length;
+        const left = avail < kids.length && avail > 0 ? `${avail} of ${kids.length} ${u} available` : `${kids.length} ${u}`;
+        return cnt.n && !cnt.partial ? `${left} · ${cnt.n} mocks` : left;
+      }
+      return screenAnchor.introSub || screenAnchor.description || "";
+    }
+    return "StudyPlanner";
+  }, [screenAnchor, isChipsOrLeaf]);
+
+  const renderMockRow = (m: NormalizedMockItem, isRec = false) => {
+    const att = attempted[m.id];
+    const isPaid = m.type === "paid";
+    return (
+      <div
+        key={`${isRec ? "rec-" : ""}${m.id}`}
+        className={`mmh-mock-card ${isPaid ? "is-paid" : ""} ${isRec ? "is-recommended" : ""}`}
+      >
+        {isRec && <span className="mmh-rec-ribbon">RECOMMENDED</span>}
+        <div className="mmh-mc-top">
+          <div className="mmh-mc-info">
+            <div className="mmh-mc-title-row">
+              <span className="mmh-mc-title">{m.title}</span>
+              <span className={`mmh-type-pill ${isPaid ? "paid" : "free"}`}>
+                {isPaid ? "PAID" : "FREE"}
+              </span>
+            </div>
+            <div className="mmh-mc-meta">
+              <span>
+                <ListChecks size={13} /> {m.qs} Qs
+              </span>
+              <span>
+                <Clock size={13} /> {m.time}
+              </span>
+              <span>
+                <Target size={13} /> {m.marks} Marks
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="mmh-start-btn"
+            onClick={() => setPickerItem(m)}
+          >
+            {att ? "OPEN / REATTEMPT" : "START TEST"}
+          </button>
+        </div>
+
+        <div className="mmh-mc-foot">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+            {att ? (
+              <>
+                <CheckCircle2 size={13} color="var(--emerald)" />
+                <strong style={{ color: "var(--emerald)" }}>Score: {att.score} / {m.marks}</strong>
+              </>
+            ) : (
+              <>
+                <Calendar size={12} /> Not Attempted
+              </>
+            )}
+          </span>
+          <button type="button" className="mmh-share-btn" onClick={() => copyShareUrl(m.title)}>
+            <Share2 size={12} /> SHARE
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
-    <div className="sp-container">
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 24 }}>{catalog?.title || "Mock Tests"}</h1>
-          <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>
-            Choose EDIQUITY or TCS interface before starting any test.
-          </p>
-        </div>
-        <button type="button" className="sp-btn" onClick={handleManualSync} disabled={syncing}>
-          <RotateCw size={15} /> {syncing ? "Syncing..." : "Refetch Attempts"}
-        </button>
-      </div>
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
-        <div style={{ position: "relative", flex: "1 1 240px" }}>
-          <Search size={15} style={{ position: "absolute", left: 12, top: 13, color: "var(--muted)" }} />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search mock titles..."
-            style={{
-              width: "100%",
-              padding: "10px 12px 10px 36px",
-              borderRadius: 12,
-              border: "1px solid var(--border)",
-              background: "var(--surface)",
-              color: "var(--text)",
-            }}
-          />
-        </div>
-        {(["all", "free", "attempted"] as const).map((f) => (
-          <button key={f} type="button" className={`sp-btn ${filter === f ? "sp-btn-primary" : ""}`} onClick={() => setFilter(f)}>
-            {f.toUpperCase()}
+    <div className="mmh-wrap">
+      <header className="mmh-screen-hdr">
+        <div className="mmh-hdr-left">
+          <button
+            type="button"
+            className="mmh-back-btn"
+            onClick={handleBack}
+            aria-label="Back"
+          >
+            <ChevronLeft size={20} />
           </button>
-        ))}
-      </div>
+          <div style={{ minWidth: 0 }}>
+            <div className="mmh-hdr-title">{headerTitle}</div>
+            {headerSub && <div className="mmh-hdr-sub">{headerSub}</div>}
+          </div>
+        </div>
+        {isChipsOrLeaf && (
+          <div className="mmh-hdr-actions">
+            <button
+              type="button"
+              className="mmh-back-btn"
+              onClick={handleManualRefresh}
+              disabled={syncing}
+              title="Sync attempts"
+              aria-label="Sync attempts"
+            >
+              <RotateCw size={16} className={syncing ? "animate-spin" : ""} />
+            </button>
+          </div>
+        )}
+      </header>
 
-      {(catalog?.categories || []).map((cat) => {
-        const filtered = cat.items.filter((it) => {
-          if (query && !it.title.toLowerCase().includes(query.toLowerCase())) return false;
-          if (filter === "free" && it.type !== "free") return false;
-          if (filter === "attempted" && !attempted[it.id]) return false;
-          return true;
-        });
-
-        return (
-          <section key={cat.id} style={{ marginBottom: 24 }}>
-            <h2 style={{ fontSize: 17, marginBottom: 12 }}>{cat.title}</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: 14 }}>
-              {filtered.map((item) => {
-                const att = attempted[item.id];
-                const isOpen = item.type === "free" || hasPassFor(item.pkg || catalog?.pkg, profile);
-
-                return (
-                  <div key={item.id} className="sp-card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 12 }}>
-                    <div>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                        <span className={`sp-badge ${item.type === "free" ? "sp-badge-free" : "sp-badge-pro"}`}>
-                          {item.type}
-                        </span>
-                        {att && (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 700, color: "var(--emerald)" }}>
-                            <CheckCircle2 size={14} /> Score: {att.score}
-                          </span>
-                        )}
-                      </div>
-                      <h3 style={{ margin: "10px 0 4px", fontSize: 16 }}>{item.title}</h3>
-                      <p style={{ margin: 0, fontSize: 12.5, color: "var(--muted)" }}>{item.subtitle}</p>
-                      <div style={{ marginTop: 10, fontSize: 12, color: "var(--muted)" }}>
-                        {item.questionsCount} Qs • {item.durationMinutes} min • {item.totalMarks} Marks
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", gap: 8 }}>
-                      {isOpen ? (
-                        <button type="button" className="sp-btn sp-btn-primary" style={{ flex: 1 }} onClick={() => setPickerItem(item)}>
-                          <Play size={15} /> {att ? "View Analysis" : "Start Test"}
-                        </button>
-                      ) : (
-                        <button type="button" className="sp-btn" style={{ flex: 1, color: "var(--amber)" }} onClick={() => alert("Upgrade to unlock paid mocks.")}>
-                          <Lock size={15} /> Unlock Test
-                        </button>
-                      )}
-                      {att && isOpen && (
-                        <button type="button" className="sp-btn" onClick={() => launchTest(item, { iface: "ediquity", runMode: "cbt" }, true)}>
-                          Reattempt
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+      {loading && !screenAnchor && (
+        <div className="mmh-nav-list">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="mmh-nav-card" style={{ opacity: 0.55 }}>
+              <span className="mmh-ico-wrap mmh-ico-blue" />
+              <span className="mmh-nc-body">
+                <span className="mmh-nc-title">Loading exam catalog...</span>
+                <span className="mmh-nc-meta">Fetching Backblaze B2 nodes</span>
+              </span>
             </div>
-          </section>
-        );
-      })}
+          ))}
+        </div>
+      )}
 
-      <InterfacePickerModal
-        open={!!pickerItem}
-        title={pickerItem?.title || ""}
-        defaultMinutes={pickerItem?.durationMinutes || 15}
-        onClose={() => setPickerItem(null)}
-        onConfirm={(opts) => {
-          if (pickerItem) launchTest(pickerItem, opts);
-          setPickerItem(null);
-        }}
-      />
+      {err && !screenAnchor && (
+        <div className="sp-card" style={{ color: "var(--rose)" }}>
+          {err}
+        </div>
+      )}
+
+      {/* Card Navigation Screen (Select Year / Select Exam / Select Subject / Category / Tier) */}
+      {screenAnchor && !isChipsOrLeaf && (
+        <>
+          {(screenAnchor === root || screenAnchor.intro || screenAnchor.introSub || screenAnchor.unit) && (
+            <div className="mmh-intro">
+              <div className="mmh-intro-title">
+                {screenAnchor.intro ||
+                  (screenAnchor.unit
+                    ? `Select ${singularUnit(screenAnchor.unit).replace(/\b\w/g, (c) => c.toUpperCase())}`
+                    : "Select an option")}
+              </div>
+              {screenAnchor.introSub && <div className="mmh-intro-sub">{screenAnchor.introSub}</div>}
+            </div>
+          )}
+
+          <div className="mmh-nav-list">
+            {visibleChildren(screenAnchor).map((child, idx) => {
+              const isSoon = Boolean(child.comingSoon);
+              const badgeTxt = child.badge || (isSoon ? "COMING SOON" : "");
+              const isSoonBadge = /soon/i.test(badgeTxt) || isSoon;
+
+              return (
+                <button
+                  key={child.id}
+                  type="button"
+                  className={`mmh-nav-card ${isSoon ? "is-soon" : ""}`}
+                  onClick={() => {
+                    if (isSoon) {
+                      notify(`${child.title} — coming soon!`);
+                      return;
+                    }
+                    navigateToPath(pathIdsOf(child));
+                  }}
+                >
+                  <BoardIcon id={child.id} icon={child.icon} idx={idx} />
+                  <span className="mmh-nc-body">
+                    <span className="mmh-nc-title">
+                      <span>{child.title}</span>
+                      {badgeTxt && (
+                        <span className={`mmh-nc-badge ${isSoonBadge ? "soon" : "new"}`}>
+                          {badgeTxt}
+                        </span>
+                      )}
+                    </span>
+                    <span className="mmh-nc-meta">{autoNodeMeta(child)}</span>
+                  </span>
+                  {!isSoon && (
+                    <span className="mmh-nc-chev">
+                      <ChevronRight size={18} />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* Chips + Leaf Mocks Screen */}
+      {screenAnchor && isChipsOrLeaf && (
+        <>
+          <div className="mmh-search-box">
+            <Search size={16} className="mmh-search-ico" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search mock titles..."
+              className="mmh-search-input"
+              autoComplete="off"
+            />
+            {query && (
+              <button
+                type="button"
+                className="mmh-search-clear"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          {/* Horizontal Chip Filter Rows */}
+          {chipRows.map((row) => (
+            <div key={row.parent.id} className="mmh-pill-scroll">
+              <div className="mmh-pill-row">
+                {row.options.map((opt) => {
+                  const cnt = countNodeMocks(opt);
+                  const active = opt.id === row.selectedId;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`mmh-pill ${active ? "active" : ""}`}
+                      onClick={() => navigateToPath(pathIdsOf(opt))}
+                    >
+                      <span>{opt.title}</span>
+                      {!cnt.partial && cnt.n > 0 && <span className="mmh-pill-count">{cnt.n}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          {/* Tabs Row (e.g. Full Mocks (53) / Sectionals (212)) */}
+          {tabs.length > 1 && currentTab && (
+            <div className="mmh-pill-scroll">
+              <div className="mmh-pill-row">
+                {tabs.map((t) => {
+                  const active = t.key === currentTab.key;
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      className={`mmh-pill ${active ? "active" : ""}`}
+                      onClick={() => navigateToPath(pIds, t.key, "")}
+                    >
+                      <span>{t.label} ({t.total})</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Sectional Subject Filter Pills */}
+          {currentTab?.sections && currentTab.sections.length > 0 && currentSecGroup && (
+            <div className="mmh-pill-scroll">
+              <div className="mmh-pill-row">
+                {currentTab.sections.map((sec) => {
+                  const active = sec.id === currentSecGroup.id;
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      className={`mmh-pill ${active ? "active" : ""}`}
+                      onClick={() => navigateToPath(pIds, currentTab.key, sec.id)}
+                    >
+                      <span>{sec.name}</span>
+                      <span className="mmh-pill-count">{sec.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Recommended Mock Hero Card */}
+          {recommendedMock && (
+            <>
+              <div className="mmh-rec-heading">
+                <span className="mmh-rec-bolt">
+                  <Zap size={12} />
+                </span>
+                <span>RECOMMENDED MOCK</span>
+              </div>
+              {renderMockRow(recommendedMock, true)}
+            </>
+          )}
+
+          {/* All Mocks Divider + Mock Cards */}
+          <div className="mmh-divider">ALL MOCKS · {displayedMocks.length}</div>
+          <div className="mmh-mock-list">
+            {displayedMocks.map((m) => renderMockRow(m, false))}
+          </div>
+
+          {displayedMocks.length === 0 && (
+            <div className="sp-card" style={{ textAlign: "center", color: "var(--muted)", marginTop: 12 }}>
+              No mocks matched your filter.
+            </div>
+          )}
+        </>
+      )}
+
+      {pickerItem && (
+        <InterfacePickerModal
+          open={Boolean(pickerItem)}
+          title={pickerItem.title}
+          defaultMinutes={parseInt(pickerItem.time, 10) || 15}
+          onClose={() => setPickerItem(null)}
+          onConfirm={(opts) => {
+            const item = pickerItem;
+            setPickerItem(null);
+            launchTest(item, opts, Boolean(attempted[item.id]));
+          }}
+        />
+      )}
+
+      {toast && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: 24,
+            left: "50%",
+            transform: "translateX(-50%)",
+            background: "var(--surface-2)",
+            color: "var(--text)",
+            border: "1px solid var(--border-strong, var(--border))",
+            padding: "10px 18px",
+            borderRadius: 999,
+            fontSize: 13,
+            fontWeight: 700,
+            zIndex: 200,
+            boxShadow: "0 12px 28px rgba(0,0,0,0.45)",
+          }}
+        >
+          {toast}
+        </div>
+      )}
     </div>
   );
 }
 
 export default function MocksPage() {
   return (
-    <Suspense fallback={<div className="sp-container">Loading mocks...</div>}>
-      <MocksContent />
+    <Suspense fallback={<div className="mmh-wrap">Loading mock catalog...</div>}>
+      <MocksHubContent />
     </Suspense>
   );
 }

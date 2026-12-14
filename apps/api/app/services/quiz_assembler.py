@@ -81,6 +81,12 @@ def assemble_question_bank_v4(
             sec_copy = deepcopy(sec_val)
             sec_copy["questions"] = hydrated
             sections_out[sec_name] = sec_copy
+            if section_filter and sec_val.get("time_seconds"):
+                meta["duration_seconds"] = int(sec_val["time_seconds"])
+
+    if section_filter:
+        total_q = sum(len(v if isinstance(v, list) else v.get("questions", [])) for v in sections_out.values())
+        meta["total_questions"] = total_q
 
     return {"meta": meta, "sections": sections_out}
 

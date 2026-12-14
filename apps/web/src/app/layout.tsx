@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('sp_theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(t==='dark')document.documentElement.classList.add('dark-mode');}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('sp_theme');if(t!=='light'){t='dark';}if(t==='dark')document.documentElement.classList.add('dark-mode');}catch(e){document.documentElement.classList.add('dark-mode');}})();`,
           }}
         />
         <script

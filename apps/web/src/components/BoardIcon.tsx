@@ -1,0 +1,137 @@
+"use client";
+
+import {
+  Award,
+  BookOpen,
+  Briefcase,
+  Calculator,
+  Calendar,
+  FileText,
+  Globe,
+  GraduationCap,
+  Keyboard,
+  Landmark,
+  Layers,
+  Map as MapIcon,
+  Monitor,
+  Puzzle,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  TrainFront,
+} from "lucide-react";
+
+export function BoardIcon({
+  id,
+  icon,
+  idx = 0,
+}: {
+  id?: string;
+  icon?: string;
+  idx?: number;
+}) {
+  const key = (id || icon || "").toLowerCase();
+
+  // Official-style circular emblem badges for SSC & Railway on the Home Screen
+  if (key === "ssc") {
+    return (
+      <span className="mmh-ico-wrap mmh-ico-emblem" aria-hidden="true">
+        <svg viewBox="0 0 42 42" width="42" height="42">
+          <rect width="42" height="42" rx="11" fill="#ffffff" />
+          <circle cx="21" cy="21" r="16" fill="#991b1b" />
+          <circle cx="21" cy="21" r="13.5" fill="none" stroke="#fde047" strokeWidth="1.2" />
+          <path d="M21 10.5l2.1 4.4 4.8.7-3.5 3.4.8 4.8-4.2-2.2-4.2 2.2.8-4.8-3.5-3.4 4.8-.7z" fill="#fde047" />
+          <text x="21" y="31.5" textAnchor="middle" fill="#ffffff" fontSize="5.4" fontWeight="900" fontFamily="system-ui">
+            SSC
+          </text>
+        </svg>
+      </span>
+    );
+  }
+
+  if (key === "railway" || key === "rrb" || key === "train-front") {
+    return (
+      <span className="mmh-ico-wrap mmh-ico-emblem" aria-hidden="true">
+        <svg viewBox="0 0 42 42" width="42" height="42">
+          <rect width="42" height="42" rx="11" fill="#ffffff" />
+          <circle cx="21" cy="21" r="16" fill="#1d4ed8" />
+          <circle cx="21" cy="21" r="13" fill="none" stroke="#dbeafe" strokeWidth="1.3" strokeDasharray="2.5 1.5" />
+          <rect x="15" y="13" width="12" height="11" rx="2.5" fill="#ffffff" />
+          <rect x="17" y="15" width="8" height="4" rx="1" fill="#1d4ed8" />
+          <circle cx="17.5" cy="21.5" r="1.1" fill="#1d4ed8" />
+          <circle cx="24.5" cy="21.5" r="1.1" fill="#1d4ed8" />
+          <path d="M16 25.5l-2 4.5M26 25.5l2 4.5M14.5 28.5h13" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      </span>
+    );
+  }
+
+  const tonePool = ["blue", "teal", "amber", "violet", "emerald", "blue"] as const;
+  let tone: (typeof tonePool)[number] = tonePool[idx % tonePool.length];
+  let Icon = Layers;
+
+  if (key.includes("ib") || icon === "shield-star" || key === "gd") {
+    Icon = key === "gd" ? ShieldCheck : Award;
+    tone = key.includes("ib") || key === "gd" ? "teal" : "amber";
+  } else if (key.includes("dsssb") || key === "mts" || icon === "briefcase") {
+    Icon = Briefcase;
+    tone = key === "mts" ? "teal" : "amber";
+  } else if (key.includes("state") || icon === "map") {
+    Icon = MapIcon;
+    tone = "amber";
+  } else if (key === "ssc-sub" || icon === "book-open") {
+    Icon = BookOpen;
+    tone = "blue";
+  } else if (key === "exam-ssc-sub" || icon === "layers" || key === "pyq-mock" || /^tier/i.test(key)) {
+    Icon = Layers;
+    tone = key === "exam-ssc-sub" ? "teal" : "blue";
+  } else if (key === "ssc-sub-top" || icon === "star") {
+    Icon = Star;
+    tone = "amber";
+  } else if (key === "cgl" || icon === "grad-cap") {
+    Icon = GraduationCap;
+    tone = "violet";
+  } else if (key === "chsl" || icon === "notebook") {
+    Icon = FileText;
+    tone = "blue";
+  } else if (key === "cpo" || icon === "shield-check") {
+    Icon = ShieldCheck;
+    tone = "blue";
+  } else if (key === "steno" || icon === "keyboard") {
+    Icon = Keyboard;
+    tone = "amber";
+  } else if (key === "selection-post" || icon === "id-badge") {
+    Icon = Sparkles;
+    tone = "blue";
+  } else if (/^20\d{2}$/.test(key) || key.includes("2024")) {
+    Icon = Calendar;
+    tone = "blue";
+  } else if (key === "math") {
+    Icon = Calculator;
+    tone = "blue";
+  } else if (key === "reasoning") {
+    Icon = Puzzle;
+    tone = "violet";
+  } else if (key === "english") {
+    Icon = BookOpen;
+    tone = "teal";
+  } else if (key.includes("general-awareness") || key === "gk") {
+    Icon = Globe;
+    tone = "amber";
+  } else if (key === "computer") {
+    Icon = Monitor;
+    tone = "teal";
+  } else if (icon === "landmark") {
+    Icon = Landmark;
+    tone = "blue";
+  } else if (key === "ntpc") {
+    Icon = TrainFront;
+    tone = "blue";
+  }
+
+  return (
+    <span className={`mmh-ico-wrap mmh-ico-${tone}`} aria-hidden="true">
+      <Icon size={20} strokeWidth={2.1} />
+    </span>
+  );
+}

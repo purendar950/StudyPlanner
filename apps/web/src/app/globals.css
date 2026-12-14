@@ -17,20 +17,23 @@
 }
 
 html.dark-mode {
-  --bg: #0b1120;
-  --surface: #111827;
-  --surface-2: #1e293b;
-  --text: #f8fafc;
-  --muted: #94a3b8;
-  --border: #1e293b;
+  --bg: #0a0f1e;
+  --surface: #121a30;
+  --surface-2: #19233c;
+  --text: #eef1fb;
+  --muted: #9aa4c3;
+  --text-3: #6d7898;
+  --border: #232e4d;
+  --border-strong: #31406a;
   --primary: #5b74ff;
-  --primary-soft: #1e2a55;
+  --primary-2: #4356e8;
+  --primary-soft: rgba(91, 116, 255, 0.15);
   --emerald: #34d399;
-  --emerald-soft: rgba(16, 185, 129, 0.16);
+  --emerald-soft: rgba(52, 211, 153, 0.14);
   --rose: #fb7185;
   --rose-soft: rgba(244, 63, 94, 0.16);
   --amber: #fbbf24;
-  --amber-soft: rgba(245, 158, 11, 0.16);
+  --amber-soft: rgba(251, 191, 36, 0.14);
 }
 
 * { box-sizing: border-box; }
@@ -2095,4 +2098,486 @@ html.dark-mode .res-wrap {
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
+  justify-content: space-between;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   MOCK MATRIX HUB — Home, Board, SSC Hub & Mock Card Styles
+   ═══════════════════════════════════════════════════════════════════════ */
+.mmh-wrap {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 16px 18px 64px;
+}
+
+.mmh-screen-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.mmh-hdr-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.mmh-back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.mmh-back-btn:hover { border-color: var(--border-strong, var(--border)); }
+.mmh-hdr-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mmh-hdr-sub {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mmh-hdr-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mmh-intro {
+  margin: 2px 2px 14px;
+}
+.mmh-intro-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.25px;
+  color: var(--text);
+}
+.mmh-intro-sub {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.mmh-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 14px;
+  transition: border-color 0.15s ease;
+}
+.mmh-search-box:focus-within {
+  border-color: var(--primary);
+}
+.mmh-search-ico {
+  position: absolute;
+  left: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.mmh-search-input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 0 38px 0 40px;
+  outline: none;
+}
+.mmh-search-input::placeholder {
+  color: var(--text-3, var(--muted));
+}
+.mmh-search-clear {
+  position: absolute;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+/* 2-column horizontal Nav Card grid matching Screenshot 1, 2, 3, 5, 9, 10, 11, 13, 14 */
+.mmh-nav-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 11px;
+}
+@media (min-width: 760px) {
+  .mmh-nav-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+.mmh-nav-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 13px 15px;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.mmh-nav-card:hover {
+  border-color: var(--border-strong, var(--primary));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+.mmh-nav-card:active {
+  transform: scale(0.99);
+}
+.mmh-nav-card.is-soon {
+  opacity: 0.68;
+  cursor: default;
+}
+.mmh-nav-card.is-soon:hover {
+  box-shadow: none;
+}
+
+.mmh-ico-wrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.mmh-ico-blue { background: rgba(91, 116, 255, 0.16); color: #6c84ff; }
+.mmh-ico-teal { background: rgba(20, 184, 166, 0.16); color: #2dd4bf; }
+.mmh-ico-amber { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+.mmh-ico-violet { background: rgba(139, 92, 246, 0.16); color: #a78bfa; }
+.mmh-ico-emerald { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+
+.mmh-nc-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mmh-nc-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.1px;
+}
+.mmh-nc-meta {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mmh-nc-chev {
+  color: var(--text-3, var(--muted));
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.mmh-nc-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 999px;
+  line-height: 1;
+}
+.mmh-nc-badge.new {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+.mmh-nc-badge.soon {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+/* Horizontal pill rows matching Screenshots 4, 6, 7, 8, 12, 15 */
+.mmh-pill-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0 8px;
+  margin-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong, var(--border)) transparent;
+}
+.mmh-pill-row {
+  display: flex;
+  gap: 8px;
+  width: max-content;
+}
+.mmh-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.mmh-pill:hover {
+  border-color: var(--border-strong, var(--primary));
+  color: var(--text);
+}
+.mmh-pill-count {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6.5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.mmh-pill.active {
+  background: linear-gradient(135deg, #5b74ff 0%, #4356e8 100%);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(67, 86, 232, 0.36);
+}
+.mmh-pill.active .mmh-pill-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+/* Recommended Mock Hero Card matching Screenshots 4, 6, 7, 8, 12, 15 */
+.mmh-rec-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #60a5fa;
+}
+.mmh-rec-bolt {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #f97316;
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+
+.mmh-mock-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--emerald);
+  background-image: linear-gradient(90deg, rgba(52, 211, 153, 0.08) 0%, transparent 25%);
+  border-radius: 14px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  position: relative;
+}
+.mmh-mock-card.is-paid {
+  border-left-color: var(--amber);
+  background-image: linear-gradient(90deg, rgba(251, 191, 36, 0.09) 0%, transparent 25%);
+}
+.mmh-mock-card.is-recommended {
+  border: 1px solid rgba(249, 115, 22, 0.65);
+  border-left: 4px solid #f97316;
+  background: linear-gradient(135deg, rgba(194, 65, 12, 0.34) 0%, rgba(124, 45, 18, 0.42) 100%);
+  padding-top: 24px;
+  margin-bottom: 14px;
+}
+html:not(.dark-mode) .mmh-mock-card.is-recommended {
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border-color: #fb923c;
+}
+.mmh-rec-ribbon {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  background: #ea580c;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  padding: 3px 9px;
+  border-radius: 0 0 7px 7px;
+}
+
+.mmh-mc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mmh-mc-info {
+  flex: 1;
+  min-width: 0;
+}
+.mmh-mc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mmh-mc-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.mmh-type-pill {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.mmh-type-pill.free {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+.mmh-type-pill.paid {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.mmh-mc-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.mmh-mc-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mmh-start-btn {
+  padding: 9px 15px;
+  border-radius: 9px;
+  border: 0;
+  background: linear-gradient(135deg, #5b74ff 0%, #4356e8 100%);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.mmh-mock-card.is-recommended .mmh-start-btn {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+}
+.mmh-start-btn:hover { filter: brightness(1.08); }
+
+.mmh-mc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  font-size: 11px;
+  color: var(--muted);
+}
+.mmh-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+.mmh-share-btn:hover { color: var(--text); }
+
+.mmh-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 14px 0 12px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.mmh-divider::before,
+.mmh-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.mmh-mock-list {
+  display: grid;
+  gap: 10px;
+}
+
+@keyframes spSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.animate-spin {
+  animation: spSpin 0.9s linear infinite;
 }
