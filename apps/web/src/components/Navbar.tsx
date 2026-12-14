@@ -114,16 +114,24 @@ export function Navbar() {
                     width: 30,
                     height: 30,
                     borderRadius: 9,
-                    background: "var(--primary)",
+                    background: "#0f172a",
+                    border: "1px solid rgba(34, 197, 94, 0.35)",
                     color: "#fff",
-                    display: "grid",
-                    placeItems: "center",
-                    fontSize: 14,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: 13,
+                    fontWeight: 900,
+                    letterSpacing: "-0.02em",
                   }}
                 >
-                  SP
+                  <span style={{ color: "#ffffff" }}>S</span>
+                  <span style={{ color: "#22c55e" }}>P</span>
                 </span>
-                <span>StudyPlanner</span>
+                <span style={{ letterSpacing: "-0.015em" }}>
+                  <span className="sp-brand-study">Study</span>
+                  <span className="sp-brand-planner">Planner</span>
+                </span>
               </Link>
               <nav style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 14, fontWeight: 600 }}>
                 <Link href="/" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>

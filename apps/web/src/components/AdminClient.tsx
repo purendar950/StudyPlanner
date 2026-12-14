@@ -516,7 +516,10 @@ export function AdminClient({
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span className="ai-pop-logo"><ShieldCheck size={16} /></span>
           <div>
-            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>StudyPlanner Admin Console</h1>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>
+              <span className="sp-brand-study">Study</span>
+              <span className="sp-brand-planner">Planner</span> Admin Console
+            </h1>
             <div style={{ fontSize: 12, color: "var(--muted)" }}>
               Signed in as <b>{role.toUpperCase()}</b> · {catalogTests.length.toLocaleString()} Tests Indexed
             </div>

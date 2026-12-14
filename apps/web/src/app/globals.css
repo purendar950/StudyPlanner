@@ -4063,3 +4063,17 @@ html:not(.dark-mode) .mmh-mock-card.is-recommended {
     grid-template-columns: 1fr;
   }
 }
+
+/* Brand wordmark: Study (white on dark) + Planner (green) */
+.sp-brand-study {
+  color: #0f172a;
+}
+html.dark-mode .sp-brand-study {
+  color: #ffffff;
+}
+.sp-brand-planner {
+  color: #16a34a;
+}
+html.dark-mode .sp-brand-planner {
+  color: #22c55e;
+}
