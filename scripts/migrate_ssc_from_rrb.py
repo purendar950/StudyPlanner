@@ -9,6 +9,7 @@ Generates modular v2 catalog JSONs matching mockmatrixhub.in topology and upload
 from __future__ import annotations
 
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import datetime
 import hashlib
@@ -18,6 +19,7 @@ import json
 import os
 from pathlib import Path
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -123,79 +125,78 @@ def infer_exam_from_chapter_id(qid: str) -> str:
     return "cgl"
 
 
-def sign_s3_put(
-    endpoint: str,
-    region: str,
-    access_key: str,
-    secret_key: str,
-    bucket: str,
-    key: str,
-    body: bytes,
-    content_type: str = "application/json",
-) -> None:
-    parsed = urllib.parse.urlparse(endpoint)
-    host = parsed.netloc
-    clean_key = key.lstrip("/")
-    encoded_path = "/" + urllib.parse.quote(f"{bucket}/{clean_key}", safe="/-_.~")
-    url = f"{parsed.scheme}://{host}{encoded_path}"
-
-    now = datetime.datetime.now(datetime.timezone.utc)
-    amz_date = now.strftime("%Y%m%dT%H%M%SZ")
-    date_stamp = now.strftime("%Y%m%d")
-    payload_hash = hashlib.sha256(body).hexdigest()
-
-    headers = {
-        "content-type": content_type,
-        "host": host,
-        "x-amz-content-sha256": payload_hash,
-        "x-amz-date": amz_date,
-    }
-    signed_headers = ";".join(sorted(headers.keys()))
-    canonical_headers = "".join(f"{k}:{headers[k]}\n" for k in sorted(headers.keys()))
-    canonical_request = f"PUT\n{encoded_path}\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
-
-    scope = f"{date_stamp}/{region}/s3/aws4_request"
-    string_to_sign = (
-        f"AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n"
-        + hashlib.sha256(canonical_request.encode("utf-8")).hexdigest()
-    )
-
-    def _hmac(k: bytes, msg: str) -> bytes:
-        return hmac.new(k, msg.encode("utf-8"), hashlib.sha256).digest()
-
-    k_date = _hmac(("AWS4" + secret_key).encode("utf-8"), date_stamp)
-    k_region = _hmac(k_date, region)
-    k_service = _hmac(k_region, "s3")
-    k_signing = _hmac(k_service, "aws4_request")
-    signature = hmac.new(k_signing, string_to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
-
-    auth = (
-        f"AWS4-HMAC-SHA256 Credential={access_key}/{scope}, "
-        f"SignedHeaders={signed_headers}, Signature={signature}"
-    )
-
+def b2_native_authorize(key_id: str, app_key: str) -> dict:
+    creds = base64.b64encode(f"{key_id}:{app_key}".encode("utf-8")).decode("ascii")
     req = urllib.request.Request(
-        url,
-        data=body,
-        method="PUT",
-        headers={
-            "Content-Type": content_type,
-            "Host": host,
-            "x-amz-content-sha256": payload_hash,
-            "x-amz-date": amz_date,
-            "Authorization": auth,
-        },
+        "https://api.backblazeb2.com/b2api/v2/b2_authorize_account",
+        headers={"Authorization": f"Basic {creds}"},
     )
-    for attempt in range(4):
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                if resp.status not in (200, 201, 204):
-                    raise RuntimeError(f"S3 PUT failed: {resp.status} for {key}")
-                return
-        except Exception:
-            if attempt == 3:
-                raise
-            time.sleep(0.5 * (2 ** attempt))
+    auth = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
+    req2 = urllib.request.Request(
+        auth["apiUrl"] + "/b2api/v2/b2_list_buckets",
+        data=json.dumps({"accountId": auth["accountId"]}).encode("utf-8"),
+        headers={"Authorization": auth["authorizationToken"]},
+    )
+    bkts = json.loads(urllib.request.urlopen(req2, timeout=20).read().decode("utf-8"))
+    bucket_ids = {b["bucketName"]: b["bucketId"] for b in bkts.get("buckets", [])}
+    return {"apiUrl": auth["apiUrl"], "token": auth["authorizationToken"], "bucket_ids": bucket_ids}
+
+
+class B2NativeUploader:
+    """Thread-safe Backblaze B2 Native uploader that caches one upload URL per thread & bucket."""
+
+    def __init__(self, key_id: str, app_key: str) -> None:
+        self.auth = b2_native_authorize(key_id, app_key)
+        self.tls = threading.local()
+
+    def _get_upload_slot(self, bucket_id: str, force_refresh: bool = False) -> tuple[str, str]:
+        slots = getattr(self.tls, "slots", None)
+        if slots is None:
+            slots = {}
+            self.tls.slots = slots
+        if not force_refresh and bucket_id in slots:
+            return slots[bucket_id]
+        req = urllib.request.Request(
+            self.auth["apiUrl"] + "/b2api/v2/b2_get_upload_url",
+            data=json.dumps({"bucketId": bucket_id}).encode("utf-8"),
+            headers={"Authorization": self.auth["token"]},
+        )
+        res = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
+        slots[bucket_id] = (res["uploadUrl"], res["authorizationToken"])
+        return slots[bucket_id]
+
+    def upload(self, bucket_name: str, key: str, body: bytes, content_type: str = "application/json") -> None:
+        bucket_id = self.auth["bucket_ids"][bucket_name]
+        sha1 = hashlib.sha1(body).hexdigest()
+        encoded_name = urllib.parse.quote(key.lstrip("/"), safe="/-_.~")
+        for attempt in range(5):
+            upload_url, up_token = self._get_upload_slot(bucket_id, force_refresh=(attempt > 0))
+            req = urllib.request.Request(
+                upload_url,
+                data=body,
+                method="POST",
+                headers={
+                    "Authorization": up_token,
+                    "X-Bz-File-Name": encoded_name,
+                    "Content-Type": content_type,
+                    "X-Bz-Content-Sha1": sha1,
+                    "Content-Length": str(len(body)),
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=45) as resp:
+                    if resp.status == 200:
+                        return
+            except urllib.error.HTTPError as exc:
+                # 401/500/503 from B2 storage pod requires grabbing a fresh uploadUrl
+                if attempt == 4:
+                    err_body = exc.read().decode("utf-8", errors="replace")
+                    raise RuntimeError(f"B2 upload failed ({exc.code}) for {key}: {err_body}") from exc
+                time.sleep(0.35 * (attempt + 1))
+            except Exception:
+                if attempt == 4:
+                    raise
+                time.sleep(0.35 * (attempt + 1))
 
 
 def load_env_file(path: Path) -> dict[str, str]:
@@ -877,10 +878,11 @@ def main() -> None:
     parser.add_argument("--rrb-dir", type=Path, default=DEFAULT_RRB_DIR)
     parser.add_argument("--env-file", type=Path, default=None)
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--workers", type=int, default=20)
+    parser.add_argument("--public-only", action="store_true")
+    parser.add_argument("--workers", type=int, default=24)
     args = parser.parse_args()
 
-    print(f"Reading SSC datasets from: {args.rrb_dir}")
+    print(f"Reading SSC datasets from: {args.rrb_dir}", flush=True)
     t0 = time.time()
     public_files, private_files = build_all_artifacts(args.rrb_dir, STUDYPLANNER_ROOT / "b2-seed")
     total_pub_kb = sum(len(b) for b in public_files.values()) / 1024
@@ -888,7 +890,8 @@ def main() -> None:
     print(
         f"Built in {time.time()-t0:.1f}s -> "
         f"public: {len(public_files)} files ({total_pub_kb:.1f} KB), "
-        f"private: {len(private_files)} files ({total_priv_mb:.2f} MB)"
+        f"private: {len(private_files)} files ({total_priv_mb:.2f} MB)",
+        flush=True,
     )
 
     if args.dry_run:
@@ -896,34 +899,34 @@ def main() -> None:
         return
 
     env = load_env_file(args.env_file) if args.env_file else dict(os.environ)
-    endpoint = env["B2_ENDPOINT"]
-    region = env.get("B2_REGION", "us-east-005")
-    key_id = env["B2_KEY_ID"]
-    app_key = env["B2_APPLICATION_KEY"]
-    pub_bucket = env["B2_PUBLIC_BUCKET"]
-    priv_bucket = env["B2_PRIVATE_BUCKET"]
+    key_id = env["B2_KEY_ID"].replace("\\n", "").strip()
+    app_key = env["B2_APPLICATION_KEY"].replace("\\n", "").strip()
+    pub_bucket = env.get("B2_PUBLIC_BUCKET", "studyplanner-public-29f43ac").replace("\\n", "").strip()
+    priv_bucket = env.get("B2_PRIVATE_BUCKET", "studyplanner-private-29f43ac").replace("\\n", "").strip()
 
+    uploader = B2NativeUploader(key_id, app_key)
     jobs: list[tuple[str, str, bytes]] = []
     for rel, raw in public_files.items():
         jobs.append((pub_bucket, rel, raw))
-    for rel, raw in private_files.items():
-        jobs.append((priv_bucket, rel, raw))
+    if not args.public_only:
+        for rel, raw in private_files.items():
+            jobs.append((priv_bucket, rel, raw))
 
-    print(f"Uploading {len(jobs)} files to Backblaze B2 with {args.workers} threads...")
+    print(f"Uploading {len(jobs)} files via B2 Native API with {args.workers} threads...", flush=True)
     up0 = time.time()
     done = 0
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futs = [
-            pool.submit(sign_s3_put, endpoint, region, key_id, app_key, bkt, key, raw)
+            pool.submit(uploader.upload, bkt, key, raw)
             for bkt, key, raw in jobs
         ]
         for fut in as_completed(futs):
             fut.result()
             done += 1
-            if done % 250 == 0 or done == len(jobs):
-                print(f"  Uploaded {done}/{len(jobs)} ({time.time()-up0:.1f}s)")
+            if done % 200 == 0 or done == len(jobs):
+                print(f"  Uploaded {done}/{len(jobs)} ({time.time()-up0:.1f}s)", flush=True)
 
-    print("Backblaze B2 SSC migration complete.")
+    print("Backblaze B2 SSC migration complete.", flush=True)
 
 
 if __name__ == "__main__":
