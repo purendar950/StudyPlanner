@@ -6,6 +6,7 @@ import {
   Briefcase,
   Calculator,
   Calendar,
+  Compass,
   FileText,
   Globe,
   GraduationCap,
@@ -19,6 +20,7 @@ import {
   Sparkles,
   Star,
   TrainFront,
+  Zap,
 } from "lucide-react";
 
 export function BoardIcon({
@@ -103,7 +105,22 @@ export function BoardIcon({
   } else if (key === "selection-post" || icon === "id-badge") {
     Icon = Sparkles;
     tone = "blue";
-  } else if (/^20\d{2}$/.test(key) || key.includes("2024")) {
+  } else if (key === "je" || icon === "compass") {
+    Icon = Compass;
+    tone = "amber";
+  } else if (key === "delhi-police" || key === "dp-head-constable") {
+    Icon = ShieldCheck;
+    tone = key === "delhi-police" ? "blue" : "teal";
+  } else if (key === "challenge-75" || icon === "zap") {
+    Icon = Zap;
+    tone = "amber";
+  } else if (key === "current-affairs" || icon === "globe") {
+    Icon = Globe;
+    tone = "emerald";
+  } else if (key === "vocab") {
+    Icon = BookOpen;
+    tone = "violet";
+  } else if (/^20\d{2}$/.test(key) || key.includes("2024") || key === "all") {
     Icon = Calendar;
     tone = "blue";
   } else if (key === "math") {

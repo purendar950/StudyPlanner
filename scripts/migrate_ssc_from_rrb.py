@@ -30,13 +30,44 @@ DEFAULT_RRB_DIR = STUDYPLANNER_ROOT.parent / "rrb-mock-practice"
 
 EXAM_META = [
     ("cgl", "SSC CGL", "Combined Graduate Level", "grad-cap", "new"),
-    ("steno", "SSC STENO", "Stenographer Grade C & D", "keyboard", ""),
-    ("selection-post", "SSC PHASE", "Selection Posts Phase", "id-badge", ""),
     ("chsl", "SSC CHSL", "Combined Higher Secondary Level", "notebook", ""),
     ("mts", "SSC MTS", "Multi Tasking Staff", "briefcase", ""),
     ("cpo", "SSC CPO", "Central Police Organization", "shield-check", ""),
+    ("steno", "SSC STENO", "Stenographer Grade C & D", "keyboard", ""),
+    ("selection-post", "SSC PHASE", "Selection Posts Phase", "id-badge", ""),
     ("gd", "SSC GD", "GD CONSTABLE", "shield-star", ""),
+    ("je", "SSC JE", "Junior Engineer (GK PYQ)", "compass", "New"),
+    ("delhi-police", "DELHI POLICE CONSTABLE", "Delhi Police PYQ (2017–2025)", "shield-check", "New"),
+    ("dp-head-constable", "DP HEAD CONSTABLE", "Ministerial & AWO/TPO (2022–2025)", "shield-star", "New"),
+    ("challenge-75", "75 DAYS HARD CHALLENGE", "Maths & GK Topic Sets", "zap", "New"),
+    ("pyct", "SSC PYCT SETS", "Topic-Wise Practice Archive", "layers", ""),
 ]
+
+TB_EX_TO_EID = {
+    "SSC CGL": "cgl",
+    "SSC CGL (Tier II)": "cgl",
+    "SSC CHSL": "chsl",
+    "SSC MTS": "mts",
+    "SSC CPO": "cpo",
+    "SSC Stenographer": "steno",
+    "SSC Selection Post": "selection-post",
+    "SSC GD": "gd",
+    "SSC JE": "je",
+    "Delhi Police Constable": "delhi-police",
+    "DP Head Constable": "dp-head-constable",
+    "DP Head Constable (AWO/TPO)": "dp-head-constable",
+    "75 Days Hard Challenge": "challenge-75",
+    "PYCT": "pyct",
+}
+
+CORE_EXAM_SET = {"cgl", "chsl", "mts", "cpo", "steno", "selection-post", "gd"}
+
+
+def year_sort_key(y: str) -> tuple[int, str]:
+    s = str(y or "").strip()
+    if s.isdigit():
+        return (0, str(-int(s)).zfill(6))
+    return (1, s)
 
 SECTION_DEFS = {
     "REASONING": {"id": "REASONING", "name": "Reasoning", "backendName": "REASONING", "qs": 25, "time": "15 Min", "marks": 50},
@@ -312,7 +343,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                 "icon": "landmark",
                 "badge": "",
                 "comingSoon": False,
-                "examCount": 10,
+                "examCount": 16,
             },
             {
                 "id": "railway",
@@ -405,23 +436,29 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
     ssc_board = {
         "board": "ssc",
         "title": "SSC EXAMS",
-        "subtitle": "CGL, CHSL, MTS, CPO, STENO, PHASE...",
+        "subtitle": "CGL, CHSL, MTS, CPO, STENO, PHASE, DELHI POLICE, JE...",
         "items": [
-            {"id": "ssc-sub", "title": "CHAPTER WISE PYQ", "subtitle": "All Exams Together", "icon": "book-open", "badge": "", "src": "ssc-sub-data.json"},
-            {"id": "exam-ssc-sub", "title": "CHAPTER WISE PYQ (EXAM WISE)", "subtitle": "Exam Wise Folder", "icon": "layers", "badge": "New", "src": "exam-ssc-sub-data.json"},
+            {"id": "ssc-sub", "title": "CHAPTER WISE PYQ", "subtitle": "All Exams Together · 2016–2026", "icon": "book-open", "badge": "", "src": "ssc-sub-data.json"},
+            {"id": "exam-ssc-sub", "title": "CHAPTER WISE PYQ (EXAM WISE)", "subtitle": "Exam Wise Folder · 2016–2026", "icon": "layers", "badge": "New", "src": "exam-ssc-sub-data.json"},
             {"id": "ssc-sub-top", "title": "SSC TOP QUESTIONS", "subtitle": "All SSC Exams Top Questions", "icon": "star", "badge": "Coming Soon", "comingSoon": True, "src": "ssc-sub-top-data.json"},
-            {"id": "cgl", "title": "SSC CGL", "subtitle": "Combined Graduate Level", "icon": "grad-cap", "badge": "", "src": "cgl-data.json"},
-            {"id": "chsl", "title": "SSC CHSL", "subtitle": "Combined Higher Secondary Level", "icon": "notebook", "badge": "", "src": "chsl-data.json"},
-            {"id": "mts", "title": "SSC MTS", "subtitle": "Multi Tasking Staff", "icon": "briefcase", "badge": "", "src": "mts-data.json"},
-            {"id": "cpo", "title": "SSC CPO", "subtitle": "Central Police Organization", "icon": "shield-check", "badge": "", "src": "cpo-data.json"},
-            {"id": "steno", "title": "SSC STENO", "subtitle": "Stenographer Grade C & D", "icon": "keyboard", "badge": "", "src": "steno-data.json"},
-            {"id": "selection-post", "title": "SSC PHASE", "subtitle": "Selection Posts Phase", "icon": "id-badge", "badge": "", "src": "selection-post-data.json"},
-            {"id": "gd", "title": "SSC GD", "subtitle": "GD CONSTABLE", "icon": "shield-star", "badge": "", "src": "gd-data.json"},
+            {"id": "cgl", "title": "SSC CGL", "subtitle": "Combined Graduate Level · Mocks & 2016–2026 PYQs", "icon": "grad-cap", "badge": "", "src": "cgl-data.json"},
+            {"id": "chsl", "title": "SSC CHSL", "subtitle": "Combined Higher Secondary Level · Mocks & 2018–2025 PYQs", "icon": "notebook", "badge": "", "src": "chsl-data.json"},
+            {"id": "mts", "title": "SSC MTS", "subtitle": "Multi Tasking Staff · Mocks & 2017–2025 PYQs", "icon": "briefcase", "badge": "", "src": "mts-data.json"},
+            {"id": "cpo", "title": "SSC CPO", "subtitle": "Central Police Organization · Mocks & 2017–2025 PYQs", "icon": "shield-check", "badge": "", "src": "cpo-data.json"},
+            {"id": "steno", "title": "SSC STENO", "subtitle": "Stenographer Grade C & D · Mocks & 2017–2026 PYQs", "icon": "keyboard", "badge": "", "src": "steno-data.json"},
+            {"id": "selection-post", "title": "SSC PHASE", "subtitle": "Selection Posts Phase · Mocks & 2019–2026 PYQs", "icon": "id-badge", "badge": "", "src": "selection-post-data.json"},
+            {"id": "gd", "title": "SSC GD", "subtitle": "GD CONSTABLE · Mocks & 2019–2026 PYQs", "icon": "shield-star", "badge": "", "src": "gd-data.json"},
+            {"id": "je", "title": "SSC JE", "subtitle": "Junior Engineer · GK PYQ (2024 & All)", "icon": "compass", "badge": "New", "src": "je-data.json"},
+            {"id": "delhi-police", "title": "DELHI POLICE CONSTABLE", "subtitle": "Maths & GK PYQ (2017–2025)", "icon": "shield-check", "badge": "New", "src": "delhi-police-data.json"},
+            {"id": "dp-head-constable", "title": "DP HEAD CONSTABLE", "subtitle": "Ministerial & AWO/TPO · Maths & GK (2022–2025)", "icon": "shield-star", "badge": "New", "src": "dp-head-constable-data.json"},
+            {"id": "challenge-75", "title": "75 DAYS HARD CHALLENGE", "subtitle": "Maths & GK Topic Sets (2026 & All)", "icon": "zap", "badge": "New", "src": "challenge-75-data.json"},
+            {"id": "current-affairs", "title": "CURRENT AFFAIRS 2026", "subtitle": "29 Topic-Wise GK Practice Sets", "icon": "globe", "badge": "New", "src": "current-affairs-data.json"},
+            {"id": "vocab", "title": "SSC VOCAB BOOSTER", "subtitle": "Synonyms, Antonyms, OWS, Idioms · 2,903 Qs", "icon": "book-open", "badge": "New", "src": "vocab-data.json"},
         ],
     }
     put_pub("catalog/v2/ssc.json", ssc_board)
 
-    # ── 2. Load Chapter-wise + AI Top Questions into unified qbank & catalog ──
+    # ── 2. Load Chapter-wise (2025-26 + Testbook 2016-26 + CA + Vocab) ───────
     chapter_quizzes: list[dict] = []
     chapter_files = sorted(
         p for p in rrb_dir.glob("data-ssc-chapter-*.js") if "testbook" not in p.name
@@ -433,7 +470,94 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         for qz in data.get("quizzes") or []:
             chapter_quizzes.append(qz)
 
-    # Removed All PYQs Till 2024 (data-ssc-ai-quiz.js) per user request
+    # Collapse Testbook -P1, -P2... parts into 1 grouped quiz per topic+exam+year
+    tb_quizzes: list[dict] = []
+    for tf_name in ("data-ssc-chapter-math-testbook.js", "data-ssc-chapter-gk-testbook.js"):
+        tf_path = rrb_dir / tf_name
+        if not tf_path.is_file():
+            continue
+        tb_data = load_js_assignment(tf_path)
+        for qid, raw_q in (tb_data.get("qbank") or {}).items():
+            if qid not in qbank_all:
+                qbank_all[qid] = convert_question(raw_q)
+
+        grouped: dict[str, list[tuple[int, dict]]] = {}
+        for qz in tb_data.get("quizzes") or []:
+            raw_id = str(qz.get("id") or "")
+            m_part = re.search(r"-P(\d+)$", raw_id)
+            pnum = int(m_part.group(1)) if m_part else 1
+            base_id = re.sub(r"-P\d+$", "", raw_id)
+            grouped.setdefault(base_id, []).append((pnum, qz))
+
+        for base_id, entries in grouped.items():
+            entries.sort(key=lambda x: x[0])
+            first = entries[0][1]
+            merged_parts = []
+            for pnum, qz in entries:
+                qids = [str(x) for p in (qz.get("parts") or []) for x in (p.get("qids") or [])]
+                if qids:
+                    merged_parts.append({"p": f"PART-{pnum}", "qids": qids})
+            if not merged_parts:
+                continue
+            clean_title = re.sub(r"\s*·\s*Testbook PYQ\s*\(Part \d+\)\s*$", "", str(first.get("t") or base_id)).strip()
+            ex_label = str(first.get("ex") or "")
+            eid = TB_EX_TO_EID.get(ex_label, slugify(ex_label))
+            tb_quizzes.append(
+                {
+                    "id": base_id,
+                    "t": clean_title,
+                    "sb": first.get("sb") or "GK",
+                    "y": str(first.get("y") or "2024"),
+                    "c": first.get("c") or "General",
+                    "st": first.get("st") or first.get("c") or "General",
+                    "ex": ex_label,
+                    "eid": eid,
+                    "ty": "free" if str(first.get("ty", "free")).lower() == "free" else "paid",
+                    "src": "testbook-pyq",
+                    "parts": merged_parts,
+                }
+            )
+
+    # Current Affairs 2026 & Vocab Booster
+    ca_quizzes: list[dict] = []
+    ca_path = rrb_dir / "data-current-affairs.js"
+    if ca_path.is_file():
+        ca_data = load_js_assignment(ca_path)
+        for qid, raw_q in (ca_data.get("qbank") or {}).items():
+            if qid not in qbank_all:
+                qbank_all[qid] = convert_question(raw_q, default_subject="GK")
+        ca_quizzes = ca_data.get("quizzes") or []
+
+    vocab_quizzes: list[dict] = []
+    vocab_path = rrb_dir / "data-vocab-quiz.js"
+    if vocab_path.is_file():
+        v_data = load_js_assignment(vocab_path)
+        for qid, raw_q in (v_data.get("qbank") or {}).items():
+            if qid not in qbank_all:
+                qbank_all[qid] = convert_question(raw_q, default_subject="English")
+        for tk, tinfo in (v_data.get("topics") or {}).items():
+            qids = [str(x) for x in (tinfo.get("all") or []) if x in qbank_all]
+            if not qids:
+                continue
+            parts = []
+            for idx in range(0, len(qids), 25):
+                parts.append({"p": f"PART-{(idx // 25) + 1}", "qids": qids[idx : idx + 25]})
+            label = str(tinfo.get("label") or tk.title())
+            vocab_quizzes.append(
+                {
+                    "id": f"SSC-VOCAB-{tk.upper()}",
+                    "t": f"SSC Vocab · {label}",
+                    "sb": "English",
+                    "y": "2026",
+                    "c": label,
+                    "st": label,
+                    "ty": "free",
+                    "src": "vocab",
+                    "parts": parts,
+                }
+            )
+
+    all_topic_quizzes = chapter_quizzes + tb_quizzes + ca_quizzes + vocab_quizzes
     ai_quizzes: list[dict] = []
 
     # ── 3. Load Exam-wise 4-subject shifts into unified qbank & mocks ─────────
@@ -486,7 +610,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
     shard_size = 500
     ordered_qids: list[str] = []
     seen_qids: set[str] = set()
-    for qz in chapter_quizzes + ai_quizzes:
+    for qz in all_topic_quizzes:
         for part in qz.get("parts") or []:
             for qid in part.get("qids") or []:
                 sq = str(qid)
@@ -560,7 +684,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         }
         put_priv(f"tests/{mid}.json", manifest)
 
-    for qz in chapter_quizzes + ai_quizzes:
+    for qz in all_topic_quizzes:
         qid_test = str(qz.get("id") or "").strip()
         if not qid_test:
             continue
@@ -613,12 +737,140 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
     for mid, m in examwise_mocks.items():
         by_exam.setdefault(m["eid"], {}).setdefault(m["tier"], {}).setdefault(m["year"], []).append(m)
 
+    # Group Testbook 2016-2026 quizzes by (eid -> year -> list)
+    tb_by_eid_yr: dict[str, dict[str, list[dict]]] = {}
+    for qz in tb_quizzes:
+        tb_by_eid_yr.setdefault(qz["eid"], {}).setdefault(str(qz.get("y") or "2024"), []).append(qz)
+
+    # Forward-declare subject builder helper for exam chapterwise sections below
+    subj_meta = [
+        ("Math", "math", "Math"),
+        ("Reasoning", "reasoning", "Reasoning"),
+        ("English", "english", "English"),
+        ("GK", "general-awareness", "General Awareness"),
+        ("Computer", "computer", "Computer"),
+    ]
+
+    def compact_entry(qz: dict) -> dict | None:
+        parts_counts = [len(p.get("qids") or []) for p in (qz.get("parts") or []) if p.get("qids")]
+        if not parts_counts:
+            return None
+        return {
+            "id": qz["id"],
+            "title": qz["t"],
+            "parts": parts_counts,
+            "type": "free" if str(qz.get("ty", "free")).lower() == "free" else "paid",
+        }
+
+    def build_subject_children(quizzes_subset: list[dict]) -> list[dict]:
+        by_sb: dict[str, list[dict]] = {}
+        for qz in quizzes_subset:
+            by_sb.setdefault(str(qz.get("sb") or "GK"), []).append(qz)
+
+        subject_nodes: list[dict] = []
+        for sb_raw, sb_id, sb_title in subj_meta:
+            qlist = by_sb.get(sb_raw, [])
+            if not qlist:
+                continue
+            has_nested = any((q.get("c") or "") != (q.get("st") or q.get("c") or "") for q in qlist)
+            children_nodes: list[dict] = []
+
+            if has_nested:
+                # 2-level chips: Category -> Subtopics
+                by_cat: dict[str, list[dict]] = {}
+                for qz in qlist:
+                    cat = str(qz.get("c") or "General")
+                    by_cat.setdefault(cat, []).append(qz)
+                for cat_title, cat_qs in by_cat.items():
+                    sub_grouped: dict[str, tuple[str, list[dict]]] = {}
+                    for qz in cat_qs:
+                        ce = compact_entry(qz)
+                        if not ce:
+                            continue
+                        sub_title = str(qz.get("st") or qz.get("c") or qz.get("t"))
+                        sk = slugify(sub_title)
+                        sub_grouped.setdefault(sk, (sub_title, []))[1].append(ce)
+                    sub_nodes = []
+                    for sk, (stitle, clist) in sub_grouped.items():
+                        sub_nodes.append(
+                            {
+                                "id": sk,
+                                "title": stitle,
+                                "items": clist[0] if len(clist) == 1 else clist,
+                            }
+                        )
+                    if sub_nodes:
+                        children_nodes.append(
+                            {
+                                "id": slugify(cat_title),
+                                "title": cat_title,
+                                "view": "chips",
+                                "children": sub_nodes,
+                            }
+                        )
+            else:
+                topic_grouped: dict[str, tuple[str, list[dict]]] = {}
+                for qz in qlist:
+                    ce = compact_entry(qz)
+                    if not ce:
+                        continue
+                    cat_title = str(qz.get("c") or qz.get("st") or qz.get("t"))
+                    tk = slugify(cat_title)
+                    display = cat_title.upper() if sb_raw in ("Math", "Reasoning", "English") else cat_title
+                    topic_grouped.setdefault(tk, (display, []))[1].append(ce)
+                for tk, (display, clist) in topic_grouped.items():
+                    children_nodes.append(
+                        {
+                            "id": tk,
+                            "title": display,
+                            "items": clist[0] if len(clist) == 1 else clist,
+                        }
+                    )
+
+            subject_nodes.append(
+                {
+                    "id": sb_id,
+                    "title": sb_title,
+                    "view": "chips",
+                    "unit": "topics",
+                    "children": children_nodes,
+                }
+            )
+        return subject_nodes
+
+    def build_tb_year_nodes(eid: str) -> list[dict]:
+        yr_map = tb_by_eid_yr.get(eid, {})
+        nodes = []
+        for yr in sorted(yr_map.keys(), key=year_sort_key):
+            f_name = f"tb-{eid}-{slugify(yr)}.json"
+            put_pub(
+                f"catalog/v2/{f_name}",
+                {
+                    "pkg": "ssc",
+                    "view": "cards",
+                    "unit": "subjects",
+                    "config": {
+                        "partQs": 25,
+                        "marksPerQ": 2,
+                        "partSuffixId": "-part-",
+                        "partSuffixLink": "&section=PART-",
+                        "partSuffixTitle": " PART-",
+                        "full_link": "test.html",
+                        "subject_link": "test.html",
+                    },
+                    "children": build_subject_children(yr_map[yr]),
+                },
+            )
+            nodes.append({"id": slugify(yr), "title": yr, "src": f_name, "meta": "Maths & GK Chapters"})
+        return nodes
+
     for eid, title, desc, icon, badge in EXAM_META:
+        if eid == "pyct":
+            continue
         tiers_map = by_exam.get(eid, {})
         tier_nodes = []
         for tier in sorted(tiers_map.keys(), key=tier_sort_key):
             years_map = tiers_map[tier]
-            # Find sections present in this tier for sectional definitions
             present_secs: list[str] = []
             for ylist in years_map.values():
                 for m in ylist:
@@ -680,14 +932,10 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                 }
             )
 
-        exam_doc = {
-            "pkg": "ssc",
-            "attemptsKey": eid,
-            "view": "cards",
-            "unit": "categories",
-            "title": title,
-            "pageTitle": f"{title} Mocks",
-            "children": [
+        tb_years = build_tb_year_nodes(eid)
+        root_children = []
+        if tier_nodes:
+            root_children.append(
                 {
                     "id": "pyq-mock",
                     "title": "PYQ MOCK",
@@ -695,104 +943,102 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                     "unit": "tiers",
                     "children": tier_nodes,
                 }
-            ],
+            )
+        if tb_years:
+            if tier_nodes:
+                tb_hub_file = f"tb-hub-{eid}.json"
+                put_pub(
+                    f"catalog/v2/{tb_hub_file}",
+                    {
+                        "pkg": "ssc",
+                        "attemptsKey": eid,
+                        "view": "cards",
+                        "unit": "years",
+                        "title": f"{title} · Chapter Wise Maths & GK",
+                        "intro": "Select Year",
+                        "introSub": "Chapter-wise Maths & GK archive",
+                        "children": tb_years,
+                    },
+                )
+                root_children.append(
+                    {
+                        "id": "chapter-pyq",
+                        "title": "CHAPTER WISE PYQ (MATH & GK)",
+                        "description": "2016–2026 Topic-Wise Archive",
+                        "icon": "book-open",
+                        "badge": "New",
+                        "unit": "years",
+                        "src": tb_hub_file,
+                    }
+                )
+            else:
+                # Exams like SSC JE / Delhi Police / DP HC / 75 Days Hard start directly at Years
+                exam_doc = {
+                    "pkg": "ssc",
+                    "attemptsKey": eid,
+                    "view": "cards",
+                    "unit": "years",
+                    "title": title,
+                    "pageTitle": f"{title} PYQs",
+                    "intro": "Select Year",
+                    "introSub": desc,
+                    "children": tb_years,
+                }
+                put_pub(f"catalog/v2/{eid}-data.json", exam_doc)
+                continue
+
+        exam_doc = {
+            "pkg": "ssc",
+            "attemptsKey": eid,
+            "view": "cards",
+            "unit": "categories",
+            "title": title,
+            "pageTitle": f"{title} Mocks",
+            "children": root_children,
         }
         put_pub(f"catalog/v2/{eid}-data.json", exam_doc)
 
-    # ── 7. Build Chapter-wise Tree Builders (ssc-sub, exam-ssc-sub, top) ────
-    subj_meta = [
-        ("Math", "math", "Math"),
-        ("Reasoning", "reasoning", "Reasoning"),
-        ("English", "english", "English"),
-        ("GK", "general-awareness", "General Awareness"),
-        ("Computer", "computer", "Computer"),
-    ]
+    # Current Affairs 2026 & SSC Vocab Booster root catalogs
+    put_pub(
+        "catalog/v2/current-affairs-data.json",
+        {
+            "pkg": "ssc",
+            "attemptsKey": "ssc-sub",
+            "view": "chips",
+            "unit": "topics",
+            "title": "CURRENT AFFAIRS 2026",
+            "pageTitle": "Current Affairs 2026",
+            "config": {"partQs": 25, "marksPerQ": 2, "full_link": "test.html", "subject_link": "test.html"},
+            "children": build_subject_children(ca_quizzes)[0]["children"] if ca_quizzes else [],
+        },
+    )
+    put_pub(
+        "catalog/v2/vocab-data.json",
+        {
+            "pkg": "ssc",
+            "attemptsKey": "ssc-sub",
+            "view": "chips",
+            "unit": "topics",
+            "title": "SSC VOCAB BOOSTER",
+            "pageTitle": "SSC Vocab Booster",
+            "config": {"partQs": 25, "marksPerQ": 2, "full_link": "test.html", "subject_link": "test.html"},
+            "children": build_subject_children(vocab_quizzes)[0]["children"] if vocab_quizzes else [],
+        },
+    )
 
-    def build_subject_children(quizzes_subset: list[dict]) -> list[dict]:
-        by_sb: dict[str, list[dict]] = {}
-        for qz in quizzes_subset:
-            by_sb.setdefault(str(qz.get("sb") or "GK"), []).append(qz)
-
-        subject_nodes: list[dict] = []
-        for sb_raw, sb_id, sb_title in subj_meta:
-            qlist = by_sb.get(sb_raw, [])
-            if not qlist:
-                continue
-            has_nested = any((q.get("c") or "") != (q.get("st") or q.get("c") or "") for q in qlist)
-            children_nodes: list[dict] = []
-
-            if has_nested:
-                # 2-level chips: Category -> Subtopics (like General Awareness -> Static GK -> All Mixed)
-                by_cat: dict[str, list[dict]] = {}
-                for qz in qlist:
-                    cat = str(qz.get("c") or "General")
-                    by_cat.setdefault(cat, []).append(qz)
-                for cat_title, cat_qs in by_cat.items():
-                    sub_nodes: list[dict] = []
-                    for qz in cat_qs:
-                        parts_counts = [len(p.get("qids") or []) for p in (qz.get("parts") or []) if p.get("qids")]
-                        if not parts_counts:
-                            continue
-                        sub_title = str(qz.get("st") or qz.get("c") or qz.get("t"))
-                        sub_nodes.append(
-                            {
-                                "id": slugify(sub_title),
-                                "title": sub_title,
-                                "items": {
-                                    "id": qz["id"],
-                                    "title": qz["t"],
-                                    "parts": parts_counts,
-                                    "type": "free" if str(qz.get("ty", "free")).lower() == "free" else "paid",
-                                },
-                            }
-                        )
-                    if sub_nodes:
-                        children_nodes.append(
-                            {
-                                "id": slugify(cat_title),
-                                "title": cat_title,
-                                "view": "chips",
-                                "children": sub_nodes,
-                            }
-                        )
-            else:
-                for qz in qlist:
-                    parts_counts = [len(p.get("qids") or []) for p in (qz.get("parts") or []) if p.get("qids")]
-                    if not parts_counts:
-                        continue
-                    cat_title = str(qz.get("c") or qz.get("st") or qz.get("t"))
-                    children_nodes.append(
-                        {
-                            "id": slugify(cat_title),
-                            "title": cat_title.upper() if sb_raw in ("Math", "Reasoning", "English") else cat_title,
-                            "items": {
-                                "id": qz["id"],
-                                "title": qz["t"],
-                                "parts": parts_counts,
-                                "type": "free" if str(qz.get("ty", "free")).lower() == "free" else "paid",
-                            },
-                        }
-                    )
-
-            subject_nodes.append(
-                {
-                    "id": sb_id,
-                    "title": sb_title,
-                    "view": "chips",
-                    "unit": "topics",
-                    "children": children_nodes,
-                }
-            )
-        return subject_nodes
-
-    # 7A. ssc-sub (All Exams Together)
+    # ── 7. Build Chapter-wise Tree Builders (ssc-sub 2016–2026 & exam-ssc-sub) ──
+    # 7A. ssc-sub (All Exams Together — merge 2016–2026 across all SSC & Testbook datasets)
     ssc_sub_by_yr: dict[str, list[dict]] = {}
     for qz in chapter_quizzes:
         if (qz.get("src") or "ssc-sub") == "ssc-sub":
             ssc_sub_by_yr.setdefault(str(qz.get("y") or "2025"), []).append(qz)
+    for qz in tb_quizzes:
+        yr = str(qz.get("y") or "2024")
+        if yr.isdigit():
+            ssc_sub_by_yr.setdefault(yr, []).append(qz)
 
     ssc_sub_years = []
-    for yr in sorted(ssc_sub_by_yr.keys(), reverse=True):
+    for yr in sorted(ssc_sub_by_yr.keys(), key=year_sort_key):
         sub_file = f"ssc-sub-{yr}.json"
         put_pub(
             f"catalog/v2/{sub_file}",
@@ -825,28 +1071,32 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             "unit": "years",
             "title": "CHAPTER WISE PYQ",
             "pageTitle": "Chapter Wise PYQ",
-            "introSub": "Pick an exam year to begin",
+            "introSub": "Pick an exam year (2016–2026) to begin",
             "config": {"full_link": "test.html", "subject_link": "test.html"},
             "children": ssc_sub_years,
         },
     )
 
-    # 7B. exam-ssc-sub (Exam Wise Folder)
+    # 7B. exam-ssc-sub (Exam Wise Folder — all years 2016–2026 + All)
     exam_sub_map: dict[str, dict[str, list[dict]]] = {}
     for qz in chapter_quizzes:
         if qz.get("src") == "exam-ssc-sub":
             yr = str(qz.get("y") or "2026")
             eid = infer_exam_from_chapter_id(qz["id"])
             exam_sub_map.setdefault(yr, {}).setdefault(eid, []).append(qz)
+    for qz in tb_quizzes:
+        yr = str(qz.get("y") or "2024")
+        eid = qz["eid"]
+        exam_sub_map.setdefault(yr, {}).setdefault(eid, []).append(qz)
 
     exam_sub_year_nodes = []
-    for yr in sorted(exam_sub_map.keys(), reverse=True):
+    for yr in sorted(exam_sub_map.keys(), key=year_sort_key):
         yr_exams = exam_sub_map[yr]
         cards_for_yr = []
         for eid, title, desc, icon, badge in EXAM_META:
             qlist = yr_exams.get(eid, [])
             if qlist:
-                f_name = f"ssc-sub-{eid}-{yr}.json"
+                f_name = f"ssc-sub-{eid}-{slugify(yr)}.json"
                 put_pub(
                     f"catalog/v2/{f_name}",
                     {
@@ -878,7 +1128,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                 if badge:
                     node["badge"] = badge
                 cards_for_yr.append(node)
-            else:
+            elif eid in CORE_EXAM_SET and yr in ("2025", "2026"):
                 cards_for_yr.append(
                     {
                         "id": eid,
@@ -891,7 +1141,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                 )
         exam_sub_year_nodes.append(
             {
-                "id": yr,
+                "id": slugify(yr),
                 "title": yr,
                 "unit": "exams",
                 "intro": "Select Exam",
@@ -909,7 +1159,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             "unit": "years",
             "title": "CHAPTER WISE PYQ (EXAM WISE)",
             "pageTitle": "Chapter Wise PYQ (Exam Wise)",
-            "introSub": "Pick a year, then choose your exam",
+            "introSub": "Pick a year (2016–2026), then choose your exam",
             "config": {"full_link": "test.html", "subject_link": "test.html"},
             "children": exam_sub_year_nodes,
         },
