@@ -1,0 +1,302 @@
+"use client";
+
+import { useState } from "react";
+import type { QuizQuestion, TestInterfaceMode } from "@/lib/types";
+
+export function WelcomeInstructions({
+  title,
+  iface,
+  sections,
+  sectionNames,
+  durationMinutes,
+  lang,
+  onLangChange,
+  onBack,
+  onBegin,
+}: {
+  title: string;
+  iface: TestInterfaceMode;
+  sections: Record<string, QuizQuestion[]>;
+  sectionNames: string[];
+  durationMinutes: number;
+  lang: "en" | "hi" | "bilingual";
+  onLangChange: (l: "en" | "hi" | "bilingual") => void;
+  onBack: () => void;
+  onBegin: () => void;
+}) {
+  const [page, setPage] = useState<1 | 2>(1);
+  const [agreed, setAgreed] = useState(false);
+  const [agreeErr, setAgreeErr] = useState(false);
+
+  const allQs = sectionNames.flatMap((n) => sections[n] || []);
+  const pos = Number(allQs[0]?.correct_score ?? 2);
+  const neg = Number(allQs[0]?.negative_score ?? 0.5);
+  const posStr = `+${pos}`;
+  const negStr = neg > 0 ? `-${neg}` : "0 (None)";
+  const maxMarks = +(allQs.reduce((acc, q) => acc + Number(q.correct_score ?? pos), 0)).toFixed(2);
+
+  return (
+    <div className="ws-wrap">
+      <div className="ws-bar">
+        <button
+          type="button"
+          className="sp-btn"
+          style={{ padding: "6px 11px" }}
+          onClick={() => (page === 2 ? setPage(1) : onBack())}
+          aria-label="Back"
+        >
+          ‹
+        </button>
+        <div className="cbt-sp-brand">
+          <div className="cbt-sp-logo">SP</div>
+          <span>STUDYPLANNER</span>
+        </div>
+        <div className="ws-title">
+          {title} · {page === 1 ? "Instructions" : "Symbols"}
+        </div>
+        <select
+          value={lang}
+          onChange={(e) => onLangChange(e.target.value as "en" | "hi" | "bilingual")}
+          style={{ padding: "5px 8px", borderRadius: 7, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 12.5 }}
+        >
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="bilingual">EN+HI</option>
+        </select>
+      </div>
+
+      {page === 1 ? (
+        <>
+          <div className="ws-two-col">
+            <div className="ws-left">
+              <div className="ws-heading-bar">Instructions, Terms &amp; Conditions</div>
+
+              <div className="ws-frame">
+                <div className="ws-frame-head">1. Exam Overview / परीक्षा का संक्षिप्त विवरण</div>
+                <div className="ws-frame-body">
+                  <ul>
+                    <li>
+                      <b>Duration: {durationMinutes} minutes</b> /{" "}
+                      <span className="ws-hi">समयावधि: {durationMinutes} मिनट</span>
+                    </li>
+                    <li>
+                      <b>Total Questions: {allQs.length}</b> /{" "}
+                      <span className="ws-hi">कुल प्रश्न: {allQs.length}</span>
+                    </li>
+                    <li>
+                      <b>Correct Marks: {posStr}</b> / <span className="ws-hi">सही अंक: {posStr}</span>
+                    </li>
+                    <li>
+                      <b>Negative Marking: {negStr}</b> /{" "}
+                      <span className="ws-hi">ऋणात्मक अंकन: {negStr}</span>
+                    </li>
+                  </ul>
+
+                  <table className="ws-table">
+                    <thead>
+                      <tr>
+                        <th>Section Name</th>
+                        <th>Questions</th>
+                        <th>Marks</th>
+                        <th>Negative</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sectionNames.map((name) => {
+                        const qs = sections[name] || [];
+                        const secMarks = +(qs.reduce((s, q) => s + Number(q.correct_score ?? pos), 0)).toFixed(2);
+                        return (
+                          <tr key={name}>
+                            <td>{name}</td>
+                            <td>{qs.length}</td>
+                            <td>{secMarks} ({posStr}/Q)</td>
+                            <td>{negStr}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td>Total</td>
+                        <td>{allQs.length}</td>
+                        <td>{maxMarks}</td>
+                        <td>Time: {durationMinutes} Mins</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              <div className="ws-frame">
+                <div className="ws-frame-head">2. Timing &amp; Submission / समय और उत्तर जमा करना</div>
+                <div className="ws-frame-body">
+                  <ul>
+                    <li>
+                      The timer (top right) shows remaining time. The exam auto-submits when time ends. /{" "}
+                      <span className="ws-hi">ऊपरी दाएँ कोने में शेष समय दिखेगा; समय समाप्त होने पर परीक्षा स्वतः सबमिट हो जाएगी।</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              <div className="ws-frame">
+                <div className="ws-frame-head">3. Navigation &amp; Answering / नेविगेशन और उत्तर देना</div>
+                <div className="ws-frame-body">
+                  <ul>
+                    <li>
+                      Move freely between sections or question numbers. Click <b>Save &amp; Next</b> to save and advance, or <b>Mark for Review</b> to revisit later.
+                    </li>
+                    <li>Question language can be switched between English, हिन्दी, or Bilingual anytime during the test.</li>
+                  </ul>
+                  <div style={{ textAlign: "center", fontWeight: 800, marginTop: 8 }}>GOOD LUCK.</div>
+                </div>
+              </div>
+            </div>
+
+            <aside className="ws-photo-col">
+              <div className="ws-photo-box">
+                <div className="ws-photo-sil">👤</div>
+                <div className="ws-photo-cap">YOUR PHOTO WILL APPEAR HERE</div>
+              </div>
+              <div className="ws-photo-box">
+                <div className="ws-photo-sil">👤</div>
+                <div className="ws-photo-cap">CANDIDATE VERIFICATION</div>
+              </div>
+            </aside>
+          </div>
+
+          <div className="ws-footer">
+            <div className="ws-footer-row">
+              <button type="button" className="btn-amber" onClick={onBack}>
+                Go to Tests
+              </button>
+              <button type="button" className="btn-blue" onClick={() => setPage(2)}>
+                Next
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="ws-p2-wrap">
+            <div className="ws-intro-blue">
+              The different symbols used in the next pages are shown below ({iface.toUpperCase()} Engine). Please go through them before you start the test.
+            </div>
+
+            {iface === "tcs" ? (
+              <div className="sym-card">
+                <div className="sym-head-tcs">
+                  <span>Symbol</span>
+                  <span>Meaning</span>
+                </div>
+                <div className="sym-row-tcs">
+                  <span className="ic-center"><span className="tcs-ico s-nv">1</span></span>
+                  <div><b>Not Visited</b> — You have not visited the question yet.</div>
+                </div>
+                <div className="sym-row-tcs">
+                  <span className="ic-center"><span className="tcs-ico s-na">2</span></span>
+                  <div><b>Not Answered</b> — You have visited the question but not answered it.</div>
+                </div>
+                <div className="sym-row-tcs">
+                  <span className="ic-center"><span className="tcs-ico s-ans">3</span></span>
+                  <div><b>Answered</b> — You have answered the question.</div>
+                </div>
+                <div className="sym-row-tcs mr">
+                  <span className="ic-center"><span className="tcs-ico s-mr">4</span></span>
+                  <div>
+                    <b>Marked for Review</b> — You have NOT answered the question, but marked it for review.
+                    <br /><small style={{ color: "var(--muted)" }}>Not considered for evaluation.</small>
+                  </div>
+                </div>
+                <div className="sym-row-tcs amr">
+                  <span className="ic-center"><span className="tcs-ico s-amr">5</span></span>
+                  <div>
+                    <b>Answered &amp; Marked for Review</b> — You have answered the question and marked it for review.
+                    <br /><small style={{ color: "var(--muted)" }}>Will be considered for evaluation.</small>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="sym-card">
+                <div className="sym-head-ed">
+                  <span>Symbol</span>
+                  <span>Description</span>
+                </div>
+                <div className="sym-row-ed">
+                  <span className="ic-center"><span style={{ width: 16, height: 16, borderRadius: "50%", border: "1.5px solid #64748b", display: "inline-block" }} /></span>
+                  <span>Option Not chosen</span>
+                </div>
+                <div className="sym-row-ed">
+                  <span className="ic-center"><span style={{ width: 16, height: 16, borderRadius: "50%", border: "2px solid #2563eb", background: "#2563eb", boxShadow: "inset 0 0 0 3px #fff", display: "inline-block" }} /></span>
+                  <span>Option chosen as correct (Click Clear Response to deselect)</span>
+                </div>
+                <div className="sym-row-ed">
+                  <span className="ic-center"><span className="ed-btn nv" style={{ width: 30, height: 26, margin: 0 }}>12</span></span>
+                  <span>Question number shown in blue indicates you have not yet attempted the question.</span>
+                </div>
+                <div className="sym-row-ed">
+                  <span className="ic-center"><span className="ed-btn ans" style={{ width: 30, height: 26, margin: 0 }}>13</span></span>
+                  <span>Question number shown in green indicates that you have answered the question.</span>
+                </div>
+                <div className="sym-row-ed">
+                  <span className="ic-center"><span className="ed-btn mr" style={{ width: 30, height: 26 }}>14</span></span>
+                  <span>You have not yet answered the question, but marked it for review later.</span>
+                </div>
+                <div className="sym-row-ed">
+                  <span className="ic-center"><span className="ed-btn amr" style={{ width: 30, height: 26 }}>15</span></span>
+                  <span>You have answered the question, but marked it for review later (treated as answered and evaluated).</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="ws-footer ws-p2-foot">
+            <div className="ws-p2-lang">
+              <label htmlFor="wsLang2">Select Test Language</label>
+              <select
+                id="wsLang2"
+                value={lang}
+                onChange={(e) => onLangChange(e.target.value as "en" | "hi" | "bilingual")}
+              >
+                <option value="en">English</option>
+                <option value="hi">हिन्दी</option>
+                <option value="bilingual">Bilingual (EN+HI)</option>
+              </select>
+            </div>
+            <label className={`ws-agree ${agreeErr ? "err" : ""}`}>
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(e) => {
+                  setAgreed(e.target.checked);
+                  if (e.target.checked) setAgreeErr(false);
+                }}
+              />
+              <span>
+                I have read all the instructions carefully and have understood them. I agree not to cheat or use unfair means in this examination.
+              </span>
+            </label>
+            <div className="ws-footer-row">
+              <button type="button" className="btn-blue" onClick={() => setPage(1)}>
+                Back
+              </button>
+              <button
+                type="button"
+                className="btn-blue"
+                onClick={() => {
+                  if (!agreed) {
+                    setAgreeErr(true);
+                    return;
+                  }
+                  onBegin();
+                }}
+              >
+                I am ready to begin
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

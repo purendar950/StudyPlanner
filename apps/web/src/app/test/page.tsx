@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, CheckCircle2, Flag, Globe, Maximize2, Pause, Play, Trophy, X } from "lucide-react";
+import { Bookmark, CheckCircle2, Flag, Globe, Maximize2, Pause, Play, X } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
@@ -17,6 +17,8 @@ import type {
   TopperEntry,
 } from "@/lib/types";
 import { MathText, pickLang } from "@/components/MathText";
+import { WelcomeInstructions } from "@/components/test/WelcomeInstructions";
+import { AttemptListEntry, ResultDashboard } from "@/components/test/ResultDashboard";
 
 function normalizeSections(quiz: AssembledQuiz): { names: string[]; map: Record<string, QuizQuestion[]> } {
   const names = Object.keys(quiz.sections || {});
@@ -45,13 +47,14 @@ function TestEngineInner() {
   const sectionParam = sp.get("section") || "";
   const initialIface: TestInterfaceMode = (sp.get("interface") || "").toLowerCase() === "tcs" ? "tcs" : "ediquity";
   const rawRun = sp.get("run");
-  const runMode: TestRunMode =
+  const initialRunMode: TestRunMode =
     rawRun === "practice" || rawRun === "practice_notimer" ? rawRun : "cbt";
   const customMins = Number(sp.get("mins") || 0);
   const isReattempt = sp.get("mode") === "reattempt";
   const effectiveQuizId = sectionParam ? `${quizId}-${sectionParam.replace(/\s+/g, "").toLowerCase()}` : quizId;
 
   const [iface, setIface] = useState<TestInterfaceMode>(initialIface);
+  const [runMode, setRunMode] = useState<TestRunMode>(initialRunMode);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [quiz, setQuiz] = useState<AssembledQuiz | null>(null);
@@ -64,20 +67,26 @@ function TestEngineInner() {
   const [marked, setMarked] = useState<Record<string, boolean>>({});
   const [visited, setVisited] = useState<Record<string, boolean>>({});
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [solRevealed, setSolRevealed] = useState<Record<string, boolean>>({});
   const [qTime, setQTime] = useState<Record<string, number>>({});
   const [secTime, setSecTime] = useState<Record<string, number>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [elapsed, setElapsed] = useState(0);
 
-  const [viewMode, setViewMode] = useState<"quiz" | "result" | "solution">("quiz");
+  const [viewMode, setViewMode] = useState<"welcome" | "quiz" | "result" | "solution">("quiz");
   const [paused, setPaused] = useState(false);
+  const [exitOpen, setExitOpen] = useState(false);
+  const [submitOpen, setSubmitOpen] = useState(false);
   const [reattemptToggle, setReattemptToggle] = useState(false);
   const [palCollapsed, setPalCollapsed] = useState(false);
   const [mobPalOpen, setMobPalOpen] = useState(false);
   const [palFilter, setPalFilter] = useState<"all" | "answered" | "unanswered" | "marked" | "saved">("all");
+  const [solFilter, setSolFilter] = useState<"all" | "right" | "wrong" | "skip">("all");
+  const [swipeNav, setSwipeNav] = useState(false);
   const [qScale, setQScale] = useState(1);
   const [lang, setLang] = useState<"en" | "hi" | "bilingual">("en");
   const [resultRecord, setResultRecord] = useState<StoredResultRecord | null>(null);
+  const [attemptList, setAttemptList] = useState<AttemptListEntry[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   const [savedQuids, setSavedQuids] = useState<Set<string>>(new Set());
@@ -87,6 +96,7 @@ function TestEngineInner() {
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [toast, setToast] = useState("");
 
+  const touchRef = useRef<{ x: number; y: number; t: number }>({ x: 0, y: 0, t: 0 });
   const answersRef = useRef(answers);
   const markedRef = useRef(marked);
   const qTimeRef = useRef(qTime);
@@ -115,7 +125,15 @@ function TestEngineInner() {
 
   useEffect(() => {
     setIface(initialIface);
-  }, [initialIface]);
+    setRunMode(initialRunMode);
+  }, [initialIface, initialRunMode]);
+
+  const loadAttemptList = useCallback(async () => {
+    try {
+      const res = await apiJson<{ attempts: AttemptListEntry[] }>(`/attempts/list?quiz_id=${encodeURIComponent(effectiveQuizId)}`);
+      setAttemptList(res.attempts || []);
+    } catch {}
+  }, [effectiveQuizId]);
 
   useEffect(() => {
     let active = true;
@@ -169,7 +187,6 @@ function TestEngineInner() {
               wrong?: number;
               timeTaken?: number;
               responseStream?: string;
-              sections?: Record<string, never>;
               createdAt?: string;
             }
             const cloud = await apiJson<CloudAttemptResponse>(
@@ -250,6 +267,7 @@ function TestEngineInner() {
           }
           setResultRecord(parsed);
           setViewMode("result");
+          loadAttemptList();
         } else if (localStateRaw) {
           const st = JSON.parse(localStateRaw);
           setAnswers(st.answers || {});
@@ -264,7 +282,7 @@ function TestEngineInner() {
         } else {
           setSecondsLeft(totalSec);
           setElapsed(0);
-          setViewMode("quiz");
+          setViewMode(initialRunMode === "cbt" ? "welcome" : "quiz");
         }
 
         const allQuids = names.flatMap((n) => (map[n] || []).map((q) => q.quid)).filter(Boolean);
@@ -284,12 +302,11 @@ function TestEngineInner() {
     return () => {
       active = false;
     };
-  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isPractice, customMins, resultKey, stateKey, username]);
+  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isPractice, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList]);
 
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
 
-  // Mark active question visited
   useEffect(() => {
     if (currentQ && viewMode === "quiz") {
       setVisited((prev) => (prev[currentQ.id] ? prev : { ...prev, [currentQ.id]: true }));
@@ -298,6 +315,7 @@ function TestEngineInner() {
 
   const submitQuiz = useCallback(async () => {
     if (!quiz || submitting) return;
+    setSubmitOpen(false);
     setSubmitting(true);
     try {
       const totalSec = customMins > 0 ? customMins * 60 : Number(quiz.meta.duration_seconds || 900);
@@ -369,14 +387,14 @@ function TestEngineInner() {
 
       setResultRecord(record);
       setViewMode("result");
+      loadAttemptList();
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : "Failed to submit test");
     } finally {
       setSubmitting(false);
     }
-  }, [quiz, submitting, customMins, isNoTimer, sectionNames, sections, effectiveQuizId, username, resultKey, qsumKey, stateKey]);
+  }, [quiz, submitting, customMins, isNoTimer, sectionNames, sections, effectiveQuizId, username, resultKey, qsumKey, stateKey, loadAttemptList]);
 
-  // Timer tick (countdown in cbt/practice, count-up in practice_notimer)
   useEffect(() => {
     if (viewMode !== "quiz" || !quiz || !currentQ || paused) return;
     const timer = setInterval(() => {
@@ -398,7 +416,6 @@ function TestEngineInner() {
     return () => clearInterval(timer);
   }, [viewMode, quiz, currentQ, activeSection, paused, isNoTimer, submitQuiz]);
 
-  // Persist mid-test state
   useEffect(() => {
     if (viewMode !== "quiz" || !quiz) return;
     spStore.set(stateKey, JSON.stringify({ answers, marked, visited, checked, qTime, secTime, secondsLeft, elapsed }));
@@ -450,7 +467,101 @@ function TestEngineInner() {
     return c;
   }, [activeQuestions, answers, marked, visited, viewMode]);
 
+  const totalQuestionsAll = useMemo(
+    () => sectionNames.reduce((acc, n) => acc + (sections[n]?.length || 0), 0),
+    [sectionNames, sections]
+  );
   const totalAnsweredAll = useMemo(() => Object.keys(answers).length, [answers]);
+  const totalMarkedAll = useMemo(() => Object.values(marked).filter(Boolean).length, [marked]);
+
+  const switchToAttempt = async (atNo: number) => {
+    if (!quiz) return;
+    try {
+      const res = await apiJson<{
+        found: boolean;
+        atNo: number;
+        score: number;
+        correct: number;
+        wrong: number;
+        timeTaken: number;
+        responseStream: string;
+        createdAt: string;
+      }>(`/attempts/by-no?quiz_id=${encodeURIComponent(effectiveQuizId)}&at_no=${atNo}`);
+      if (!res.found) return;
+      const dec = decodeResponseStream(res.responseStream, sectionNames, sections);
+      const computed = computeQuizScores(sectionNames, sections, dec.answers, {}, quiz.meta.qualifying_sections || []);
+      const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[] }>(
+        `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${res.timeTaken}&total_marks=${computed.maxTotalMarks}`
+      );
+      setAnswers(dec.answers);
+      setMarked(dec.marked);
+      setQTime(dec.questionTime);
+      setResultRecord({
+        submitted: true,
+        payload: {
+          name: username,
+          score: computed.totalMarks,
+          total: computed.maxTotalMarks,
+          correct: computed.totalCorrect,
+          wrong: computed.totalWrong,
+          timeTaken: res.timeTaken,
+          quizId: effectiveQuizId,
+          attemptsKey: quiz.meta.attemptsKey || "default",
+          sections: computed.sectionalData,
+          responseStream: res.responseStream,
+          submittedAt: Date.now(),
+          atNo: res.atNo,
+          createdAt: res.createdAt,
+        },
+        rankData: {
+          rank: rankRes.rank,
+          percentile: rankRes.percentile,
+          total: rankRes.total,
+          avgScore: rankRes.avgScore,
+        },
+        toppersList: rankRes.toppers || [],
+      });
+    } catch {}
+  };
+
+  const handleReattemptFresh = () => {
+    if (!quiz) return;
+    spStore.remove(resultKey);
+    spStore.remove(stateKey);
+    setAnswers({});
+    setMarked({});
+    setVisited({});
+    setChecked({});
+    setSolRevealed({});
+    setQTime({});
+    setSecTime({});
+    const totalSec = customMins > 0 ? customMins * 60 : Number(quiz.meta.duration_seconds || 900);
+    setSecondsLeft(totalSec);
+    setElapsed(0);
+    setActiveSection(sectionNames[0] || "");
+    setQIdx(0);
+    setViewMode(runMode === "cbt" ? "welcome" : "quiz");
+  };
+
+  const handleRetryWrongSkip = () => {
+    if (!quiz) return;
+    const keepChecked: Record<string, boolean> = {};
+    const keepAnswers: Record<string, string> = {};
+    for (const sName of sectionNames) {
+      for (const q of sections[sName] || []) {
+        if (answers[q.id] === String(q.answer)) {
+          keepAnswers[q.id] = answers[q.id];
+          keepChecked[q.id] = true;
+        }
+      }
+    }
+    setAnswers(keepAnswers);
+    setChecked(keepChecked);
+    setRunMode("practice");
+    setActiveSection(sectionNames[0] || "");
+    setQIdx(0);
+    setViewMode("quiz");
+  };
 
   const toggleSaveQuestion = async (q: QuizQuestion) => {
     if (savedQuids.has(q.quid)) {
@@ -503,103 +614,69 @@ function TestEngineInner() {
   if (error) return <div className="sp-container"><div className="sp-card" style={{ color: "var(--rose)" }}>{error}</div></div>;
   if (!quiz) return null;
 
-  if (viewMode === "result" && resultRecord) {
-    const { payload, rankData, toppersList } = resultRecord;
-    const acc = payload.correct + payload.wrong > 0
-      ? ((payload.correct / (payload.correct + payload.wrong)) * 100).toFixed(2)
-      : "0.00";
+  const totalDurSec = customMins > 0 ? customMins * 60 : Number(quiz.meta.duration_seconds || 900);
+
+  if (viewMode === "welcome") {
     return (
-      <div className="sp-container" style={{ display: "grid", gap: 16 }}>
-        <div className="sp-card" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)" }}>ATTEMPT #{payload.atNo || 1}</div>
-            <h1 style={{ margin: "4px 0 0", fontSize: 22 }}>{quiz.meta.title}</h1>
-          </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="sp-btn" onClick={() => router.push("/exams/mocks?exam=cgl&b=ssc")}>
-              Back to Mocks
-            </button>
-            <button type="button" className="sp-btn sp-btn-primary" onClick={() => setViewMode("solution")}>
-              View Solutions
-            </button>
-          </div>
-        </div>
+      <WelcomeInstructions
+        title={quiz.meta.title}
+        iface={iface}
+        sections={sections}
+        sectionNames={sectionNames}
+        durationMinutes={Math.max(1, Math.round(totalDurSec / 60))}
+        lang={lang}
+        onLangChange={setLang}
+        onBack={() => router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)}
+        onBegin={() => setViewMode("quiz")}
+      />
+    );
+  }
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
-          <div className="sp-card">
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>Rank</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: "var(--primary)" }}>{rankData.rank}/{rankData.total}</div>
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>Percentile: {rankData.percentile}%</div>
-          </div>
-          <div className="sp-card">
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>Score</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: "var(--emerald)" }}>{payload.score}/{payload.total}</div>
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>Avg: {rankData.avgScore ?? "--"}</div>
-          </div>
-          <div className="sp-card">
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>Accuracy</div>
-            <div style={{ fontSize: 24, fontWeight: 800 }}>{acc}%</div>
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>{payload.correct} Right • {payload.wrong} Wrong</div>
-          </div>
-          <div className="sp-card">
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>Time Taken</div>
-            <div style={{ fontSize: 24, fontWeight: 800 }}>{fmtTime(payload.timeTaken)}</div>
-          </div>
-        </div>
-
-        <div className="sp-card" style={{ overflowX: "auto" }}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>Sectional Analysis</h2>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-            <thead>
-              <tr style={{ textAlign: "left", borderBottom: "1px solid var(--border)" }}>
-                <th style={{ padding: 8 }}>Section</th>
-                <th style={{ padding: 8 }}>Score</th>
-                <th style={{ padding: 8 }}>Correct</th>
-                <th style={{ padding: 8 }}>Wrong</th>
-                <th style={{ padding: 8 }}>Time</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(payload.sections).map(([name, s]) => (
-                <tr key={name} style={{ borderBottom: "1px solid var(--border)" }}>
-                  <td style={{ padding: 8, fontWeight: 600 }}>{name}</td>
-                  <td style={{ padding: 8 }}>{s.score}/{s.total}</td>
-                  <td style={{ padding: 8, color: "var(--emerald)" }}>{s.correct}</td>
-                  <td style={{ padding: 8, color: "var(--rose)" }}>{s.wrong}</td>
-                  <td style={{ padding: 8 }}>{fmtTime(s.timeTaken)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="sp-card">
-          <h2 style={{ margin: "0 0 12px", fontSize: 16, display: "flex", alignItems: "center", gap: 8 }}>
-            <Trophy size={17} color="var(--amber)" /> Toppers
-          </h2>
-          <div style={{ display: "grid", gap: 8 }}>
-            {toppersList.map((t, i) => (
-              <div key={`${t.name}-${i}`} style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", borderRadius: 10, background: "var(--surface-2)" }}>
-                <span style={{ fontWeight: 700 }}>#{i + 1} {t.name}</span>
-                <span>{t.score} pts • {fmtTime(t.timeTaken)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+  if (viewMode === "result" && resultRecord) {
+    return (
+      <ResultDashboard
+        quizTitle={quiz.meta.title}
+        totalDurationSec={totalDurSec}
+        sectionNames={sectionNames}
+        sections={sections}
+        answers={answers}
+        qTime={qTime}
+        record={resultRecord}
+        attemptList={attemptList}
+        onSelectAttempt={switchToAttempt}
+        onBack={() => router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)}
+        onViewSolutions={(f = "all") => {
+          setSolFilter(f);
+          setActiveSection(sectionNames[0] || "");
+          setQIdx(0);
+          setViewMode("solution");
+        }}
+        onReattempt={handleReattemptFresh}
+        onRetryWrong={handleRetryWrongSkip}
+      />
     );
   }
 
   const showSolutionNow =
-    viewMode === "solution" || (isPractice && !!currentQ && !!checked[currentQ.id]);
+    (viewMode === "solution" && (!reattemptToggle || (!!currentQ && !!solRevealed[currentQ.id]))) ||
+    (isPractice && !!currentQ && !!checked[currentQ.id]);
   const answerLocked =
     viewMode === "quiz" && isPractice && !!currentQ && !!checked[currentQ.id] && answers[currentQ.id] != null && !reattemptToggle;
 
   return (
     <div className={`cbt-shell ${iface === "tcs" ? "ui-tcs" : ""}`} style={{ ["--qscale" as string]: qScale }}>
-      {/* Top Wrap: Header Row 1 + EDIQUITY Action Row 2 */}
       <div className="cbt-top-wrap">
         <div className="cbt-hdr">
+          <button
+            type="button"
+            className="sp-btn"
+            style={{ padding: "5px 10px" }}
+            onClick={() => (viewMode === "quiz" ? setExitOpen(true) : setViewMode("result"))}
+            aria-label="Back"
+          >
+            ←
+          </button>
+
           <div className="cbt-sp-brand">
             <div className="cbt-sp-logo">SP</div>
             <span>STUDYPLANNER</span>
@@ -614,7 +691,6 @@ function TestEngineInner() {
             className="sp-btn"
             style={{ padding: "5px 10px", fontSize: 12 }}
             onClick={() => setIface((i) => (i === "ediquity" ? "tcs" : "ediquity"))}
-            title="Switch between EDIQUITY and TCS interface"
           >
             Engine: {iface.toUpperCase()}
           </button>
@@ -634,7 +710,7 @@ function TestEngineInner() {
 
           <div className="cbt-center-title">
             <strong>{quiz.meta.title}</strong>
-            <span>{runMode === "practice" ? "Practice Mode" : runMode === "practice_notimer" ? "No-Timer Practice" : "Timed CBT"}</span>
+            <span>{viewMode === "solution" ? "Solution Review" : runMode === "practice" ? "Practice Mode" : runMode === "practice_notimer" ? "No-Timer Practice" : "Timed CBT"}</span>
           </div>
 
           {viewMode === "quiz" ? (
@@ -649,7 +725,7 @@ function TestEngineInner() {
             </>
           ) : (
             <button type="button" className="sp-btn sp-btn-primary" onClick={() => setViewMode("result")}>
-              Analysis
+              📊 Analysis
             </button>
           )}
 
@@ -662,7 +738,7 @@ function TestEngineInner() {
         <div className="ed-action-row">
           <div className="ed-action-btns">
             <button type="button" onClick={movePrev}>Previous</button>
-            {viewMode === "quiz" && currentQ && (
+            {viewMode === "quiz" && currentQ ? (
               <>
                 <button
                   type="button"
@@ -678,10 +754,28 @@ function TestEngineInner() {
                   </label>
                 )}
               </>
+            ) : (
+              <label className="reattempt-sw" style={{ color: "var(--text)" }}>
+                <input
+                  type="checkbox"
+                  checked={reattemptToggle}
+                  onChange={(e) => {
+                    setReattemptToggle(e.target.checked);
+                    if (e.target.checked && currentQ) {
+                      setSolRevealed((prev) => {
+                        const n = { ...prev };
+                        delete n[currentQ.id];
+                        return n;
+                      });
+                    }
+                  }}
+                />
+                Reattempt Mode
+              </label>
             )}
             <button type="button" onClick={moveNext}>{isPractice || viewMode === "solution" ? "Next" : "Save & Next"}</button>
             {viewMode === "quiz" && (
-              <button type="button" disabled={submitting} onClick={submitQuiz}>
+              <button type="button" disabled={submitting} onClick={() => setSubmitOpen(true)}>
                 {submitting ? "Submitting..." : isPractice ? "Summary" : "Submit Test"}
               </button>
             )}
@@ -692,9 +786,24 @@ function TestEngineInner() {
         </div>
       </div>
 
-      {/* Main Content + Right Palette */}
       <div className={`cbt-main-wrap ${palCollapsed ? "pal-collapsed" : ""}`}>
-        <main className="cbt-main">
+        <main
+          className="cbt-main"
+          onTouchStart={(e) => {
+            if (!swipeNav || paused || !e.changedTouches.length) return;
+            const t = e.changedTouches[0];
+            touchRef.current = { x: t.clientX, y: t.clientY, t: Date.now() };
+          }}
+          onTouchEnd={(e) => {
+            if (!swipeNav || paused || !e.changedTouches.length) return;
+            const t = e.changedTouches[0];
+            const dx = t.clientX - touchRef.current.x;
+            const dy = t.clientY - touchRef.current.y;
+            if (Math.abs(dx) < 60 || Math.abs(dy) > 60 || Date.now() - touchRef.current.t > 900) return;
+            if (dx < 0) moveNext();
+            else movePrev();
+          }}
+        >
           <div className="sec-row">
             <div className="sec-pills">
               {sectionNames.map((name) => (
@@ -721,6 +830,7 @@ function TestEngineInner() {
               <div className="qbox-head">
                 <strong>Question: {qIdx + 1}</strong>
                 <span className="qtimer-badge">: {fmtTime(qTime[currentQ.id] || 0)}</span>
+                {currentQ.topic && <span className="sp-badge sp-badge-new">{currentQ.topic}</span>}
                 <span className="sp-badge sp-badge-free">+{currentQ.correct_score} / -{currentQ.negative_score}</span>
                 <div className="qbox-acts">
                   <button
@@ -772,10 +882,11 @@ function TestEngineInner() {
                     <button
                       key={opt}
                       type="button"
-                      disabled={viewMode !== "quiz" || answerLocked}
+                      disabled={(viewMode === "solution" && (!reattemptToggle || !!solRevealed[currentQ.id])) || answerLocked}
                       onClick={() => {
                         setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }));
                         if (isPractice) setChecked((prev) => ({ ...prev, [currentQ.id]: true }));
+                        if (reattemptToggle) setSolRevealed((prev) => ({ ...prev, [currentQ.id]: true }));
                       }}
                       className={cls}
                     >
@@ -836,7 +947,6 @@ function TestEngineInner() {
               </div>
             )}
 
-            {/* TCS 5-State Legend */}
             <div className="pal-legend">
               {viewMode === "solution" ? (
                 <>
@@ -857,29 +967,51 @@ function TestEngineInner() {
 
             <div className="pal-sec-lbl">
               <span>{iface === "tcs" ? `SECTION: ${activeSection}` : activeSection.toUpperCase()}</span>
+              {viewMode === "solution" && (
+                <select
+                  value={solFilter}
+                  onChange={(e) => setSolFilter(e.target.value as "all" | "right" | "wrong" | "skip")}
+                  style={{ fontSize: 11.5, borderRadius: 6, padding: "2px 6px", background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)" }}
+                >
+                  <option value="all">All</option>
+                  <option value="right">Correct</option>
+                  <option value="wrong">Wrong</option>
+                  <option value="skip">Skipped</option>
+                </select>
+              )}
             </div>
 
             {viewMode === "quiz" && (
-              <div className="pal-filters">
-                {(["all", "answered", "unanswered", "marked", "saved"] as const).map((f) => (
-                  <button key={f} type="button" className={palFilter === f ? "on" : ""} onClick={() => setPalFilter(f)}>
-                    {f[0].toUpperCase() + f.slice(1)}
-                  </button>
-                ))}
-              </div>
+              <>
+                <div className="pal-filters">
+                  {(["all", "answered", "unanswered", "marked", "saved"] as const).map((f) => (
+                    <button key={f} type="button" className={palFilter === f ? "on" : ""} onClick={() => setPalFilter(f)}>
+                      {f[0].toUpperCase() + f.slice(1)}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ padding: "6px 12px", borderBottom: "1px solid var(--border)" }}>
+                  <label className="reattempt-sw">
+                    <input type="checkbox" checked={swipeNav} onChange={(e) => setSwipeNav(e.target.checked)} />
+                    <span>Swipe to navigate</span>
+                  </label>
+                </div>
+              </>
             )}
 
             <div className="tcs-choose">Choose a Question</div>
 
             <div className="pal-grid">
               {activeQuestions.map((q, idx) => {
+                const st = getQuestionState(q);
                 if (viewMode === "quiz" && palFilter !== "all") {
                   if (palFilter === "answered" && !answers[q.id]) return null;
                   if (palFilter === "unanswered" && !!answers[q.id]) return null;
                   if (palFilter === "marked" && !marked[q.id]) return null;
                   if (palFilter === "saved" && !savedQuids.has(q.quid)) return null;
                 }
-                const st = getQuestionState(q);
+                if (viewMode === "solution" && solFilter !== "all" && st !== solFilter) return null;
+
                 const curCls = idx === qIdx ? "current" : "";
 
                 if (iface === "tcs") {
@@ -932,13 +1064,17 @@ function TestEngineInner() {
               })}
             </div>
 
-            {viewMode === "quiz" && (
-              <div className="pal-foot">
-                <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} disabled={submitting} onClick={submitQuiz}>
-                  {submitting ? "Submitting..." : isPractice ? "Summary" : "Submit Test"}
+            <div className="pal-foot">
+              {viewMode === "solution" ? (
+                <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} onClick={() => setViewMode("result")}>
+                  Go to Analysis
                 </button>
-              </div>
-            )}
+              ) : (
+                <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} disabled={submitting} onClick={() => setSubmitOpen(true)}>
+                  {submitting ? "Submitting..." : isPractice ? "Finish & Summary" : "Submit Test"}
+                </button>
+              )}
+            </div>
           </aside>
         )}
 
@@ -952,7 +1088,7 @@ function TestEngineInner() {
         </button>
       </div>
 
-      {/* Bottom Fixed Bar (TCS always + Mobile always) */}
+      {/* Bottom Fixed Bar */}
       <div className="cbt-fbar">
         {viewMode === "quiz" && currentQ ? (
           <>
@@ -991,10 +1127,53 @@ function TestEngineInner() {
         ) : (
           <>
             <button type="button" className="btn-tcs-prev" style={{ marginLeft: 0 }} onClick={movePrev}>‹ Previous</button>
-            <button type="button" className="btn-tcs-next" style={{ marginLeft: "auto" }} onClick={moveNext}>Next ›</button>
+            <label className="reattempt-sw" style={{ margin: "0 auto" }}>
+              <input type="checkbox" checked={reattemptToggle} onChange={(e) => setReattemptToggle(e.target.checked)} />
+              <span>Reattempt Mode</span>
+            </label>
+            <button type="button" className="btn-tcs-next" style={{ marginLeft: 0 }} onClick={moveNext}>Next ›</button>
           </>
         )}
       </div>
+
+      {/* Confirm Exit Modal */}
+      {exitOpen && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 112, background: "rgba(15,23,42,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div className="sp-card" style={{ maxWidth: 420, width: "100%" }}>
+            <h3 style={{ margin: "0 0 8px" }}>Save &amp; Leave Test?</h3>
+            <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "var(--muted)" }}>
+              Your progress (<b>{totalAnsweredAll}/{totalQuestionsAll}</b> answered · <b>{fmtTime(isNoTimer ? elapsed : secondsLeft)}</b>) is saved automatically.
+            </p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+              <button type="button" className="sp-btn" onClick={() => setExitOpen(false)}>Continue</button>
+              <button type="button" className="sp-btn" onClick={() => router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)}>
+                Save &amp; Exit
+              </button>
+              <button type="button" className="sp-btn sp-btn-primary" onClick={() => { setExitOpen(false); submitQuiz(); }}>
+                Submit Test
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Submit Modal */}
+      {submitOpen && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 112, background: "rgba(15,23,42,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div className="sp-card" style={{ maxWidth: 420, width: "100%" }}>
+            <h3 style={{ margin: "0 0 8px" }}>Submit Test?</h3>
+            <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "var(--muted)" }}>
+              Total: <b>{totalQuestionsAll}</b> · Answered: <b>{totalAnsweredAll}</b> · Unanswered: <b>{totalQuestionsAll - totalAnsweredAll}</b> · Marked: <b>{totalMarkedAll}</b>
+            </p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" className="sp-btn" onClick={() => setSubmitOpen(false)}>Keep Solving</button>
+              <button type="button" className="sp-btn sp-btn-primary" disabled={submitting} onClick={submitQuiz}>
+                {submitting ? "Submitting..." : "Submit Now"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Pause Overlay */}
       {paused && (
