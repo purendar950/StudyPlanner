@@ -10,6 +10,7 @@ from botocore.exceptions import ClientError
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
+from app.core.seed_fallback import SEED_JSON_FILES
 
 
 class BackblazeStorage:
@@ -39,9 +40,9 @@ class BackblazeStorage:
         settings = get_settings()
         clean_key = key.lstrip("/")
         candidate: Path = settings.fallback_root / scope / clean_key
-        if not candidate.is_file():
-            return None
-        return json.loads(candidate.read_text(encoding="utf-8"))
+        if candidate.is_file():
+            return json.loads(candidate.read_text(encoding="utf-8"))
+        return SEED_JSON_FILES.get(f"{scope}/{clean_key}")
 
     def _get_json_sync(self, scope: str, key: str, ttl: int | None = None) -> Any:
         settings = get_settings()
