@@ -610,7 +610,7 @@ a { color: inherit; text-decoration: none; }
 
 .cbt-top-wrap {
   position: sticky;
-  top: 52px;
+  top: 0;
   z-index: 30;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -945,8 +945,8 @@ a { color: inherit; text-decoration: none; }
 /* Right Question Palette */
 .cbt-pal {
   position: sticky;
-  top: 106px;
-  height: calc(100vh - 106px);
+  top: 54px;
+  height: calc(100vh - 54px);
   background: var(--surface);
   border-left: 1px solid var(--border);
   display: flex;
