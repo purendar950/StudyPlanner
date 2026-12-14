@@ -450,8 +450,8 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             {"id": "gd", "title": "SSC GD", "subtitle": "GD CONSTABLE · Mocks & 2019–2026 PYQs", "icon": "shield-star", "badge": "", "src": "gd-data.json"},
             {"id": "je", "title": "SSC JE", "subtitle": "Junior Engineer · GK PYQ (2024 & All)", "icon": "compass", "badge": "New", "src": "je-data.json"},
             {"id": "delhi-police", "title": "DELHI POLICE CONSTABLE", "subtitle": "Maths & GK PYQ (2017–2025)", "icon": "shield-check", "badge": "New", "src": "delhi-police-data.json"},
-            {"id": "dp-head-constable", "title": "DP HEAD CONSTABLE", "subtitle": "Ministerial & AWO/TPO · Maths & GK (2022–2025)", "icon": "shield-star", "badge": "New", "src": "dp-head-constable-data.json"},
-            {"id": "challenge-75", "title": "75 DAYS HARD CHALLENGE", "subtitle": "Maths & GK Topic Sets (2026 & All)", "icon": "zap", "badge": "New", "src": "challenge-75-data.json"},
+            {"id": "dp-head-constable", "title": "DP HEAD CONSTABLE", "subtitle": "Ministerial & AWO/TPO · Maths, GK & English", "icon": "shield-star", "badge": "New", "src": "dp-head-constable-data.json"},
+            {"id": "challenge-75", "title": "75 DAYS HARD CHALLENGE", "subtitle": "Maths, GK & English Topic Sets (2026 & All)", "icon": "zap", "badge": "New", "src": "challenge-75-data.json"},
             {"id": "current-affairs", "title": "CURRENT AFFAIRS 2026", "subtitle": "29 Topic-Wise GK Practice Sets", "icon": "globe", "badge": "New", "src": "current-affairs-data.json"},
             {"id": "vocab", "title": "SSC VOCAB BOOSTER", "subtitle": "Synonyms, Antonyms, OWS, Idioms · 2,903 Qs", "icon": "book-open", "badge": "New", "src": "vocab-data.json"},
         ],
@@ -472,13 +472,23 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
 
     # Collapse Testbook -P1, -P2... parts into 1 grouped quiz per topic+exam+year
     tb_quizzes: list[dict] = []
-    for tf_name in ("data-ssc-chapter-math-testbook.js", "data-ssc-chapter-gk-testbook.js"):
+    en_tb_qids: list[str] = []
+    en_tb_qbank: dict[str, dict] = {}
+    for tf_name in (
+        "data-ssc-chapter-math-testbook.js",
+        "data-ssc-chapter-gk-testbook.js",
+        "data-ssc-chapter-english-testbook.js",
+    ):
         tf_path = rrb_dir / tf_name
         if not tf_path.is_file():
             continue
+        is_en_tb = "english" in tf_name
         tb_data = load_js_assignment(tf_path)
         for qid, raw_q in (tb_data.get("qbank") or {}).items():
-            if qid not in qbank_all:
+            if is_en_tb:
+                if qid not in en_tb_qbank and qid not in qbank_all:
+                    en_tb_qbank[qid] = convert_question(raw_q, default_subject="English")
+            elif qid not in qbank_all:
                 qbank_all[qid] = convert_question(raw_q)
 
         grouped: dict[str, list[tuple[int, dict]]] = {}
@@ -497,6 +507,8 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                 qids = [str(x) for p in (qz.get("parts") or []) for x in (p.get("qids") or [])]
                 if qids:
                     merged_parts.append({"p": f"PART-{pnum}", "qids": qids})
+                    if is_en_tb:
+                        en_tb_qids.extend(qids)
             if not merged_parts:
                 continue
             clean_title = re.sub(r"\s*·\s*Testbook PYQ\s*\(Part \d+\)\s*$", "", str(first.get("t") or base_id)).strip()
@@ -506,7 +518,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                 {
                     "id": base_id,
                     "t": clean_title,
-                    "sb": first.get("sb") or "GK",
+                    "sb": first.get("sb") or ("English" if is_en_tb else "GK"),
                     "y": str(first.get("y") or "2024"),
                     "c": first.get("c") or "General",
                     "st": first.get("st") or first.get("c") or "General",
@@ -637,6 +649,28 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         for qid in all_qids[idx : idx + shard_size]:
             qid_to_pack[qid] = pack_key
             chunk_dict[qid] = qbank_all[qid]
+        put_priv(pack_key, chunk_dict)
+
+    # Shard Testbook English separately into packs/ssc-en-qb-XXX.json so existing ssc-qb-* remain SHA-1 unchanged
+    qbank_all.update(en_tb_qbank)
+    ordered_en_qids: list[str] = []
+    seen_en_qids: set[str] = set()
+    for qid in en_tb_qids:
+        if qid in en_tb_qbank and qid not in seen_en_qids:
+            seen_en_qids.add(qid)
+            ordered_en_qids.append(qid)
+    for qid in sorted(en_tb_qbank.keys()):
+        if qid not in seen_en_qids:
+            seen_en_qids.add(qid)
+            ordered_en_qids.append(qid)
+
+    for idx in range(0, len(ordered_en_qids), shard_size):
+        pack_num = (idx // shard_size) + 1
+        pack_key = f"packs/ssc-en-qb-{pack_num:03d}.json"
+        chunk_dict: dict[str, dict] = {}
+        for qid in ordered_en_qids[idx : idx + shard_size]:
+            qid_to_pack[qid] = pack_key
+            chunk_dict[qid] = en_tb_qbank[qid]
         put_priv(pack_key, chunk_dict)
 
     # ── 5. Write Private Test Manifests (examwise + chapterwise + top) ────────
@@ -861,7 +895,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                     "children": build_subject_children(yr_map[yr]),
                 },
             )
-            nodes.append({"id": slugify(yr), "title": yr, "src": f_name, "meta": "Maths & GK Chapters"})
+            nodes.append({"id": slugify(yr), "title": yr, "src": f_name, "meta": "Maths, GK & English Chapters"})
         return nodes
 
     for eid, title, desc, icon, badge in EXAM_META:
@@ -954,16 +988,16 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                         "attemptsKey": eid,
                         "view": "cards",
                         "unit": "years",
-                        "title": f"{title} · Chapter Wise Maths & GK",
+                        "title": f"{title} · Chapter Wise Maths, GK & English",
                         "intro": "Select Year",
-                        "introSub": "Chapter-wise Maths & GK archive",
+                        "introSub": "Chapter-wise Maths, GK & English archive",
                         "children": tb_years,
                     },
                 )
                 root_children.append(
                     {
                         "id": "chapter-pyq",
-                        "title": "CHAPTER WISE PYQ (MATH & GK)",
+                        "title": "CHAPTER WISE PYQ (MATH, GK & ENG)",
                         "description": "2016–2026 Topic-Wise Archive",
                         "icon": "book-open",
                         "badge": "New",
