@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Atom,
   Award,
   BookOpen,
   Briefcase,
@@ -8,6 +9,7 @@ import {
   Calendar,
   Compass,
   FileText,
+  Gauge,
   Globe,
   GraduationCap,
   Keyboard,
@@ -20,6 +22,7 @@ import {
   Sparkles,
   Star,
   TrainFront,
+  Users,
   Zap,
 } from "lucide-react";
 
@@ -81,9 +84,27 @@ export function BoardIcon({
   } else if (key.includes("state") || icon === "map") {
     Icon = MapIcon;
     tone = "amber";
-  } else if (key === "ssc-sub" || icon === "book-open") {
+  } else if (key === "ssc-sub" || key === "rrb-sub" || icon === "book-open") {
     Icon = BookOpen;
     tone = "blue";
+  } else if (key === "science" || key === "sci") {
+    Icon = Atom;
+    tone = "emerald";
+  } else if (key === "group-d" || icon === "users") {
+    Icon = Users;
+    tone = "teal";
+  } else if (key === "alp" || key.startsWith("rrb-technician") || key === "rrb-je" || icon === "gauge") {
+    Icon = Gauge;
+    tone = key === "rrb-je" ? "amber" : "violet";
+  } else if (key === "rrb-gc-maths" || icon === "calculator") {
+    Icon = Calculator;
+    tone = "blue";
+  } else if (key === "ntpcg" || key === "ntpc-ug" || key === "rrb-section-controller" || key === "rrb-station-master" || icon === "tram") {
+    Icon = TrainFront;
+    tone = key === "ntpc-ug" ? "teal" : "blue";
+  } else if (key === "rpf-constable" || key === "rpf-si") {
+    Icon = ShieldCheck;
+    tone = "amber";
   } else if (key === "exam-ssc-sub" || icon === "layers" || key === "pyq-mock" || /^tier/i.test(key)) {
     Icon = Layers;
     tone = key === "exam-ssc-sub" ? "teal" : "blue";

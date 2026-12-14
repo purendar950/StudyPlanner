@@ -353,7 +353,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                 "icon": "train-front",
                 "badge": "",
                 "comingSoon": False,
-                "examCount": 8,
+                "examCount": 13,
             },
             {
                 "id": "ib",
