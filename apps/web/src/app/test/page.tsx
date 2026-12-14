@@ -138,7 +138,7 @@ function TestEngineInner() {
         if (!savedRaw && !isReattempt && !localStateRaw) {
           const xAttempt = res.headers.get("X-SP-Attempt");
           if (xAttempt !== "0") {
-            const cloud = await apiJson<{
+            interface CloudAttemptResponse {
               found: boolean;
               atNo?: number;
               score?: number;
@@ -148,7 +148,10 @@ function TestEngineInner() {
               responseStream?: string;
               sections?: Record<string, never>;
               createdAt?: string;
-            }>(`/attempts/latest?quiz_id=${encodeURIComponent(effectiveQuizId)}`).catch(() => ({ found: false }));
+            }
+            const cloud = await apiJson<CloudAttemptResponse>(
+              `/attempts/latest?quiz_id=${encodeURIComponent(effectiveQuizId)}`
+            ).catch((): CloudAttemptResponse => ({ found: false }));
 
             if (cloud.found && cloud.responseStream) {
               const dec = decodeResponseStream(cloud.responseStream, names, map);
