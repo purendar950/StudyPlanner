@@ -159,9 +159,27 @@ export interface QuizIndexEntry {
   testUrl: string;
 }
 
-/** Build a compact quiz_id -> metadata lookup map across all v2 catalog JSON files for SSR /attempts. */
-export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
+export interface AdminCatalogTestRow {
+  id: string;
+  title: string;
+  exam: string;
+  examName: string;
+  board: string;
+  kind: "full" | "sub";
+  qs: number;
+  marks: number;
+  isPaid: boolean;
+  parts: number;
+  srcFile: string;
+  testUrl: string;
+}
+
+function collectV2Tests(): {
+  index: Record<string, QuizIndexEntry>;
+  adminTests: AdminCatalogTestRow[];
+} {
   const index: Record<string, QuizIndexEntry> = {};
+  const adminMap = new Map<string, AdminCatalogTestRow>();
   const { allExams } = readServerBoards();
   const visitedFiles = new Set<string>();
 
@@ -183,7 +201,32 @@ export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
     index[id] = { id, title, exam, examName, board, kind, qs, time, marks, cutoff, isPaid, testUrl };
   };
 
-  const walkNode = (node: RawHubNode | null, exam: string, examName: string, board: string, parentCfg: Record<string, unknown>) => {
+  const registerAdminPrimary = (
+    id: string,
+    title: string,
+    exam: string,
+    examName: string,
+    board: string,
+    kind: "full" | "sub",
+    qs: number,
+    marks: number,
+    isPaid: boolean,
+    parts: number,
+    srcFile: string,
+    testUrl: string
+  ) => {
+    if (!id || adminMap.has(id)) return;
+    adminMap.set(id, { id, title, exam, examName, board, kind, qs, marks, isPaid, parts, srcFile, testUrl });
+  };
+
+  const walkNode = (
+    node: RawHubNode | null,
+    exam: string,
+    examName: string,
+    board: string,
+    parentCfg: Record<string, unknown>,
+    currentFile: string
+  ) => {
     if (!node || typeof node !== "object") return;
     const cfg = { ...parentCfg, ...((node.config as Record<string, unknown>) || {}) };
 
@@ -210,6 +253,9 @@ export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
                 }
                 return [...Array(cnt).fill(partQs), rem];
               })();
+
+          let sumQs = 0;
+          let sumMarks = 0;
           partsSpec.forEach((spec, idx) => {
             const pNum = idx + 1;
             const isObj = typeof spec === "object" && spec !== null;
@@ -220,6 +266,8 @@ export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
             const pTime = isObj && (spec as Record<string, unknown>).time
               ? String((spec as Record<string, unknown>).time)
               : `${Math.max(1, Math.round(pQs * timePerQ))} Min`;
+            sumQs += pQs;
+            sumMarks += pMarks;
             const suffix = String(cfg.partSuffixTitle || " - Part ");
             const effId = `${baseId}-part-${pNum}`;
             const pPaid = isObj && (spec as Record<string, unknown>).type
@@ -242,6 +290,23 @@ export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
               typeof raw.cutoff === "number" ? raw.cutoff : undefined
             );
           });
+
+          if (partsSpec.length > 0) {
+            registerAdminPrimary(
+              baseId,
+              baseTitle,
+              exam,
+              examName,
+              board,
+              "sub",
+              sumQs,
+              sumMarks,
+              raw.type === "paid",
+              partsSpec.length,
+              currentFile,
+              `/test?id=${encodeURIComponent(baseId)}&section=PART-1&run=practice`
+            );
+          }
           continue;
         }
 
@@ -253,6 +318,7 @@ export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
         const time = String(raw.time || "15 Min");
         const isPaid = raw.type === "paid";
         const secArg = raw.section ? `&section=${encodeURIComponent(String(raw.section))}` : "";
+        const tUrl = `/test?id=${encodeURIComponent(id)}${secArg}&run=${kind === "sub" ? "practice" : "cbt"}`;
         registerItem(
           id,
           title,
@@ -264,11 +330,24 @@ export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
           time,
           marks,
           isPaid,
-          `/test?id=${encodeURIComponent(id)}${secArg}&run=${kind === "sub" ? "practice" : "cbt"}`,
+          tUrl,
           typeof raw.cutoff === "number" ? raw.cutoff : undefined
         );
+        registerAdminPrimary(
+          id,
+          title,
+          exam,
+          examName,
+          board,
+          kind === "full" ? "full" : "sub",
+          qs,
+          marks,
+          isPaid,
+          1,
+          currentFile,
+          tUrl
+        );
 
-        // Also index split sections when parent config defines sectional breakdown
         const secs = (Array.isArray(raw.sections) ? raw.sections : Array.isArray(cfg.sections) ? cfg.sections : []) as Array<Record<string, unknown>>;
         if (kind === "full" && !raw.no_sectional && secs.length) {
           for (const sc of secs) {
@@ -299,10 +378,25 @@ export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
     if (rawAny.full_mocks) addRawList(rawAny.full_mocks, "full");
     if (rawAny.sectional_mocks) addRawList(rawAny.sectional_mocks, "sec");
     if (rawAny.subject_tests) addRawList(rawAny.subject_tests, "sub");
+    if (rawAny.items != null) {
+      const k = rawAny.kind === "full" ? "full" : rawAny.kind === "sectional" ? "sec" : "sub";
+      addRawList(rawAny.items, k);
+    }
     if (Array.isArray(rawAny.lists)) {
       for (const l of rawAny.lists as Array<Record<string, unknown>>) {
         const k = l.kind === "sectional" ? "sec" : l.kind === "subject" ? "sub" : "full";
         if (l.items) addRawList(l.items, k);
+      }
+    } else if (rawAny.lists && typeof rawAny.lists === "object") {
+      for (const [lk, lv] of Object.entries(rawAny.lists as Record<string, unknown>)) {
+        if (Array.isArray(lv)) {
+          const k = lk.includes("sec") ? "sec" : lk.includes("sub") ? "sub" : "full";
+          addRawList(lv, k);
+        } else if (lv && typeof lv === "object") {
+          const obj = lv as Record<string, unknown>;
+          const k = obj.kind === "sectional" ? "sec" : obj.kind === "subject" ? "sub" : lk.includes("sub") ? "sub" : "full";
+          if (obj.items) addRawList(obj.items, k);
+        }
       }
     }
 
@@ -317,10 +411,10 @@ export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
         if (!visitedFiles.has(cleanSrc)) {
           visitedFiles.add(cleanSrc);
           const loaded = safeReadJson<RawHubNode>(cleanSrc);
-          if (loaded) walkNode(loaded, exam, examName, board, cfg);
+          if (loaded) walkNode(loaded, exam, examName, board, cfg, cleanSrc);
         }
       }
-      walkNode(ch, exam, examName, board, cfg);
+      walkNode(ch, exam, examName, board, cfg, currentFile);
     }
   };
 
@@ -329,9 +423,19 @@ export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
     if (!visitedFiles.has(src)) {
       visitedFiles.add(src);
       const raw = safeReadJson<RawHubNode>(src);
-      if (raw) walkNode(raw, ex.id.toLowerCase(), ex.title, ex.boardId || "ssc", {});
+      if (raw) walkNode(raw, ex.id.toLowerCase(), ex.title, ex.boardId || "ssc", {}, src);
     }
   }
 
-  return index;
+  return { index, adminTests: Array.from(adminMap.values()) };
+}
+
+/** Build a compact quiz_id -> metadata lookup map across all v2 catalog JSON files for SSR /attempts. */
+export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
+  return collectV2Tests().index;
+}
+
+/** Build deduplicated primary exam/test list across all v2 JSONs for /admin Explorer. */
+export function getAdminCatalogTests(): AdminCatalogTestRow[] {
+  return collectV2Tests().adminTests;
 }

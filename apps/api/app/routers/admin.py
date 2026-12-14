@@ -127,6 +127,7 @@ class CatalogToggleReq(BaseModel):
     quiz_id: str
     make_type: str  # free | paid
     pkg: str = "ssc"
+    src_file: str = ""
 
 
 class ImportCustomQuizReq(BaseModel):
@@ -546,6 +547,62 @@ async def admin_save_flags(body: AppFlagsReq, user: AuthUser = Depends(require_a
     return {"ok": True, "flags": doc}
 
 
+def _patch_catalog_node_type(node: Any, quiz_id: str, make_type: str, pkg: str) -> bool:
+    changed = False
+    if isinstance(node, list):
+        for x in node:
+            if _patch_catalog_node_type(x, quiz_id, make_type, pkg):
+                changed = True
+        return changed
+    if not isinstance(node, dict):
+        return False
+    if str(node.get("id") or node.get("commonId") or node.get("baseId") or "") == quiz_id:
+        node["type"] = make_type
+        if make_type == "paid" and pkg:
+            node["pkg"] = pkg
+        changed = True
+    for v in node.values():
+        if isinstance(v, (dict, list)) and _patch_catalog_node_type(v, quiz_id, make_type, pkg):
+            changed = True
+    return changed
+
+
+@router.get("/quiz-stats")
+async def admin_quiz_stats(user: AuthUser = Depends(require_admin)):
+    att_rows, _ = await db.select("attempts", select="quiz_id", limit=5000)
+    rep_rows, _ = await db.select("question_reports", select="quiz_id,status", limit=2000)
+    attempts_by_quiz: dict[str, int] = {}
+    for r in att_rows:
+        qid = str(r.get("quiz_id") or "")
+        if not qid:
+            continue
+        attempts_by_quiz[qid] = attempts_by_quiz.get(qid, 0) + 1
+        base = qid.split("-part-")[0] if "-part-" in qid else qid
+        if base != qid:
+            attempts_by_quiz[base] = attempts_by_quiz.get(base, 0) + 1
+
+    reports_by_quiz: dict[str, int] = {}
+    for r in rep_rows:
+        qid = str(r.get("quiz_id") or "")
+        if qid:
+            reports_by_quiz[qid] = reports_by_quiz.get(qid, 0) + 1
+
+    type_overrides: dict[str, str] = {}
+    try:
+        ov = await b2_storage.get_json("private", "overrides/catalog-type-overrides.json", ttl=30)
+        if isinstance(ov, dict):
+            type_overrides = {str(k): str(v) for k, v in ov.items()}
+    except Exception:
+        pass
+
+    return {
+        "ok": True,
+        "attempts": attempts_by_quiz,
+        "reports": reports_by_quiz,
+        "type_overrides": type_overrides,
+    }
+
+
 @router.post("/catalog/toggle")
 async def admin_toggle_quiz_paid(body: CatalogToggleReq, user: AuthUser = Depends(require_admin)):
     if body.make_type not in ("free", "paid"):
@@ -566,6 +623,37 @@ async def admin_toggle_quiz_paid(body: CatalogToggleReq, user: AuthUser = Depend
     raw = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     await b2_storage.upload_bytes("private", key, raw, "application/json")
     b2_storage.purge_cache(key)
+
+    # Also update matching public v2 catalog JSON in B2 if src_file supplied
+    if body.src_file.strip():
+        clean_src = body.src_file.strip().replace("..", "").lstrip("/")
+        pub_key = f"catalog/v2/{clean_src}"
+        try:
+            pub_doc = await b2_storage.get_json("public", pub_key)
+            if _patch_catalog_node_type(pub_doc, clean_id, body.make_type, body.pkg):
+                await b2_storage.upload_bytes(
+                    "public",
+                    pub_key,
+                    json.dumps(pub_doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+                    "application/json",
+                )
+                b2_storage.purge_cache(pub_key)
+        except Exception:
+            pass
+
+    # Persist type override map so Admin table reflects latest state immediately
+    try:
+        ov_key = "overrides/catalog-type-overrides.json"
+        try:
+            ov = dict(await b2_storage.get_json("private", ov_key))
+        except FileNotFoundError:
+            ov = {}
+        ov[clean_id] = body.make_type
+        await b2_storage.upload_bytes("private", ov_key, json.dumps(ov).encode("utf-8"), "application/json")
+        b2_storage.purge_cache(ov_key)
+    except Exception:
+        pass
+
     await _log_audit(user, "quiz.toggle_paid", "test", clean_id, {"type": body.make_type, "pkg": meta.get("pkg")})
     return {"ok": True, "quiz_id": clean_id, "type": body.make_type}
 
