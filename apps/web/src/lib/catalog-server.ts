@@ -143,3 +143,195 @@ export function preloadServerMocksContext(
 
   return { boardItemMeta, preloadedNodes };
 }
+
+export interface QuizIndexEntry {
+  id: string;
+  title: string;
+  exam: string;
+  examName: string;
+  board: string;
+  kind: "full" | "sec" | "sub";
+  qs: number;
+  time: string;
+  marks: number;
+  cutoff?: number;
+  isPaid: boolean;
+  testUrl: string;
+}
+
+/** Build a compact quiz_id -> metadata lookup map across all v2 catalog JSON files for SSR /attempts. */
+export function getQuizLookupIndex(): Record<string, QuizIndexEntry> {
+  const index: Record<string, QuizIndexEntry> = {};
+  const { allExams } = readServerBoards();
+  const visitedFiles = new Set<string>();
+
+  const registerItem = (
+    id: string,
+    title: string,
+    exam: string,
+    examName: string,
+    board: string,
+    kind: "full" | "sec" | "sub",
+    qs: number,
+    time: string,
+    marks: number,
+    isPaid: boolean,
+    testUrl: string,
+    cutoff?: number
+  ) => {
+    if (!id) return;
+    index[id] = { id, title, exam, examName, board, kind, qs, time, marks, cutoff, isPaid, testUrl };
+  };
+
+  const walkNode = (node: RawHubNode | null, exam: string, examName: string, board: string, parentCfg: Record<string, unknown>) => {
+    if (!node || typeof node !== "object") return;
+    const cfg = { ...parentCfg, ...((node.config as Record<string, unknown>) || {}) };
+
+    const addRawList = (itemsRaw: unknown, kind: "full" | "sec" | "sub") => {
+      const arr = Array.isArray(itemsRaw) ? itemsRaw : itemsRaw ? [itemsRaw] : [];
+      for (const raw of arr as Array<Record<string, unknown>>) {
+        if (!raw || typeof raw !== "object") continue;
+        const marksPerQ = Number(cfg.marksPerQ ?? 2);
+        const timePerQ = Number(cfg.timePerQ ?? 0.72);
+        if (raw.totalQs != null || raw.parts) {
+          const baseId = String(raw.commonId || raw.baseId || raw.id || "topic");
+          const baseTitle = String(raw.title || baseId);
+          const partQs = Number(cfg.partQs || 25);
+          const totalQs = Number(raw.totalQs || 0);
+          const partsSpec: Array<number | Record<string, unknown>> = Array.isArray(raw.parts)
+            ? (raw.parts as Array<number | Record<string, unknown>>)
+            : (() => {
+                if (totalQs <= 0) return [];
+                const cnt = Math.floor(totalQs / partQs);
+                const rem = totalQs % partQs;
+                if (rem === 0) return Array(cnt).fill(partQs);
+                if (cfg.mergeLast && rem < Number(cfg.mergeThreshold || 10) && cnt >= 1) {
+                  return [...Array(cnt - 1).fill(partQs), partQs + rem];
+                }
+                return [...Array(cnt).fill(partQs), rem];
+              })();
+          partsSpec.forEach((spec, idx) => {
+            const pNum = idx + 1;
+            const isObj = typeof spec === "object" && spec !== null;
+            const pQs = isObj ? Number((spec as Record<string, unknown>).qs || partQs) : Number(spec || 0);
+            const pMarks = isObj && (spec as Record<string, unknown>).marks != null
+              ? Number((spec as Record<string, unknown>).marks)
+              : pQs * marksPerQ;
+            const pTime = isObj && (spec as Record<string, unknown>).time
+              ? String((spec as Record<string, unknown>).time)
+              : `${Math.max(1, Math.round(pQs * timePerQ))} Min`;
+            const suffix = String(cfg.partSuffixTitle || " - Part ");
+            const effId = `${baseId}-part-${pNum}`;
+            const pPaid = isObj && (spec as Record<string, unknown>).type
+              ? (spec as Record<string, unknown>).type === "paid"
+              : raw.freeParts != null && pNum > Number(cfg.freeParts ?? raw.freeParts)
+                ? true
+                : raw.type === "paid";
+            registerItem(
+              effId,
+              `${baseTitle}${suffix}${pNum}`,
+              exam,
+              examName,
+              board,
+              "sub",
+              pQs,
+              pTime,
+              pMarks,
+              Boolean(pPaid),
+              `/test?id=${encodeURIComponent(baseId)}&section=${encodeURIComponent(`PART-${pNum}`)}&run=practice`,
+              typeof raw.cutoff === "number" ? raw.cutoff : undefined
+            );
+          });
+          continue;
+        }
+
+        const id = String(raw.id || raw.linkStr || "");
+        if (!id) continue;
+        const title = String(raw.title || id);
+        const qs = Number(raw.qs || 0);
+        const marks = Number(raw.marks || qs * marksPerQ);
+        const time = String(raw.time || "15 Min");
+        const isPaid = raw.type === "paid";
+        const secArg = raw.section ? `&section=${encodeURIComponent(String(raw.section))}` : "";
+        registerItem(
+          id,
+          title,
+          exam,
+          examName,
+          board,
+          kind,
+          qs,
+          time,
+          marks,
+          isPaid,
+          `/test?id=${encodeURIComponent(id)}${secArg}&run=${kind === "sub" ? "practice" : "cbt"}`,
+          typeof raw.cutoff === "number" ? raw.cutoff : undefined
+        );
+
+        // Also index split sections when parent config defines sectional breakdown
+        const secs = (Array.isArray(raw.sections) ? raw.sections : Array.isArray(cfg.sections) ? cfg.sections : []) as Array<Record<string, unknown>>;
+        if (kind === "full" && !raw.no_sectional && secs.length) {
+          for (const sc of secs) {
+            const bName = String(sc.backendName || sc.name || "");
+            if (!bName) continue;
+            const secSlug = bName.replace(/\s+/g, "").toLowerCase();
+            const secId = `${id}-${secSlug}`;
+            registerItem(
+              secId,
+              `${title} (${String(sc.name || bName)})`,
+              exam,
+              examName,
+              board,
+              "sec",
+              Number(sc.qs || 25),
+              String(sc.time || "15 Min"),
+              Number(sc.marks || Number(sc.qs || 25) * marksPerQ),
+              isPaid,
+              `/test?id=${encodeURIComponent(id)}&section=${encodeURIComponent(bName)}&run=cbt`,
+              typeof sc.cutoff === "number" ? sc.cutoff : undefined
+            );
+          }
+        }
+      }
+    };
+
+    const rawAny = node as unknown as Record<string, unknown>;
+    if (rawAny.full_mocks) addRawList(rawAny.full_mocks, "full");
+    if (rawAny.sectional_mocks) addRawList(rawAny.sectional_mocks, "sec");
+    if (rawAny.subject_tests) addRawList(rawAny.subject_tests, "sub");
+    if (Array.isArray(rawAny.lists)) {
+      for (const l of rawAny.lists as Array<Record<string, unknown>>) {
+        const k = l.kind === "sectional" ? "sec" : l.kind === "subject" ? "sub" : "full";
+        if (l.items) addRawList(l.items, k);
+      }
+    }
+
+    const kids = Array.isArray(node.children)
+      ? node.children
+      : node.children && typeof node.children === "object"
+        ? Object.values(node.children)
+        : [];
+    for (const ch of kids as RawHubNode[]) {
+      if (ch.src) {
+        const cleanSrc = String(ch.src).replace(/^v2\//, "");
+        if (!visitedFiles.has(cleanSrc)) {
+          visitedFiles.add(cleanSrc);
+          const loaded = safeReadJson<RawHubNode>(cleanSrc);
+          if (loaded) walkNode(loaded, exam, examName, board, cfg);
+        }
+      }
+      walkNode(ch, exam, examName, board, cfg);
+    }
+  };
+
+  for (const ex of allExams) {
+    const src = (ex.src || `${ex.id}-data.json`).replace(/^v2\//, "");
+    if (!visitedFiles.has(src)) {
+      visitedFiles.add(src);
+      const raw = safeReadJson<RawHubNode>(src);
+      if (raw) walkNode(raw, ex.id.toLowerCase(), ex.title, ex.boardId || "ssc", {});
+    }
+  }
+
+  return index;
+}

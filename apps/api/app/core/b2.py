@@ -127,5 +127,56 @@ class BackblazeStorage:
                 del self._cache[k]
             return len(keys)
 
+    def _list_keys_sync(self, scope: str, prefix: str = "", ttl: int | None = None) -> list[str]:
+        settings = get_settings()
+        clean_prefix = prefix.lstrip("/")
+        cache_key = f"__list__:{scope}:{clean_prefix}"
+        now = time.time()
+        max_age = settings.cache_ttl_seconds if ttl is None else ttl
+
+        with self._lock:
+            entry = self._cache.get(cache_key)
+            if entry and (now - entry[0]) < max_age:
+                return list(entry[1])
+
+        client = self._get_client()
+        keys: list[str] = []
+        if client is not None:
+            bucket = settings.b2_private_bucket if scope == "private" else settings.b2_public_bucket
+            token: str | None = None
+            while True:
+                kwargs: dict[str, Any] = {"Bucket": bucket, "Prefix": clean_prefix, "MaxKeys": 1000}
+                if token:
+                    kwargs["ContinuationToken"] = token
+                resp = client.list_objects_v2(**kwargs)
+                for obj in resp.get("Contents") or []:
+                    k = str(obj.get("Key") or "")
+                    if k:
+                        keys.append(k)
+                if not resp.get("IsTruncated"):
+                    break
+                token = resp.get("NextContinuationToken")
+        else:
+            base = settings.fallback_root / scope
+            if base.is_dir():
+                for fp in base.rglob("*.json"):
+                    rel = fp.relative_to(base).as_posix()
+                    if rel.startswith(clean_prefix):
+                        keys.append(rel)
+            for seed_key in SEED_JSON_FILES:
+                prefix_full = f"{scope}/"
+                if seed_key.startswith(prefix_full):
+                    rel = seed_key[len(prefix_full):]
+                    if rel.startswith(clean_prefix) and rel not in keys:
+                        keys.append(rel)
+
+        sorted_keys = sorted(set(keys))
+        with self._lock:
+            self._cache[cache_key] = (now, sorted_keys)
+        return sorted_keys
+
+    async def list_keys(self, scope: str, prefix: str = "", ttl: int | None = None) -> list[str]:
+        return await run_in_threadpool(self._list_keys_sync, scope, prefix, ttl)
+
 
 b2_storage = BackblazeStorage()

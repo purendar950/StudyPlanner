@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bookmark, Flag, Home, Layers, LogOut, Moon, Sun, User } from "lucide-react";
+import { Bookmark, ClipboardCheck, Flag, Home, Layers, LogOut, Moon, Sun, User } from "lucide-react";
 import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
@@ -74,6 +74,7 @@ export function Navbar() {
     <>
       {!hideHeader && (
         <header
+          className="no-print"
           style={{
             position: "sticky",
             top: 0,
@@ -117,6 +118,9 @@ export function Navbar() {
                 </Link>
                 <Link href="/exams?b=ssc" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                   <Layers size={15} /> Exams
+                </Link>
+                <Link href="/attempts" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <ClipboardCheck size={15} /> My Attempts
                 </Link>
                 <Link href="/saved" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                   <Bookmark size={15} /> Saved

@@ -20,6 +20,7 @@ import { MathText, pickImg, pickLang } from "@/components/MathText";
 import { WelcomeInstructions } from "@/components/test/WelcomeInstructions";
 import { AttemptListEntry, ResultDashboard } from "@/components/test/ResultDashboard";
 import { AiTutorModal } from "@/components/ai/AiTutorModal";
+import { SaveQuestionModal } from "@/components/SaveQuestionModal";
 
 function normalizeSections(quiz: AssembledQuiz): { names: string[]; map: Record<string, QuizQuestion[]> } {
   const names = Object.keys(quiz.sections || {});
@@ -96,6 +97,7 @@ function TestEngineInner() {
   const [reportDetails, setReportDetails] = useState("");
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const [saveTarget, setSaveTarget] = useState<QuizQuestion | null>(null);
   const [toast, setToast] = useState("");
 
   const touchRef = useRef<{ x: number; y: number; t: number }>({ x: 0, y: 0, t: 0 });
@@ -154,13 +156,22 @@ function TestEngineInner() {
 
       await spStore.ready;
       try {
-        const qs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
-        const res = await apiFetch(`/quizzes/${encodeURIComponent(quizId)}${qs}`);
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body.detail || `HTTP ${res.status}`);
+        let loaded: AssembledQuiz;
+        let resHeaders: Headers | null = null;
+        if (quizId === "saved-custom") {
+          const rawCustom = sessionStorage.getItem("sp_saved_custom_quiz");
+          if (!rawCustom) throw new Error("Custom saved test session expired. Please launch from Saved Questions.");
+          loaded = JSON.parse(rawCustom) as AssembledQuiz;
+        } else {
+          const qs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
+          const res = await apiFetch(`/quizzes/${encodeURIComponent(quizId)}${qs}`);
+          if (!res.ok) {
+            const body = await res.json().catch(() => ({}));
+            throw new Error(body.detail || `HTTP ${res.status}`);
+          }
+          resHeaders = res.headers;
+          loaded = (await res.json()) as AssembledQuiz;
         }
-        const loaded = (await res.json()) as AssembledQuiz;
         if (!active) return;
 
         const { names, map } = normalizeSections(loaded);
@@ -178,8 +189,8 @@ function TestEngineInner() {
         let savedRaw = !isReattempt ? spStore.get(resultKey) : null;
         const localStateRaw = spStore.get(stateKey);
 
-        if (!savedRaw && !isReattempt && !localStateRaw) {
-          const xAttempt = res.headers.get("X-SP-Attempt");
+        if (!savedRaw && !isReattempt && !localStateRaw && resHeaders) {
+          const xAttempt = resHeaders.get("X-SP-Attempt");
           if (xAttempt !== "0") {
             interface CloudAttemptResponse {
               found: boolean;
@@ -331,29 +342,39 @@ function TestEngineInner() {
         quiz.meta.qualifying_sections || []
       );
 
-      const saved = await apiJson<{
-        atNo: number;
-        createdAt: string;
-        rank: number;
-        percentile: string;
-        total: number;
-        avgScore: number | null;
-        toppers: TopperEntry[];
-        questionStats?: Record<string, { correct: number; wrong: number; skip: number }>;
-      }>("/attempts/save", {
-        method: "POST",
-        body: JSON.stringify({
-          quizId: effectiveQuizId,
-          attemptsKey: quiz.meta.attemptsKey || "default",
-          score: scores.totalMarks,
-          totalMarks: scores.maxTotalMarks,
-          correct: scores.totalCorrect,
-          wrong: scores.totalWrong,
-          timeTaken,
-          responseStream: stream,
-          sections: scores.sectionalData,
-        }),
-      });
+      const saved = quizId === "saved-custom"
+        ? {
+            atNo: 1,
+            createdAt: new Date().toISOString(),
+            rank: 1,
+            percentile: "100.00",
+            total: 1,
+            avgScore: scores.totalMarks,
+            toppers: [],
+          }
+        : await apiJson<{
+            atNo: number;
+            createdAt: string;
+            rank: number;
+            percentile: string;
+            total: number;
+            avgScore: number | null;
+            toppers: TopperEntry[];
+            questionStats?: Record<string, { correct: number; wrong: number; skip: number }>;
+          }>("/attempts/save", {
+            method: "POST",
+            body: JSON.stringify({
+              quizId: effectiveQuizId,
+              attemptsKey: quiz.meta.attemptsKey || "default",
+              score: scores.totalMarks,
+              totalMarks: scores.maxTotalMarks,
+              correct: scores.totalCorrect,
+              wrong: scores.totalWrong,
+              timeTaken,
+              responseStream: stream,
+              sections: scores.sectionalData,
+            }),
+          });
 
       const record: StoredResultRecord = {
         submitted: true,
@@ -575,12 +596,7 @@ function TestEngineInner() {
       });
       showToast("Removed from Saved Questions");
     } else {
-      await apiJson("/saved/save", {
-        method: "POST",
-        body: JSON.stringify({ quid: q.quid, subject: q.subject || activeSection, topic: q.topic || "General" }),
-      });
-      setSavedQuids((prev) => new Set(prev).add(q.quid));
-      showToast("Saved Question");
+      setSaveTarget(q);
     }
   };
 
@@ -628,7 +644,11 @@ function TestEngineInner() {
         durationMinutes={Math.max(1, Math.round(totalDurSec / 60))}
         lang={lang}
         onLangChange={setLang}
-        onBack={() => router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)}
+        onBack={() =>
+          quizId === "saved-custom"
+            ? router.push("/saved")
+            : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)
+        }
         onBegin={() => setViewMode("quiz")}
       />
     );
@@ -646,7 +666,11 @@ function TestEngineInner() {
         record={resultRecord}
         attemptList={attemptList}
         onSelectAttempt={switchToAttempt}
-        onBack={() => router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)}
+        onBack={() =>
+          quizId === "saved-custom"
+            ? router.push("/saved")
+            : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)
+        }
         onViewSolutions={(f = "all") => {
           setSolFilter(f);
           setActiveSection(sectionNames[0] || "");
@@ -1265,6 +1289,17 @@ function TestEngineInner() {
           if (viewMode === "solution" && reattemptToggle) {
             setSolRevealed((prev) => ({ ...prev, [currentQ.id]: true }));
           }
+        }}
+      />
+
+      <SaveQuestionModal
+        open={!!saveTarget}
+        onClose={() => setSaveTarget(null)}
+        question={saveTarget}
+        fallbackSubject={activeSection || "General"}
+        onSaved={(quid, sub, top) => {
+          setSavedQuids((prev) => new Set(prev).add(quid));
+          showToast(`Saved to ${sub} • ${top}`);
         }}
       />
 

@@ -271,3 +271,45 @@ async def rank_and_toppers(
     total_marks: float = Query(0),
 ):
     return await _compute_rank_and_toppers(quiz_id, score, time_taken, total_marks)
+
+
+@router.get("/all")
+async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
+    rows, _ = await db.select(
+        "attempts",
+        select="quiz_id,attempts_key,at_no,score,total_marks,correct,wrong,time_taken,sections,created_at",
+        filters={"user_id": f"eq.{user.id}"},
+        order="created_at.desc,at_no.desc",
+        limit=1500,
+    )
+
+    by_quiz: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        qid = str(r.get("quiz_id") or "")
+        if not qid:
+            continue
+        by_quiz.setdefault(qid, []).append(r)
+
+    items: list[dict[str, Any]] = []
+    for qid, q_rows in by_quiz.items():
+        latest = q_rows[0]
+        prev = q_rows[1] if len(q_rows) > 1 else None
+        items.append(
+            {
+                "quizId": qid,
+                "attemptsKey": str(latest.get("attempts_key") or "default").lower(),
+                "atNo": int(latest.get("at_no") or 1),
+                "attemptCount": len(q_rows),
+                "score": float(latest.get("score") or 0),
+                "prevScore": float(prev["score"]) if prev and prev.get("score") is not None else None,
+                "totalMarks": float(latest.get("total_marks") or 0),
+                "correct": int(latest.get("correct") or 0),
+                "wrong": int(latest.get("wrong") or 0),
+                "timeTaken": int(latest.get("time_taken") or 0),
+                "sections": latest.get("sections") or {},
+                "createdAt": latest.get("created_at"),
+            }
+        )
+
+    items.sort(key=lambda x: str(x.get("createdAt") or ""), reverse=True)
+    return {"ok": True, "attempts": items}
