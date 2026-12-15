@@ -4970,3 +4970,74 @@ html.dark-mode .sp-brand-planner {
   border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 }
+
+/* ══ Your Recent Exams & Series + Most Visited (MockMatrixHub Home) ══ */
+.mmh-rc-sec {
+  margin-top: 22px;
+}
+.mmh-rc-hdr {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 10px 2px;
+}
+.mmh-rc-kind {
+  color: var(--primary);
+  font-weight: 700;
+}
+.mmh-rc-more {
+  margin: 10px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+  border: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.mmh-rc-more:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.mmh-rc-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px dashed var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+.mmh-rc-empty-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.mmh-rc-empty b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+.mmh-rc-empty small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}

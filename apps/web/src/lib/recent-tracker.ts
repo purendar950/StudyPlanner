@@ -13,7 +13,8 @@ export interface RecentVisitEntry {
 }
 
 const STORAGE_KEY = "sp_recent_v1";
-const MAX_POOL = 20;
+const POOL = 20;
+const MAX_DISPLAY = 6;
 
 export function readRecentVisits(): RecentVisitEntry[] {
   if (typeof window === "undefined") return [];
@@ -27,6 +28,20 @@ export function readRecentVisits(): RecentVisitEntry[] {
   }
 }
 
+export function getRecentExams(max = MAX_DISPLAY): RecentVisitEntry[] {
+  return readRecentVisits()
+    .slice()
+    .sort((a, b) => (b.at || 0) - (a.at || 0))
+    .slice(0, max);
+}
+
+export function getMostVisitedExams(max = MAX_DISPLAY): RecentVisitEntry[] {
+  return readRecentVisits()
+    .filter((x) => (x.n || 1) >= 2)
+    .sort((a, b) => (b.n || 1) - (a.n || 1) || (b.at || 0) - (a.at || 0))
+    .slice(0, max);
+}
+
 export function recordRecentVisit(input: {
   id: string;
   title: string;
@@ -38,8 +53,10 @@ export function recordRecentVisit(input: {
 }): void {
   if (typeof window === "undefined" || !input.href || !input.title) return;
   try {
+    const now = Date.now();
     const list = readRecentVisits();
     const existing = list.find((x) => x.href === input.href);
+    const sameQuickReopen = existing && now - (existing.at || 0) < 2500;
     const nextEntry: RecentVisitEntry = {
       id: input.id,
       title: input.title,
@@ -48,12 +65,17 @@ export function recordRecentVisit(input: {
       board: input.board || existing?.board || "",
       kind: input.kind,
       icon: input.icon || existing?.icon || "",
-      at: Date.now(),
-      n: (existing?.n || 0) + 1,
+      at: now,
+      n: sameQuickReopen ? Math.max(1, existing.n || 1) : (existing?.n || 0) + 1,
     };
     const filtered = list.filter((x) => x.href !== input.href);
     filtered.unshift(nextEntry);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered.slice(0, MAX_POOL)));
+    // Keep highest-visit & newest items inside POOL cap (mirrors mmh-recent.js)
+    const bounded = filtered
+      .slice()
+      .sort((x, y) => (y.n || 1) - (x.n || 1) || (y.at || 0) - (x.at || 0))
+      .slice(0, POOL);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(bounded));
   } catch {}
 }
 

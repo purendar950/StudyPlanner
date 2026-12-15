@@ -268,10 +268,11 @@ export function MocksHubClient({
 
   useEffect(() => {
     if (!root) return;
+    const isChapter = /chapter|sub|topic|gc-maths/i.test(exam);
     recordRecentVisit({
       id: root.id,
       title: root.title || exam.toUpperCase(),
-      subtitle: `${board.toUpperCase()} · Exam Hub`,
+      subtitle: isChapter ? "Chapter Wise" : "Mocks",
       href: `/exams/mocks?${encodeURIComponent(exam)}&b=${encodeURIComponent(board)}`,
       board,
       kind: "exam",

@@ -99,7 +99,7 @@ function VocabMatrixInner() {
     recordRecentVisit({
       id: "vocab",
       title: "VOCAB MATRIX (SSC 2025–26)",
-      subtitle: "5,445 Words · Flashcards · 2,903 PYQs",
+      subtitle: "Vocab",
       href: "/vocab",
       board: "ssc",
       kind: "tool",
