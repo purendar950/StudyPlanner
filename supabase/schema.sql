@@ -262,3 +262,18 @@ create index if not exists idx_admin_audit_created
   on public.admin_audit_logs (created_at desc);
 
 alter table public.admin_audit_logs enable row level security;
+
+-- 7. Auto Mistake Notebook Resolutions
+create table if not exists public.mistake_resolutions (
+  id bigserial primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  quid text not null,
+  status text not null default 'resolved' check (status in ('resolved', 'archived')),
+  resolved_at timestamptz not null default now(),
+  unique (user_id, quid)
+);
+
+create index if not exists idx_mistake_resolutions_user
+  on public.mistake_resolutions (user_id, status);
+
+alter table public.mistake_resolutions enable row level security;

@@ -629,6 +629,18 @@ function TestEngineInner() {
 
       setResultRecord(record);
       setViewMode("result");
+      if (quizId === "saved-custom" && quiz.meta.attemptsKey === "mistakes") {
+        const solvedQuids = sectionNames
+          .flatMap((n) => sections[n] || [])
+          .filter((q) => q.quid && answersRef.current[q.id] === String(q.answer))
+          .map((q) => q.quid);
+        if (solvedQuids.length > 0) {
+          apiJson("/mistakes/resolve", {
+            method: "POST",
+            body: JSON.stringify({ quids: solvedQuids }),
+          }).catch(() => {});
+        }
+      }
       loadAttemptList();
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : "Failed to submit test");
