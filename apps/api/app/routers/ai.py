@@ -1,3 +1,4 @@
+import asyncio
 import ipaddress
 import socket
 from urllib.parse import urlparse
@@ -23,6 +24,7 @@ class CustomProviderConfig(BaseModel):
     baseUrl: str = ""
     apiKey: str = ""
     model: str = ""
+    mode: str = ""  # "", "openai", "horde"
 
 
 class AiChatRequest(BaseModel):
@@ -65,6 +67,66 @@ def _chat_endpoint(base_url: str) -> str:
     return f"{clean}/chat/completions"
 
 
+def _build_horde_prompt(messages: list[ChatMessage]) -> str:
+    parts: list[str] = []
+    for m in messages:
+        role = m.role.lower().strip()
+        if role == "system":
+            parts.append(f"Instructions:\n{m.content.strip()}")
+        elif role == "assistant":
+            parts.append(f"Mentor: {m.content.strip()}")
+        else:
+            parts.append(f"Student: {m.content.strip()}")
+    parts.append("Mentor:")
+    return "\n\n".join(parts)
+
+
+async def _call_ai_horde(req: AiChatRequest, api_key: str, model: str) -> dict:
+    horde_headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "apikey": api_key.strip() or "0000000000",
+        "Client-Agent": "StudyPlanner:1.0:studyplanner",
+    }
+    payload: dict = {
+        "prompt": _build_horde_prompt(req.messages),
+        "params": {
+            "max_length": min(512, max(120, req.max_tokens // 2)),
+            "max_context_length": 2048,
+            "temperature": max(0.05, min(1.0, req.temperature)),
+            "stop_sequence": ["\nStudent:", "\nUser:", "\nQ:", "<|im_end|>"],
+        },
+    }
+    if model and model.lower() not in ("auto", "default"):
+        payload["models"] = [model]
+
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        sub = await client.post("https://aihorde.net/api/v2/generate/text/async", headers=horde_headers, json=payload)
+        if sub.status_code >= 400:
+            raise HTTPException(status_code=502, detail=f"AI Horde ({sub.status_code}): {sub.text[:200]}")
+        job_id = (sub.json() or {}).get("id")
+        if not job_id:
+            raise HTTPException(status_code=502, detail="AI Horde did not return a job ID.")
+
+        for _ in range(30):
+            await asyncio.sleep(1.5)
+            st = await client.get(f"https://aihorde.net/api/v2/generate/text/status/{job_id}", headers={"Accept": "application/json"})
+            if st.status_code >= 400:
+                continue
+            body = st.json() or {}
+            if body.get("faulted"):
+                raise HTTPException(status_code=502, detail="AI Horde generation faulted — please retry.")
+            if body.get("done"):
+                gens = body.get("generations") or []
+                txt = (gens[0].get("text") or "").strip() if gens else ""
+                gen_model = gens[0].get("model") if gens else "community"
+                if not txt:
+                    raise HTTPException(status_code=502, detail="AI Horde returned an empty response.")
+                return {"reply": txt, "provider": "AI Horde Free", "model": str(gen_model or "community")}
+
+    raise HTTPException(status_code=504, detail="AI Horde queue timed out (45s) — try Pollinations or retry.")
+
+
 @router.post("/chat")
 async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
     try:
@@ -78,6 +140,9 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
 
     settings = get_settings()
     custom = req.provider
+
+    if custom and (custom.mode.lower() == "horde" or "aihorde.net" in custom.baseUrl.lower()):
+        return await _call_ai_horde(req, custom.apiKey, custom.model)
 
     if custom and custom.baseUrl.strip():
         base_url = _validate_public_https(custom.baseUrl)
@@ -93,7 +158,7 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
         base_url = "https://text.pollinations.ai/openai"
         api_key = ""
         model = "openai"
-        prov_label = "Built-in Free"
+        prov_label = "Pollinations AI (Free)"
 
     endpoint = _chat_endpoint(base_url)
     headers = {"Content-Type": "application/json", "Accept": "application/json"}

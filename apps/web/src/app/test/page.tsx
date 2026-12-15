@@ -28,6 +28,7 @@ import { MathText, pickImg, pickLang } from "@/components/MathText";
 import { WelcomeInstructions } from "@/components/test/WelcomeInstructions";
 import { AttemptListEntry, ResultDashboard } from "@/components/test/ResultDashboard";
 import { AiTutorModal } from "@/components/ai/AiTutorModal";
+import { useAiShortLabel } from "@/components/ai/FreeAiProviderStrip";
 import { SaveQuestionModal } from "@/components/SaveQuestionModal";
 
 function normalizeSections(quiz: AssembledQuiz): { names: string[]; map: Record<string, QuizQuestion[]> } {
@@ -122,6 +123,7 @@ function TestEngineInner() {
   const [reportDetails, setReportDetails] = useState("");
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const aiShortLabel = useAiShortLabel();
   const [saveTarget, setSaveTarget] = useState<QuizQuestion | null>(null);
   const [toast, setToast] = useState("");
 
@@ -1076,7 +1078,7 @@ function TestEngineInner() {
                     style={{ padding: "5px 10px", fontSize: 12 }}
                     onClick={() => setAiOpen(true)}
                   >
-                    <Sparkles size={13} /> Ask AI
+                    <Sparkles size={13} /> Ask AI · {aiShortLabel}
                   </button>
                   <button
                     type="button"

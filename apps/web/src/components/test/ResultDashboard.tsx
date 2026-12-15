@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Sparkles, Trophy, X } from "lucide-react";
 import type { QuizQuestion, StoredResultRecord } from "@/lib/types";
 import { AiTestReportModal } from "@/components/ai/AiTestReportModal";
+import { useAiShortLabel } from "@/components/ai/FreeAiProviderStrip";
 
 function fmtTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -101,6 +102,7 @@ export function ResultDashboard({
   const [cmpScope, setCmpScope] = useState<string>("overall");
   const [modalMode, setModalMode] = useState<"topics" | "questions" | null>(null);
   const [aiDiagOpen, setAiDiagOpen] = useState(false);
+  const aiShortLabel = useAiShortLabel();
 
   const metrics = useMemo(() => {
     const allQs = sectionNames.flatMap((n) => sections[n] || []);
@@ -258,7 +260,7 @@ export function ResultDashboard({
             </select>
           )}
           <button type="button" className="sp-btn ai-trigger-btn" onClick={() => setAiDiagOpen(true)}>
-            <Sparkles size={15} /> AI Test Diagnosis
+            <Sparkles size={15} /> AI Diagnosis · {aiShortLabel}
           </button>
           <button type="button" className="sp-btn sp-btn-primary" onClick={() => onViewSolutions("all")}>
             📖 Solution

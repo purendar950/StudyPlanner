@@ -12,6 +12,7 @@ import {
 import type { QuizQuestion } from "@/lib/types";
 import { MathText } from "@/components/MathText";
 import { AiSettingsModal } from "./AiSettingsModal";
+import { FreeAiProviderStrip } from "./FreeAiProviderStrip";
 
 const DIAGNOSIS_PILLS = [
   {
@@ -71,7 +72,7 @@ export function AiTestReportModal({
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [providerLabel, setProviderLabel] = useState("Built-in Free AI");
+  const [providerLabel, setProviderLabel] = useState("🌸 Pollinations AI (Free Default)");
   const listRef = useRef<HTMLDivElement>(null);
 
   const diag = useMemo(
@@ -92,9 +93,10 @@ export function AiTestReportModal({
   );
 
   useEffect(() => {
-    if (open) {
-      setProviderLabel(getActiveProviderLabel());
-    }
+    const sync = () => setProviderLabel(getActiveProviderLabel());
+    if (open) sync();
+    window.addEventListener("spAiConfigUpdated", sync);
+    return () => window.removeEventListener("spAiConfigUpdated", sync);
   }, [open, settingsOpen]);
 
   useEffect(() => {
@@ -162,6 +164,7 @@ export function AiTestReportModal({
           </div>
 
           <div className="ai-pop-body" ref={listRef}>
+            <FreeAiProviderStrip onOpenSettings={() => setSettingsOpen(true)} />
             <div className="ai-diag-grid">
               <div className="ai-diag-stat">
                 <span>Hasty Mistakes (&lt;12s)</span>

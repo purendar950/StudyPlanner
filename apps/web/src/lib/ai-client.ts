@@ -10,10 +10,43 @@ export interface AiProviderEntry {
   baseUrl: string;
   apiKey: string;
   model: string;
+  mode?: "openai" | "horde";
 }
 
+export type BuiltinFreeId = "pollinations" | "puter" | "aihorde";
+
+export const FREE_BUILTIN_PROVIDERS: Array<{
+  id: BuiltinFreeId;
+  name: string;
+  short: string;
+  badge: string;
+  hint: string;
+}> = [
+  {
+    id: "pollinations",
+    name: "🌸 Pollinations AI",
+    short: "Pollinations",
+    badge: "Free Default",
+    hint: "No API key needed · Instant OpenAI-compatible AI via text.pollinations.ai",
+  },
+  {
+    id: "puter",
+    name: "☁️ Puter.js AI",
+    short: "Puter.js",
+    badge: "Free Keyless SDK",
+    hint: "Runs client-side via js.puter.com/v2/ (end-user Puter session, zero key exposure)",
+  },
+  {
+    id: "aihorde",
+    name: "🌐 AI Horde",
+    short: "AI Horde",
+    badge: "Free · 0000000000",
+    hint: "Community Stable Horde text queue using anonymous key 0000000000 (slower queue)",
+  },
+];
+
 export interface AiConfigStore {
-  activeId: string; // "builtin" or provider.id
+  activeId: string; // "pollinations" | "puter" | "aihorde" | provider.id
   providers: AiProviderEntry[];
 }
 
@@ -53,52 +86,282 @@ export const AI_PRESETS: Record<string, { name: string; baseUrl: string; default
   },
 };
 
+function normalizeActiveId(id?: string): string {
+  if (!id || id === "builtin") return "pollinations";
+  return id;
+}
+
 export function loadAiConfig(): AiConfigStore {
-  if (typeof window === "undefined") return { activeId: "builtin", providers: [] };
+  if (typeof window === "undefined") return { activeId: "pollinations", providers: [] };
   try {
     const raw = localStorage.getItem(AI_CFG_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AiConfigStore;
-      if (parsed && Array.isArray(parsed.providers)) return parsed;
+      if (parsed && Array.isArray(parsed.providers)) {
+        return { activeId: normalizeActiveId(parsed.activeId), providers: parsed.providers };
+      }
     }
   } catch {}
-  return { activeId: "builtin", providers: [] };
+  return { activeId: "pollinations", providers: [] };
 }
 
 export function saveAiConfig(cfg: AiConfigStore): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(AI_CFG_KEY, JSON.stringify(cfg));
+    localStorage.setItem(
+      AI_CFG_KEY,
+      JSON.stringify({ ...cfg, activeId: normalizeActiveId(cfg.activeId) })
+    );
     window.dispatchEvent(new Event("spAiConfigUpdated"));
   } catch {}
 }
 
+export function switchFreeAiProvider(id: BuiltinFreeId): AiConfigStore {
+  const cur = loadAiConfig();
+  const next: AiConfigStore = { ...cur, activeId: id };
+  saveAiConfig(next);
+  return next;
+}
+
 export function getActiveProvider(cfg: AiConfigStore): AiProviderEntry | null {
-  if (!cfg.activeId || cfg.activeId === "builtin") return null;
-  return cfg.providers.find((p) => p.id === cfg.activeId) || null;
+  const id = normalizeActiveId(cfg.activeId);
+  if (id === "pollinations" || id === "puter" || id === "aihorde") return null;
+  return cfg.providers.find((p) => p.id === id) || null;
+}
+
+export function getActiveBuiltinId(cfg?: AiConfigStore): BuiltinFreeId | null {
+  const c = cfg || loadAiConfig();
+  const id = normalizeActiveId(c.activeId);
+  if (id === "pollinations" || id === "puter" || id === "aihorde") return id;
+  if (!getActiveProvider(c)) return "pollinations";
+  return null;
 }
 
 export function getActiveProviderLabel(cfg?: AiConfigStore): string {
   const c = cfg || loadAiConfig();
   const p = getActiveProvider(c);
-  if (!p) return "✨ Built-in Free";
-  return `${p.name} · ${p.model || "auto"}`;
+  if (p) return `${p.name} · ${p.model || "auto"}`;
+  const bid = getActiveBuiltinId(c) || "pollinations";
+  const b = FREE_BUILTIN_PROVIDERS.find((x) => x.id === bid) || FREE_BUILTIN_PROVIDERS[0];
+  return `${b.name} (${b.badge})`;
+}
+
+export function getActiveProviderShortLabel(cfg?: AiConfigStore): string {
+  const c = cfg || loadAiConfig();
+  const p = getActiveProvider(c);
+  if (p) return p.name;
+  const bid = getActiveBuiltinId(c) || "pollinations";
+  const b = FREE_BUILTIN_PROVIDERS.find((x) => x.id === bid) || FREE_BUILTIN_PROVIDERS[0];
+  return b.short;
+}
+
+interface PuterWindow extends Window {
+  puter?: {
+    ai?: {
+      chat?: (
+        promptOrMessages: string | Array<{ role: string; content: string }>,
+        options?: { model?: string; temperature?: number }
+      ) => Promise<unknown>;
+    };
+  };
+}
+
+let puterLoadPromise: Promise<void> | null = null;
+
+function ensurePuterSdk(): Promise<void> {
+  if (typeof window === "undefined") return Promise.reject(new Error("Puter.js only runs in browser"));
+  const w = window as PuterWindow;
+  if (w.puter?.ai?.chat) return Promise.resolve();
+  if (puterLoadPromise) return puterLoadPromise;
+
+  puterLoadPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-sp-puter="1"]');
+    if (existing) {
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => reject(new Error("Failed to load Puter.js SDK")), { once: true });
+      return;
+    }
+    const scr = document.createElement("script");
+    scr.src = "https://js.puter.com/v2/";
+    scr.async = true;
+    scr.dataset.spPuter = "1";
+    const timer = window.setTimeout(() => {
+      puterLoadPromise = null;
+      reject(new Error("Timed out loading Puter.js SDK (js.puter.com)"));
+    }, 15000);
+    scr.onload = () => {
+      window.clearTimeout(timer);
+      if ((window as PuterWindow).puter?.ai?.chat) resolve();
+      else {
+        puterLoadPromise = null;
+        reject(new Error("Puter.js loaded without puter.ai.chat"));
+      }
+    };
+    scr.onerror = () => {
+      window.clearTimeout(timer);
+      puterLoadPromise = null;
+      reject(new Error("Failed to load Puter.js script"));
+    };
+    document.head.appendChild(scr);
+  });
+
+  return puterLoadPromise;
+}
+
+function extractPuterText(res: unknown): string {
+  if (typeof res === "string") return res.trim();
+  if (res && typeof res === "object") {
+    const o = res as Record<string, unknown>;
+    const msg = o.message as Record<string, unknown> | undefined;
+    if (msg && typeof msg.content === "string") return msg.content.trim();
+    if (msg && Array.isArray(msg.content)) {
+      return msg.content
+        .map((c) => (typeof c === "string" ? c : (c as { text?: string })?.text || ""))
+        .join("")
+        .trim();
+    }
+    if (typeof o.text === "string") return o.text.trim();
+    if (typeof o.content === "string") return o.content.trim();
+  }
+  return String(res || "").trim();
+}
+
+async function callPuterBrowserChat(
+  messages: ChatMsg[]
+): Promise<{ reply: string; provider: string; model: string }> {
+  await ensurePuterSdk();
+  const w = window as PuterWindow;
+  if (!w.puter?.ai?.chat) throw new Error("Puter.js AI SDK is not ready in this browser.");
+  const payload = messages.map((m) => ({ role: m.role, content: m.content }));
+  const res = await w.puter.ai.chat(payload, { model: "gpt-4o-mini" });
+  const reply = extractPuterText(res);
+  if (!reply) throw new Error("Puter.js returned an empty response.");
+  return { reply, provider: "Puter.js AI", model: "gpt-4o-mini" };
+}
+
+async function callPollinationsDirect(
+  messages: ChatMsg[]
+): Promise<{ reply: string; provider: string; model: string }> {
+  const res = await fetch("https://text.pollinations.ai/openai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      model: "openai",
+      messages: messages.map((m) => ({ role: m.role, content: m.content })),
+      temperature: 0.45,
+      max_tokens: 1200,
+    }),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    throw new Error(`Pollinations (${res.status}): ${txt.slice(0, 180) || res.statusText}`);
+  }
+  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; text?: string };
+  const reply = (data.choices?.[0]?.message?.content || data.text || "").trim();
+  if (!reply) throw new Error("Pollinations returned an empty response.");
+  return { reply, provider: "Pollinations AI", model: "openai" };
+}
+
+async function callHordeDirect(
+  messages: ChatMsg[]
+): Promise<{ reply: string; provider: string; model: string }> {
+  const prompt = [
+    ...messages.map((m) =>
+      m.role === "system"
+        ? `Instructions:\n${m.content.trim()}`
+        : m.role === "assistant"
+          ? `Mentor: ${m.content.trim()}`
+          : `Student: ${m.content.trim()}`
+    ),
+    "Mentor:",
+  ].join("\n\n");
+
+  const sub = await fetch("https://aihorde.net/api/v2/generate/text/async", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      apikey: "0000000000",
+      "Client-Agent": "StudyPlanner:1.0:studyplanner",
+    },
+    body: JSON.stringify({
+      prompt,
+      params: {
+        max_length: 420,
+        max_context_length: 2048,
+        temperature: 0.45,
+        stop_sequence: ["\nStudent:", "\nUser:", "\nQ:", "<|im_end|>"],
+      },
+    }),
+  });
+  if (!sub.ok) throw new Error(`AI Horde (${sub.status}): ${sub.statusText}`);
+  const { id } = (await sub.json()) as { id?: string };
+  if (!id) throw new Error("AI Horde did not return a job ID.");
+
+  for (let i = 0; i < 30; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const st = await fetch(`https://aihorde.net/api/v2/generate/text/status/${id}`, {
+      headers: { Accept: "application/json" },
+    });
+    if (!st.ok) continue;
+    const body = (await st.json()) as {
+      done?: boolean;
+      faulted?: boolean;
+      generations?: Array<{ text?: string; model?: string }>;
+    };
+    if (body.faulted) throw new Error("AI Horde generation faulted — please retry.");
+    if (body.done) {
+      const text = (body.generations?.[0]?.text || "").trim();
+      if (!text) throw new Error("AI Horde returned an empty response.");
+      return { reply: text, provider: "AI Horde Free", model: body.generations?.[0]?.model || "community" };
+    }
+  }
+  throw new Error("AI Horde queue timed out (45s) — please try Pollinations or retry.");
 }
 
 export async function callAiChat(
   messages: ChatMsg[],
-  override?: AiProviderEntry | null
+  override?: AiProviderEntry | BuiltinFreeId | null
 ): Promise<{ reply: string; provider: string; model: string }> {
-  const active = override !== undefined ? override : getActiveProvider(loadAiConfig());
-  return apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
-    method: "POST",
-    body: JSON.stringify({
-      messages: messages.map((m) => ({ role: m.role, content: m.content })),
-      provider: active
-        ? { baseUrl: active.baseUrl, apiKey: active.apiKey, model: active.model }
-        : null,
-    }),
-  });
+  const cfg = loadAiConfig();
+  if (override === "puter" || (override === undefined && normalizeActiveId(cfg.activeId) === "puter")) {
+    return callPuterBrowserChat(messages);
+  }
+
+  if (override === "aihorde" || (override === undefined && normalizeActiveId(cfg.activeId) === "aihorde")) {
+    try {
+      return await apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          messages: messages.map((m) => ({ role: m.role, content: m.content })),
+          provider: { mode: "horde", baseUrl: "https://aihorde.net/api/v2", apiKey: "0000000000", model: "auto" },
+        }),
+      });
+    } catch {
+      return callHordeDirect(messages);
+    }
+  }
+
+  const customOverride = typeof override === "object" && override !== null ? override : undefined;
+  const active = override === "pollinations" ? null : customOverride !== undefined ? customOverride : getActiveProvider(cfg);
+
+  try {
+    return await apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
+      method: "POST",
+      body: JSON.stringify({
+        messages: messages.map((m) => ({ role: m.role, content: m.content })),
+        provider: active
+          ? { baseUrl: active.baseUrl, apiKey: active.apiKey, model: active.model, mode: active.mode || "" }
+          : null,
+      }),
+    });
+  } catch (err) {
+    if (!active) {
+      // Allow free keyless Pollinations directly from browser even if backend session is missing or slow
+      return callPollinationsDirect(messages);
+    }
+    throw err;
+  }
 }
 
 export function stripHtmlPlain(html: string): string {

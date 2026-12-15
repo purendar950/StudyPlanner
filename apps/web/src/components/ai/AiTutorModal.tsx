@@ -15,6 +15,7 @@ import {
 import type { LangText, QuizQuestion, TestRunMode } from "@/lib/types";
 import { MathText, pickImg, pickLang } from "@/components/MathText";
 import { AiSettingsModal } from "./AiSettingsModal";
+import { FreeAiProviderStrip } from "./FreeAiProviderStrip";
 
 interface RelatedPyqItem {
   quid: string;
@@ -140,7 +141,7 @@ export function AiTutorModal({
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [providerLabel, setProviderLabel] = useState("Built-in Free AI");
+  const [providerLabel, setProviderLabel] = useState("🌸 Pollinations AI (Free Default)");
   const listRef = useRef<HTMLDivElement>(null);
 
   const digest = useMemo(() => {
@@ -154,9 +155,10 @@ export function AiTutorModal({
   }, [question, showCheck, mode]);
 
   useEffect(() => {
-    if (open) {
-      setProviderLabel(getActiveProviderLabel());
-    }
+    const sync = () => setProviderLabel(getActiveProviderLabel());
+    if (open) sync();
+    window.addEventListener("spAiConfigUpdated", sync);
+    return () => window.removeEventListener("spAiConfigUpdated", sync);
   }, [open, settingsOpen]);
 
   useEffect(() => {
@@ -300,6 +302,7 @@ export function AiTutorModal({
           </div>
 
           <div className="ai-pop-body" ref={listRef}>
+            <FreeAiProviderStrip onOpenSettings={() => setSettingsOpen(true)} />
             <div className="ai-pop-qctx">
               <div className="ai-pop-qctx-lbl">
                 {showCheck ? `Solution Mode · ${digest.ansLine}` : "Live CBT Hint Mode (Answer Protected)"}

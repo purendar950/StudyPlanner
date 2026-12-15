@@ -35,6 +35,7 @@ import { getLocalProfile } from "@/lib/supabase";
 import type { LangText, QuizQuestion } from "@/lib/types";
 import { MathText, pickImg, pickLang } from "@/components/MathText";
 import { AiTutorModal } from "@/components/ai/AiTutorModal";
+import { useAiShortLabel } from "@/components/ai/FreeAiProviderStrip";
 import { SavedAttemptModal, type SavedFlatItem } from "@/components/SavedAttemptModal";
 
 interface SavedTree {
@@ -114,6 +115,7 @@ function SavedLibraryInner() {
   const [attemptModalOpen, setAttemptModalOpen] = useState(false);
   const [aiTarget, setAiTarget] = useState<{ q: QuizQuestion; num: number } | null>(null);
   const [toast, setToast] = useState("");
+  const aiShortLabel = useAiShortLabel();
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -819,7 +821,7 @@ function SavedLibraryInner() {
                         style={{ padding: "5px 10px", fontSize: 12 }}
                         onClick={() => setAiTarget({ q: qWithId, num: qIdxDisplay })}
                       >
-                        <Sparkles size={13} /> Ask AI
+                        <Sparkles size={13} /> Ask AI · {aiShortLabel}
                       </button>
                       <button
                         type="button"

@@ -7,6 +7,8 @@ import {
   AI_PRESETS,
   AiConfigStore,
   AiProviderEntry,
+  BuiltinFreeId,
+  FREE_BUILTIN_PROVIDERS,
   callAiChat,
   loadAiConfig,
   saveAiConfig,
@@ -24,6 +26,8 @@ export function AiSettingsModal({
   const [models, setModels] = useState<string[]>([]);
   const [fetchingModels, setFetchingModels] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [testingFreeId, setTestingFreeId] = useState<BuiltinFreeId | null>(null);
+  const [freeTestResult, setFreeTestResult] = useState<Record<string, string>>({});
   const [statusMsg, setStatusMsg] = useState("");
 
   if (!open) return null;
@@ -104,11 +108,27 @@ export function AiSettingsModal({
   const removeProvider = (id: string) => {
     const nextList = cfg.providers.filter((p) => p.id !== id);
     const next = {
-      activeId: cfg.activeId === id ? "builtin" : cfg.activeId,
+      activeId: cfg.activeId === id ? "pollinations" : cfg.activeId,
       providers: nextList,
     };
     setCfg(next);
     saveAiConfig(next);
+  };
+
+  const testFreeProvider = async (id: BuiltinFreeId) => {
+    setTestingFreeId(id);
+    setFreeTestResult((prev) => ({ ...prev, [id]: "Testing..." }));
+    try {
+      const res = await callAiChat([{ role: "user", content: "Reply in 3 words: Working properly!" }], id);
+      setFreeTestResult((prev) => ({ ...prev, [id]: `✓ OK (${res.model}): ${res.reply.slice(0, 40)}` }));
+    } catch (e: unknown) {
+      setFreeTestResult((prev) => ({
+        ...prev,
+        [id]: `⚠ ${e instanceof Error ? e.message.slice(0, 65) : "Failed"}`,
+      }));
+    } finally {
+      setTestingFreeId(null);
+    }
   };
 
   return (
@@ -118,7 +138,7 @@ export function AiSettingsModal({
           <div>
             <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>AI Tutor Providers</h3>
             <div style={{ fontSize: 12, color: "var(--muted)" }}>
-              Use Built-in Free or connect your Groq / Gemini / OpenRouter key
+              Free keyless providers (Pollinations, Puter.js, AI Horde) or custom API key
             </div>
           </div>
           <button type="button" className="sp-btn" style={{ padding: "6px 8px" }} onClick={onClose}>
@@ -128,26 +148,67 @@ export function AiSettingsModal({
 
         {!editing ? (
           <div style={{ display: "grid", gap: 10 }}>
-            <button
-              type="button"
-              className="sp-card"
-              onClick={() => selectProvider("builtin")}
-              style={{
-                padding: 12,
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                borderColor: cfg.activeId === "builtin" ? "var(--primary)" : "var(--border)",
-                cursor: "pointer",
-                textAlign: "left",
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 14 }}>✨ Built-in Free AI (Default)</div>
-                <div style={{ fontSize: 11.5, color: "var(--muted)" }}>No API key required · Always ready</div>
-              </div>
-              {cfg.activeId === "builtin" && <Check size={17} color="var(--primary)" />}
-            </button>
+            {FREE_BUILTIN_PROVIDERS.map((fp) => {
+              const isSelected = cfg.activeId === fp.id;
+              const resTxt = freeTestResult[fp.id];
+              return (
+                <div
+                  key={fp.id}
+                  className="sp-card"
+                  style={{
+                    padding: 12,
+                    display: "grid",
+                    gap: 6,
+                    borderColor: isSelected ? "var(--primary)" : "var(--border)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => selectProvider(fp.id)}
+                      style={{
+                        flex: 1,
+                        textAlign: "left",
+                        border: 0,
+                        background: "transparent",
+                        cursor: "pointer",
+                        color: "var(--text)",
+                        padding: 0,
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, fontSize: 14, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <span>{fp.name}</span>
+                        <span className="sp-badge sp-badge-free" style={{ fontSize: 10.5 }}>{fp.badge}</span>
+                      </div>
+                      <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>{fp.hint}</div>
+                    </button>
+                    <button
+                      type="button"
+                      className="sp-btn"
+                      style={{ padding: "5px 9px", fontSize: 11.5 }}
+                      disabled={testingFreeId === fp.id}
+                      onClick={() => testFreeProvider(fp.id)}
+                    >
+                      {testingFreeId === fp.id ? "Testing..." : "Verify"}
+                    </button>
+                    {isSelected && <Check size={17} color="var(--primary)" />}
+                  </div>
+                  {resTxt && (
+                    <div
+                      style={{
+                        fontSize: 11.5,
+                        padding: "5px 8px",
+                        borderRadius: 6,
+                        background: "var(--surface-2)",
+                        color: resTxt.startsWith("✓") ? "var(--emerald)" : "var(--rose)",
+                      }}
+                    >
+                      {resTxt}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
             {cfg.providers.map((p) => (
               <div

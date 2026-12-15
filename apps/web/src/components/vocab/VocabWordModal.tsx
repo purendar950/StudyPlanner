@@ -13,6 +13,7 @@ import {
 } from "@/lib/vocab-engine";
 import { MathText } from "@/components/MathText";
 import { AiSettingsModal } from "@/components/ai/AiSettingsModal";
+import { FreeAiProviderStrip, useAiShortLabel } from "@/components/ai/FreeAiProviderStrip";
 
 export function WordTitle({ entry }: { entry: { w: string; ul?: Array<[string, number | boolean]> | null } }) {
   if (Array.isArray(entry.ul) && entry.ul.length) {
@@ -70,7 +71,8 @@ export function VocabWordModal({
   const [aiInput, setAiInput] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [providerLabel, setProviderLabel] = useState("Built-in Free AI");
+  const [providerLabel, setProviderLabel] = useState("🌸 Pollinations AI (Free Default)");
+  const aiShortLabel = useAiShortLabel();
 
   useEffect(() => {
     setPyqPicks({});
@@ -80,7 +82,10 @@ export function VocabWordModal({
   }, [entry?.key]);
 
   useEffect(() => {
-    setProviderLabel(getActiveProviderLabel());
+    const sync = () => setProviderLabel(getActiveProviderLabel());
+    sync();
+    window.addEventListener("spAiConfigUpdated", sync);
+    return () => window.removeEventListener("spAiConfigUpdated", sync);
   }, [aiOpen, settingsOpen]);
 
   useEffect(() => {
@@ -335,7 +340,7 @@ export function VocabWordModal({
                   }
                 }}
               >
-                <Sparkles size={14} /> AI Tutor
+                <Sparkles size={14} /> AI Tutor · {aiShortLabel}
               </button>
               <button
                 type="button"
@@ -380,6 +385,7 @@ export function VocabWordModal({
             </div>
 
             <div className="ai-pop-body">
+              <FreeAiProviderStrip onOpenSettings={() => setSettingsOpen(true)} />
               <div className="ai-pop-pills">
                 {aiCtx.pills.map((p) => (
                   <button
