@@ -180,10 +180,15 @@ export function Navbar() {
 
               {profile ? (
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span className={`sp-badge ${profile.is_paid ? "sp-badge-pro" : "sp-badge-free"}`}>
+                  <Link
+                    href="/profile"
+                    className={`sp-badge ${profile.is_paid ? "sp-badge-pro" : "sp-badge-free"}`}
+                    title="My Profile & Passes"
+                    style={{ textDecoration: "none", cursor: "pointer" }}
+                  >
                     <User size={12} style={{ marginRight: 4 }} />
-                    {profile.full_name || profile.username || "User"}
-                  </span>
+                    {profile.full_name || profile.username || "Profile"}
+                  </Link>
                   <button type="button" className="sp-btn" onClick={handleLogout} title="Logout" style={{ padding: "8px 10px" }}>
                     <LogOut size={15} />
                   </button>

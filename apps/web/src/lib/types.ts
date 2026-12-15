@@ -124,7 +124,36 @@ export interface UserProfile {
   role: string;
   is_paid: boolean;
   expires_at?: string | null;
+  created_at?: string | null;
   passes: UserPass[];
+}
+
+export interface PaymentReceipt {
+  id: string;
+  orderId: string;
+  planId?: string;
+  planName: string;
+  durationDays?: number;
+  amount: number;
+  status: string;
+  createdAt?: string | null;
+}
+
+export interface CatalogPackagePlan {
+  id: string;
+  plan_name: string;
+  duration_days: number;
+  price_inr: number;
+  sale_price?: number | null;
+  sale_till?: string | null;
+  is_active: boolean;
+}
+
+export interface CatalogPackage {
+  id: string;
+  name: string;
+  includes: string[];
+  plans: CatalogPackagePlan[];
 }
 
 export type TestInterfaceMode = "ediquity" | "tcs";

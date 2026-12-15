@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.core.security import AuthUser, require_user
-from app.routers import admin, ai, attempts, catalog, quizzes, reports, saved
+from app.routers import admin, ai, attempts, catalog, profile, quizzes, reports, saved
 
 settings = get_settings()
 
@@ -30,6 +30,7 @@ app.include_router(saved.router)
 app.include_router(reports.router)
 app.include_router(ai.router)
 app.include_router(admin.router)
+app.include_router(profile.router)
 
 
 @app.get("/health")

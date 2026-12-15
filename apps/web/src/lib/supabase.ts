@@ -88,7 +88,7 @@ export async function fetchAndCacheProfile(force = false): Promise<UserProfile |
 
   const { data: row } = await client
     .from("profiles")
-    .select("id,email,username,full_name,mobile,role,is_paid,expires_at,user_passes(package_id,exp,packages(name,package_items(pkg)))")
+    .select("id,email,username,full_name,mobile,role,is_paid,expires_at,created_at,user_passes(package_id,exp,packages(name,package_items(pkg)))")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -119,6 +119,7 @@ export async function fetchAndCacheProfile(force = false): Promise<UserProfile |
     role: row?.role || "user",
     is_paid: Boolean(row?.is_paid) || passes.some((x) => x.exp > Math.floor(Date.now() / 1000)),
     expires_at: row?.expires_at || null,
+    created_at: row?.created_at || user.created_at || null,
     passes,
   };
 
