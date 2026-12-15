@@ -9,6 +9,11 @@ export function WelcomeInstructions({
   sections,
   sectionNames,
   durationMinutes,
+  sectionTimers = {},
+  qualifyingSections = [],
+  optionalGroups = [],
+  optionalSelection = {},
+  onOptionalSelect,
   lang,
   onLangChange,
   onBack,
@@ -19,6 +24,11 @@ export function WelcomeInstructions({
   sections: Record<string, QuizQuestion[]>;
   sectionNames: string[];
   durationMinutes: number;
+  sectionTimers?: Record<string, number>;
+  qualifyingSections?: string[];
+  optionalGroups?: string[][];
+  optionalSelection?: Record<number, string>;
+  onOptionalSelect?: (groupIdx: number, chosenSection: string) => void;
   lang: "en" | "hi" | "bilingual";
   onLangChange: (l: "en" | "hi" | "bilingual") => void;
   onBack: () => void;
@@ -28,12 +38,19 @@ export function WelcomeInstructions({
   const [agreed, setAgreed] = useState(false);
   const [agreeErr, setAgreeErr] = useState(false);
 
+  const hasSectionTimers = sectionNames.some((n) => (sectionTimers[n] || 0) > 0);
+  const qualSet = new Set(qualifyingSections.map((s) => s.toLowerCase()));
   const allQs = sectionNames.flatMap((n) => sections[n] || []);
   const pos = Number(allQs[0]?.correct_score ?? 2);
   const neg = Number(allQs[0]?.negative_score ?? 0.5);
   const posStr = `+${pos}`;
   const negStr = neg > 0 ? `-${neg}` : "0 (None)";
-  const maxMarks = +(allQs.reduce((acc, q) => acc + Number(q.correct_score ?? pos), 0)).toFixed(2);
+  const maxMarks = +(
+    sectionNames
+      .filter((n) => !qualSet.has(n.toLowerCase()))
+      .flatMap((n) => sections[n] || [])
+      .reduce((acc, q) => acc + Number(q.correct_score ?? pos), 0)
+  ).toFixed(2);
 
   return (
     <div className="ws-wrap">
@@ -97,6 +114,7 @@ export function WelcomeInstructions({
                       <tr>
                         <th>Section Name</th>
                         <th>Questions</th>
+                        {hasSectionTimers && <th>Time</th>}
                         <th>Marks</th>
                         <th>Negative</th>
                       </tr>
@@ -105,10 +123,20 @@ export function WelcomeInstructions({
                       {sectionNames.map((name) => {
                         const qs = sections[name] || [];
                         const secMarks = +(qs.reduce((s, q) => s + Number(q.correct_score ?? pos), 0)).toFixed(2);
+                        const secTimerMin = sectionTimers[name] ? Math.round(sectionTimers[name] / 60) : 0;
+                        const isQual = qualSet.has(name.toLowerCase());
                         return (
                           <tr key={name}>
-                            <td>{name}</td>
+                            <td>
+                              {name}
+                              {isQual && (
+                                <span className="sp-badge" style={{ marginLeft: 6, fontSize: 10 }}>
+                                  Qualifying
+                                </span>
+                              )}
+                            </td>
                             <td>{qs.length}</td>
+                            {hasSectionTimers && <td>{secTimerMin > 0 ? `${secTimerMin} Min` : "—"}</td>}
                             <td>{secMarks} ({posStr}/Q)</td>
                             <td>{negStr}</td>
                           </tr>
@@ -119,6 +147,7 @@ export function WelcomeInstructions({
                       <tr>
                         <td>Total</td>
                         <td>{allQs.length}</td>
+                        {hasSectionTimers && <td>{durationMinutes} Min</td>}
                         <td>{maxMarks}</td>
                         <td>Time: {durationMinutes} Mins</td>
                       </tr>
@@ -135,6 +164,11 @@ export function WelcomeInstructions({
                       The timer (top right) shows remaining time. The exam auto-submits when time ends. /{" "}
                       <span className="ws-hi">ऊपरी दाएँ कोने में शेष समय दिखेगा; समय समाप्त होने पर परीक्षा स्वतः सबमिट हो जाएगी।</span>
                     </li>
+                    {hasSectionTimers && (
+                      <li>
+                        <b>Section-Locked Timing:</b> Each section has its own dedicated timer and automatically locks when time expires before advancing to the next section.
+                      </li>
+                    )}
                   </ul>
                 </div>
               </div>
@@ -144,7 +178,10 @@ export function WelcomeInstructions({
                 <div className="ws-frame-body">
                   <ul>
                     <li>
-                      Move freely between sections or question numbers. Click <b>Save &amp; Next</b> to save and advance, or <b>Mark for Review</b> to revisit later.
+                      {hasSectionTimers
+                        ? "Complete or submit the active section to unlock the next section. "
+                        : "Move freely between sections or question numbers. "}
+                      Click <b>Save &amp; Next</b> to save and advance, or <b>Mark for Review</b> to revisit later.
                     </li>
                     <li>Question language can be switched between English, हिन्दी, or Bilingual anytime during the test.</li>
                   </ul>
@@ -251,6 +288,45 @@ export function WelcomeInstructions({
           </div>
 
           <div className="ws-footer ws-p2-foot">
+            {optionalGroups.length > 0 && (
+              <div style={{ display: "grid", gap: 8, width: "100%", maxWidth: 520, marginBottom: 4 }}>
+                {optionalGroups.map((grp, idx) => (
+                  <div
+                    key={grp.join("-")}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      flexWrap: "wrap",
+                      padding: "8px 12px",
+                      borderRadius: 10,
+                      background: "var(--surface-2)",
+                      border: "1px solid var(--border)",
+                    }}
+                  >
+                    <span style={{ fontSize: 13, fontWeight: 700 }}>
+                      Choose Optional Subject ({grp.join(" / ")}):
+                    </span>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {grp.map((optName) => {
+                        const chosen = (optionalSelection[idx] || grp[0]) === optName;
+                        return (
+                          <button
+                            key={optName}
+                            type="button"
+                            className={`att-chip ${chosen ? "is-on" : ""}`}
+                            onClick={() => onOptionalSelect?.(idx, optName)}
+                          >
+                            {optName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="ws-p2-lang">
               <label htmlFor="wsLang2">Select Test Language</label>
               <select

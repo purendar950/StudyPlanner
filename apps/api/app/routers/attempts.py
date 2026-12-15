@@ -22,6 +22,7 @@ class SaveAttemptReq(BaseModel):
     timeTaken: int
     responseStream: str
     sections: dict[str, Any] = {}
+    qOutcomes: dict[str, str] = {}
 
 
 class UpdateAttemptReq(BaseModel):
@@ -200,6 +201,37 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         },
     )
     row = inserted[0]
+    if body.qOutcomes:
+        try:
+            existing_qs, _ = await db.select(
+                "question_stats",
+                select="local_id,correct_count,wrong_count,skip_count",
+                filters={"quiz_id": f"eq.{body.quizId}"},
+                limit=500,
+            )
+            cur_map = {str(r["local_id"]): r for r in existing_qs}
+            upsert_rows = []
+            for lid, outcome in body.qOutcomes.items():
+                if outcome not in ("right", "wrong", "skip"):
+                    continue
+                prev_row = cur_map.get(lid) or {}
+                c = int(prev_row.get("correct_count") or 0) + (1 if outcome == "right" else 0)
+                w = int(prev_row.get("wrong_count") or 0) + (1 if outcome == "wrong" else 0)
+                s = int(prev_row.get("skip_count") or 0) + (1 if outcome == "skip" else 0)
+                upsert_rows.append(
+                    {
+                        "quiz_id": body.quizId,
+                        "local_id": str(lid),
+                        "correct_count": c,
+                        "wrong_count": w,
+                        "skip_count": s,
+                    }
+                )
+            if upsert_rows:
+                await db.insert("question_stats", upsert_rows, upsert=True)
+        except Exception:
+            pass
+
     analytics = await _compute_rank_and_toppers(body.quizId, body.score, body.timeTaken, body.totalMarks)
     return {
         "atNo": row["at_no"],

@@ -46,6 +46,8 @@ export interface QuizMeta {
   section_order?: string[];
   qualifying_sections?: string[];
   optional_subject?: string;
+  optional_groups?: string[][];
+  section_timers?: Record<string, number>;
 }
 
 export interface AssembledQuiz {

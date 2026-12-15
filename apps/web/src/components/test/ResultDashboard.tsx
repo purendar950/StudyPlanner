@@ -717,10 +717,13 @@ export function ResultDashboard({
                     (sections[sName] || []).map((q, idx) => {
                       const ans = answers[q.id];
                       const st = !ans ? "Skipped" : ans === String(q.answer) ? "Correct" : "Wrong";
+                      const qs = record.questionStats?.[q.id];
+                      const qTot = qs ? qs.correct + qs.wrong + qs.skip : 0;
+                      const peerRight = qTot > 0 && qs ? `${Math.round((qs.correct / qTot) * 100)}% peers right · ` : "";
                       return (
                         <div key={q.id} style={{ display: "flex", justifyContent: "space-between", padding: "9px 12px", borderRadius: 10, background: "var(--surface-2)", fontSize: 13 }}>
                           <span><b>{sName} Q{idx + 1}</b> · {q.topic || "General"}</span>
-                          <span>{st} · {qTime[q.id] || 0}s</span>
+                          <span>{peerRight}{st} · {qTime[q.id] || 0}s</span>
                         </div>
                       );
                     })

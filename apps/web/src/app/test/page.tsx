@@ -6,6 +6,14 @@ import { Bookmark, CheckCircle2, Flag, Globe, Maximize2, Pause, Play, Sparkles, 
 import { apiFetch, apiJson } from "@/lib/api";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
+import {
+  buildSectionTimers,
+  countSectionStatuses,
+  deriveOptionalSelectionFromNames,
+  getDefaultOptionalSelection,
+  getEffectiveSections,
+  parseOptionalGroups,
+} from "@/lib/test-helpers";
 import { getLocalProfile } from "@/lib/supabase";
 import type {
   AssembledQuiz,
@@ -73,7 +81,8 @@ function TestEngineInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [quiz, setQuiz] = useState<AssembledQuiz | null>(null);
-  const [sectionNames, setSectionNames] = useState<string[]>([]);
+  const [allSectionNames, setAllSectionNames] = useState<string[]>([]);
+  const [optionalSelection, setOptionalSelection] = useState<Record<number, string>>({});
   const [sections, setSections] = useState<Record<string, QuizQuestion[]>>({});
   const [activeSection, setActiveSection] = useState("");
   const [qIdx, setQIdx] = useState(0);
@@ -86,12 +95,15 @@ function TestEngineInner() {
   const [qTime, setQTime] = useState<Record<string, number>>({});
   const [secTime, setSecTime] = useState<Record<string, number>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [secTimersLeft, setSecTimersLeft] = useState<Record<string, number>>({});
+  const [lockedSections, setLockedSections] = useState<Record<string, boolean>>({});
   const [elapsed, setElapsed] = useState(0);
 
   const [viewMode, setViewMode] = useState<"welcome" | "quiz" | "result" | "solution">("quiz");
   const [paused, setPaused] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
+  const [submitSectionOpen, setSubmitSectionOpen] = useState(false);
   const [reattemptToggle, setReattemptToggle] = useState(false);
   const [palCollapsed, setPalCollapsed] = useState(false);
   const [mobPalOpen, setMobPalOpen] = useState(false);
@@ -129,6 +141,20 @@ function TestEngineInner() {
 
   const isPractice = runMode === "practice" || runMode === "practice_notimer";
   const isNoTimer = runMode === "practice_notimer";
+  const optionalGroups = useMemo(
+    () => parseOptionalGroups(quiz?.meta, allSectionNames),
+    [quiz, allSectionNames]
+  );
+  const sectionNames = useMemo(
+    () => getEffectiveSections(allSectionNames, optionalGroups, optionalSelection),
+    [allSectionNames, optionalGroups, optionalSelection]
+  );
+  const sectionTimers = useMemo(
+    () => buildSectionTimers(quiz, sectionNames),
+    [quiz, sectionNames]
+  );
+  const hasSectionTimers =
+    !isPractice && !isNoTimer && sectionNames.some((n) => (sectionTimers[n] || 0) > 0);
   const profile = typeof window !== "undefined" ? getLocalProfile() : null;
   const username = profile?.username || "Guest";
   const stateKey = `state_${username}_${effectiveQuizId}`;
@@ -188,10 +214,17 @@ function TestEngineInner() {
         if (!active) return;
 
         const { names, map } = normalizeSections(loaded);
+        const groups = parseOptionalGroups(loaded.meta, names);
+        let initOptSel = getDefaultOptionalSelection(groups);
+        let effNames = getEffectiveSections(names, groups, initOptSel);
+        const initSecTimers = buildSectionTimers(loaded, names);
+
         setQuiz(loaded);
-        setSectionNames(names);
+        setAllSectionNames(names);
+        setOptionalSelection(initOptSel);
         setSections(map);
-        setActiveSection(names[0] || "");
+        setActiveSection(effNames[0] || "");
+        setSecTimersLeft(initSecTimers);
         const totalSec = customMins > 0 ? customMins * 60 : Number(loaded.meta.duration_seconds || 900);
 
         if (isReattempt) {
@@ -213,6 +246,7 @@ function TestEngineInner() {
               wrong?: number;
               timeTaken?: number;
               responseStream?: string;
+              sections?: Record<string, unknown>;
               createdAt?: string;
             }
             const cloud = await apiJson<CloudAttemptResponse>(
@@ -220,9 +254,15 @@ function TestEngineInner() {
             ).catch((): CloudAttemptResponse => ({ found: false }));
 
             if (cloud.found && cloud.responseStream) {
-              const dec = decodeResponseStream(cloud.responseStream, names, map);
-              const computed = computeQuizScores(names, map, dec.answers, {}, loaded.meta.qualifying_sections || []);
-              const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[] }>(
+              if (cloud.sections && groups.length > 0) {
+                initOptSel = deriveOptionalSelectionFromNames(groups, Object.keys(cloud.sections));
+                setOptionalSelection(initOptSel);
+                effNames = getEffectiveSections(names, groups, initOptSel);
+                setActiveSection(effNames[0] || "");
+              }
+              const dec = decodeResponseStream(cloud.responseStream, effNames, map);
+              const computed = computeQuizScores(effNames, map, dec.answers, {}, loaded.meta.qualifying_sections || []);
+              const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
                 `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${cloud.timeTaken || 0}&total_marks=${computed.maxTotalMarks}`
               );
               const rec: StoredResultRecord = {
@@ -244,6 +284,7 @@ function TestEngineInner() {
                 },
                 rankData: toRankSummary(rankRes),
                 toppersList: rankRes.toppers || [],
+                questionStats: rankRes.questionStats,
               };
               savedRaw = JSON.stringify(rec);
               spStore.set(resultKey, savedRaw);
@@ -253,20 +294,26 @@ function TestEngineInner() {
 
         if (savedRaw && !isPractice) {
           const parsed = JSON.parse(savedRaw) as StoredResultRecord;
-          const dec = decodeResponseStream(parsed.payload.responseStream, names, map);
+          if (parsed.payload.sections && groups.length > 0) {
+            initOptSel = deriveOptionalSelectionFromNames(groups, Object.keys(parsed.payload.sections));
+            setOptionalSelection(initOptSel);
+            effNames = getEffectiveSections(names, groups, initOptSel);
+            setActiveSection(effNames[0] || "");
+          }
+          const dec = decodeResponseStream(parsed.payload.responseStream, effNames, map);
           setAnswers(dec.answers);
           setMarked(dec.marked);
           setQTime(dec.questionTime);
 
           const rescored = computeQuizScores(
-            names,
+            effNames,
             map,
             dec.answers,
             Object.fromEntries(Object.entries(parsed.payload.sections || {}).map(([k, v]) => [k, v.timeTaken || 0])),
             loaded.meta.qualifying_sections || []
           );
           if (parsed.payload.atNo && rescored.totalMarks !== parsed.payload.score) {
-            const upd = await apiJson<RankSummary & { toppers: TopperEntry[] }>("/attempts/update", {
+            const upd = await apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>("/attempts/update", {
               method: "PUT",
               body: JSON.stringify({
                 quizId: effectiveQuizId,
@@ -283,6 +330,7 @@ function TestEngineInner() {
               parsed.payload.sections = rescored.sectionalData;
               parsed.rankData = toRankSummary(upd);
               parsed.toppersList = upd.toppers || [];
+              if (upd.questionStats) parsed.questionStats = upd.questionStats;
               spStore.set(resultKey, JSON.stringify(parsed));
             }
           }
@@ -290,7 +338,7 @@ function TestEngineInner() {
           setViewMode("result");
           loadAttemptList();
           if (quizId !== "saved-custom") {
-            apiJson<RankSummary & { toppers: TopperEntry[] }>(
+            apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
               `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${parsed.payload.score}&time_taken=${parsed.payload.timeTaken}&total_marks=${parsed.payload.total}`
             )
               .then((fresh) => {
@@ -299,6 +347,7 @@ function TestEngineInner() {
                   ...parsed,
                   rankData: toRankSummary(fresh),
                   toppersList: fresh.toppers || parsed.toppersList || [],
+                  questionStats: fresh.questionStats || parsed.questionStats,
                 };
                 setResultRecord(nextRec);
                 spStore.set(resultKey, JSON.stringify(nextRec));
@@ -313,6 +362,10 @@ function TestEngineInner() {
           setChecked(st.checked || {});
           setQTime(st.qTime || {});
           setSecTime(st.secTime || {});
+          if (st.optionalSelection) setOptionalSelection(st.optionalSelection);
+          if (st.secTimersLeft) setSecTimersLeft({ ...initSecTimers, ...st.secTimersLeft });
+          if (st.lockedSections) setLockedSections(st.lockedSections);
+          if (st.activeSection && names.includes(st.activeSection)) setActiveSection(st.activeSection);
           setSecondsLeft(typeof st.secondsLeft === "number" ? st.secondsLeft : totalSec);
           setElapsed(typeof st.elapsed === "number" ? st.elapsed : 0);
           setViewMode("quiz");
@@ -365,6 +418,13 @@ function TestEngineInner() {
         secTimeRef.current,
         quiz.meta.qualifying_sections || []
       );
+      const qOutcomes: Record<string, "right" | "wrong" | "skip"> = {};
+      for (const sName of sectionNames) {
+        for (const q of sections[sName] || []) {
+          const ans = answersRef.current[q.id];
+          qOutcomes[q.id] = !ans ? "skip" : ans === String(q.answer) ? "right" : "wrong";
+        }
+      }
 
       const saved = quizId === "saved-custom"
         ? {
@@ -375,6 +435,7 @@ function TestEngineInner() {
             total: 1,
             avgScore: scores.totalMarks,
             toppers: [],
+            questionStats: undefined,
           }
         : await apiJson<{
             atNo: number;
@@ -397,6 +458,7 @@ function TestEngineInner() {
               timeTaken,
               responseStream: stream,
               sections: scores.sectionalData,
+              qOutcomes,
             }),
           });
 
@@ -437,11 +499,34 @@ function TestEngineInner() {
     }
   }, [quiz, submitting, customMins, isNoTimer, sectionNames, sections, effectiveQuizId, username, resultKey, qsumKey, stateKey, loadAttemptList]);
 
+  const lockAndAdvanceSection = useCallback(() => {
+    setLockedSections((prev) => ({ ...prev, [activeSection]: true }));
+    const idx = sectionNames.indexOf(activeSection);
+    if (idx >= 0 && idx < sectionNames.length - 1) {
+      const nextSec = sectionNames[idx + 1];
+      setActiveSection(nextSec);
+      setQIdx(0);
+      showToast(`Section "${activeSection}" locked — moved to "${nextSec}"`);
+    } else {
+      submitQuiz();
+    }
+  }, [activeSection, sectionNames, submitQuiz]);
+
   useEffect(() => {
     if (viewMode !== "quiz" || !quiz || !currentQ || paused) return;
     const timer = setInterval(() => {
       if (isNoTimer) {
         setElapsed((prev) => prev + 1);
+      } else if (hasSectionTimers) {
+        setSecTimersLeft((prev) => {
+          const cur = prev[activeSection] ?? sectionTimers[activeSection] ?? 60;
+          if (cur <= 1) {
+            clearInterval(timer);
+            lockAndAdvanceSection();
+            return { ...prev, [activeSection]: 0 };
+          }
+          return { ...prev, [activeSection]: cur - 1 };
+        });
       } else {
         setSecondsLeft((prev) => {
           if (prev <= 1) {
@@ -456,17 +541,60 @@ function TestEngineInner() {
       setSecTime((prev) => ({ ...prev, [activeSection]: (prev[activeSection] || 0) + 1 }));
     }, 1000);
     return () => clearInterval(timer);
-  }, [viewMode, quiz, currentQ, activeSection, paused, isNoTimer, submitQuiz]);
+  }, [
+    viewMode,
+    quiz,
+    currentQ,
+    activeSection,
+    paused,
+    isNoTimer,
+    hasSectionTimers,
+    sectionTimers,
+    lockAndAdvanceSection,
+    submitQuiz,
+  ]);
 
   useEffect(() => {
     if (viewMode !== "quiz" || !quiz) return;
-    spStore.set(stateKey, JSON.stringify({ answers, marked, visited, checked, qTime, secTime, secondsLeft, elapsed }));
-  }, [viewMode, quiz, answers, marked, visited, checked, qTime, secTime, secondsLeft, elapsed, stateKey]);
+    spStore.set(
+      stateKey,
+      JSON.stringify({
+        answers,
+        marked,
+        visited,
+        checked,
+        qTime,
+        secTime,
+        secondsLeft,
+        elapsed,
+        optionalSelection,
+        secTimersLeft,
+        lockedSections,
+        activeSection,
+      })
+    );
+  }, [
+    viewMode,
+    quiz,
+    answers,
+    marked,
+    visited,
+    checked,
+    qTime,
+    secTime,
+    secondsLeft,
+    elapsed,
+    optionalSelection,
+    secTimersLeft,
+    lockedSections,
+    activeSection,
+    stateKey,
+  ]);
 
   const moveNext = () => {
     if (qIdx < activeQuestions.length - 1) {
       setQIdx(qIdx + 1);
-    } else {
+    } else if (!(hasSectionTimers && viewMode === "quiz")) {
       const sIdx = sectionNames.indexOf(activeSection);
       if (sIdx >= 0 && sIdx < sectionNames.length - 1) {
         setActiveSection(sectionNames[sIdx + 1]);
@@ -478,7 +606,7 @@ function TestEngineInner() {
   const movePrev = () => {
     if (qIdx > 0) {
       setQIdx(qIdx - 1);
-    } else {
+    } else if (!(hasSectionTimers && viewMode === "quiz")) {
       const sIdx = sectionNames.indexOf(activeSection);
       if (sIdx > 0) {
         const prevSec = sectionNames[sIdx - 1];
@@ -514,7 +642,6 @@ function TestEngineInner() {
     [sectionNames, sections]
   );
   const totalAnsweredAll = useMemo(() => Object.keys(answers).length, [answers]);
-  const totalMarkedAll = useMemo(() => Object.values(marked).filter(Boolean).length, [marked]);
 
   const switchToAttempt = async (atNo: number) => {
     if (!quiz) return;
@@ -532,7 +659,7 @@ function TestEngineInner() {
       if (!res.found) return;
       const dec = decodeResponseStream(res.responseStream, sectionNames, sections);
       const computed = computeQuizScores(sectionNames, sections, dec.answers, {}, quiz.meta.qualifying_sections || []);
-      const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[] }>(
+      const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
         `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${res.timeTaken}&total_marks=${computed.maxTotalMarks}`
       );
       setAnswers(dec.answers);
@@ -557,6 +684,7 @@ function TestEngineInner() {
         },
         rankData: toRankSummary(rankRes),
         toppersList: rankRes.toppers || [],
+        questionStats: rankRes.questionStats,
       });
     } catch {}
   };
@@ -572,6 +700,8 @@ function TestEngineInner() {
     setSolRevealed({});
     setQTime({});
     setSecTime({});
+    setLockedSections({});
+    setSecTimersLeft(buildSectionTimers(quiz, sectionNames));
     const totalSec = customMins > 0 ? customMins * 60 : Number(quiz.meta.duration_seconds || 900);
     setSecondsLeft(totalSec);
     setElapsed(0);
@@ -656,6 +786,16 @@ function TestEngineInner() {
         sections={sections}
         sectionNames={sectionNames}
         durationMinutes={Math.max(1, Math.round(totalDurSec / 60))}
+        sectionTimers={sectionTimers}
+        qualifyingSections={quiz.meta.qualifying_sections || []}
+        optionalGroups={optionalGroups}
+        optionalSelection={optionalSelection}
+        onOptionalSelect={(gIdx, chosen) => {
+          const nextSel = { ...optionalSelection, [gIdx]: chosen };
+          setOptionalSelection(nextSel);
+          const nextEff = getEffectiveSections(allSectionNames, optionalGroups, nextSel);
+          if (!nextEff.includes(activeSection)) setActiveSection(nextEff[0] || "");
+        }}
         lang={lang}
         onLangChange={setLang}
         onBack={() =>
@@ -663,7 +803,10 @@ function TestEngineInner() {
             ? router.push("/saved")
             : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)
         }
-        onBegin={() => setViewMode("quiz")}
+        onBegin={() => {
+          if (!sectionNames.includes(activeSection)) setActiveSection(sectionNames[0] || "");
+          setViewMode("quiz");
+        }}
       />
     );
   }
@@ -759,8 +902,16 @@ function TestEngineInner() {
                 {paused ? <Play size={13} /> : <Pause size={13} />} {paused ? "Resume" : "Pause"}
               </button>
               <div className="timer-pill">
-                <small>{isNoTimer ? "Time Used" : "Time Left"}</small>
-                <strong>{fmtTime(isNoTimer ? elapsed : secondsLeft)}</strong>
+                <small>{hasSectionTimers ? "Sec Left" : isNoTimer ? "Time Used" : "Time Left"}</small>
+                <strong>
+                  {fmtTime(
+                    hasSectionTimers
+                      ? secTimersLeft[activeSection] ?? sectionTimers[activeSection] ?? 0
+                      : isNoTimer
+                      ? elapsed
+                      : secondsLeft
+                  )}
+                </strong>
               </div>
             </>
           ) : (
@@ -815,9 +966,15 @@ function TestEngineInner() {
             )}
             <button type="button" onClick={moveNext}>{isPractice || viewMode === "solution" ? "Next" : "Save & Next"}</button>
             {viewMode === "quiz" && (
-              <button type="button" disabled={submitting} onClick={() => setSubmitOpen(true)}>
-                {submitting ? "Submitting..." : isPractice ? "Summary" : "Submit Test"}
-              </button>
+              hasSectionTimers && sectionNames.indexOf(activeSection) < sectionNames.length - 1 ? (
+                <button type="button" onClick={() => setSubmitSectionOpen(true)}>
+                  Submit Section
+                </button>
+              ) : (
+                <button type="button" disabled={submitting} onClick={() => setSubmitOpen(true)}>
+                  {submitting ? "Submitting..." : isPractice ? "Summary" : "Submit Test"}
+                </button>
+              )
             )}
           </div>
           <div className="ed-ans-count">
@@ -846,22 +1003,45 @@ function TestEngineInner() {
         >
           <div className="sec-row">
             <div className="sec-pills">
-              {sectionNames.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={`sec-pill ${activeSection === name ? "active" : ""}`}
-                  onClick={() => {
-                    setActiveSection(name);
-                    setQIdx(0);
-                  }}
-                >
-                  {name.toUpperCase()}
-                </button>
-              ))}
+              {sectionNames.map((name) => {
+                const isLockedSec = hasSectionTimers && viewMode === "quiz" && name !== activeSection;
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    className={`sec-pill ${activeSection === name ? "active" : ""}`}
+                    style={isLockedSec ? { opacity: 0.65 } : undefined}
+                    onClick={() => {
+                      if (isLockedSec) {
+                        showToast(
+                          lockedSections[name]
+                            ? `Section "${name}" is already locked`
+                            : "Section-locked timer active — submit current section first"
+                        );
+                        return;
+                      }
+                      setActiveSection(name);
+                      setQIdx(0);
+                    }}
+                  >
+                    {isLockedSec ? "🔒 " : ""}{name.toUpperCase()}
+                  </button>
+                );
+              })}
             </div>
             {viewMode === "quiz" && !isNoTimer && (
-              <div className="last-mins">Last {Math.max(1, Math.ceil(secondsLeft / 60))} Minutes</div>
+              <div className="last-mins">
+                Last{" "}
+                {Math.max(
+                  1,
+                  Math.ceil(
+                    (hasSectionTimers
+                      ? secTimersLeft[activeSection] ?? sectionTimers[activeSection] ?? 60
+                      : secondsLeft) / 60
+                  )
+                )}{" "}
+                Minutes
+              </div>
             )}
           </div>
 
@@ -908,6 +1088,55 @@ function TestEngineInner() {
                   </button>
                 </div>
               </div>
+
+              {viewMode === "solution" && (() => {
+                const st = resultRecord?.questionStats?.[currentQ.id];
+                const totSt = st ? st.correct + st.wrong + st.skip : 0;
+                const rightPct = totSt > 0 && st ? Math.round((st.correct / totSt) * 100) : null;
+                const wrongPct = totSt > 0 && st ? Math.round((st.wrong / totSt) * 100) : null;
+                const skipPct = totSt > 0 && st ? Math.max(0, 100 - (rightPct || 0) - (wrongPct || 0)) : null;
+                const myAns = answers[currentQ.id];
+                const myTag = !myAns ? "Skipped" : myAns === String(currentQ.answer) ? "Correct ✓" : "Wrong ✗";
+                return (
+                  <div
+                    id="qStatsRow"
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      padding: "7px 14px",
+                      fontSize: 12,
+                      background: "var(--surface-2)",
+                      borderBottom: "1px solid var(--border)",
+                    }}
+                  >
+                    <span style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                      <b>Your Time: {fmtTime(qTime[currentQ.id] || 0)}</b>
+                      <span className={`sp-badge ${myAns === String(currentQ.answer) ? "sp-badge-free" : ""}`}>
+                        {myTag}
+                      </span>
+                    </span>
+                    <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      {rightPct !== null ? (
+                        <>
+                          <span className="sp-badge sp-badge-free">{rightPct}% got it right</span>
+                          <span style={{ color: "var(--muted)" }}>
+                            {wrongPct}% wrong · {skipPct}% skipped ({totSt} attempts)
+                          </span>
+                        </>
+                      ) : (
+                        <span style={{ color: "var(--muted)" }}>
+                          {resultRecord?.rankData?.avgTime
+                            ? `Avg Test Pace: ${Math.round((resultRecord.rankData.avgTime || 0) / Math.max(1, totalQuestionsAll))}s/Q`
+                            : "Peer stats update on next submit"}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                );
+              })()}
 
               <div className="qbox-body">
                 <MathText html={pickLang(currentQ.question, lang)} />
@@ -1137,6 +1366,10 @@ function TestEngineInner() {
                 <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} onClick={() => setViewMode("result")}>
                   Go to Analysis
                 </button>
+              ) : hasSectionTimers && sectionNames.indexOf(activeSection) < sectionNames.length - 1 ? (
+                <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} onClick={() => setSubmitSectionOpen(true)}>
+                  Submit Section →
+                </button>
               ) : (
                 <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} disabled={submitting} onClick={() => setSubmitOpen(true)}>
                   {submitting ? "Submitting..." : isPractice ? "Finish & Summary" : "Submit Test"}
@@ -1225,14 +1458,112 @@ function TestEngineInner() {
         </div>
       )}
 
-      {/* Confirm Submit Modal */}
+      {/* Confirm Submit Section Modal (Section-Locked Timers) */}
+      {submitSectionOpen && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 112, background: "rgba(15,23,42,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div className="sp-card" style={{ maxWidth: 520, width: "100%", display: "grid", gap: 12 }}>
+            <h3 style={{ margin: 0 }}>Submit Section: {activeSection}?</h3>
+            <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
+              Once you lock this section, you cannot return to it. You will advance to the next section.
+            </p>
+            {(() => {
+              const st = countSectionStatuses(sections[activeSection] || [], answers, marked, visited);
+              return (
+                <div style={{ overflowX: "auto" }}>
+                  <table className="res-table" style={{ fontSize: 12.5 }}>
+                    <thead>
+                      <tr>
+                        <th>Section</th>
+                        <th>Total</th>
+                        <th>Answered</th>
+                        <th>Not Answered</th>
+                        <th>Marked</th>
+                        <th>Not Visited</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><b>{activeSection}</b></td>
+                        <td>{st.total}</td>
+                        <td className="res-num-ok">{st.answered}</td>
+                        <td className="res-num-bad">{st.notAnswered}</td>
+                        <td>{st.marked}</td>
+                        <td>{st.notVisited}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" className="sp-btn" onClick={() => setSubmitSectionOpen(false)}>Keep Solving</button>
+              <button
+                type="button"
+                className="sp-btn sp-btn-primary"
+                onClick={() => {
+                  setSubmitSectionOpen(false);
+                  lockAndAdvanceSection();
+                }}
+              >
+                Lock &amp; Next Section →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Submit Test Modal with Full Section-Wise Breakdown */}
       {submitOpen && (
         <div style={{ position: "fixed", inset: 0, zIndex: 112, background: "rgba(15,23,42,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div className="sp-card" style={{ maxWidth: 420, width: "100%" }}>
-            <h3 style={{ margin: "0 0 8px" }}>Submit Test?</h3>
-            <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "var(--muted)" }}>
-              Total: <b>{totalQuestionsAll}</b> · Answered: <b>{totalAnsweredAll}</b> · Unanswered: <b>{totalQuestionsAll - totalAnsweredAll}</b> · Marked: <b>{totalMarkedAll}</b>
-            </p>
+          <div className="sp-card" style={{ maxWidth: 600, width: "100%", display: "grid", gap: 12 }}>
+            <h3 style={{ margin: 0 }}>Submit Test?</h3>
+            <div style={{ overflowX: "auto" }}>
+              <table className="res-table" style={{ fontSize: 12.5 }}>
+                <thead>
+                  <tr>
+                    <th>Section</th>
+                    <th>Total</th>
+                    <th>Answered</th>
+                    <th>Not Answered</th>
+                    <th>Marked</th>
+                    <th>Not Visited</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sectionNames.map((sName) => {
+                    const st = countSectionStatuses(sections[sName] || [], answers, marked, visited);
+                    return (
+                      <tr key={sName}>
+                        <td><b>{sName}</b></td>
+                        <td>{st.total}</td>
+                        <td className="res-num-ok">{st.answered}</td>
+                        <td className="res-num-bad">{st.notAnswered}</td>
+                        <td>{st.marked}</td>
+                        <td>{st.notVisited}</td>
+                      </tr>
+                    );
+                  })}
+                  {(() => {
+                    const allS = countSectionStatuses(
+                      sectionNames.flatMap((n) => sections[n] || []),
+                      answers,
+                      marked,
+                      visited
+                    );
+                    return (
+                      <tr className="total-row">
+                        <td>Total</td>
+                        <td>{allS.total}</td>
+                        <td className="res-num-ok">{allS.answered}</td>
+                        <td className="res-num-bad">{allS.notAnswered}</td>
+                        <td>{allS.marked}</td>
+                        <td>{allS.notVisited}</td>
+                      </tr>
+                    );
+                  })()}
+                </tbody>
+              </table>
+            </div>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
               <button type="button" className="sp-btn" onClick={() => setSubmitOpen(false)}>Keep Solving</button>
               <button type="button" className="sp-btn sp-btn-primary" disabled={submitting} onClick={submitQuiz}>
