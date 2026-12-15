@@ -14,25 +14,40 @@ import {
   EyeOff,
   Flame,
   ListChecks,
+  PauseCircle,
+  Play,
   RefreshCw,
   RotateCcw,
   Search,
   Target,
+  Trash2,
   TrendingUp,
   Undo2,
   X,
 } from "lucide-react";
-import { apiJson } from "@/lib/api";
+import { apiFetch, apiJson } from "@/lib/api";
 import type { QuizIndexEntry } from "@/lib/catalog-server";
 import { spStore } from "@/lib/sp-store";
 import { getLocalProfile } from "@/lib/supabase";
 import { InterfacePickerModal } from "./InterfacePickerModal";
+
+interface ResumeStateApi {
+  iface?: string;
+  runMode?: string;
+  activeSection?: string;
+  qIdx?: number;
+  answeredCount?: number;
+  totalQuestions?: number;
+  elapsed?: number;
+  secondsLeft?: number;
+}
 
 interface AttemptRowApi {
   quizId: string;
   attemptsKey: string;
   atNo: number;
   attemptCount: number;
+  status?: "completed" | "in_progress";
   score: number;
   prevScore: number | null;
   totalMarks: number;
@@ -40,6 +55,7 @@ interface AttemptRowApi {
   wrong: number;
   timeTaken: number;
   sections: Record<string, unknown>;
+  resumeState?: ResumeStateApi;
   createdAt: string;
   rank?: number;
   totalAttempts?: number;
@@ -54,8 +70,12 @@ interface AttLocalMeta {
 }
 
 interface DerivedRow {
+  rowKey: string;
   id: string;
   raw: AttemptRowApi;
+  isPaused: boolean;
+  answeredCount: number;
+  totalQuestions: number;
   title: string;
   exam: string;
   examName: string;
@@ -71,6 +91,7 @@ interface DerivedRow {
   re: { at: number; c: string; s: number } | null;
   isPaid: boolean;
   testUrl: string;
+  resumeUrl: string;
 }
 
 type AttTab = "pending" | "done" | "revision" | "progress";
@@ -122,7 +143,15 @@ function numStr(n: number): string {
   return Number.isInteger(n) ? String(n) : String(parseFloat(n.toFixed(2)));
 }
 
-function inferMeta(raw: AttemptRowApi, idxEntry?: QuizIndexEntry): Omit<DerivedRow, "raw" | "pct" | "below" | "ms" | "done" | "re"> {
+function fmtDurationShort(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s}s`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function inferMeta(raw: AttemptRowApi, idxEntry?: QuizIndexEntry): Omit<DerivedRow, "rowKey" | "raw" | "isPaused" | "answeredCount" | "totalQuestions" | "pct" | "below" | "ms" | "done" | "re" | "resumeUrl"> {
   if (idxEntry) {
     const marks = idxEntry.marks || raw.totalMarks || 0;
     const cutoff = typeof idxEntry.cutoff === "number" ? idxEntry.cutoff : marks * 0.7;
@@ -244,29 +273,53 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
 
   const rows: DerivedRow[] = useMemo(() => {
     return attempts.map((raw) => {
+      const isPaused = raw.status === "in_progress";
       const meta = inferMeta(raw, quizIndex[raw.quizId]);
       const ms = raw.createdAt ? new Date(raw.createdAt).getTime() : Date.now();
-      const pct = meta.marks > 0 ? Math.max(0, Math.min(100, (raw.score / meta.marks) * 100)) : null;
-      const below = meta.marks > 0 ? raw.score < meta.cutoff : false;
-      const doneEntry = store.done[raw.quizId];
+      const totalQuestions = raw.resumeState?.totalQuestions || meta.qs || raw.correct + raw.wrong;
+      const answeredCount = raw.resumeState?.answeredCount ?? (raw.correct + raw.wrong);
+      const pct = isPaused
+        ? totalQuestions > 0
+          ? Math.max(0, Math.min(100, (answeredCount / totalQuestions) * 100))
+          : null
+        : meta.marks > 0
+          ? Math.max(0, Math.min(100, (raw.score / meta.marks) * 100))
+          : null;
+      const below = !isPaused && meta.marks > 0 ? raw.score < meta.cutoff : false;
+      const doneEntry = !isPaused ? store.done[raw.quizId] : undefined;
       const isSameAttempt = doneEntry && doneEntry.c === raw.createdAt;
       const reEntry = doneEntry && doneEntry.c !== raw.createdAt ? doneEntry : null;
 
+      const rRun = raw.resumeState?.runMode || "cbt";
+      const rIface = raw.resumeState?.iface === "tcs" ? "tcs" : "ediquity";
+      const resumeUrl = meta.testUrl
+        .replace(/&run=[^&]*/i, "")
+        .concat(`&run=${encodeURIComponent(rRun)}&interface=${encodeURIComponent(rIface)}&resume=1`);
+
       return {
         ...meta,
+        rowKey: `${isPaused ? "paused" : "done"}:${raw.quizId}`,
         raw,
+        isPaused,
+        answeredCount,
+        totalQuestions,
         pct,
         below,
         ms,
         done: isSameAttempt ? doneEntry : null,
         re: reEntry,
+        resumeUrl,
       };
     });
   }, [attempts, quizIndex, store]);
 
+  const completedRows = useMemo(() => rows.filter((r) => !r.isPaused), [rows]);
+  const pausedCount = useMemo(() => rows.filter((r) => r.isPaused).length, [rows]);
+
   const inTab = useCallback(
     (r: DerivedRow, t: AttTab) => {
-      if (t === "pending") return !r.done;
+      if (t === "pending") return r.isPaused || !r.done;
+      if (r.isPaused) return false;
       if (t === "done") return !!r.done;
       if (t === "revision") {
         if (store.hide[r.id]) return false;
@@ -289,9 +342,9 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
   );
 
   const tabRows = useMemo(() => {
-    if (tab === "progress") return rows;
+    if (tab === "progress") return completedRows;
     return rows.filter((r) => inTab(r, tab));
-  }, [rows, tab, inTab]);
+  }, [rows, completedRows, tab, inTab]);
 
   const examOptions = useMemo(() => {
     const counts = new Map<string, { id: string; label: string; n: number }>();
@@ -330,12 +383,15 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
     });
   }, [tabRows, examFilter, typeFilter, search, sort]);
 
+  const visiblePausedRows = useMemo(() => visibleRows.filter((r) => r.isPaused), [visibleRows]);
+  const visibleCompletedRows = useMemo(() => visibleRows.filter((r) => !r.isPaused), [visibleRows]);
+
   const groupedRows = useMemo(() => {
     if (sort === "low" || sort === "high") {
-      return [{ label: sort === "low" ? "Lowest score first" : "Highest score first", items: visibleRows, avgPct: null as number | null }];
+      return [{ label: sort === "low" ? "Lowest score first" : "Highest score first", items: visibleCompletedRows, avgPct: null as number | null }];
     }
     const groups: Array<{ label: string; items: DerivedRow[]; avgPct: number | null }> = [];
-    for (const r of visibleRows) {
+    for (const r of visibleCompletedRows) {
       const gl = groupLabel(r.ms);
       let g = groups.find((x) => x.label === gl);
       if (!g) {
@@ -349,7 +405,7 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
       g.avgPct = pcts.length ? Math.round(pcts.reduce((s, v) => s + v, 0) / pcts.length) : null;
     });
     return groups;
-  }, [visibleRows, sort]);
+  }, [visibleCompletedRows, sort]);
 
   const triggerUndo = (msg: string, fn: () => void) => {
     setUndoInfo({ msg, fn });
@@ -383,11 +439,23 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
   };
 
   const handleReattemptClick = (r: DerivedRow) => {
-    if (!confirm(`Reattempt "${r.title}"? Your previous attempt on this device will be reset while history stays saved.`)) return;
+    const msg = r.isPaused
+      ? `Start "${r.title}" fresh? Your paused progress will be reset.`
+      : `Reattempt "${r.title}"? Your previous attempt on this device will be reset while history stays saved.`;
+    if (!confirm(msg)) return;
     spStore.remove(`result_${username}_${r.id}`);
     spStore.remove(`state_${username}_${r.id}`);
     spStore.remove(`stream_${username}_${r.id}`);
     setPickerRow(r);
+  };
+
+  const handleDiscardPaused = async (r: DerivedRow) => {
+    if (!confirm(`Discard paused progress for "${r.title}"?`)) return;
+    try {
+      await apiFetch(`/attempts/progress?quiz_id=${encodeURIComponent(r.id)}`, { method: "DELETE" });
+      spStore.remove(`state_${username}_${r.id}`);
+      setAttempts((prev) => prev.filter((x) => !(x.quizId === r.id && x.status === "in_progress")));
+    } catch {}
   };
 
   // Progress Analytics calculations
@@ -509,7 +577,14 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
           <div>
             <h1 className="att-title">My Attempts</h1>
             <div className="att-sub">
-              {rows.length ? `${rows.length} attempted ${rows.length === 1 ? "test" : "tests"}` : "All your attempted tests"}
+              {rows.length
+                ? [
+                    completedRows.length ? `${completedRows.length} completed` : "",
+                    pausedCount ? `${pausedCount} paused` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : "All your attempted tests"}
             </div>
           </div>
         </div>
@@ -608,14 +683,26 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
       {/* List Tabs */}
       {tab !== "progress" ? (
         <>
-          {tab === "pending" && tabRows.length > 0 && (
+          {tab === "pending" && visiblePausedRows.length > 0 && (
+            <div className="att-banner is-warn">
+              <PauseCircle size={18} style={{ color: "var(--amber)", flexShrink: 0 }} />
+              <div style={{ flex: 1 }}>
+                <b>
+                  {visiblePausedRows.length} {visiblePausedRows.length === 1 ? "test is" : "tests are"} paused / in progress
+                </b>
+                <span> · Tap <b>Continue</b> to resume right where you left off</span>
+              </div>
+            </div>
+          )}
+
+          {tab === "pending" && visibleCompletedRows.length > 0 && (
             <div className="att-banner">
               <Clock size={18} style={{ color: "var(--primary)", flexShrink: 0 }} />
               <div style={{ flex: 1 }}>
-                <b>{tabRows.length} {tabRows.length === 1 ? "test is" : "tests are"} waiting for analysis</b>
+                <b>{visibleCompletedRows.length} {visibleCompletedRows.length === 1 ? "test is" : "tests are"} waiting for analysis</b>
                 <span> · Analyse mistakes, then tap <b>Mark Done</b></span>
               </div>
-              {tabRows.length > 1 && sort !== "old" && (
+              {visibleCompletedRows.length > 1 && sort !== "old" && (
                 <button type="button" className="sp-btn" style={{ padding: "5px 10px", fontSize: 12 }} onClick={() => setSort("old")}>
                   Oldest first
                 </button>
@@ -623,17 +710,17 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
             </div>
           )}
 
-          {tab === "done" && rows.length > 0 && (
+          {tab === "done" && completedRows.length > 0 && (
             <div className="att-banner is-ok">
               <CheckCircle2 size={18} style={{ color: "var(--emerald)", flexShrink: 0 }} />
               <div style={{ flex: 1 }}>
-                <b>{tabCounts.done} of {rows.length} attempts analysed</b>
-                <span> · {Math.round((tabCounts.done / Math.max(1, rows.length)) * 100)}% analysis completion</span>
+                <b>{tabCounts.done} of {completedRows.length} completed attempts analysed</b>
+                <span> · {Math.round((tabCounts.done / Math.max(1, completedRows.length)) * 100)}% analysis completion</span>
               </div>
             </div>
           )}
 
-          {tab === "revision" && rows.length > 0 && (
+          {tab === "revision" && completedRows.length > 0 && (
             <div className="att-banner is-warn">
               <RotateCcw size={18} style={{ color: "var(--amber)", flexShrink: 0 }} />
               <div style={{ flex: 1 }}>
@@ -684,6 +771,83 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
             </div>
           ) : (
             <div style={{ display: "grid", gap: 16 }}>
+              {tab === "pending" && visiblePausedRows.length > 0 && (
+                <div style={{ display: "grid", gap: 10 }}>
+                  <div className="att-group-hd">
+                    <span>Continue Paused Tests</span>
+                    <em>
+                      {visiblePausedRows.length} {visiblePausedRows.length === 1 ? "test" : "tests"}
+                    </em>
+                  </div>
+
+                  {visiblePausedRows.map((r) => {
+                    const progPct = r.totalQuestions > 0 ? Math.min(100, Math.round((r.answeredCount / r.totalQuestions) * 100)) : 0;
+                    return (
+                      <div key={r.rowKey} className="sp-card att-card is-paused">
+                        <div className="att-card-top">
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div className="att-tag">
+                              <span>{r.examName}</span>
+                              <i>•</i>
+                              <span>{KIND_LABEL[r.kind]}</span>
+                              <i>•</i>
+                              <span className="att-badge-paused">PAUSED</span>
+                            </div>
+                            <div className="att-card-title">
+                              {r.title}{" "}
+                              <span className={`sp-badge ${r.isPaid ? "sp-badge-pro" : "sp-badge-free"}`}>
+                                {r.isPaid ? "PRO" : "FREE"}
+                              </span>
+                            </div>
+                            <div className="att-card-meta">
+                              <span>
+                                <ListChecks size={13} /> {r.answeredCount} / {r.totalQuestions} Qs answered
+                              </span>
+                              <span>
+                                <Clock size={13} /> {fmtDurationShort(r.raw.timeTaken)} used
+                              </span>
+                              <span style={{ color: "var(--emerald)", fontWeight: 700 }}>{r.raw.correct} Right</span>
+                              <span style={{ color: "var(--rose)", fontWeight: 700 }}>{r.raw.wrong} Wrong</span>
+                            </div>
+                          </div>
+
+                          <div className="att-card-acts">
+                            <Link href={r.resumeUrl} className="sp-btn att-btn-continue" style={{ padding: "7px 14px", fontSize: 12.5 }}>
+                              <Play size={13} fill="currentColor" /> CONTINUE
+                            </Link>
+                            <button
+                              type="button"
+                              className="sp-btn"
+                              style={{ padding: "7px 12px", fontSize: 12.5 }}
+                              onClick={() => handleReattemptClick(r)}
+                            >
+                              RESTART
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="att-score-row">
+                          <div className="att-bar-bg">
+                            <div className="att-bar-fill is-paused" style={{ width: `${progPct}%` }} />
+                          </div>
+                          <div className="att-score-txt">{progPct}% completed</div>
+                        </div>
+
+                        <div className="att-card-foot">
+                          <span className="att-when">
+                            <Calendar size={12} />
+                            Paused on {fmtDateTime(r.ms)}
+                          </span>
+                          <button type="button" className="att-foot-btn" onClick={() => handleDiscardPaused(r)}>
+                            <Trash2 size={12} /> Discard
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               {groupedRows.map((grp) => (
                 <div key={grp.label} style={{ display: "grid", gap: 10 }}>
                   <div className="att-group-hd">
@@ -703,7 +867,7 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
                         : null;
 
                     return (
-                      <div key={r.id} className="sp-card att-card">
+                      <div key={r.rowKey} className="sp-card att-card">
                         <div className="att-card-top">
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <div className="att-tag">

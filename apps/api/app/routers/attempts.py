@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -25,6 +26,19 @@ class SaveAttemptReq(BaseModel):
     qOutcomes: dict[str, str] = {}
 
 
+class SaveProgressReq(BaseModel):
+    quizId: str
+    attemptsKey: str = "default"
+    score: float = 0
+    totalMarks: float = 0
+    correct: int = 0
+    wrong: int = 0
+    timeTaken: int = 0
+    responseStream: str = ""
+    sections: dict[str, Any] = {}
+    resumeState: dict[str, Any] = {}
+
+
 class UpdateAttemptReq(BaseModel):
     quizId: str
     atNo: int
@@ -33,6 +47,22 @@ class UpdateAttemptReq(BaseModel):
     correct: int
     wrong: int
     sections: dict[str, Any] = {}
+
+
+def _format_attempt_detail(r: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "found": True,
+        "status": str(r.get("status") or "completed"),
+        "atNo": r["at_no"],
+        "score": float(r["score"]),
+        "correct": r["correct"],
+        "wrong": r["wrong"],
+        "timeTaken": r["time_taken"],
+        "responseStream": r["response_stream"],
+        "sections": r["sections"],
+        "resumeState": r.get("resume_state") or {},
+        "createdAt": r["created_at"],
+    }
 
 
 def _calc_percentile(rank: int, total: int) -> str:
@@ -47,7 +77,7 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
     _, total_count = await db.select(
         "attempts",
         select="id",
-        filters={"quiz_id": f"eq.{quiz_id}"},
+        filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
         limit=1,
         count_exact=True,
     )
@@ -56,14 +86,14 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
     _, higher_score_count = await db.select(
         "attempts",
         select="id",
-        filters={"quiz_id": f"eq.{quiz_id}", "score": f"gt.{score}"},
+        filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed", "score": f"gt.{score}"},
         limit=1,
         count_exact=True,
     )
     _, tie_faster_count = await db.select(
         "attempts",
         select="id",
-        filters={"quiz_id": f"eq.{quiz_id}", "score": f"eq.{score}", "time_taken": f"lt.{time_taken}"},
+        filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed", "score": f"eq.{score}", "time_taken": f"lt.{time_taken}"},
         limit=1,
         count_exact=True,
     )
@@ -73,7 +103,7 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
     top_rows, _ = await db.select(
         "attempts",
         select="username,score,time_taken,correct,wrong,sections",
-        filters={"quiz_id": f"eq.{quiz_id}"},
+        filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
         order="score.desc,time_taken.asc",
         limit=10,
     )
@@ -92,7 +122,7 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
     all_rows, _ = await db.select(
         "attempts",
         select="score,time_taken,correct,wrong",
-        filters={"quiz_id": f"eq.{quiz_id}"},
+        filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
         limit=2000,
     )
 
@@ -155,7 +185,7 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
 async def get_attempted_status(body: AttemptStatusReq, user: AuthUser = Depends(require_user)):
     rows, _ = await db.select(
         "attempts",
-        select="quiz_id,score,created_at,at_no",
+        select="quiz_id,score,correct,wrong,created_at,at_no,status,resume_state",
         filters={"user_id": f"eq.{user.id}", "attempts_key": f"eq.{body.attempts_key.lower()}"},
         order="at_no.desc",
         limit=1000,
@@ -163,44 +193,152 @@ async def get_attempted_status(body: AttemptStatusReq, user: AuthUser = Depends(
     results: dict[str, dict[str, Any]] = {}
     for r in rows:
         qid = r["quiz_id"]
-        if qid not in results:
-            results[qid] = {
-                "score": float(r["score"]),
-                "createdAt": r["created_at"],
-                "atNo": r["at_no"],
-            }
+        st = str(r.get("status") or "completed")
+        cur = results.get(qid)
+        if st == "in_progress":
+            rs = r.get("resume_state") or {}
+            answered = int(rs.get("answeredCount") if rs.get("answeredCount") is not None else int(r.get("correct") or 0) + int(r.get("wrong") or 0))
+            if not cur or cur.get("status") != "in_progress":
+                results[qid] = {
+                    "status": "in_progress",
+                    "score": float(r["score"]),
+                    "answered": answered,
+                    "totalQuestions": int(rs.get("totalQuestions") or 0),
+                    "completedScore": cur.get("score") if cur else None,
+                    "resumeState": rs,
+                    "createdAt": r["created_at"],
+                    "atNo": r["at_no"],
+                }
+        else:
+            if not cur:
+                results[qid] = {
+                    "status": "completed",
+                    "score": float(r["score"]),
+                    "createdAt": r["created_at"],
+                    "atNo": r["at_no"],
+                }
+            elif cur.get("status") == "in_progress" and cur.get("completedScore") is None:
+                cur["completedScore"] = float(r["score"])
     return {"results": results}
+
+
+@router.post("/progress")
+async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_user)):
+    existing_paused, _ = await db.select(
+        "attempts",
+        select="id,at_no",
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}", "status": "eq.in_progress"},
+        order="at_no.desc",
+        limit=1,
+    )
+    now_iso = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "username": user.username,
+        "attempts_key": body.attemptsKey.lower(),
+        "status": "in_progress",
+        "score": round(body.score, 2),
+        "total_marks": round(body.totalMarks, 2),
+        "correct": body.correct,
+        "wrong": body.wrong,
+        "time_taken": max(0, int(body.timeTaken)),
+        "response_stream": body.responseStream,
+        "sections": body.sections,
+        "resume_state": body.resumeState,
+        "created_at": now_iso,
+    }
+    if existing_paused:
+        rows = await db.update(
+            "attempts",
+            filters={"id": f"eq.{existing_paused[0]['id']}", "user_id": f"eq.{user.id}"},
+            payload=payload,
+        )
+        row = rows[0] if rows else {"at_no": existing_paused[0]["at_no"], "created_at": now_iso}
+    else:
+        max_rows, _ = await db.select(
+            "attempts",
+            select="at_no",
+            filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}"},
+            order="at_no.desc",
+            limit=1,
+        )
+        next_at_no = (int(max_rows[0]["at_no"]) + 1) if max_rows else 1
+        inserted = await db.insert(
+            "attempts",
+            {
+                "user_id": user.id,
+                "quiz_id": body.quizId,
+                "at_no": next_at_no,
+                **payload,
+            },
+        )
+        row = inserted[0]
+    return {
+        "ok": True,
+        "status": "in_progress",
+        "atNo": row["at_no"],
+        "createdAt": row.get("created_at") or now_iso,
+    }
+
+
+@router.delete("/progress")
+async def discard_progress(quiz_id: str = Query(...), user: AuthUser = Depends(require_user)):
+    await db.delete(
+        "attempts",
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{quiz_id}", "status": "eq.in_progress"},
+    )
+    return {"ok": True}
 
 
 @router.post("/save")
 async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_user)):
-    existing, _ = await db.select(
+    existing_paused, _ = await db.select(
         "attempts",
-        select="at_no",
-        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}"},
+        select="id,at_no",
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}", "status": "eq.in_progress"},
         order="at_no.desc",
         limit=1,
     )
-    next_at_no = (int(existing[0]["at_no"]) + 1) if existing else 1
-
-    inserted = await db.insert(
-        "attempts",
-        {
-            "user_id": user.id,
-            "username": user.username,
-            "quiz_id": body.quizId,
-            "attempts_key": body.attemptsKey.lower(),
-            "at_no": next_at_no,
-            "score": round(body.score, 2),
-            "total_marks": round(body.totalMarks, 2),
-            "correct": body.correct,
-            "wrong": body.wrong,
-            "time_taken": body.timeTaken,
-            "response_stream": body.responseStream,
-            "sections": body.sections,
-        },
-    )
-    row = inserted[0]
+    now_iso = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "username": user.username,
+        "attempts_key": body.attemptsKey.lower(),
+        "status": "completed",
+        "score": round(body.score, 2),
+        "total_marks": round(body.totalMarks, 2),
+        "correct": body.correct,
+        "wrong": body.wrong,
+        "time_taken": body.timeTaken,
+        "response_stream": body.responseStream,
+        "sections": body.sections,
+        "resume_state": {},
+        "created_at": now_iso,
+    }
+    if existing_paused:
+        rows = await db.update(
+            "attempts",
+            filters={"id": f"eq.{existing_paused[0]['id']}", "user_id": f"eq.{user.id}"},
+            payload=payload,
+        )
+        row = rows[0]
+    else:
+        existing, _ = await db.select(
+            "attempts",
+            select="at_no",
+            filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}"},
+            order="at_no.desc",
+            limit=1,
+        )
+        next_at_no = (int(existing[0]["at_no"]) + 1) if existing else 1
+        inserted = await db.insert(
+            "attempts",
+            {
+                "user_id": user.id,
+                "quiz_id": body.quizId,
+                "at_no": next_at_no,
+                **payload,
+            },
+        )
+        row = inserted[0]
     if body.qOutcomes:
         try:
             existing_qs, _ = await db.select(
@@ -259,52 +397,49 @@ async def update_attempt(body: UpdateAttemptReq, user: AuthUser = Depends(requir
 
 
 @router.get("/latest")
-async def get_latest_attempt(quiz_id: str = Query(...), user: AuthUser = Depends(require_user)):
+async def get_latest_attempt(
+    quiz_id: str = Query(...),
+    completed_only: bool = Query(False),
+    user: AuthUser = Depends(require_user),
+):
+    select_cols = "at_no,status,score,correct,wrong,time_taken,response_stream,sections,resume_state,created_at"
+    if not completed_only:
+        paused_rows, _ = await db.select(
+            "attempts",
+            select=select_cols,
+            filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{quiz_id}", "status": "eq.in_progress"},
+            order="at_no.desc",
+            limit=1,
+        )
+        if paused_rows:
+            return _format_attempt_detail(paused_rows[0])
+
+    filters: dict[str, str] = {"user_id": f"eq.{user.id}", "quiz_id": f"eq.{quiz_id}"}
+    if completed_only:
+        filters["status"] = "eq.completed"
     rows, _ = await db.select(
         "attempts",
-        select="at_no,score,correct,wrong,time_taken,response_stream,sections,created_at",
-        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{quiz_id}"},
+        select=select_cols,
+        filters=filters,
         order="at_no.desc",
         limit=1,
     )
     if not rows:
         return {"found": False}
-    r = rows[0]
-    return {
-        "found": True,
-        "atNo": r["at_no"],
-        "score": float(r["score"]),
-        "correct": r["correct"],
-        "wrong": r["wrong"],
-        "timeTaken": r["time_taken"],
-        "responseStream": r["response_stream"],
-        "sections": r["sections"],
-        "createdAt": r["created_at"],
-    }
+    return _format_attempt_detail(rows[0])
 
 
 @router.get("/by-no")
 async def get_attempt_by_no(quiz_id: str = Query(...), at_no: int = Query(...), user: AuthUser = Depends(require_user)):
     rows, _ = await db.select(
         "attempts",
-        select="at_no,score,correct,wrong,time_taken,response_stream,sections,created_at",
+        select="at_no,status,score,correct,wrong,time_taken,response_stream,sections,resume_state,created_at",
         filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{quiz_id}", "at_no": f"eq.{at_no}"},
         limit=1,
     )
     if not rows:
         return {"found": False}
-    r = rows[0]
-    return {
-        "found": True,
-        "atNo": r["at_no"],
-        "score": float(r["score"]),
-        "correct": r["correct"],
-        "wrong": r["wrong"],
-        "timeTaken": r["time_taken"],
-        "responseStream": r["response_stream"],
-        "sections": r["sections"],
-        "createdAt": r["created_at"],
-    }
+    return _format_attempt_detail(rows[0])
 
 
 @router.get("/list")
@@ -312,7 +447,7 @@ async def list_attempts(quiz_id: str = Query(...), user: AuthUser = Depends(requ
     rows, _ = await db.select(
         "attempts",
         select="at_no,score,time_taken,created_at",
-        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{quiz_id}"},
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
         order="at_no.desc",
         limit=50,
     )
@@ -343,29 +478,34 @@ async def rank_and_toppers(
 async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
     rows, _ = await db.select(
         "attempts",
-        select="quiz_id,attempts_key,at_no,score,total_marks,correct,wrong,time_taken,sections,created_at",
+        select="quiz_id,attempts_key,at_no,status,score,total_marks,correct,wrong,time_taken,sections,resume_state,created_at",
         filters={"user_id": f"eq.{user.id}"},
         order="created_at.desc,at_no.desc",
         limit=1500,
     )
 
-    by_quiz: dict[str, list[dict[str, Any]]] = {}
+    completed_by_quiz: dict[str, list[dict[str, Any]]] = {}
+    paused_by_quiz: dict[str, dict[str, Any]] = {}
     for r in rows:
         qid = str(r.get("quiz_id") or "")
         if not qid:
             continue
-        by_quiz.setdefault(qid, []).append(r)
+        if str(r.get("status") or "completed") == "in_progress":
+            if qid not in paused_by_quiz:
+                paused_by_quiz[qid] = r
+        else:
+            completed_by_quiz.setdefault(qid, []).append(r)
 
-    # Batch compute real rank, percentile & topper score across all attempted quizzes
+    # Batch compute real rank, percentile & topper score across all completed attempts
     rank_pool: dict[str, list[tuple[float, int]]] = {}
-    qids = list(by_quiz.keys())[:100]
+    qids = list(completed_by_quiz.keys())[:100]
     if qids:
         try:
             in_expr = ",".join(qids)
             pool_rows, _ = await db.select(
                 "attempts",
                 select="quiz_id,score,time_taken",
-                filters={"quiz_id": f"in.({in_expr})"},
+                filters={"quiz_id": f"in.({in_expr})", "status": "eq.completed"},
                 limit=5000,
             )
             for pr in pool_rows:
@@ -378,7 +518,32 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
             pass
 
     items: list[dict[str, Any]] = []
-    for qid, q_rows in by_quiz.items():
+    for qid, r in paused_by_quiz.items():
+        rs = r.get("resume_state") or {}
+        items.append(
+            {
+                "quizId": qid,
+                "attemptsKey": str(r.get("attempts_key") or "default").lower(),
+                "atNo": int(r.get("at_no") or 1),
+                "attemptCount": 1,
+                "status": "in_progress",
+                "score": float(r.get("score") or 0),
+                "prevScore": None,
+                "totalMarks": float(r.get("total_marks") or 0),
+                "correct": int(r.get("correct") or 0),
+                "wrong": int(r.get("wrong") or 0),
+                "timeTaken": int(r.get("time_taken") or 0),
+                "sections": r.get("sections") or {},
+                "resumeState": rs,
+                "createdAt": r.get("created_at"),
+                "rank": 0,
+                "totalAttempts": 0,
+                "percentile": "0.00",
+                "topScore": None,
+            }
+        )
+
+    for qid, q_rows in completed_by_quiz.items():
         latest = q_rows[0]
         prev = q_rows[1] if len(q_rows) > 1 else None
         my_score = float(latest.get("score") or 0)
@@ -401,6 +566,7 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
                 "attemptsKey": str(latest.get("attempts_key") or "default").lower(),
                 "atNo": int(latest.get("at_no") or 1),
                 "attemptCount": len(q_rows),
+                "status": "completed",
                 "score": my_score,
                 "prevScore": float(prev["score"]) if prev and prev.get("score") is not None else None,
                 "totalMarks": float(latest.get("total_marks") or 0),

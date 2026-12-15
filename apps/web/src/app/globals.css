@@ -3266,6 +3266,35 @@ html:not(.dark-mode) .mmh-mock-card.is-recommended {
 .att-bar-fill.is-warn {
   background: var(--amber);
 }
+.att-bar-fill.is-paused {
+  background: #f59e0b;
+}
+.att-card.is-paused {
+  border-left: 3.5px solid #f59e0b;
+}
+.att-badge-paused {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
+}
+.att-btn-continue {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  border-color: #f59e0b;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+}
+.att-btn-continue:hover {
+  filter: brightness(1.08);
+}
 .att-cutoff-mark {
   position: absolute;
   top: -3px;

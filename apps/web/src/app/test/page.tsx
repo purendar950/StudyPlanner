@@ -75,6 +75,7 @@ function TestEngineInner() {
     rawRun === "practice" || rawRun === "practice_notimer" ? rawRun : "cbt";
   const customMins = Number(sp.get("mins") || 0);
   const isReattempt = sp.get("mode") === "reattempt";
+  const isResume = sp.get("resume") === "1";
   const effectiveQuizId = sectionParam ? `${quizId}-${sectionParam.replace(/\s+/g, "").toLowerCase()}` : quizId;
 
   const [iface, setIface] = useState<TestInterfaceMode>(initialIface);
@@ -130,16 +131,41 @@ function TestEngineInner() {
   const touchRef = useRef<{ x: number; y: number; t: number }>({ x: 0, y: 0, t: 0 });
   const answersRef = useRef(answers);
   const markedRef = useRef(marked);
+  const visitedRef = useRef(visited);
+  const checkedRef = useRef(checked);
   const qTimeRef = useRef(qTime);
   const secTimeRef = useRef(secTime);
   const secondsLeftRef = useRef(secondsLeft);
   const elapsedRef = useRef(elapsed);
+  const secTimersLeftRef = useRef(secTimersLeft);
+  const lockedSectionsRef = useRef(lockedSections);
+  const optionalSelectionRef = useRef(optionalSelection);
+  const activeSectionRef = useRef(activeSection);
+  const qIdxRef = useRef(qIdx);
+  const ifaceRef = useRef(iface);
+  const runModeRef = useRef(runMode);
+  const viewModeRef = useRef(viewMode);
+  const quizRef = useRef(quiz);
+  const sectionsRef = useRef(sections);
+  const lastCloudSyncRef = useRef(0);
   answersRef.current = answers;
   markedRef.current = marked;
+  visitedRef.current = visited;
+  checkedRef.current = checked;
   qTimeRef.current = qTime;
   secTimeRef.current = secTime;
   secondsLeftRef.current = secondsLeft;
   elapsedRef.current = elapsed;
+  secTimersLeftRef.current = secTimersLeft;
+  lockedSectionsRef.current = lockedSections;
+  optionalSelectionRef.current = optionalSelection;
+  activeSectionRef.current = activeSection;
+  qIdxRef.current = qIdx;
+  ifaceRef.current = iface;
+  runModeRef.current = runMode;
+  viewModeRef.current = viewMode;
+  quizRef.current = quiz;
+  sectionsRef.current = sections;
 
   const isPractice = runMode === "practice" || runMode === "practice_notimer";
   const isNoTimer = runMode === "practice_notimer";
@@ -229,33 +255,111 @@ function TestEngineInner() {
         setSecTimersLeft(initSecTimers);
         const totalSec = customMins > 0 ? customMins * 60 : Number(loaded.meta.duration_seconds || 900);
 
-        if (isReattempt) {
+        if (isReattempt && !isResume) {
           spStore.remove(resultKey);
           spStore.remove(stateKey);
+          if (resHeaders?.get("X-SP-Attempt-Status") === "in_progress") {
+            apiFetch(`/attempts/progress?quiz_id=${encodeURIComponent(effectiveQuizId)}`, {
+              method: "DELETE",
+            }).catch(() => {});
+          }
         }
 
-        let savedRaw = !isReattempt ? spStore.get(resultKey) : null;
-        const localStateRaw = spStore.get(stateKey);
+        const hasCloudInProgress = resHeaders?.get("X-SP-Attempt-Status") === "in_progress";
+        let savedRaw = !isReattempt && !isResume && !hasCloudInProgress ? spStore.get(resultKey) : null;
+        const localStateRaw = !isReattempt ? spStore.get(stateKey) : null;
+        const localStateParsed = localStateRaw ? (() => { try { return JSON.parse(localStateRaw); } catch { return null; } })() : null;
+        let resumedFromCloud = false;
 
-        if (!savedRaw && !isReattempt && !localStateRaw && resHeaders) {
+        if (!savedRaw && !(isReattempt && !isResume) && resHeaders) {
           const xAttempt = resHeaders.get("X-SP-Attempt");
-          if (xAttempt !== "0") {
+          const xStatus = resHeaders.get("X-SP-Attempt-Status") || "";
+          const shouldFetchCloud = xAttempt !== "0" && (!localStateParsed || xStatus === "in_progress" || isResume);
+          if (shouldFetchCloud) {
+            interface CloudResumeState {
+              iface?: TestInterfaceMode;
+              runMode?: TestRunMode;
+              activeSection?: string;
+              qIdx?: number;
+              secondsLeft?: number;
+              elapsed?: number;
+              secTimersLeft?: Record<string, number>;
+              lockedSections?: Record<string, boolean>;
+              optionalSelection?: Record<number, string>;
+              visited?: string[];
+              checked?: string[];
+            }
             interface CloudAttemptResponse {
               found: boolean;
+              status?: "completed" | "in_progress";
               atNo?: number;
               score?: number;
               correct?: number;
               wrong?: number;
               timeTaken?: number;
               responseStream?: string;
-              sections?: Record<string, unknown>;
+              sections?: Record<string, { timeTaken?: number }>;
+              resumeState?: CloudResumeState;
               createdAt?: string;
             }
             const cloud = await apiJson<CloudAttemptResponse>(
               `/attempts/latest?quiz_id=${encodeURIComponent(effectiveQuizId)}`
             ).catch((): CloudAttemptResponse => ({ found: false }));
 
-            if (cloud.found && cloud.responseStream) {
+            if (cloud.found && cloud.status === "in_progress") {
+              const cloudMs = cloud.createdAt ? new Date(cloud.createdAt).getTime() : 0;
+              const localMs = Number(localStateParsed?.updatedAt || 0);
+              if (!localStateParsed || isResume || cloudMs >= localMs) {
+                const rs = cloud.resumeState || {};
+                if (rs.iface === "tcs" || rs.iface === "ediquity") setIface(rs.iface);
+                if (rs.runMode === "cbt" || rs.runMode === "practice" || rs.runMode === "practice_notimer") {
+                  setRunMode(rs.runMode);
+                }
+                if (rs.optionalSelection && Object.keys(rs.optionalSelection).length > 0) {
+                  initOptSel = rs.optionalSelection;
+                  setOptionalSelection(initOptSel);
+                  effNames = getEffectiveSections(names, groups, initOptSel);
+                } else if (cloud.sections && groups.length > 0) {
+                  initOptSel = deriveOptionalSelectionFromNames(groups, Object.keys(cloud.sections));
+                  setOptionalSelection(initOptSel);
+                  effNames = getEffectiveSections(names, groups, initOptSel);
+                }
+                const dec = decodeResponseStream(cloud.responseStream || "", effNames, map);
+                setAnswers(dec.answers);
+                setMarked(dec.marked);
+                setQTime(dec.questionTime);
+                if (cloud.sections) {
+                  setSecTime(Object.fromEntries(Object.entries(cloud.sections).map(([k, v]) => [k, Number(v?.timeTaken || 0)])));
+                }
+                if (Array.isArray(rs.visited)) {
+                  const vMap: Record<string, boolean> = {};
+                  for (const qid of rs.visited) vMap[qid] = true;
+                  setVisited(vMap);
+                }
+                if (Array.isArray(rs.checked)) {
+                  const cMap: Record<string, boolean> = {};
+                  for (const qid of rs.checked) cMap[qid] = true;
+                  setChecked(cMap);
+                }
+                if (rs.secTimersLeft) setSecTimersLeft({ ...initSecTimers, ...rs.secTimersLeft });
+                if (rs.lockedSections) setLockedSections(rs.lockedSections);
+
+                const targetSec = rs.activeSection && effNames.includes(rs.activeSection) ? rs.activeSection : effNames[0] || "";
+                const targetLen = (map[targetSec] || []).length;
+                const targetQIdx = typeof rs.qIdx === "number" ? Math.max(0, Math.min(Math.max(0, targetLen - 1), rs.qIdx)) : 0;
+                setActiveSection(targetSec);
+                setQIdx(targetQIdx);
+                setElapsed(typeof rs.elapsed === "number" ? rs.elapsed : Number(cloud.timeTaken || 0));
+                setSecondsLeft(
+                  typeof rs.secondsLeft === "number"
+                    ? rs.secondsLeft
+                    : Math.max(0, totalSec - Number(cloud.timeTaken || 0))
+                );
+                setPaused(false);
+                setViewMode("quiz");
+                resumedFromCloud = true;
+              }
+            } else if (cloud.found && cloud.responseStream && !localStateParsed && !isPractice) {
               if (cloud.sections && groups.length > 0) {
                 initOptSel = deriveOptionalSelectionFromNames(groups, Object.keys(cloud.sections));
                 setOptionalSelection(initOptSel);
@@ -294,7 +398,9 @@ function TestEngineInner() {
           }
         }
 
-        if (savedRaw && !isPractice) {
+        if (resumedFromCloud) {
+          // Already initialized directly into quiz view from cloud in-progress state
+        } else if (savedRaw && !isPractice) {
           const parsed = JSON.parse(savedRaw) as StoredResultRecord;
           if (parsed.payload.sections && groups.length > 0) {
             initOptSel = deriveOptionalSelectionFromNames(groups, Object.keys(parsed.payload.sections));
@@ -356,8 +462,8 @@ function TestEngineInner() {
               })
               .catch(() => {});
           }
-        } else if (localStateRaw) {
-          const st = JSON.parse(localStateRaw);
+        } else if (localStateParsed) {
+          const st = localStateParsed;
           setAnswers(st.answers || {});
           setMarked(st.marked || {});
           setVisited(st.visited || {});
@@ -368,6 +474,7 @@ function TestEngineInner() {
           if (st.secTimersLeft) setSecTimersLeft({ ...initSecTimers, ...st.secTimersLeft });
           if (st.lockedSections) setLockedSections(st.lockedSections);
           if (st.activeSection && names.includes(st.activeSection)) setActiveSection(st.activeSection);
+          if (typeof st.qIdx === "number" && st.qIdx >= 0) setQIdx(st.qIdx);
           setSecondsLeft(typeof st.secondsLeft === "number" ? st.secondsLeft : totalSec);
           setElapsed(typeof st.elapsed === "number" ? st.elapsed : 0);
           setViewMode("quiz");
@@ -394,7 +501,7 @@ function TestEngineInner() {
     return () => {
       active = false;
     };
-  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isPractice, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList]);
+  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isResume, isPractice, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList]);
 
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
@@ -556,6 +663,73 @@ function TestEngineInner() {
     submitQuiz,
   ]);
 
+  const syncProgressToCloud = useCallback(
+    async (explicit = false) => {
+      const qz = quizRef.current;
+      if (!qz || quizId === "saved-custom" || viewModeRef.current !== "quiz") return;
+      const ansCount = Object.keys(answersRef.current).length;
+      const mkCount = Object.keys(markedRef.current).length;
+      const chkCount = Object.keys(checkedRef.current).length;
+      if (!explicit && ansCount === 0 && mkCount === 0 && chkCount === 0) return;
+
+      const curGroups = parseOptionalGroups(qz.meta, allSectionNames);
+      const effNames = getEffectiveSections(allSectionNames, curGroups, optionalSelectionRef.current);
+      const totalSec = customMins > 0 ? customMins * 60 : Number(qz.meta.duration_seconds || 900);
+      const timeTaken = runModeRef.current === "practice_notimer"
+        ? elapsedRef.current
+        : Math.max(0, totalSec - secondsLeftRef.current);
+      const stream = encodeResponseStream(
+        effNames,
+        sectionsRef.current,
+        answersRef.current,
+        qTimeRef.current,
+        markedRef.current
+      );
+      const scores = computeQuizScores(
+        effNames,
+        sectionsRef.current,
+        answersRef.current,
+        secTimeRef.current,
+        qz.meta.qualifying_sections || []
+      );
+      const totalQuestions = effNames.reduce((s, n) => s + (sectionsRef.current[n]?.length || 0), 0);
+
+      lastCloudSyncRef.current = Date.now();
+      await apiFetch("/attempts/progress", {
+        method: "POST",
+        keepalive: true,
+        body: JSON.stringify({
+          quizId: effectiveQuizId,
+          attemptsKey: qz.meta.attemptsKey || "default",
+          score: scores.totalMarks,
+          totalMarks: scores.maxTotalMarks,
+          correct: scores.totalCorrect,
+          wrong: scores.totalWrong,
+          timeTaken,
+          responseStream: stream,
+          sections: scores.sectionalData,
+          resumeState: {
+            iface: ifaceRef.current,
+            runMode: runModeRef.current,
+            activeSection: activeSectionRef.current,
+            qIdx: qIdxRef.current,
+            secondsLeft: secondsLeftRef.current,
+            elapsed: elapsedRef.current,
+            secTimersLeft: secTimersLeftRef.current,
+            lockedSections: lockedSectionsRef.current,
+            optionalSelection: optionalSelectionRef.current,
+            visited: Object.keys(visitedRef.current),
+            checked: Object.keys(checkedRef.current),
+            totalQuestions,
+            answeredCount: ansCount,
+            markedCount: mkCount,
+          },
+        }),
+      }).catch(() => {});
+    },
+    [quizId, allSectionNames, customMins, effectiveQuizId]
+  );
+
   useEffect(() => {
     if (viewMode !== "quiz" || !quiz) return;
     spStore.set(
@@ -573,6 +747,8 @@ function TestEngineInner() {
         secTimersLeft,
         lockedSections,
         activeSection,
+        qIdx,
+        updatedAt: Date.now(),
       })
     );
   }, [
@@ -590,8 +766,26 @@ function TestEngineInner() {
     secTimersLeft,
     lockedSections,
     activeSection,
+    qIdx,
     stateKey,
   ]);
+
+  useEffect(() => {
+    if (viewMode !== "quiz" || !quiz || paused) return;
+    if (Date.now() - lastCloudSyncRef.current >= 15000) {
+      void syncProgressToCloud(false);
+    }
+  }, [viewMode, quiz, paused, answers, marked, checked, qIdx, activeSection, syncProgressToCloud]);
+
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "hidden") {
+        void syncProgressToCloud(false);
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [syncProgressToCloud]);
 
   const moveNext = () => {
     if (qIdx < activeQuestions.length - 1) {
@@ -900,7 +1094,17 @@ function TestEngineInner() {
 
           {viewMode === "quiz" ? (
             <>
-              <button type="button" className="pause-pill" onClick={() => setPaused((p) => !p)}>
+              <button
+                type="button"
+                className="pause-pill"
+                onClick={() => {
+                  setPaused((p) => {
+                    const next = !p;
+                    if (next) void syncProgressToCloud(true);
+                    return next;
+                  });
+                }}
+              >
                 {paused ? <Play size={13} /> : <Pause size={13} />} {paused ? "Resume" : "Pause"}
               </button>
               <div className="timer-pill">
@@ -1449,7 +1653,14 @@ function TestEngineInner() {
             </p>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
               <button type="button" className="sp-btn" onClick={() => setExitOpen(false)}>Continue</button>
-              <button type="button" className="sp-btn" onClick={() => router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)}>
+              <button
+                type="button"
+                className="sp-btn"
+                onClick={async () => {
+                  await syncProgressToCloud(true);
+                  router.push("/attempts");
+                }}
+              >
                 Save &amp; Exit
               </button>
               <button type="button" className="sp-btn sp-btn-primary" onClick={() => { setExitOpen(false); submitQuiz(); }}>
@@ -1579,12 +1790,29 @@ function TestEngineInner() {
       {/* Pause Overlay */}
       {paused && (
         <div style={{ position: "fixed", inset: 0, zIndex: 110, background: "rgba(15,23,42,0.75)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div className="sp-card" style={{ maxWidth: 360, width: "100%", textAlign: "center" }}>
-            <h2 style={{ margin: "0 0 8px" }}>Test Paused</h2>
-            <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--muted)" }}>Your timer and answers are safely paused.</p>
-            <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} onClick={() => setPaused(false)}>
-              Resume Test
-            </button>
+          <div className="sp-card" style={{ maxWidth: 380, width: "100%", textAlign: "center", display: "grid", gap: 12 }}>
+            <div>
+              <h2 style={{ margin: "0 0 6px" }}>Test Paused</h2>
+              <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
+                Progress saved ({totalAnsweredAll}/{totalQuestionsAll} answered · {fmtTime(isNoTimer ? elapsed : secondsLeft)}). Resume anytime from My Attempts.
+              </p>
+            </div>
+            <div style={{ display: "grid", gap: 8 }}>
+              <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} onClick={() => setPaused(false)}>
+                Resume Test
+              </button>
+              <button
+                type="button"
+                className="sp-btn"
+                style={{ width: "100%" }}
+                onClick={async () => {
+                  await syncProgressToCloud(true);
+                  router.push("/attempts");
+                }}
+              >
+                Save &amp; Exit to My Attempts
+              </button>
+            </div>
           </div>
         </div>
       )}

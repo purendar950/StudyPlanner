@@ -10,6 +10,8 @@ import {
   ChevronRight,
   Clock,
   ListChecks,
+  PauseCircle,
+  Play,
   RotateCw,
   Search,
   Share2,
@@ -45,7 +47,15 @@ import { BoardIcon } from "@/components/BoardIcon";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
 
 interface AttemptInfo {
+  status?: "completed" | "in_progress";
   score: number;
+  answered?: number;
+  totalQuestions?: number;
+  completedScore?: number | null;
+  resumeState?: {
+    iface?: TestInterfaceMode;
+    runMode?: TestRunMode;
+  };
   createdAt?: string;
 }
 
@@ -458,7 +468,8 @@ export function MocksHubClient({
   const launchTest = (
     item: NormalizedMockItem,
     opts: { iface: TestInterfaceMode; runMode: TestRunMode; mins?: number },
-    reattempt = false
+    reattempt = false,
+    resume = false
   ) => {
     const profile = getLocalProfile();
     if (!profile) {
@@ -474,7 +485,8 @@ export function MocksHubClient({
     if (item.sectionParam) qs.set("section", item.sectionParam);
     if (opts.iface === "tcs") qs.set("interface", "tcs");
     if (opts.mins && opts.mins > 0) qs.set("mins", String(opts.mins));
-    if (reattempt) qs.set("mode", "reattempt");
+    if (resume) qs.set("resume", "1");
+    else if (reattempt) qs.set("mode", "reattempt");
     router.push(`/test?${qs.toString()}`);
   };
 
@@ -519,11 +531,13 @@ export function MocksHubClient({
 
   const renderMockRow = (m: NormalizedMockItem, isRec = false) => {
     const att = attempted[m.id];
+    const isPaused = att?.status === "in_progress";
     const isPaid = m.type === "paid";
     return (
       <div
         key={`${isRec ? "rec-" : ""}${m.id}`}
         className={`mmh-mock-card ${isPaid ? "is-paid" : ""} ${isRec ? "is-recommended" : ""}`}
+        style={isPaused ? { borderLeft: "3px solid var(--amber)" } : undefined}
       >
         {isRec && <span className="mmh-rec-ribbon">RECOMMENDED</span>}
         <div className="mmh-mc-top">
@@ -533,6 +547,14 @@ export function MocksHubClient({
               <span className={`mmh-type-pill ${isPaid ? "paid" : "free"}`}>
                 {isPaid ? "PAID" : "FREE"}
               </span>
+              {isPaused && (
+                <span
+                  className="mmh-type-pill"
+                  style={{ background: "rgba(245, 158, 11, 0.16)", color: "#f59e0b", border: "1px solid rgba(245, 158, 11, 0.35)" }}
+                >
+                  PAUSED
+                </span>
+              )}
             </div>
             <div className="mmh-mc-meta">
               <span>
@@ -547,14 +569,42 @@ export function MocksHubClient({
             </div>
           </div>
 
-          <button type="button" className="mmh-start-btn" onClick={() => setPickerItem(m)}>
-            {att ? "OPEN / REATTEMPT" : "START TEST"}
-          </button>
+          {isPaused ? (
+            <button
+              type="button"
+              className="mmh-start-btn"
+              style={{ background: "linear-gradient(135deg, #d97706, #b45309)", borderColor: "#f59e0b", display: "inline-flex", alignItems: "center", gap: 5 }}
+              onClick={() =>
+                launchTest(
+                  m,
+                  {
+                    iface: att?.resumeState?.iface === "tcs" ? "tcs" : "ediquity",
+                    runMode: att?.resumeState?.runMode || "cbt",
+                  },
+                  false,
+                  true
+                )
+              }
+            >
+              <Play size={12} fill="currentColor" /> CONTINUE
+            </button>
+          ) : (
+            <button type="button" className="mmh-start-btn" onClick={() => setPickerItem(m)}>
+              {att ? "OPEN / REATTEMPT" : "START TEST"}
+            </button>
+          )}
         </div>
 
         <div className="mmh-mc-foot">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-            {att ? (
+            {isPaused ? (
+              <>
+                <PauseCircle size={13} color="#f59e0b" />
+                <strong style={{ color: "#f59e0b" }}>
+                  In Progress · {att?.answered || 0}/{att?.totalQuestions || m.qs} answered
+                </strong>
+              </>
+            ) : att ? (
               <>
                 <CheckCircle2 size={13} color="var(--emerald)" />
                 <strong style={{ color: "var(--emerald)" }}>Score: {att.score} / {m.marks}</strong>
@@ -811,7 +861,8 @@ export function MocksHubClient({
           onConfirm={(opts) => {
             const item = pickerItem;
             setPickerItem(null);
-            launchTest(item, opts, Boolean(attempted[item.id]));
+            const cur = attempted[item.id];
+            launchTest(item, opts, Boolean(cur && cur.status !== "in_progress"));
           }}
         />
       )}

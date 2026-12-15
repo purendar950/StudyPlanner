@@ -158,6 +158,7 @@ create table if not exists public.attempts (
   quiz_id text not null,
   attempts_key text not null default 'default',
   at_no int not null,
+  status text not null default 'completed' check (status in ('completed', 'in_progress')),
   score numeric(8,2) not null,
   total_marks numeric(8,2) not null default 0,
   correct int not null default 0,
@@ -165,6 +166,7 @@ create table if not exists public.attempts (
   time_taken int not null default 0,
   response_stream text not null,
   sections jsonb not null default '{}'::jsonb,
+  resume_state jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   unique (user_id, quiz_id, at_no)
 );
@@ -172,6 +174,12 @@ create table if not exists public.attempts (
 -- Fast rank/percentile & toppers index
 create index if not exists idx_attempts_rank
   on public.attempts (quiz_id, score desc, time_taken asc);
+
+create index if not exists idx_attempts_status_rank
+  on public.attempts (quiz_id, status, score desc, time_taken asc);
+
+create index if not exists idx_attempts_user_status
+  on public.attempts (user_id, status);
 
 create index if not exists idx_attempts_user_quiz
   on public.attempts (user_id, quiz_id, at_no desc);

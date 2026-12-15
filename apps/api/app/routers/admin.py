@@ -208,13 +208,19 @@ async def admin_whoami(user: AuthUser = Depends(require_admin)):
 async def admin_overview(user: AuthUser = Depends(require_admin)):
     _, users_total = await db.select("profiles", select="id", limit=1, count_exact=True)
     _, paid_total = await db.select("profiles", select="id", filters={"is_paid": "eq.true"}, limit=1, count_exact=True)
-    _, attempts_total = await db.select("attempts", select="id", limit=1, count_exact=True)
+    _, attempts_total = await db.select(
+        "attempts",
+        select="id",
+        filters={"status": "eq.completed"},
+        limit=1,
+        count_exact=True,
+    )
 
     since_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
     _, attempts_24h = await db.select(
         "attempts",
         select="id",
-        filters={"created_at": f"gte.{since_24h}"},
+        filters={"status": "eq.completed", "created_at": f"gte.{since_24h}"},
         limit=1,
         count_exact=True,
     )
@@ -617,7 +623,7 @@ def _patch_catalog_node_type(node: Any, quiz_id: str, make_type: str, pkg: str) 
 
 @router.get("/quiz-stats")
 async def admin_quiz_stats(user: AuthUser = Depends(require_admin)):
-    att_rows, _ = await db.select("attempts", select="quiz_id", limit=5000)
+    att_rows, _ = await db.select("attempts", select="quiz_id", filters={"status": "eq.completed"}, limit=5000)
     rep_rows, _ = await db.select("question_reports", select="quiz_id,status", limit=2000)
     attempts_by_quiz: dict[str, int] = {}
     for r in att_rows:

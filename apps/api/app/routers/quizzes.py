@@ -93,14 +93,18 @@ async def get_quiz(
     effective_quiz_id = f"{clean_id}-{section.replace(' ', '').lower()}" if section else clean_id
     attempt_rows, _ = await db.select(
         "attempts",
-        select="at_no",
+        select="at_no,status",
         filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{effective_quiz_id}"},
         order="at_no.desc",
-        limit=1,
+        limit=10,
     )
-    latest_at_no = str(attempt_rows[0]["at_no"]) if attempt_rows else "0"
+    paused_row = next((r for r in attempt_rows if str(r.get("status") or "completed") == "in_progress"), None)
+    top_row = paused_row or (attempt_rows[0] if attempt_rows else None)
+    latest_at_no = str(top_row["at_no"]) if top_row else "0"
+    latest_status = str(top_row.get("status") or "completed") if top_row else ""
 
     response.headers["X-SP-Access"] = json.dumps(user.passes)
     response.headers["X-SP-Attempt"] = latest_at_no
+    response.headers["X-SP-Attempt-Status"] = latest_status
     response.headers["X-SP-AK"] = str(meta.get("attemptsKey") or "default").lower()
     return assembled
