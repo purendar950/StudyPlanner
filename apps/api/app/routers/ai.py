@@ -157,7 +157,7 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
     else:
         base_url = "https://text.pollinations.ai/openai"
         api_key = ""
-        model = "openai"
+        model = "openai-fast"
         prov_label = "Pollinations AI (Free)"
 
     endpoint = _chat_endpoint(base_url)
@@ -184,6 +184,11 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
         raise HTTPException(status_code=502, detail=f"AI network error: {exc}") from exc
 
     if res.status_code >= 400:
+        if prov_label == "Pollinations AI (Free)":
+            try:
+                return await _call_ai_horde(req, "0000000000", "auto")
+            except Exception:
+                pass
         detail = res.text[:240]
         try:
             err_json = res.json()

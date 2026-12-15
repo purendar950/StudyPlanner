@@ -242,24 +242,30 @@ async function callPuterBrowserChat(
 async function callPollinationsDirect(
   messages: ChatMsg[]
 ): Promise<{ reply: string; provider: string; model: string }> {
-  const res = await fetch("https://text.pollinations.ai/openai", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({
-      model: "openai",
-      messages: messages.map((m) => ({ role: m.role, content: m.content })),
-      temperature: 0.45,
-      max_tokens: 1200,
-    }),
-  });
-  if (!res.ok) {
+  let lastErr = "Pollinations request failed";
+  for (const model of ["openai-fast", "openai"]) {
+    const res = await fetch("https://text.pollinations.ai/openai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: messages.map((m) => ({ role: m.role, content: m.content })),
+        temperature: 0.45,
+        max_tokens: 1200,
+      }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; text?: string };
+      const reply = (data.choices?.[0]?.message?.content || data.text || "").trim();
+      if (reply) return { reply, provider: "Pollinations AI", model };
+      lastErr = "Pollinations returned an empty response.";
+      continue;
+    }
     const txt = await res.text().catch(() => "");
-    throw new Error(`Pollinations (${res.status}): ${txt.slice(0, 180) || res.statusText}`);
+    lastErr = `Pollinations (${res.status}): ${txt.slice(0, 180) || res.statusText}`;
+    if (res.status === 402 || res.status === 429) break;
   }
-  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; text?: string };
-  const reply = (data.choices?.[0]?.message?.content || data.text || "").trim();
-  if (!reply) throw new Error("Pollinations returned an empty response.");
-  return { reply, provider: "Pollinations AI", model: "openai" };
+  throw new Error(lastErr);
 }
 
 async function callHordeDirect(
@@ -345,22 +351,31 @@ export async function callAiChat(
   const customOverride = typeof override === "object" && override !== null ? override : undefined;
   const active = override === "pollinations" ? null : customOverride !== undefined ? customOverride : getActiveProvider(cfg);
 
-  try {
-    return await apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
+  if (active) {
+    return apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
       method: "POST",
       body: JSON.stringify({
         messages: messages.map((m) => ({ role: m.role, content: m.content })),
-        provider: active
-          ? { baseUrl: active.baseUrl, apiKey: active.apiKey, model: active.model, mode: active.mode || "" }
-          : null,
+        provider: { baseUrl: active.baseUrl, apiKey: active.apiKey, model: active.model, mode: active.mode || "" },
       }),
     });
-  } catch (err) {
-    if (!active) {
-      // Allow free keyless Pollinations directly from browser even if backend session is missing or slow
-      return callPollinationsDirect(messages);
+  }
+
+  // Pollinations default: run directly from user's browser first so each user has their own 45s IP quota
+  try {
+    return await callPollinationsDirect(messages);
+  } catch {
+    try {
+      return await apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          messages: messages.map((m) => ({ role: m.role, content: m.content })),
+          provider: null,
+        }),
+      });
+    } catch {
+      return callHordeDirect(messages);
     }
-    throw err;
   }
 }
 
