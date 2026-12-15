@@ -25,6 +25,7 @@ class CustomProviderConfig(BaseModel):
     apiKey: str = ""
     model: str = ""
     mode: str = ""  # "", "openai", "horde"
+    appendChat: bool = True
 
 
 class AiChatRequest(BaseModel):
@@ -60,9 +61,9 @@ def _validate_public_https(raw_url: str) -> str:
     return url
 
 
-def _chat_endpoint(base_url: str) -> str:
+def _chat_endpoint(base_url: str, append_chat: bool = True) -> str:
     clean = base_url.rstrip("/")
-    if clean.endswith("/chat/completions") or clean == "https://text.pollinations.ai/openai":
+    if not append_chat or clean.endswith(("/chat/completions", "/responses", "/messages")) or clean == "https://text.pollinations.ai/openai":
         return clean
     return f"{clean}/chat/completions"
 
@@ -160,7 +161,7 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
         model = "openai-fast"
         prov_label = "Pollinations AI (Free)"
 
-    endpoint = _chat_endpoint(base_url)
+    endpoint = _chat_endpoint(base_url, custom.appendChat if custom else True)
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"

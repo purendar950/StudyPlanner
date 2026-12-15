@@ -10,6 +10,9 @@ export interface AiProviderEntry {
   baseUrl: string;
   apiKey: string;
   model: string;
+  appendChat?: boolean;
+  workingModels?: string[];
+  catalogModels?: string[];
   mode?: "openai" | "horde";
 }
 
@@ -47,6 +50,7 @@ export const FREE_BUILTIN_PROVIDERS: Array<{
 
 export interface AiConfigStore {
   activeId: string; // "pollinations" | "puter" | "aihorde" | provider.id
+  autoFallback?: boolean;
   providers: AiProviderEntry[];
 }
 
@@ -66,11 +70,41 @@ export interface SmartPill {
 export const AI_CFG_KEY = "sp_ai_cfg_v1";
 
 export const AI_PRESETS: Record<string, { name: string; baseUrl: string; defaultModel: string; hint: string }> = {
+  openrouter: {
+    name: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    defaultModel: "meta-llama/llama-3.3-70b-instruct:free",
+    hint: "Free & paid models via openrouter.ai",
+  },
   groq: {
-    name: "Groq Free",
+    name: "Groq",
     baseUrl: "https://api.groq.com/openai/v1",
     defaultModel: "llama-3.3-70b-versatile",
     hint: "Fast free Llama 3.3 / DeepSeek models from console.groq.com",
+  },
+  cerebras: {
+    name: "Cerebras",
+    baseUrl: "https://api.cerebras.ai/v1",
+    defaultModel: "llama-3.3-70b",
+    hint: "Ultra-fast inference from cloud.cerebras.ai",
+  },
+  sambanova: {
+    name: "SambaNova",
+    baseUrl: "https://api.sambanova.ai/v1",
+    defaultModel: "Meta-Llama-3.3-70B-Instruct",
+    hint: "Free API tier via cloud.sambanova.ai",
+  },
+  together: {
+    name: "Together AI",
+    baseUrl: "https://api.together.xyz/v1",
+    defaultModel: "meta-llama/Llama-3.3-70B-Instruct-Turbo-Free",
+    hint: "Open weights models from api.together.xyz",
+  },
+  mistral: {
+    name: "Mistral",
+    baseUrl: "https://api.mistral.ai/v1",
+    defaultModel: "mistral-small-latest",
+    hint: "Free tier via console.mistral.ai",
   },
   gemini: {
     name: "Gemini OpenAI",
@@ -78,13 +112,54 @@ export const AI_PRESETS: Record<string, { name: string; baseUrl: string; default
     defaultModel: "gemini-2.0-flash",
     hint: "Free Gemini API key from aistudio.google.com",
   },
-  openrouter: {
-    name: "OpenRouter",
-    baseUrl: "https://openrouter.ai/api/v1",
-    defaultModel: "meta-llama/llama-3.3-70b-instruct:free",
-    hint: "Free & paid models via openrouter.ai",
+  opencode: {
+    name: "OpenCode Zen",
+    baseUrl: "https://opencode.ai/zen/v1",
+    defaultModel: "big-pickle",
+    hint: "OpenCode Zen OpenAI-compatible endpoint",
+  },
+  ollama: {
+    name: "Ollama Local",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    defaultModel: "llama3.2",
+    hint: "Local Ollama / LM Studio server on device",
   },
 };
+
+export function aiHostOf(u: string): string {
+  try {
+    return new URL(u).host;
+  } catch {
+    return String(u || "Custom").slice(0, 28);
+  }
+}
+
+export function resolveAiEndpoint(baseUrl: string, appendChat = true): string {
+  const clean = String(baseUrl || "").trim().replace(/\/+$/, "");
+  if (!clean) return "";
+  if (!appendChat || /\/(chat\/completions|responses|messages)$/i.test(clean)) return clean;
+  return `${clean}/chat/completions`;
+}
+
+function aiRootBase(baseUrl: string): string {
+  return String(baseUrl || "")
+    .trim()
+    .replace(/\/+(chat\/completions|responses|messages)?\/?$/i, "")
+    .replace(/\/+$/, "");
+}
+
+function normalizeModelList(arr?: unknown[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  if (!Array.isArray(arr)) return out;
+  for (const item of arr) {
+    const id = String(typeof item === "string" ? item : (item as { id?: string })?.id || "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
 
 function normalizeActiveId(id?: string): string {
   if (!id || id === "builtin") return "pollinations";
@@ -92,17 +167,33 @@ function normalizeActiveId(id?: string): string {
 }
 
 export function loadAiConfig(): AiConfigStore {
-  if (typeof window === "undefined") return { activeId: "pollinations", providers: [] };
+  if (typeof window === "undefined") return { activeId: "pollinations", autoFallback: true, providers: [] };
   try {
     const raw = localStorage.getItem(AI_CFG_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AiConfigStore;
       if (parsed && Array.isArray(parsed.providers)) {
-        return { activeId: normalizeActiveId(parsed.activeId), providers: parsed.providers };
+        return {
+          activeId: normalizeActiveId(parsed.activeId),
+          autoFallback: parsed.autoFallback !== false,
+          providers: parsed.providers
+            .filter((x) => x && typeof x === "object" && x.id)
+            .map((x) => ({
+              id: String(x.id),
+              name: String(x.name || aiHostOf(x.baseUrl)),
+              baseUrl: String(x.baseUrl || ""),
+              apiKey: String(x.apiKey || ""),
+              model: String(x.model || ""),
+              appendChat: x.appendChat !== false,
+              workingModels: normalizeModelList(x.workingModels),
+              catalogModels: normalizeModelList(x.catalogModels),
+              mode: x.mode,
+            })),
+        };
       }
     }
   } catch {}
-  return { activeId: "pollinations", providers: [] };
+  return { activeId: "pollinations", autoFallback: true, providers: [] };
 }
 
 export function saveAiConfig(cfg: AiConfigStore): void {
@@ -110,7 +201,11 @@ export function saveAiConfig(cfg: AiConfigStore): void {
   try {
     localStorage.setItem(
       AI_CFG_KEY,
-      JSON.stringify({ ...cfg, activeId: normalizeActiveId(cfg.activeId) })
+      JSON.stringify({
+        activeId: normalizeActiveId(cfg.activeId),
+        autoFallback: cfg.autoFallback !== false,
+        providers: cfg.providers,
+      })
     );
     window.dispatchEvent(new Event("spAiConfigUpdated"));
   } catch {}
@@ -325,16 +420,232 @@ async function callHordeDirect(
   throw new Error("AI Horde queue timed out (45s) — please try Pollinations or retry.");
 }
 
+function buildDirectHeaders(endpoint: string, apiKey: string): Record<string, string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
+  if (apiKey?.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
+  if (/openrouter\.ai/i.test(endpoint) && typeof window !== "undefined") {
+    headers["HTTP-Referer"] = window.location.origin;
+    headers["X-Title"] = "StudyPlanner AI Tutor";
+  }
+  return headers;
+}
+
+function rankAndFilterChatModels(rawList: unknown[], preferredModel = ""): string[] {
+  const BAD_RE = /(whisper|tts|dall-e|embedding|moderation|realtime|audio|transcribe|rerank|guard|vision-preview|image)/i;
+  const FAST_RE = /(free|flash|mini|turbo|instant|70b|8b|scout|deepseek|qwen|gemma|llama)/i;
+  const scored: Array<{ id: string; score: number }> = [];
+  const seen = new Set<string>();
+  for (const m of rawList) {
+    const id = String(typeof m === "string" ? m : (m as { id?: string; name?: string })?.id || (m as { name?: string })?.name || "").trim();
+    if (!id || seen.has(id) || BAD_RE.test(id)) continue;
+    seen.add(id);
+    const obj = (typeof m === "object" && m ? m : {}) as { cost?: { text?: { input?: { price?: number } } }; pricing?: { prompt?: string } };
+    const isFree = /:free$/i.test(id) || obj?.cost?.text?.input?.price === 0 || String(obj?.pricing?.prompt) === "0";
+    let score = 0;
+    if (preferredModel && id === preferredModel) score += 2000;
+    if (isFree) score += 1000;
+    if (FAST_RE.test(id)) score += 200;
+    scored.push({ id, score });
+  }
+  scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  return scored.map((x) => x.id);
+}
+
+export async function fetchProviderModelCandidates(baseUrl: string, apiKey: string): Promise<string[]> {
+  const root = aiRootBase(baseUrl);
+  if (!/^https?:\/\//i.test(root)) throw new Error("Invalid Base URL");
+  const tryUrls = [`${root}/models`];
+  if (!/\/v\d+$/i.test(root)) tryUrls.push(`${root}/v1/models`);
+  if (/:11434|ollama/i.test(root)) tryUrls.push(`${root.replace(/\/v1$/i, "")}/api/tags`);
+
+  let authRejected = false;
+  for (const u of tryUrls) {
+    try {
+      const resp = await fetch(u, { method: "GET", headers: buildDirectHeaders(u, apiKey) });
+      if (resp.status === 401 || resp.status === 403) {
+        authRejected = true;
+        break;
+      }
+      if (!resp.ok) continue;
+      const j = (await resp.json()) as { data?: unknown[]; models?: unknown[] } | unknown[];
+      const list = Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : [];
+      if (list.length) return rankAndFilterChatModels(list);
+    } catch {}
+  }
+  if (authRejected) throw new Error("API key rejected (HTTP 401)");
+
+  // Fallback via StudyPlanner backend /ai/models if custom endpoint blocks browser CORS
+  if (/^https:\/\//i.test(root)) {
+    const res = await apiJson<{ models: string[] }>("/ai/models", {
+      method: "POST",
+      body: JSON.stringify({ baseUrl: root, apiKey }),
+    });
+    if (res.models?.length) return rankAndFilterChatModels(res.models);
+  }
+  throw new Error("Could not fetch /models catalog — use Manual Model ID");
+}
+
+async function singleCustomChatCall(
+  prov: AiProviderEntry,
+  modelId: string,
+  messages: ChatMsg[],
+  opts?: { temperature?: number; max_tokens?: number; signal?: AbortSignal }
+): Promise<{ reply: string; provider: string; model: string }> {
+  const endpoint = resolveAiEndpoint(prov.baseUrl, prov.appendChat !== false);
+  if (!/^https?:\/\//i.test(endpoint)) throw new Error(`Invalid Base URL for ${prov.name || "provider"}.`);
+  const payload = {
+    model: modelId,
+    messages: messages.map((m) => ({ role: m.role, content: m.content })),
+    temperature: opts?.temperature ?? 0.45,
+    max_tokens: opts?.max_tokens ?? 1200,
+  };
+  try {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: buildDirectHeaders(endpoint, prov.apiKey),
+      signal: opts?.signal,
+      body: JSON.stringify(payload),
+    });
+    const raw = await resp.text();
+    if (!resp.ok) {
+      let msg = `HTTP ${resp.status}`;
+      try {
+        const je = JSON.parse(raw) as { error?: { message?: string } | string; message?: string };
+        const detail = typeof je.error === "string" ? je.error : je.error?.message || je.message || raw.slice(0, 160);
+        if (detail) msg += `: ${detail}`;
+      } catch {}
+      const err = new Error(msg) as Error & { status?: number };
+      err.status = resp.status;
+      throw err;
+    }
+    const data = JSON.parse(raw) as { choices?: Array<{ message?: { content?: string } }>; text?: string };
+    const reply = (data.choices?.[0]?.message?.content || data.text || "").trim();
+    if (!reply) throw new Error("Empty response from AI provider.");
+    return { reply, provider: prov.name || aiHostOf(prov.baseUrl), model: modelId };
+  } catch (err) {
+    // Only proxy HTTPS remote URLs via backend when CORS blocks browser (never localhost)
+    const isAuth = (err as { status?: number })?.status === 401;
+    const isAbort = (err as { name?: string })?.name === "AbortError";
+    const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)/i.test(endpoint);
+    if (!isAuth && !isAbort && !isLocal && /^https:\/\//i.test(endpoint)) {
+      return apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          messages: payload.messages,
+          provider: {
+            baseUrl: prov.baseUrl,
+            apiKey: prov.apiKey,
+            model: modelId,
+            mode: prov.mode || "",
+            appendChat: prov.appendChat !== false,
+          },
+          temperature: payload.temperature,
+          max_tokens: payload.max_tokens,
+        }),
+      });
+    }
+    throw err;
+  }
+}
+
+export async function probeWorkingModels(
+  prov: { baseUrl: string; apiKey: string; model?: string; appendChat?: boolean },
+  onProgress?: (p: { done: number; total: number; working: string[]; catalog: string[] }) => void,
+  signal?: AbortSignal
+): Promise<{ working: string[]; catalog: string[]; total: number; noCatalog: boolean; authErr: string }> {
+  let candidates: string[] = [];
+  let noCatalog = false;
+  try {
+    candidates = await fetchProviderModelCandidates(prov.baseUrl, prov.apiKey);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    if (/401/.test(msg)) return { working: [], catalog: [], total: 0, noCatalog: false, authErr: msg };
+    noCatalog = true;
+    candidates = prov.model?.trim() ? [prov.model.trim()] : [];
+  }
+
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(prov.baseUrl);
+  const shortlist = candidates.slice(0, isLocal ? 24 : 18);
+  if (!shortlist.length) return { working: [], catalog: candidates, total: 0, noCatalog, authErr: "" };
+
+  const working: string[] = [];
+  let done = 0;
+  let idx = 0;
+  let authErr = "";
+
+  const probeOne = async (modelId: string) => {
+    const ac = new AbortController();
+    const tid = setTimeout(() => ac.abort(), isLocal ? 12000 : 8500);
+    if (signal) signal.addEventListener("abort", () => ac.abort(), { once: true });
+    try {
+      await singleCustomChatCall(
+        { id: "probe", name: "Probe", baseUrl: prov.baseUrl, apiKey: prov.apiKey, model: modelId, appendChat: prov.appendChat },
+        modelId,
+        [{ role: "user", content: "OK" }],
+        { max_tokens: 8, temperature: 0, signal: ac.signal }
+      );
+      working.push(modelId);
+    } catch (e) {
+      if ((e as { status?: number })?.status === 401 && !authErr) {
+        authErr = e instanceof Error ? e.message : "401 Unauthorized";
+      }
+    } finally {
+      clearTimeout(tid);
+      done += 1;
+      onProgress?.({ done, total: shortlist.length, working: working.slice(), catalog: candidates.slice() });
+    }
+  };
+
+  const worker = async () => {
+    while (idx < shortlist.length && !signal?.aborted) {
+      const m = shortlist[idx++];
+      await probeOne(m);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, shortlist.length) }, worker));
+  return { working, catalog: candidates, total: shortlist.length, noCatalog, authErr };
+}
+
+async function runCustomProvider(
+  prov: AiProviderEntry,
+  messages: ChatMsg[]
+): Promise<{ reply: string; provider: string; model: string }> {
+  const tryModels: string[] = [];
+  const pushM = (m?: string) => {
+    const clean = String(m || "").trim();
+    if (clean && !tryModels.includes(clean)) tryModels.push(clean);
+  };
+  pushM(prov.model);
+  prov.workingModels?.forEach(pushM);
+  if (!tryModels.length) pushM("gpt-4o-mini");
+
+  let lastErr: unknown = null;
+  for (const mId of tryModels) {
+    try {
+      const out = await singleCustomChatCall(prov, mId, messages);
+      if (mId !== prov.model) {
+        const st = loadAiConfig();
+        const t = st.providers.find((x) => x.id === prov.id);
+        if (t) {
+          t.model = mId;
+          saveAiConfig(st);
+        }
+      }
+      return out;
+    } catch (err) {
+      lastErr = err;
+      if ((err as { status?: number })?.status === 401) throw err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("Custom AI request failed.");
+}
+
 export async function callAiChat(
   messages: ChatMsg[],
   override?: AiProviderEntry | BuiltinFreeId | null
 ): Promise<{ reply: string; provider: string; model: string }> {
-  const cfg = loadAiConfig();
-  if (override === "puter" || (override === undefined && normalizeActiveId(cfg.activeId) === "puter")) {
-    return callPuterBrowserChat(messages);
-  }
-
-  if (override === "aihorde" || (override === undefined && normalizeActiveId(cfg.activeId) === "aihorde")) {
+  if (override === "puter") return callPuterBrowserChat(messages);
+  if (override === "aihorde") {
     try {
       return await apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
         method: "POST",
@@ -347,36 +658,61 @@ export async function callAiChat(
       return callHordeDirect(messages);
     }
   }
+  if (override === "pollinations") return callPollinationsDirect(messages);
+  if (override && typeof override === "object") return runCustomProvider(override, messages);
 
-  const customOverride = typeof override === "object" && override !== null ? override : undefined;
-  const active = override === "pollinations" ? null : customOverride !== undefined ? customOverride : getActiveProvider(cfg);
+  const cfg = loadAiConfig();
+  const activeId = normalizeActiveId(cfg.activeId);
+  const activeCustom = getActiveProvider(cfg);
+  const autoFallback = cfg.autoFallback !== false;
 
-  if (active) {
-    return apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
-      method: "POST",
-      body: JSON.stringify({
-        messages: messages.map((m) => ({ role: m.role, content: m.content })),
-        provider: { baseUrl: active.baseUrl, apiKey: active.apiKey, model: active.model, mode: active.mode || "" },
-      }),
-    });
-  }
-
-  // Pollinations default: run directly from user's browser first so each user has their own 45s IP quota
-  try {
-    return await callPollinationsDirect(messages);
-  } catch {
-    try {
-      return await apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
-        method: "POST",
-        body: JSON.stringify({
-          messages: messages.map((m) => ({ role: m.role, content: m.content })),
-          provider: null,
-        }),
-      });
-    } catch {
-      return callHordeDirect(messages);
+  const chain: Array<AiProviderEntry | BuiltinFreeId> = [];
+  if (activeCustom) {
+    chain.push(activeCustom);
+    if (autoFallback) {
+      for (const p of cfg.providers) {
+        if (p.id !== activeCustom.id && p.baseUrl) chain.push(p);
+      }
+      chain.push("pollinations", "aihorde");
+    }
+  } else if (activeId === "puter") {
+    chain.push("puter");
+    if (autoFallback) chain.push("pollinations", "aihorde");
+  } else if (activeId === "aihorde") {
+    chain.push("aihorde");
+    if (autoFallback) chain.push("pollinations");
+  } else {
+    chain.push("pollinations");
+    if (autoFallback) {
+      for (const p of cfg.providers) {
+        if (p.baseUrl) chain.push(p);
+      }
+      chain.push("aihorde");
     }
   }
+
+  let lastErr: unknown = null;
+  for (const item of chain) {
+    try {
+      if (item === "puter") return await callPuterBrowserChat(messages);
+      if (item === "aihorde") return await callHordeDirect(messages);
+      if (item === "pollinations") {
+        try {
+          return await callPollinationsDirect(messages);
+        } catch {
+          return await apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
+            method: "POST",
+            body: JSON.stringify({ messages: messages.map((m) => ({ role: m.role, content: m.content })), provider: null }),
+          });
+        }
+      }
+      return await runCustomProvider(item, messages);
+    } catch (err) {
+      lastErr = err;
+      if (!autoFallback) throw err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("All AI providers failed.");
 }
 
 export function stripHtmlPlain(html: string): string {

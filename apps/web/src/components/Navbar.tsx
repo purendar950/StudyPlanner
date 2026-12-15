@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bookmark, BookOpen, ClipboardCheck, Flag, Home, Layers, LogOut, Moon, ShieldCheck, Sun, User, X } from "lucide-react";
+import { Bookmark, BookOpen, ClipboardCheck, Flag, Home, Layers, LogOut, Moon, ShieldCheck, Sparkles, Sun, User, X } from "lucide-react";
 import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
+import { AiSettingsModal } from "./ai/AiSettingsModal";
+import { useAiShortLabel } from "./ai/FreeAiProviderStrip";
 
 interface AppFlags {
   maintenance?: { enabled?: boolean; message?: string };
@@ -19,6 +21,8 @@ export function Navbar() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [dark, setDark] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const aiShortLabel = useAiShortLabel();
   const [flags, setFlags] = useState<AppFlags | null>(null);
   const [annDismissed, setAnnDismissed] = useState(false);
 
@@ -161,6 +165,15 @@ export function Navbar() {
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <button
+                type="button"
+                className="sp-btn ai-trigger-btn"
+                onClick={() => setAiSettingsOpen(true)}
+                title={`AI Provider: ${aiShortLabel}`}
+                style={{ padding: "7px 11px", fontSize: 12.5 }}
+              >
+                <Sparkles size={14} /> AI · {aiShortLabel}
+              </button>
               <button type="button" className="sp-btn" onClick={toggleTheme} aria-label="Toggle theme" style={{ padding: "8px 10px" }}>
                 {dark ? <Sun size={16} /> : <Moon size={16} />}
               </button>
@@ -205,6 +218,7 @@ export function Navbar() {
         </div>
       )}
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+      <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
     </>
   );
 }
