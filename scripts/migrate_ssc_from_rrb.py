@@ -75,11 +75,12 @@ SECTION_DEFS = {
     "MATH": {"id": "MATHS", "name": "Maths", "backendName": "MATH", "qs": 25, "time": "15 Min", "marks": 50},
     "ENGLISH": {"id": "ENGLISH", "name": "English", "backendName": "ENGLISH", "qs": 25, "time": "15 Min", "marks": 50},
     "HINDI": {"id": "HINDI", "name": "Hindi", "backendName": "HINDI", "qs": 25, "time": "15 Min", "marks": 50},
+    "COMPUTER": {"id": "COMPUTER", "name": "Computer", "backendName": "COMPUTER", "qs": 20, "time": "15 Min", "marks": 60},
 }
 
 TIER_SECTION_OVERRIDES: dict[tuple[str, str], dict[str, tuple[int, str, float]]] = {
-    ("cgl", "tier2"): {"MATH": (30, "30 Min", 90), "REASONING": (30, "30 Min", 90), "ENGLISH": (45, "40 Min", 135), "GK": (45, "35 Min", 135)},
-    ("chsl", "tier2"): {"MATH": (30, "30 Min", 90), "REASONING": (30, "30 Min", 90), "ENGLISH": (40, "35 Min", 120), "GK": (35, "30 Min", 105)},
+    ("cgl", "tier2"): {"MATH": (30, "30 Min", 90), "REASONING": (30, "30 Min", 90), "ENGLISH": (45, "40 Min", 135), "GK": (25, "20 Min", 75), "COMPUTER": (20, "15 Min", 60)},
+    ("chsl", "tier2"): {"MATH": (30, "30 Min", 90), "REASONING": (30, "30 Min", 90), "ENGLISH": (40, "35 Min", 120), "GK": (20, "20 Min", 60), "COMPUTER": (15, "15 Min", 45)},
     ("cpo", "tier1"): {"REASONING": (25, "15 Min", 25), "GK": (25, "15 Min", 25), "MATH": (25, "15 Min", 25), "ENGLISH": (25, "15 Min", 25)},
     ("steno", "tier1"): {"REASONING": (50, "30 Min", 50), "GK": (50, "30 Min", 50), "ENGLISH": (100, "60 Min", 100)},
     ("gd", "tier1"): {"REASONING": (20, "15 Min", 40), "GK": (20, "15 Min", 40), "MATH": (20, "15 Min", 40), "ENGLISH": (20, "15 Min", 40), "HINDI": (20, "15 Min", 40)},
@@ -235,7 +236,7 @@ def load_js_assignment(path: Path):
 
 
 def tier_sort_key(tier: str) -> tuple[int, str]:
-    order = {"tier1": 1, "tier2": 2, "graduation": 3, "higher_secondary": 4, "matriculation": 5}
+    order = {"tier1": 1, "tier2": 2, "matriculation": 3, "higher-secondary": 4, "graduation": 5}
     return (order.get(tier.lower(), 99), tier.lower())
 
 
@@ -590,12 +591,13 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             mid = str(entry.get("z") or "").strip()
             if not mid:
                 continue
+            tier_raw = str(entry.get("tr") or "tier1").lower().replace("_", "-")
             slot = examwise_mocks.setdefault(
                 mid,
                 {
                     "eid": str(entry.get("eid") or "cgl").lower(),
                     "examTitle": entry.get("e") or "SSC EXAM",
-                    "tier": str(entry.get("tr") or "tier1").lower(),
+                    "tier": tier_raw,
                     "year": str(entry.get("y") or "2025"),
                     "id": mid,
                     "title": entry.get("t") or mid.replace("-", " "),
@@ -604,15 +606,22 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                 },
             )
             qids: list[str] = []
+            comp_qids: list[str] = []
             for raw_q in entry.get("qs") or []:
                 qid = str(raw_q.get("qid") or "")
                 if not qid:
                     continue
+                is_comp = sec_name == "GK" and str(raw_q.get("sb") or "").strip().lower() == "computer"
                 if qid not in qbank_all:
-                    qbank_all[qid] = convert_question(raw_q, default_subject=sec_name)
-                qids.append(qid)
+                    qbank_all[qid] = convert_question(raw_q, default_subject="Computer" if is_comp else sec_name)
+                if is_comp:
+                    comp_qids.append(qid)
+                else:
+                    qids.append(qid)
             if qids:
                 slot["sections"][sec_name] = qids
+            if comp_qids:
+                slot["sections"]["COMPUTER"] = comp_qids
 
     for subj_file, sec_name in [
         ("data-ssc-examwise-reasoning.js", "REASONING"),
@@ -705,14 +714,15 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         put_priv(pack_key, chunk_dict)
 
     # ── 5. Write Private Test Manifests (examwise + chapterwise + top) ────────
-    section_order = ["REASONING", "GK", "MATH", "ENGLISH", "HINDI"]
+    section_order = ["REASONING", "GK", "MATH", "ENGLISH", "HINDI", "COMPUTER"]
     for mid, m in examwise_mocks.items():
         secs_obj: dict[str, dict] = {}
         pack_set: set[str] = set()
         total_qs = 0
         total_secs = 0
 
-        ordered = [s for s in section_order if s in m["sections"]] + [s for s in m["sections"] if s not in section_order]
+        sec_pref = ["MATH", "REASONING", "ENGLISH", "GK", "COMPUTER", "HINDI"] if m["tier"] == "tier2" else section_order
+        ordered = [s for s in sec_pref if s in m["sections"]] + [s for s in m["sections"] if s not in sec_pref]
         for sname in ordered:
             qids = m["sections"][sname]
             if not qids:
@@ -935,12 +945,14 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             continue
         tiers_map = by_exam.get(eid, {})
         tier_nodes = []
+        single_tier_direct = eid in ("mts", "steno", "gd") and list(tiers_map.keys()) == ["tier1"]
         for tier in sorted(tiers_map.keys(), key=tier_sort_key):
             years_map = tiers_map[tier]
+            sec_pref = ["MATH", "REASONING", "ENGLISH", "GK", "COMPUTER", "HINDI"] if tier == "tier2" else section_order
             present_secs: list[str] = []
             for ylist in years_map.values():
                 for m in ylist:
-                    for sname in section_order:
+                    for sname in sec_pref:
                         if sname in m["sections"] and sname not in present_secs:
                             present_secs.append(sname)
 
@@ -981,7 +993,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             pretty_tier = (
                 f"Tier {'I' if tier == 'tier1' else 'II'}"
                 if tier in ("tier1", "tier2")
-                else tier.replace("_", " ").title()
+                else tier.replace("-", " ").replace("_", " ").title()
             )
             tier_nodes.append(
                 {
@@ -1002,15 +1014,27 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         tb_years = build_tb_year_nodes(eid)
         root_children = []
         if tier_nodes:
-            root_children.append(
-                {
-                    "id": "pyq-mock",
-                    "title": "PYQ MOCK",
-                    "view": "cards",
-                    "unit": "tiers",
-                    "children": tier_nodes,
-                }
-            )
+            if single_tier_direct:
+                root_children.append(
+                    {
+                        "id": "pyq-mock",
+                        "title": "PYQ MOCK",
+                        "view": "chips",
+                        "unit": "years",
+                        "config": tier_nodes[0]["config"],
+                        "children": tier_nodes[0]["children"],
+                    }
+                )
+            else:
+                root_children.append(
+                    {
+                        "id": "pyq-mock",
+                        "title": "PYQ MOCK",
+                        "view": "cards",
+                        "unit": "tiers",
+                        "children": tier_nodes,
+                    }
+                )
         if tb_years:
             if tier_nodes:
                 tb_hub_file = f"tb-hub-{eid}.json"

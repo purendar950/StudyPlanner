@@ -713,27 +713,30 @@ export function MocksHubClient({
             )}
           </div>
 
-          {chipRows.map((row) => (
-            <div key={row.parent.id} className="mmh-pill-scroll">
-              <div className="mmh-pill-row">
-                {row.options.map((opt) => {
-                  const cnt = countNodeMocks(opt);
-                  const active = opt.id === row.selectedId;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className={`mmh-pill ${active ? "active" : ""}`}
-                      onClick={() => navigateToPath(pathIdsOf(opt))}
-                    >
-                      <span>{opt.title}</span>
-                      {!cnt.partial && cnt.n > 0 && <span className="mmh-pill-count">{cnt.n}</span>}
-                    </button>
-                  );
-                })}
+          {chipRows.map((row) => {
+            if (row.options.length < 2) return null;
+            return (
+              <div key={row.parent.id} className="mmh-pill-scroll">
+                <div className="mmh-pill-row">
+                  {row.options.map((opt) => {
+                    const cnt = countNodeMocks(opt);
+                    const active = opt.id === row.selectedId;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`mmh-pill ${active ? "active" : ""}`}
+                        onClick={() => navigateToPath(pathIdsOf(opt))}
+                      >
+                        <span>{opt.title}</span>
+                        {!cnt.partial && cnt.n > 0 && <span className="mmh-pill-count">{cnt.n}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           {tabs.length > 1 && currentTab && (
             <div className="mmh-pill-scroll">
