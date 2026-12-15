@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, CheckCircle2, Flag, Globe, Maximize2, Moon, Pause, Play, Sparkles, Sun, User, X } from "lucide-react";
+import { Bookmark, CheckCircle2, Filter, Flag, Globe, Maximize2, Moon, Pause, Play, Sparkles, Sun, User, X } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
@@ -108,6 +108,7 @@ function TestEngineInner() {
   const [submitSectionOpen, setSubmitSectionOpen] = useState(false);
   const [reattemptToggle, setReattemptToggle] = useState(false);
   const [palCollapsed, setPalCollapsed] = useState(false);
+  const [edFilterOpen, setEdFilterOpen] = useState(false);
   const [mobPalOpen, setMobPalOpen] = useState(false);
   const [palFilter, setPalFilter] = useState<"all" | "answered" | "unanswered" | "marked" | "saved">("all");
   const [solFilter, setSolFilter] = useState<"all" | "right" | "wrong" | "skip">("all");
@@ -1202,7 +1203,7 @@ function TestEngineInner() {
             </>
           ) : (
             <button type="button" className="sp-btn sp-btn-primary" style={{ padding: "6px 11px", fontSize: 12 }} onClick={() => setViewMode("result")}>
-              📊 Analysis
+              ← Analysis
             </button>
           )}
 
@@ -1245,13 +1246,7 @@ function TestEngineInner() {
                   </label>
                 )}
               </>
-            ) : (
-              <label className="reattempt-sw" style={{ color: "var(--text)" }}>
-                <span>Reattempt Mode</span>
-                <input type="checkbox" checked={reattemptToggle} onChange={(e) => toggleReattemptSwitch(e.target.checked)} />
-                <span className="reattempt-track"><span className="reattempt-thumb" /></span>
-              </label>
-            )}
+            ) : null}
             <button type="button" onClick={moveNext}>{isPractice || viewMode === "solution" ? "Next" : "Save & Next"}</button>
             {viewMode === "quiz" && (
               hasSectionTimers && sectionNames.indexOf(activeSection) < sectionNames.length - 1 ? (
@@ -1266,7 +1261,7 @@ function TestEngineInner() {
             )}
           </div>
           <div className="ed-ans-count">
-            Total Questions answered: <b>{totalAnsweredAll}</b>
+            Total Questions answered (All Parts): <b>{totalAnsweredAll}</b>
           </div>
         </div>
       </div>
@@ -1333,14 +1328,60 @@ function TestEngineInner() {
             )}
           </div>
 
+          {iface === "ediquity" && viewMode === "solution" && currentQ && (() => {
+            const st = resultRecord?.questionStats?.[currentQ.id];
+            const totSt = st ? st.correct + st.wrong + st.skip : 0;
+            const rightPct = totSt > 0 && st ? Math.round((st.correct / totSt) * 100) : null;
+            const avgQTime = resultRecord?.rankData?.avgTime
+              ? Math.round((resultRecord.rankData.avgTime || 0) / Math.max(1, totalQuestionsAll))
+              : null;
+            return (
+              <div className="ed-sol-top-meta">
+                <span>
+                  Time: <b>{qTime[currentQ.id] || 0}s</b>
+                  {avgQTime !== null && (
+                    <>
+                      {" "}
+                      &nbsp; Avg. Time: <b>{avgQTime}s</b>
+                    </>
+                  )}
+                </span>
+                {rightPct !== null && (
+                  <span className="ed-pct-pill">{rightPct}% Answered correctly</span>
+                )}
+              </div>
+            );
+          })()}
+
           {currentQ && (
             <div className="qbox">
               <div className="qbox-head">
                 <strong className="qbox-qnum">Question: {qIdx + 1}</strong>
-                <span className="qtimer-badge" title={isNoTimer ? "No time limit — time spent on this question" : "Time spent on this question"}>
-                  : {fmtTime(qTime[currentQ.id] || 0)}
-                </span>
-                {currentQ.topic && <span className="qtopic-pill">{currentQ.topic}</span>}
+                {viewMode === "solution" ? (
+                  <span
+                    className={`ed-qhead-status ${
+                      !answers[currentQ.id]
+                        ? "is-skip"
+                        : answers[currentQ.id] === String(currentQ.answer)
+                        ? "is-ok"
+                        : "is-bad"
+                    }`}
+                  >
+                    •{" "}
+                    {!answers[currentQ.id]
+                      ? "Skipped"
+                      : answers[currentQ.id] === String(currentQ.answer)
+                      ? "Correct"
+                      : "Incorrect"}
+                  </span>
+                ) : (
+                  <span className="qtimer-badge" title={isNoTimer ? "No time limit — time spent on this question" : "Time spent on this question"}>
+                    : {fmtTime(qTime[currentQ.id] || 0)}
+                  </span>
+                )}
+                {(iface === "tcs" || viewMode === "quiz") && currentQ.topic && (
+                  <span className="qtopic-pill">{currentQ.topic}</span>
+                )}
                 <div className="qbox-acts">
                   <span style={{ fontSize: 12, color: "var(--muted)" }}>Select Language:</span>
                   <select
@@ -1378,7 +1419,7 @@ function TestEngineInner() {
                 </div>
               </div>
 
-              {viewMode === "solution" && (() => {
+              {viewMode === "solution" && iface === "tcs" && (() => {
                 const st = resultRecord?.questionStats?.[currentQ.id];
                 const totSt = st ? st.correct + st.wrong + st.skip : 0;
                 const rightPct = totSt > 0 && st ? Math.round((st.correct / totSt) * 100) : null;
@@ -1474,6 +1515,14 @@ function TestEngineInner() {
                           <img src={optImg} alt={`Option ${opt}`} className="sp-opt-img" loading="lazy" />
                         )}
                       </span>
+                      {viewMode === "solution" && isCorrect && (() => {
+                        const st = resultRecord?.questionStats?.[currentQ.id];
+                        const totSt = st ? st.correct + st.wrong + st.skip : 0;
+                        if (!totSt || !st) return null;
+                        return (
+                          <span className="ed-opt-pct">{Math.round((st.correct / totSt) * 100)}%</span>
+                        );
+                      })()}
                     </button>
                   );
                 })}
@@ -1572,22 +1621,57 @@ function TestEngineInner() {
             </div>
 
             <div className="pal-sec-lbl">
-              <span>{iface === "tcs" ? `SECTION: ${activeSection}` : activeSection.toUpperCase()}</span>
-              {viewMode === "solution" && (
-                <select
-                  value={solFilter}
-                  onChange={(e) => setSolFilter(e.target.value as "all" | "right" | "wrong" | "skip")}
-                  style={{ fontSize: 11.5, borderRadius: 6, padding: "2px 6px", background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)" }}
-                >
-                  <option value="all">All</option>
-                  <option value="right">Correct</option>
-                  <option value="wrong">Wrong</option>
-                  <option value="skip">Skipped</option>
-                </select>
+              {iface === "ediquity" ? (
+                <>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <button
+                      type="button"
+                      className="ed-tri-btn"
+                      title="Collapse palette"
+                      onClick={() => setPalCollapsed(true)}
+                    >
+                      ▶
+                    </button>
+                    <button
+                      type="button"
+                      className={`ed-filter-toggle ${edFilterOpen ? "on" : ""}`}
+                      onClick={() => setEdFilterOpen((o) => !o)}
+                    >
+                      <Filter size={12} /> Filter
+                    </button>
+                  </div>
+                  <span>{activeSection.toUpperCase()}</span>
+                </>
+              ) : (
+                <>
+                  <span>SECTION: {activeSection}</span>
+                  {viewMode === "solution" && (
+                    <select
+                      value={solFilter}
+                      onChange={(e) => setSolFilter(e.target.value as "all" | "right" | "wrong" | "skip")}
+                      style={{ fontSize: 11.5, borderRadius: 6, padding: "2px 6px", background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)" }}
+                    >
+                      <option value="all">All</option>
+                      <option value="right">Correct</option>
+                      <option value="wrong">Wrong</option>
+                      <option value="skip">Skipped</option>
+                    </select>
+                  )}
+                </>
               )}
             </div>
 
-            {viewMode === "quiz" && (
+            {iface === "ediquity" && edFilterOpen && viewMode === "solution" && (
+              <div className="pal-filters">
+                {(["all", "right", "wrong", "skip"] as const).map((f) => (
+                  <button key={f} type="button" className={solFilter === f ? "on" : ""} onClick={() => setSolFilter(f)}>
+                    {f === "all" ? "All" : f === "right" ? "Correct" : f === "wrong" ? "Wrong" : "Skipped"}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {viewMode === "quiz" && (iface === "tcs" || edFilterOpen) && (
               <>
                 <div className="pal-filters">
                   {(["all", "answered", "unanswered", "marked", "saved"] as const).map((f) => (
@@ -1671,6 +1755,42 @@ function TestEngineInner() {
               })}
             </div>
 
+            {iface === "ediquity" && (() => {
+              const ansCnt =
+                viewMode === "solution"
+                  ? counts.right + counts.wrong
+                  : counts.ans + counts.amr + counts.right;
+              const notAnsCnt =
+                viewMode === "solution"
+                  ? counts.skip
+                  : counts.na + counts.nv + counts.wrong;
+              return (
+                <div className="ed-analysis-box">
+                  <div className="ed-analysis-hd">{activeSection} Analysis</div>
+                  <table className="ed-analysis-tbl">
+                    <tbody>
+                      <tr>
+                        <td>Answered</td>
+                        <td><span className="ed-cnt-badge">{ansCnt}</span></td>
+                      </tr>
+                      <tr>
+                        <td>Not Answered</td>
+                        <td><span className="ed-cnt-badge">{notAnsCnt}</span></td>
+                      </tr>
+                      <tr>
+                        <td>Mark for Review</td>
+                        <td><span className="ed-cnt-badge">{counts.mr}</span></td>
+                      </tr>
+                      <tr>
+                        <td>Answered &amp; Marked for Review</td>
+                        <td><span className="ed-cnt-badge">{counts.amr}</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
+
             <div className="pal-foot">
               {viewMode === "solution" ? (
                 <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} onClick={() => setViewMode("result")}>
@@ -1700,7 +1820,7 @@ function TestEngineInner() {
       </div>
 
       {/* Bottom Fixed Bar */}
-      <div className="cbt-fbar">
+      <div className={`cbt-fbar ${viewMode === "solution" ? "is-sol" : ""}`}>
         {viewMode === "quiz" && currentQ ? (
           <>
             <button
