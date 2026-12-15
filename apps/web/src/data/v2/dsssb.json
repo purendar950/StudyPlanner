@@ -1,1 +1,47 @@
-{"board":"dsssb","title":"DSSSB EXAMS","subtitle":"ASO, JJA, Junior Assistant, Patwari, MTS","items":[{"id":"dsssb-aso","title":"DSSSB ASO","subtitle":"Assistant Section Officer","badge":"Coming Soon","comingSoon":true},{"id":"dsssb-jja","title":"DSSSB JJA","subtitle":"Junior Judicial Assistant","badge":"Coming Soon","comingSoon":true}]}
+{
+  "board": "dsssb",
+  "title": "DSSSB EXAMS",
+  "subtitle": "ASO, JJA, Junior Assistant, Patwari, MTS",
+  "items": [
+    {
+      "id": "dsssb-aso",
+      "title": "DSSSB ASO",
+      "subtitle": "Assistant Section Officer",
+      "icon": "id-badge",
+      "badge": "Soon",
+      "comingSoon": true
+    },
+    {
+      "id": "dsssb-jja",
+      "title": "DSSSB JJA",
+      "subtitle": "Junior Judicial Assistant",
+      "icon": "notebook",
+      "badge": "Soon",
+      "comingSoon": true
+    },
+    {
+      "id": "dsssb-junior-assistant",
+      "title": "DSSSB JUNIOR ASSISTANT",
+      "subtitle": "Junior Assistant",
+      "icon": "doc",
+      "badge": "Soon",
+      "comingSoon": true
+    },
+    {
+      "id": "dsssb-patwari",
+      "title": "DSSSB PATWARI",
+      "subtitle": "Patwari",
+      "icon": "map",
+      "badge": "Soon",
+      "comingSoon": true
+    },
+    {
+      "id": "dsssb-mts",
+      "title": "DSSSB MTS",
+      "subtitle": "Multi Tasking Staff",
+      "icon": "briefcase",
+      "badge": "Soon",
+      "comingSoon": true
+    }
+  ]
+}

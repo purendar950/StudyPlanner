@@ -90,13 +90,34 @@ export function BoardIcon({
   let tone: (typeof tonePool)[number] = tonePool[idx % tonePool.length];
   let Icon = Layers;
 
-  if (key.includes("ib") || icon === "shield-star" || key === "gd") {
+  if (icon === "id-badge") {
+    Icon = Sparkles;
+    tone = "blue";
+  } else if (icon === "doc") {
+    Icon = FileText;
+    tone = "teal";
+  } else if (icon === "notebook") {
+    Icon = BookOpen;
+    tone = "violet";
+  } else if (icon === "shield-check") {
+    Icon = ShieldCheck;
+    tone = "violet";
+  } else if (icon === "shield-star") {
+    Icon = Award;
+    tone = "blue";
+  } else if (icon === "map") {
+    Icon = MapIcon;
+    tone = "amber";
+  } else if (icon === "briefcase") {
+    Icon = Briefcase;
+    tone = "teal";
+  } else if (key.includes("ib") || key === "gd") {
     Icon = key === "gd" ? ShieldCheck : Award;
-    tone = key.includes("ib") || key === "gd" ? "teal" : "amber";
-  } else if (key.includes("dsssb") || key === "mts" || icon === "briefcase") {
+    tone = "teal";
+  } else if (key.includes("dsssb") || key === "mts") {
     Icon = Briefcase;
     tone = key === "mts" ? "teal" : "amber";
-  } else if (key.includes("state") || icon === "map") {
+  } else if (key.includes("state")) {
     Icon = MapIcon;
     tone = "amber";
   } else if (key === "ssc-sub" || key === "rrb-sub" || icon === "book-open") {
