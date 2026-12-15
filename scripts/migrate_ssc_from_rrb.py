@@ -77,6 +77,58 @@ SECTION_DEFS = {
     "HINDI": {"id": "HINDI", "name": "Hindi", "backendName": "HINDI", "qs": 25, "time": "15 Min", "marks": 50},
 }
 
+TIER_SECTION_OVERRIDES: dict[tuple[str, str], dict[str, tuple[int, str, float]]] = {
+    ("cgl", "tier2"): {"MATH": (30, "30 Min", 90), "REASONING": (30, "30 Min", 90), "ENGLISH": (45, "40 Min", 135), "GK": (45, "35 Min", 135)},
+    ("chsl", "tier2"): {"MATH": (30, "30 Min", 90), "REASONING": (30, "30 Min", 90), "ENGLISH": (40, "35 Min", 120), "GK": (35, "30 Min", 105)},
+    ("cpo", "tier1"): {"REASONING": (25, "15 Min", 25), "GK": (25, "15 Min", 25), "MATH": (25, "15 Min", 25), "ENGLISH": (25, "15 Min", 25)},
+    ("steno", "tier1"): {"REASONING": (50, "30 Min", 50), "GK": (50, "30 Min", 50), "ENGLISH": (100, "60 Min", 100)},
+    ("gd", "tier1"): {"REASONING": (20, "15 Min", 40), "GK": (20, "15 Min", 40), "MATH": (20, "15 Min", 40), "ENGLISH": (20, "15 Min", 40), "HINDI": (20, "15 Min", 40)},
+    ("mts", "tier1"): {"MATH": (20, "20 Min", 60), "REASONING": (20, "20 Min", 60), "GK": (25, "25 Min", 75), "ENGLISH": (25, "25 Min", 75)},
+}
+
+
+def exam_tier_rules(eid: str, tier: str, total_qs: int, fallback_secs: int) -> tuple[float, float, int]:
+    """Return (correct_score, negative_score, duration_seconds) matching SSC exam pattern."""
+    if (eid in ("cgl", "chsl") and tier == "tier2") or eid == "mts":
+        c_score, n_score = 3.0, 1.0
+    elif eid in ("cpo", "steno"):
+        c_score, n_score = 1.0, 0.25
+    else:
+        c_score, n_score = 2.0, 0.5
+
+    if eid in ("cgl", "chsl") and tier == "tier2":
+        dur = 135 * 60
+    elif (eid == "cpo" and tier == "tier2") or eid == "steno":
+        dur = 120 * 60
+    elif eid == "mts":
+        dur = 90 * 60
+    elif eid == "gd":
+        dur = 60 * 60
+    elif total_qs >= 90 and eid in ("cgl", "chsl", "cpo", "selection-post"):
+        dur = 60 * 60
+    else:
+        dur = max(900, fallback_secs)
+    return c_score, n_score, dur
+
+
+def build_tier_section_cfg(eid: str, tier: str, present_secs: list[str]) -> list[dict]:
+    if eid == "cpo" and tier == "tier2":
+        return []
+    ov = TIER_SECTION_OVERRIDES.get((eid, tier), {})
+    out = []
+    for s in present_secs:
+        base = SECTION_DEFS.get(s)
+        if not base:
+            continue
+        item = dict(base)
+        if s in ov:
+            qs_n, tm_s, mk_n = ov[s]
+            item["qs"] = qs_n
+            item["time"] = tm_s
+            item["marks"] = mk_n
+        out.append(item)
+    return out
+
 
 def slugify(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-") or "item"
@@ -659,9 +711,6 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         pack_set: set[str] = set()
         total_qs = 0
         total_secs = 0
-        is_t2_cgl = m["eid"] == "cgl" and m["tier"] == "tier2"
-        c_score = 3 if is_t2_cgl else 2
-        n_score = 1 if is_t2_cgl else 0.5
 
         ordered = [s for s in section_order if s in m["sections"]] + [s for s in m["sections"] if s not in section_order]
         for sname in ordered:
@@ -678,20 +727,24 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             total_qs += len(qids)
             total_secs += sec_dur
 
-        duration = 3600 if (m["eid"] in ("cgl", "chsl", "cpo", "selection-post") and total_qs >= 90) else total_secs
+        c_score, n_score, duration = exam_tier_rules(m["eid"], m["tier"], total_qs, total_secs)
+        meta_obj: dict = {
+            "id": mid,
+            "title": m["title"],
+            "attemptsKey": m["eid"],
+            "type": "free",
+            "catalogType": m["type"],
+            "duration_seconds": duration,
+            "total_questions": total_qs,
+            "correct_score": c_score,
+            "negative_score": n_score,
+            "section_order": ordered,
+        }
+        if m["eid"] == "gd" and "ENGLISH" in secs_obj and "HINDI" in secs_obj:
+            meta_obj["optional_subject"] = "ENGLISH/HINDI"
+
         manifest = {
-            "meta": {
-                "id": mid,
-                "title": m["title"],
-                "attemptsKey": m["eid"],
-                "type": "free",
-                "catalogType": m["type"],
-                "duration_seconds": duration,
-                "total_questions": total_qs,
-                "correct_score": c_score,
-                "negative_score": n_score,
-                "section_order": ordered,
-            },
+            "meta": meta_obj,
             "pack_keys": sorted(pack_set),
             "sections": secs_obj,
         }
@@ -891,26 +944,27 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                         if sname in m["sections"] and sname not in present_secs:
                             present_secs.append(sname)
 
-            sec_cfg = [SECTION_DEFS[s] for s in present_secs if s in SECTION_DEFS]
+            sec_cfg = build_tier_section_cfg(eid, tier, present_secs)
             year_nodes = []
             for yr in sorted(years_map.keys(), reverse=True):
                 items_list = []
                 for m in years_map[yr]:
                     q_count = sum(len(v) for v in m["sections"].values())
-                    is_t2_cgl = eid == "cgl" and tier == "tier2"
-                    marks_per_q = 3 if is_t2_cgl else 2
-                    dur_min = 60 if q_count >= 90 and eid in ("cgl", "chsl", "cpo", "selection-post") else max(15, round(q_count * 0.6))
-                    items_list.append(
-                        {
-                            "id": m["id"],
-                            "title": m["title"],
-                            "type": m["type"],
-                            "releaseDate": "",
-                            "qs": q_count,
-                            "time": f"{dur_min} Min",
-                            "marks": q_count * marks_per_q,
-                        }
-                    )
+                    c_score, _, dur_sec = exam_tier_rules(eid, tier, q_count, round(q_count * 0.6) * 60)
+                    disp_qs = 80 if (eid == "gd" and q_count == 100) else q_count
+                    dur_min = max(15, round(dur_sec / 60))
+                    item_obj = {
+                        "id": m["id"],
+                        "title": m["title"],
+                        "type": m["type"],
+                        "releaseDate": "",
+                        "qs": disp_qs,
+                        "time": f"{dur_min} Min",
+                        "marks": round(disp_qs * c_score),
+                    }
+                    if eid == "cpo" and tier == "tier2":
+                        item_obj["no_sectional"] = True
+                    items_list.append(item_obj)
                 year_nodes.append(
                     {
                         "id": yr,
