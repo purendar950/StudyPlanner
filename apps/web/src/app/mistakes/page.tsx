@@ -850,7 +850,7 @@ function MistakesPageInner() {
           question={aiTarget.q}
           qNum={aiTarget.num}
           showCheck={true}
-          mode="solution"
+          mode="practice"
           lang={lang}
         />
       )}
