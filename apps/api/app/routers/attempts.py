@@ -24,6 +24,7 @@ class SaveAttemptReq(BaseModel):
     responseStream: str
     sections: dict[str, Any] = {}
     qOutcomes: dict[str, str] = {}
+    qDetails: dict[str, dict[str, Any]] = {}
 
 
 class SaveProgressReq(BaseModel):
@@ -155,17 +156,31 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
 
     q_stats_rows, _ = await db.select(
         "question_stats",
-        select="local_id,correct_count,wrong_count,skip_count",
+        select="local_id,correct_count,wrong_count,skip_count,opt1_count,opt2_count,opt3_count,opt4_count,total_time_sec,timed_count",
         filters={"quiz_id": f"eq.{quiz_id}"},
     )
     question_stats = {
         r["local_id"]: {
-            "correct": r["correct_count"],
-            "wrong": r["wrong_count"],
-            "skip": r["skip_count"],
+            "correct": int(r.get("correct_count") or 0),
+            "wrong": int(r.get("wrong_count") or 0),
+            "skip": int(r.get("skip_count") or 0),
+            "opt1": int(r.get("opt1_count") or 0),
+            "opt2": int(r.get("opt2_count") or 0),
+            "opt3": int(r.get("opt3_count") or 0),
+            "opt4": int(r.get("opt4_count") or 0),
+            "avgTime": (
+                round(int(r.get("total_time_sec") or 0) / int(r.get("timed_count") or 1))
+                if int(r.get("timed_count") or 0) > 0
+                else None
+            ),
         }
         for r in q_stats_rows
     }
+
+    score_pool = sorted(
+        [round(float(r["score"]), 2) for r in all_rows if r.get("score") is not None],
+        reverse=True,
+    )
 
     return {
         "rank": rank,
@@ -176,6 +191,7 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
         "avgAcc": avg_acc,
         "topperScore": toppers[0]["score"] if toppers else float(score),
         "buckets": buckets,
+        "scorePool": score_pool,
         "toppers": toppers,
         "questionStats": question_stats,
     }
@@ -339,23 +355,38 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
             },
         )
         row = inserted[0]
-    if body.qOutcomes:
+    detail_source: dict[str, dict[str, Any]] = {}
+    if body.qDetails:
+        detail_source = body.qDetails
+    elif body.qOutcomes:
+        detail_source = {lid: {"outcome": oc} for lid, oc in body.qOutcomes.items()}
+
+    if detail_source:
         try:
             existing_qs, _ = await db.select(
                 "question_stats",
-                select="local_id,correct_count,wrong_count,skip_count",
+                select="local_id,correct_count,wrong_count,skip_count,opt1_count,opt2_count,opt3_count,opt4_count,total_time_sec,timed_count",
                 filters={"quiz_id": f"eq.{body.quizId}"},
                 limit=500,
             )
             cur_map = {str(r["local_id"]): r for r in existing_qs}
             upsert_rows = []
-            for lid, outcome in body.qOutcomes.items():
+            for lid, info in detail_source.items():
+                outcome = str(info.get("outcome") or "")
                 if outcome not in ("right", "wrong", "skip"):
                     continue
+                ans_opt = str(info.get("ans") or "")
+                q_sec = max(0, min(1800, int(info.get("time") or 0)))
                 prev_row = cur_map.get(lid) or {}
                 c = int(prev_row.get("correct_count") or 0) + (1 if outcome == "right" else 0)
                 w = int(prev_row.get("wrong_count") or 0) + (1 if outcome == "wrong" else 0)
                 s = int(prev_row.get("skip_count") or 0) + (1 if outcome == "skip" else 0)
+                o1 = int(prev_row.get("opt1_count") or 0) + (1 if ans_opt == "1" else 0)
+                o2 = int(prev_row.get("opt2_count") or 0) + (1 if ans_opt == "2" else 0)
+                o3 = int(prev_row.get("opt3_count") or 0) + (1 if ans_opt == "3" else 0)
+                o4 = int(prev_row.get("opt4_count") or 0) + (1 if ans_opt == "4" else 0)
+                t_sum = int(prev_row.get("total_time_sec") or 0) + (q_sec if q_sec > 0 else 0)
+                t_cnt = int(prev_row.get("timed_count") or 0) + (1 if q_sec > 0 else 0)
                 upsert_rows.append(
                     {
                         "quiz_id": body.quizId,
@@ -363,6 +394,12 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
                         "correct_count": c,
                         "wrong_count": w,
                         "skip_count": s,
+                        "opt1_count": o1,
+                        "opt2_count": o2,
+                        "opt3_count": o3,
+                        "opt4_count": o4,
+                        "total_time_sec": t_sum,
+                        "timed_count": t_cnt,
                     }
                 )
             if upsert_rows:

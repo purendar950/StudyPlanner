@@ -73,6 +73,37 @@ export interface RankSummary {
   avgAcc?: number | null;
   topperScore?: number | null;
   buckets?: Array<{ label: string; count: number }>;
+  scorePool?: number[];
+}
+
+export interface QuestionStatEntry {
+  correct: number;
+  wrong: number;
+  skip: number;
+  opt1?: number;
+  opt2?: number;
+  opt3?: number;
+  opt4?: number;
+  avgTime?: number | null;
+}
+
+export interface SolutionPaletteGroup {
+  key: string;
+  name: string;
+  status?: "weak" | "moderate" | "strong" | null;
+  sub: string;
+  items: Array<{
+    id: string;
+    qNo: number;
+    sName: string;
+    qIdxInSec: number;
+  }>;
+}
+
+export interface SolutionPaletteScope {
+  title: string;
+  kind: "topics" | "questions";
+  groups: SolutionPaletteGroup[];
 }
 
 export interface TopperEntry {
@@ -105,7 +136,7 @@ export interface StoredResultRecord {
   payload: StoredAttemptPayload;
   rankData: RankSummary;
   toppersList: TopperEntry[];
-  questionStats?: Record<string, { correct: number; wrong: number; skip: number }>;
+  questionStats?: Record<string, QuestionStatEntry>;
 }
 
 export interface UserPass {

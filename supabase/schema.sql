@@ -193,8 +193,22 @@ create table if not exists public.question_stats (
   correct_count int not null default 0,
   wrong_count int not null default 0,
   skip_count int not null default 0,
+  opt1_count int not null default 0,
+  opt2_count int not null default 0,
+  opt3_count int not null default 0,
+  opt4_count int not null default 0,
+  total_time_sec bigint not null default 0,
+  timed_count int not null default 0,
   primary key (quiz_id, local_id)
 );
+
+alter table public.question_stats
+  add column if not exists opt1_count int not null default 0,
+  add column if not exists opt2_count int not null default 0,
+  add column if not exists opt3_count int not null default 0,
+  add column if not exists opt4_count int not null default 0,
+  add column if not exists total_time_sec bigint not null default 0,
+  add column if not exists timed_count int not null default 0;
 
 -- 4. Saved Questions
 create table if not exists public.saved_folders (

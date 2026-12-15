@@ -17,8 +17,10 @@ import {
 import { getLocalProfile } from "@/lib/supabase";
 import type {
   AssembledQuiz,
+  QuestionStatEntry,
   QuizQuestion,
   RankSummary,
+  SolutionPaletteScope,
   StoredResultRecord,
   TestInterfaceMode,
   TestRunMode,
@@ -51,6 +53,7 @@ function toRankSummary(r: RankSummary): RankSummary {
     avgAcc: r.avgAcc ?? null,
     topperScore: r.topperScore ?? null,
     buckets: r.buckets || [],
+    scorePool: r.scorePool || [],
   };
 }
 
@@ -112,6 +115,7 @@ function TestEngineInner() {
   const [mobPalOpen, setMobPalOpen] = useState(false);
   const [palFilter, setPalFilter] = useState<"all" | "answered" | "unanswered" | "marked" | "saved">("all");
   const [solFilter, setSolFilter] = useState<"all" | "right" | "wrong" | "skip">("all");
+  const [paletteScope, setPaletteScope] = useState<SolutionPaletteScope | null>(null);
   const [swipeNav, setSwipeNav] = useState(false);
   const [qScale, setQScale] = useState(1);
   const [lang, setLang] = useState<"en" | "hi" | "bilingual">("en");
@@ -535,6 +539,42 @@ function TestEngineInner() {
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
 
+  const scopedSequence = useMemo(() => {
+    if (!paletteScope) return [];
+    const seen = new Set<string>();
+    const flat: Array<{
+      id: string;
+      qNo: number;
+      sName: string;
+      qIdxInSec: number;
+      groupName: string;
+      groupStatus?: "weak" | "moderate" | "strong" | null;
+      idxInGroup: number;
+      groupLen: number;
+    }> = [];
+    for (const g of paletteScope.groups) {
+      g.items.forEach((it, idxInGroup) => {
+        if (seen.has(it.id)) return;
+        seen.add(it.id);
+        flat.push({
+          ...it,
+          groupName: g.name,
+          groupStatus: g.status,
+          idxInGroup,
+          groupLen: g.items.length,
+        });
+      });
+    }
+    return flat;
+  }, [paletteScope]);
+
+  const activeScopeItem = useMemo(() => {
+    if (!paletteScope || !currentQ || viewMode !== "solution") return null;
+    const idx = scopedSequence.findIndex((x) => x.id === currentQ.id);
+    if (idx < 0) return null;
+    return { item: scopedSequence[idx], seqIdx: idx, total: scopedSequence.length };
+  }, [paletteScope, currentQ, viewMode, scopedSequence]);
+
   useEffect(() => {
     if (currentQ && viewMode === "quiz") {
       setVisited((prev) => (prev[currentQ.id] ? prev : { ...prev, [currentQ.id]: true }));
@@ -557,10 +597,17 @@ function TestEngineInner() {
         quiz.meta.qualifying_sections || []
       );
       const qOutcomes: Record<string, "right" | "wrong" | "skip"> = {};
+      const qDetails: Record<string, { outcome: "right" | "wrong" | "skip"; ans: string; time: number }> = {};
       for (const sName of sectionNames) {
         for (const q of sections[sName] || []) {
           const ans = answersRef.current[q.id];
-          qOutcomes[q.id] = !ans ? "skip" : ans === String(q.answer) ? "right" : "wrong";
+          const outcome: "right" | "wrong" | "skip" = !ans ? "skip" : ans === String(q.answer) ? "right" : "wrong";
+          qOutcomes[q.id] = outcome;
+          qDetails[q.id] = {
+            outcome,
+            ans: ans || "0",
+            time: Math.max(0, Math.round(qTimeRef.current[q.id] || 0)),
+          };
         }
       }
 
@@ -573,6 +620,7 @@ function TestEngineInner() {
             total: 1,
             avgScore: scores.totalMarks,
             toppers: [],
+            scorePool: [],
             questionStats: undefined,
           }
         : await apiJson<{
@@ -583,7 +631,8 @@ function TestEngineInner() {
             total: number;
             avgScore: number | null;
             toppers: TopperEntry[];
-            questionStats?: Record<string, { correct: number; wrong: number; skip: number }>;
+            scorePool?: number[];
+            questionStats?: Record<string, QuestionStatEntry>;
           }>("/attempts/save", {
             method: "POST",
             body: JSON.stringify({
@@ -597,6 +646,7 @@ function TestEngineInner() {
               responseStream: stream,
               sections: scores.sectionalData,
               qOutcomes,
+              qDetails,
             }),
           });
 
@@ -829,6 +879,16 @@ function TestEngineInner() {
   }, [syncProgressToCloud]);
 
   const moveNext = () => {
+    if (viewMode === "solution" && paletteScope && scopedSequence.length > 0 && currentQ) {
+      const curIdx = scopedSequence.findIndex((x) => x.id === currentQ.id);
+      if (curIdx >= 0 && curIdx < scopedSequence.length - 1) {
+        const nxt = scopedSequence[curIdx + 1];
+        setActiveSection(nxt.sName);
+        setQIdx(nxt.qIdxInSec);
+        return;
+      }
+      if (curIdx >= scopedSequence.length - 1) return;
+    }
     if (qIdx < activeQuestions.length - 1) {
       setQIdx(qIdx + 1);
     } else if (!(hasSectionTimers && viewMode === "quiz")) {
@@ -841,6 +901,16 @@ function TestEngineInner() {
   };
 
   const movePrev = () => {
+    if (viewMode === "solution" && paletteScope && scopedSequence.length > 0 && currentQ) {
+      const curIdx = scopedSequence.findIndex((x) => x.id === currentQ.id);
+      if (curIdx > 0) {
+        const prv = scopedSequence[curIdx - 1];
+        setActiveSection(prv.sName);
+        setQIdx(prv.qIdxInSec);
+        return;
+      }
+      if (curIdx === 0) return;
+    }
     if (qIdx > 0) {
       setQIdx(qIdx - 1);
     } else if (!(hasSectionTimers && viewMode === "quiz")) {
@@ -1069,10 +1139,37 @@ function TestEngineInner() {
             : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)
         }
         onViewSolutions={(f = "all") => {
+          setPaletteScope(null);
           setSolFilter(f);
           setActiveSection(sectionNames[0] || "");
           setQIdx(0);
           setViewMode("solution");
+        }}
+        onOpenScopedSolution={(scope, targetSection, targetQIdx, startPractice) => {
+          setPaletteScope(scope);
+          setSolFilter("all");
+          setActiveSection(targetSection);
+          setQIdx(targetQIdx);
+          setReattemptToggle(Boolean(startPractice));
+          setViewMode("solution");
+        }}
+        onLaunchMiniDrill={(drillTitle, drillQs, drillAttemptsKey = "mistakes") => {
+          if (!drillQs.length) return;
+          const customQuiz = {
+            meta: {
+              id: "saved-custom",
+              title: drillTitle,
+              attemptsKey: drillAttemptsKey,
+              type: "free",
+              duration_seconds: Math.max(300, drillQs.length * 60),
+              section_order: ["Practice Drill"],
+            },
+            sections: {
+              "Practice Drill": drillQs,
+            },
+          };
+          sessionStorage.setItem("sp_saved_custom_quiz", JSON.stringify(customQuiz));
+          window.location.assign(`/test?id=saved-custom&run=practice_notimer&interface=${iface}`);
         }}
         onReattempt={handleReattemptFresh}
         onRetryWrong={handleRetryWrongSkip}
@@ -1125,7 +1222,14 @@ function TestEngineInner() {
           <button
             type="button"
             className="cbt-hdr-btn"
-            onClick={() => (viewMode === "quiz" ? setExitOpen(true) : setViewMode("result"))}
+            onClick={() => {
+              if (viewMode === "quiz") {
+                setExitOpen(true);
+              } else {
+                setPaletteScope(null);
+                setViewMode("result");
+              }
+            }}
             aria-label="Back"
             title="Back"
           >
@@ -1214,7 +1318,15 @@ function TestEngineInner() {
               </div>
             </>
           ) : (
-            <button type="button" className="sp-btn sp-btn-primary" style={{ padding: "6px 11px", fontSize: 12 }} onClick={() => setViewMode("result")}>
+            <button
+              type="button"
+              className="sp-btn sp-btn-primary"
+              style={{ padding: "6px 11px", fontSize: 12 }}
+              onClick={() => {
+                setPaletteScope(null);
+                setViewMode("result");
+              }}
+            >
               ← Analysis
             </button>
           )}
@@ -1296,6 +1408,29 @@ function TestEngineInner() {
             else movePrev();
           }}
         >
+          {viewMode === "solution" && paletteScope && (
+            <div className="ta-scope-banner">
+              <span className="b1">
+                {activeScopeItem ? (
+                  <>
+                    <b>{activeScopeItem.item.groupName}</b>
+                    {activeScopeItem.item.groupStatus ? ` · ${activeScopeItem.item.groupStatus.toUpperCase()}` : ""}
+                  </>
+                ) : (
+                  <b>{paletteScope.title}</b>
+                )}
+              </span>
+              {activeScopeItem && (
+                <span className="b2">
+                  {activeScopeItem.item.idxInGroup + 1} / {activeScopeItem.item.groupLen}
+                </span>
+              )}
+              <button type="button" className="x" onClick={() => setPaletteScope(null)}>
+                ✕ Exit Filter
+              </button>
+            </div>
+          )}
+
           <div className="sec-row">
             <div className="sec-pills">
               {sectionNames.map((name) => {
@@ -1344,9 +1479,12 @@ function TestEngineInner() {
             const st = resultRecord?.questionStats?.[currentQ.id];
             const totSt = st ? st.correct + st.wrong + st.skip : 0;
             const rightPct = totSt > 0 && st ? Math.round((st.correct / totSt) * 100) : null;
-            const avgQTime = resultRecord?.rankData?.avgTime
-              ? Math.round((resultRecord.rankData.avgTime || 0) / Math.max(1, totalQuestionsAll))
-              : null;
+            const avgQTime =
+              st?.avgTime != null
+                ? st.avgTime
+                : resultRecord?.rankData?.avgTime
+                ? Math.round((resultRecord.rankData.avgTime || 0) / Math.max(1, totalQuestionsAll))
+                : null;
             return (
               <div className="ed-sol-top-meta">
                 <span>
@@ -1437,6 +1575,7 @@ function TestEngineInner() {
                 const rightPct = totSt > 0 && st ? Math.round((st.correct / totSt) * 100) : null;
                 const wrongPct = totSt > 0 && st ? Math.round((st.wrong / totSt) * 100) : null;
                 const skipPct = totSt > 0 && st ? Math.max(0, 100 - (rightPct || 0) - (wrongPct || 0)) : null;
+                const avgQSec = st?.avgTime != null ? st.avgTime : null;
                 const myAns = answers[currentQ.id];
                 const myTag = !myAns ? "Skipped" : myAns === String(currentQ.answer) ? "Correct ✓" : "Wrong ✗";
                 return (
@@ -1456,6 +1595,7 @@ function TestEngineInner() {
                   >
                     <span style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                       <b>Your Time: {fmtTime(qTime[currentQ.id] || 0)}</b>
+                      {avgQSec != null && <span style={{ color: "var(--muted)" }}>Avg Time: {fmtTime(avgQSec)}</span>}
                       <span className={`sp-badge ${myAns === String(currentQ.answer) ? "sp-badge-free" : ""}`}>
                         {myTag}
                       </span>
@@ -1527,10 +1667,19 @@ function TestEngineInner() {
                           <img src={optImg} alt={`Option ${opt}`} className="sp-opt-img" loading="lazy" />
                         )}
                       </span>
-                      {viewMode === "solution" && isCorrect && (() => {
+                      {viewMode === "solution" && (() => {
                         const st = resultRecord?.questionStats?.[currentQ.id];
                         const totSt = st ? st.correct + st.wrong + st.skip : 0;
                         if (!totSt || !st) return null;
+                        const optSum = (st.opt1 || 0) + (st.opt2 || 0) + (st.opt3 || 0) + (st.opt4 || 0);
+                        if (optSum > 0) {
+                          const cnt = Number(st[`opt${opt}` as "opt1" | "opt2" | "opt3" | "opt4"] || 0);
+                          const pct = Math.round((cnt / totSt) * 100);
+                          return (
+                            <span className={`ed-opt-pct ${isCorrect ? "" : "is-muted"}`}>{pct}%</span>
+                          );
+                        }
+                        if (!isCorrect) return null;
                         return (
                           <span className="ed-opt-pct">{Math.round((st.correct / totSt) * 100)}%</span>
                         );
@@ -1705,7 +1854,60 @@ function TestEngineInner() {
             <div className="tcs-choose">Choose a Question</div>
 
             <div className="pal-grid" ref={palGridRef}>
-              {activeQuestions.map((q, idx) => {
+              {viewMode === "solution" && paletteScope ? (
+                paletteScope.groups.map((grp) => {
+                  const isCurGrp = !!currentQ && grp.items.some((x) => x.id === currentQ.id);
+                  return (
+                    <div key={grp.key} style={{ display: "contents" }}>
+                      <div className={`ta-pal-grp ${isCurGrp ? "cur" : ""}`}>
+                        <b>{grp.name}</b>
+                        {grp.status && <span className={`ta-tier-pill tier-${grp.status}`}>{grp.status}</span>}
+                        <small>{grp.sub}</small>
+                      </div>
+                      {grp.items.map((item) => {
+                        const targetQ = (sections[item.sName] || [])[item.qIdxInSec];
+                        if (!targetQ) return null;
+                        const st = getQuestionState(targetQ);
+                        const curCls = currentQ?.id === targetQ.id ? "current" : "";
+                        if (iface === "tcs") {
+                          const tcsCls =
+                            st === "right" ? "s-ans" : st === "wrong" ? "s-na" : "s-nv";
+                          return (
+                            <button
+                              key={`${grp.key}-${item.id}`}
+                              type="button"
+                              className={`tcs-ico ${tcsCls} ${curCls}`}
+                              onClick={() => {
+                                setActiveSection(item.sName);
+                                setQIdx(item.qIdxInSec);
+                                setMobPalOpen(false);
+                              }}
+                            >
+                              {item.qNo}
+                            </button>
+                          );
+                        }
+                        const edCls = st === "right" ? "sol-right" : st === "wrong" ? "sol-wrong" : "sol-skip";
+                        return (
+                          <button
+                            key={`${grp.key}-${item.id}`}
+                            type="button"
+                            className={`ed-btn ${edCls} ${curCls}`}
+                            onClick={() => {
+                              setActiveSection(item.sName);
+                              setQIdx(item.qIdxInSec);
+                              setMobPalOpen(false);
+                            }}
+                          >
+                            {item.qNo}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })
+              ) : (
+              activeQuestions.map((q, idx) => {
                 const st = getQuestionState(q);
                 if (viewMode === "quiz" && palFilter !== "all") {
                   if (palFilter === "answered" && !answers[q.id]) return null;
@@ -1764,7 +1966,8 @@ function TestEngineInner() {
                     {idx + 1}
                   </button>
                 );
-              })}
+              })
+              )}
             </div>
 
             {iface === "ediquity" && (() => {
@@ -1805,7 +2008,15 @@ function TestEngineInner() {
 
             <div className="pal-foot">
               {viewMode === "solution" ? (
-                <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} onClick={() => setViewMode("result")}>
+                <button
+                  type="button"
+                  className="sp-btn sp-btn-primary"
+                  style={{ width: "100%" }}
+                  onClick={() => {
+                    setPaletteScope(null);
+                    setViewMode("result");
+                  }}
+                >
                   Go to Analysis
                 </button>
               ) : hasSectionTimers && sectionNames.indexOf(activeSection) < sectionNames.length - 1 ? (
