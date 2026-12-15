@@ -85,6 +85,8 @@ TIER_SECTION_OVERRIDES: dict[tuple[str, str], dict[str, tuple[int, str, float]]]
     ("steno", "tier1"): {"REASONING": (50, "30 Min", 50), "GK": (50, "30 Min", 50), "ENGLISH": (100, "60 Min", 100)},
     ("gd", "tier1"): {"REASONING": (20, "15 Min", 40), "GK": (20, "15 Min", 40), "MATH": (20, "15 Min", 40), "ENGLISH": (20, "15 Min", 40), "HINDI": (20, "15 Min", 40)},
     ("mts", "tier1"): {"MATH": (20, "20 Min", 60), "REASONING": (20, "20 Min", 60), "GK": (25, "25 Min", 75), "ENGLISH": (25, "25 Min", 75)},
+    ("delhi-police", "tier1"): {"REASONING": (25, "22 Min", 25), "GK": (50, "45 Min", 50), "MATH": (15, "13 Min", 15)},
+    ("dp-head-constable", "tier1"): {"REASONING": (25, "22 Min", 25), "GK": (20, "20 Min", 20), "MATH": (20, "23 Min", 20), "ENGLISH": (25, "25 Min", 25)},
 }
 
 
@@ -92,7 +94,7 @@ def exam_tier_rules(eid: str, tier: str, total_qs: int, fallback_secs: int) -> t
     """Return (correct_score, negative_score, duration_seconds) matching SSC exam pattern."""
     if (eid in ("cgl", "chsl") and tier == "tier2") or eid == "mts":
         c_score, n_score = 3.0, 1.0
-    elif eid in ("cpo", "steno"):
+    elif eid in ("cpo", "steno", "delhi-police", "dp-head-constable"):
         c_score, n_score = 1.0, 0.25
     else:
         c_score, n_score = 2.0, 0.5
@@ -101,7 +103,7 @@ def exam_tier_rules(eid: str, tier: str, total_qs: int, fallback_secs: int) -> t
         dur = 135 * 60
     elif (eid == "cpo" and tier == "tier2") or eid == "steno":
         dur = 120 * 60
-    elif eid == "mts":
+    elif eid in ("mts", "delhi-police", "dp-head-constable"):
         dur = 90 * 60
     elif eid == "gd":
         dur = 60 * 60
@@ -636,6 +638,95 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
     for gk_chunk in sorted((rrb_dir / "chunks" / "examwise" / "ssc").glob("*/*.js")):
         ingest_examwise_arr(load_js_assignment(gk_chunk), "GK")
 
+    # ── 3B. Generate balanced Year-Wise Full Mocks (2018–2024) for years without shift mocks ──
+    tb_valid_qids = set(qbank_all.keys()) | set(en_tb_qbank.keys()) | set(rs_tb_qbank.keys())
+    existing_mock_years = {(m["eid"], m["tier"], m["year"]) for m in examwise_mocks.values()}
+    tb_sec_map = {"Math": "MATH", "GK": "GK", "English": "ENGLISH", "Reasoning": "REASONING"}
+    # (eid, tier, exam_label, {SECTION: qs_per_set})
+    archive_mock_specs: list[tuple[str, str, str, dict[str, int]]] = [
+        ("cgl", "tier1", "CGL", {"REASONING": 25, "GK": 25, "MATH": 25, "ENGLISH": 25}),
+        ("chsl", "tier1", "CHSL", {"REASONING": 25, "GK": 25, "MATH": 25, "ENGLISH": 25}),
+        ("mts", "tier1", "MTS", {"REASONING": 20, "GK": 25, "MATH": 20, "ENGLISH": 25}),
+        ("cpo", "tier1", "CPO", {"REASONING": 25, "GK": 25, "MATH": 25, "ENGLISH": 25}),
+        ("steno", "tier1", "STENO", {"REASONING": 50, "GK": 50, "ENGLISH": 100}),
+        ("gd", "tier1", "GD", {"REASONING": 20, "GK": 20, "MATH": 20, "ENGLISH": 20}),
+        ("selection-post", "graduation", "SELECTION POST", {"REASONING": 25, "GK": 25, "MATH": 25, "ENGLISH": 25}),
+        ("delhi-police", "tier1", "DELHI POLICE", {"REASONING": 25, "GK": 50, "MATH": 15}),
+        ("dp-head-constable", "tier1", "DP HC", {"REASONING": 25, "GK": 20, "MATH": 20, "ENGLISH": 25}),
+    ]
+    # Bucket Testbook PYQs by (eid, year, SECTION, topic) so each generated full mock spans topics evenly
+    tb_topic_pools: dict[tuple[str, str, str], dict[str, list[str]]] = {}
+    tb_seen_per_bucket: dict[tuple[str, str, str], set[str]] = {}
+    for qz in tb_quizzes:
+        yr = str(qz.get("y") or "")
+        if not yr.isdigit():
+            continue
+        sec_key = tb_sec_map.get(str(qz.get("sb") or ""), "")
+        if not sec_key:
+            continue
+        eid_tb = qz["eid"]
+        bucket_key = (eid_tb, yr, sec_key)
+        seen_set = tb_seen_per_bucket.setdefault(bucket_key, set())
+        topic_name = str(qz.get("c") or "General")
+        tlist = tb_topic_pools.setdefault(bucket_key, {}).setdefault(topic_name, [])
+        for part in qz.get("parts") or []:
+            for qid in part.get("qids") or []:
+                sq = str(qid)
+                if sq in tb_valid_qids and sq not in seen_set:
+                    seen_set.add(sq)
+                    tlist.append(sq)
+
+    def interleave_topic_qids(topics_dict: dict[str, list[str]]) -> list[str]:
+        queues = [list(topics_dict[k]) for k in sorted(topics_dict.keys()) if topics_dict[k]]
+        out: list[str] = []
+        idx = 0
+        while True:
+            added = False
+            for q_arr in queues:
+                if idx < len(q_arr):
+                    out.append(q_arr[idx])
+                    added = True
+            if not added:
+                break
+            idx += 1
+        return out
+
+    archive_years = ["2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017"]
+    for eid_sp, tier_sp, label_sp, req_secs in archive_mock_specs:
+        for yr in archive_years:
+            if (eid_sp, tier_sp, yr) in existing_mock_years:
+                continue
+            # Only fill historical 2018-2024 (plus 2025 for DP / 2017 for DP)
+            pools: dict[str, list[str]] = {}
+            for sec_k in req_secs:
+                td = tb_topic_pools.get((eid_sp, yr, sec_k))
+                if not td:
+                    pools = {}
+                    break
+                pools[sec_k] = interleave_topic_qids(td)
+            if not pools:
+                continue
+            n_sets = min(len(pools[s]) // req_n for s, req_n in req_secs.items())
+            if n_sets <= 0:
+                continue
+            for i in range(n_sets):
+                set_num = i + 1
+                mid = f"{label_sp.replace(' ', '-')}-{yr}-PYQ-MOCK-{set_num:02d}"
+                title = f"{label_sp} {yr} PYQ FULL MOCK {set_num:02d}"
+                sec_slices: dict[str, list[str]] = {}
+                for sec_k, req_n in req_secs.items():
+                    sec_slices[sec_k] = pools[sec_k][i * req_n : (i + 1) * req_n]
+                examwise_mocks[mid] = {
+                    "eid": eid_sp,
+                    "examTitle": label_sp,
+                    "tier": tier_sp,
+                    "year": yr,
+                    "id": mid,
+                    "title": title,
+                    "type": "free" if set_num == 1 else "paid",
+                    "sections": sec_slices,
+                }
+
     # ── 4. Shard QBank clustered by quiz order (~500 Qs/pack -> 1-2 packs per test) ──
     shard_size = 500
     ordered_qids: list[str] = []
@@ -945,7 +1036,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             continue
         tiers_map = by_exam.get(eid, {})
         tier_nodes = []
-        single_tier_direct = eid in ("mts", "steno", "gd") and list(tiers_map.keys()) == ["tier1"]
+        single_tier_direct = eid in ("mts", "steno", "gd", "delhi-police", "dp-head-constable") and list(tiers_map.keys()) == ["tier1"]
         for tier in sorted(tiers_map.keys(), key=tier_sort_key):
             years_map = tiers_map[tier]
             sec_pref = ["MATH", "REASONING", "ENGLISH", "GK", "COMPUTER", "HINDI"] if tier == "tier2" else section_order
@@ -960,7 +1051,11 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             year_nodes = []
             for yr in sorted(years_map.keys(), reverse=True):
                 items_list = []
+                yr_secs: list[str] = []
                 for m in years_map[yr]:
+                    for sname in sec_pref:
+                        if sname in m["sections"] and sname not in yr_secs:
+                            yr_secs.append(sname)
                     q_count = sum(len(v) for v in m["sections"].values())
                     c_score, _, dur_sec = exam_tier_rules(eid, tier, q_count, round(q_count * 0.6) * 60)
                     disp_qs = 80 if (eid == "gd" and q_count == 100) else q_count
@@ -977,19 +1072,20 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                     if eid == "cpo" and tier == "tier2":
                         item_obj["no_sectional"] = True
                     items_list.append(item_obj)
-                year_nodes.append(
-                    {
-                        "id": yr,
-                        "title": yr,
-                        "lists": {
-                            "full_mocks": {
-                                "label": "Full Mocks",
-                                "kind": "full",
-                                "items": items_list,
-                            }
-                        },
-                    }
-                )
+                ynode: dict = {
+                    "id": yr,
+                    "title": yr,
+                    "lists": {
+                        "full_mocks": {
+                            "label": "Full Mocks",
+                            "kind": "full",
+                            "items": items_list,
+                        }
+                    },
+                }
+                if yr_secs and yr_secs != present_secs:
+                    ynode["config"] = {"sections": build_tier_section_cfg(eid, tier, yr_secs)}
+                year_nodes.append(ynode)
             pretty_tier = (
                 f"Tier {'I' if tier == 'tier1' else 'II'}"
                 if tier in ("tier1", "tier2")
