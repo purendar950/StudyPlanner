@@ -82,18 +82,49 @@ def slugify(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-") or "item"
 
 
+_MD_SRC_RE = re.compile(
+    r'(src\s*=\s*["\'])(?:https?://)?\[([^\]]+)\]\((https?://[^)]+)\)(["\'])',
+    re.IGNORECASE,
+)
+_DEAD_IMG_RE = re.compile(
+    r'<img\b[^>]*(?:src\s*=\s*["\']\s*["\']|via\.placeholder\.com|example\.com/venn-diagram\.png|venn-diagram-maker\.com)[^>]*/?>',
+    re.IGNORECASE,
+)
+_IMG_TAG_RE = re.compile(r'<img\b[^>]*>', re.IGNORECASE)
+
+
+def _valid_img_url(val: object) -> str:
+    s = str(val or "").strip()
+    if not s:
+        return ""
+    if s.startswith(("http://", "https://", "data:image/", "/")):
+        return s
+    return ""
+
+
 def clean_html_text(text: str) -> str:
     if not text:
         return ""
     s = str(text)
     if "&lt;" in s or "&amp;" in s:
-        # Unescape HTML-encoded MathJax/formatting spans stored by upstream sources
+        # Unescape HTML-encoded MathJax/formatting spans and escaped <img> tags stored by upstream sources
         for _ in range(2):
             if "&lt;" in s or "&gt;" in s:
                 s = html.unescape(s)
-    # Strip empty <img> placeholders
-    s = re.sub(r'<img\b[^>]*src\s*=\s*(?:""|\'\')[^>]*/?>', "", s, flags=re.IGNORECASE)
+    # Fix malformed markdown links embedded inside <img src="https://[host/...](https://host/...)">
+    s = _MD_SRC_RE.sub(lambda m: f"{m.group(1)}{m.group(3)}{m.group(4)}", s)
+    # Strip empty or known placeholder <img> tags
+    s = _DEAD_IMG_RE.sub("", s)
     return s.strip()
+
+
+def _sync_lang_imgs(en_html: str, hi_html: str) -> tuple[str, str]:
+    """If Hindi text exists without images that English has, append the <img> tags cleanly."""
+    if hi_html and "<img" in en_html.lower() and "<img" not in hi_html.lower():
+        imgs = _IMG_TAG_RE.findall(en_html)
+        if imgs:
+            hi_html = f"{hi_html}<br>{''.join(imgs)}"
+    return en_html, hi_html
 
 
 def convert_question(raw: dict, default_subject: str = "", default_topic: str = "") -> dict:
@@ -107,24 +138,34 @@ def convert_question(raw: dict, default_subject: str = "", default_topic: str = 
     except Exception:
         ans_idx = 1
 
+    q_en, q_hi = _sync_lang_imgs(clean_html_text(raw.get("q", "")), clean_html_text(raw.get("qh", "")))
+    s_en, s_hi = _sync_lang_imgs(clean_html_text(raw.get("s", "")), clean_html_text(raw.get("sh", "")))
+    o_pairs = [
+        _sync_lang_imgs(
+            clean_html_text(en_opts[i] if len(en_opts) > i else ""),
+            clean_html_text(hi_opts[i] if len(hi_opts) > i else ""),
+        )
+        for i in range(4)
+    ]
+
     out: dict = {
         "subject": raw.get("sb") or default_subject or "",
         "topic": raw.get("tp") or default_topic or "",
-        "question": {"en": clean_html_text(raw.get("q", "")), "hi": clean_html_text(raw.get("qh", ""))},
-        "option_1": {"en": clean_html_text(en_opts[0] if len(en_opts) > 0 else ""), "hi": clean_html_text(hi_opts[0] if len(hi_opts) > 0 else "")},
-        "option_2": {"en": clean_html_text(en_opts[1] if len(en_opts) > 1 else ""), "hi": clean_html_text(hi_opts[1] if len(hi_opts) > 1 else "")},
-        "option_3": {"en": clean_html_text(en_opts[2] if len(en_opts) > 2 else ""), "hi": clean_html_text(hi_opts[2] if len(hi_opts) > 2 else "")},
-        "option_4": {"en": clean_html_text(en_opts[3] if len(en_opts) > 3 else ""), "hi": clean_html_text(hi_opts[3] if len(hi_opts) > 3 else "")},
+        "question": {"en": q_en, "hi": q_hi},
+        "option_1": {"en": o_pairs[0][0], "hi": o_pairs[0][1]},
+        "option_2": {"en": o_pairs[1][0], "hi": o_pairs[1][1]},
+        "option_3": {"en": o_pairs[2][0], "hi": o_pairs[2][1]},
+        "option_4": {"en": o_pairs[3][0], "hi": o_pairs[3][1]},
         "option_5": "",
         "answer": str(ans_idx),
-        "solution_text": {"en": clean_html_text(raw.get("s", "")), "hi": clean_html_text(raw.get("sh", ""))},
-        "question_image": raw.get("qi") or "",
-        "option_image_1": oi[0] if len(oi) > 0 and oi[0] else "",
-        "option_image_2": oi[1] if len(oi) > 1 and oi[1] else "",
-        "option_image_3": oi[2] if len(oi) > 2 and oi[2] else "",
-        "option_image_4": oi[3] if len(oi) > 3 and oi[3] else "",
-        "option_image_5": oi[4] if len(oi) > 4 and oi[4] else "",
-        "solution_image": raw.get("si") or "",
+        "solution_text": {"en": s_en, "hi": s_hi},
+        "question_image": _valid_img_url(raw.get("qi")),
+        "option_image_1": _valid_img_url(oi[0] if len(oi) > 0 else ""),
+        "option_image_2": _valid_img_url(oi[1] if len(oi) > 1 else ""),
+        "option_image_3": _valid_img_url(oi[2] if len(oi) > 2 else ""),
+        "option_image_4": _valid_img_url(oi[3] if len(oi) > 3 else ""),
+        "option_image_5": _valid_img_url(oi[4] if len(oi) > 4 else ""),
+        "solution_image": _valid_img_url(raw.get("si")),
         "solution_video": "",
     }
     return out
@@ -331,107 +372,14 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         private_files[rel] = raw
 
-    # ── 1. Load catalog-snapshot for board metadata ─────────────────────────
-    snap = json.loads((rrb_dir / "catalog-snapshot.json").read_text(encoding="utf-8"))
-    boards_json = {
-        "boards": [
-            {
-                "id": "ssc",
-                "title": "SSC EXAMS",
-                "subtitle": "CGL, CHSL, MTS, CPO, STENO, PHASE...",
-                "logo": "",
-                "icon": "landmark",
-                "badge": "",
-                "comingSoon": False,
-                "examCount": 16,
-            },
-            {
-                "id": "railway",
-                "title": "RAILWAY EXAMS",
-                "subtitle": "NTPC, Group D, ALP, RPF...",
-                "logo": "",
-                "icon": "train-front",
-                "badge": "",
-                "comingSoon": False,
-                "examCount": 13,
-            },
-            {
-                "id": "ib",
-                "title": "IB EXAMS",
-                "subtitle": "ACIO, Security Assistant, MTS",
-                "logo": "",
-                "icon": "shield-star",
-                "badge": "New",
-                "comingSoon": False,
-                "examCount": 3,
-            },
-            {
-                "id": "dsssb",
-                "title": "DSSSB EXAMS",
-                "subtitle": "ASO, JJA, Junior Assistant, Patwari, MTS",
-                "logo": "",
-                "icon": "briefcase",
-                "badge": "New",
-                "comingSoon": False,
-                "examCount": 5,
-            },
-            {
-                "id": "state",
-                "title": "STATE EXAMS",
-                "subtitle": "PCS, Police, Patwari & State Govt...",
-                "logo": "",
-                "icon": "map",
-                "badge": "COMING SOON",
-                "comingSoon": True,
-                "examCount": 4,
-            },
-        ]
-    }
-    put_pub("catalog/v2/boards.json", boards_json)
-
-    # Keep railway board catalog compatible too
-    put_pub(
-        "catalog/v2/railway.json",
-        {
-            "board": "railway",
-            "title": "RAILWAY EXAMS",
-            "subtitle": "NTPC, Group D, ALP, RPF...",
-            "items": [
-                {
-                    "id": "ntpc",
-                    "title": "RRB NTPC",
-                    "subtitle": "CBT 1 & CBT 2 Mocks",
-                    "icon": "train-front",
-                    "badge": "Popular",
-                    "src": "ntpc-data.json",
-                }
-            ],
-        },
-    )
-    put_pub(
-        "catalog/v2/ib.json",
-        {
-            "board": "ib",
-            "title": "IB EXAMS",
-            "subtitle": "ACIO, Security Assistant, MTS",
-            "items": [
-                {"id": "ib-acio", "title": "IB ACIO", "subtitle": "Assistant Central Intelligence Officer", "badge": "Coming Soon", "comingSoon": True},
-                {"id": "ib-sa", "title": "IB Security Assistant", "subtitle": "Executive / Motor Transport", "badge": "Coming Soon", "comingSoon": True},
-            ],
-        },
-    )
-    put_pub(
-        "catalog/v2/dsssb.json",
-        {
-            "board": "dsssb",
-            "title": "DSSSB EXAMS",
-            "subtitle": "ASO, JJA, Junior Assistant, Patwari, MTS",
-            "items": [
-                {"id": "dsssb-aso", "title": "DSSSB ASO", "subtitle": "Assistant Section Officer", "badge": "Coming Soon", "comingSoon": True},
-                {"id": "dsssb-jja", "title": "DSSSB JJA", "subtitle": "Junior Judicial Assistant", "badge": "Coming Soon", "comingSoon": True},
-            ],
-        },
-    )
+    # ── 1. Preserve existing boards.json (Railway, COP, IB, DSSSB, State) ───
+    existing_boards_path = STUDYPLANNER_ROOT / "apps" / "web" / "src" / "data" / "v2" / "boards.json"
+    if existing_boards_path.is_file():
+        boards_json = json.loads(existing_boards_path.read_text(encoding="utf-8"))
+        for b in boards_json.get("boards", []):
+            if b.get("id") == "ssc":
+                b["examCount"] = 16
+        put_pub("catalog/v2/boards.json", boards_json)
 
     ssc_board = {
         "board": "ssc",
@@ -448,10 +396,10 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             {"id": "steno", "title": "SSC STENO", "subtitle": "Stenographer Grade C & D · Mocks & 2017–2026 PYQs", "icon": "keyboard", "badge": "", "src": "steno-data.json"},
             {"id": "selection-post", "title": "SSC PHASE", "subtitle": "Selection Posts Phase · Mocks & 2019–2026 PYQs", "icon": "id-badge", "badge": "", "src": "selection-post-data.json"},
             {"id": "gd", "title": "SSC GD", "subtitle": "GD CONSTABLE · Mocks & 2019–2026 PYQs", "icon": "shield-star", "badge": "", "src": "gd-data.json"},
-            {"id": "je", "title": "SSC JE", "subtitle": "Junior Engineer · GK PYQ (2024 & All)", "icon": "compass", "badge": "New", "src": "je-data.json"},
-            {"id": "delhi-police", "title": "DELHI POLICE CONSTABLE", "subtitle": "Maths & GK PYQ (2017–2025)", "icon": "shield-check", "badge": "New", "src": "delhi-police-data.json"},
-            {"id": "dp-head-constable", "title": "DP HEAD CONSTABLE", "subtitle": "Ministerial & AWO/TPO · Maths, GK & English", "icon": "shield-star", "badge": "New", "src": "dp-head-constable-data.json"},
-            {"id": "challenge-75", "title": "75 DAYS HARD CHALLENGE", "subtitle": "Maths, GK & English Topic Sets (2026 & All)", "icon": "zap", "badge": "New", "src": "challenge-75-data.json"},
+            {"id": "je", "title": "SSC JE", "subtitle": "Junior Engineer · Reasoning & GK PYQs", "icon": "compass", "badge": "New", "src": "je-data.json"},
+            {"id": "delhi-police", "title": "DELHI POLICE CONSTABLE", "subtitle": "Maths, Reasoning & GK PYQs (2017–2025)", "icon": "shield-check", "badge": "New", "src": "delhi-police-data.json"},
+            {"id": "dp-head-constable", "title": "DP HEAD CONSTABLE", "subtitle": "Ministerial & AWO/TPO · Maths, Reasoning, GK & English", "icon": "shield-star", "badge": "New", "src": "dp-head-constable-data.json"},
+            {"id": "challenge-75", "title": "75 DAYS HARD CHALLENGE", "subtitle": "Maths, Reasoning, GK & English Topic Sets", "icon": "zap", "badge": "New", "src": "challenge-75-data.json"},
             {"id": "current-affairs", "title": "CURRENT AFFAIRS 2026", "subtitle": "29 Topic-Wise GK Practice Sets", "icon": "globe", "badge": "New", "src": "current-affairs-data.json"},
             {"id": "vocab", "title": "SSC VOCAB BOOSTER", "subtitle": "Synonyms, Antonyms, OWS, Idioms · 2,903 Qs", "icon": "book-open", "badge": "New", "src": "vocab-data.json"},
         ],
@@ -474,20 +422,27 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
     tb_quizzes: list[dict] = []
     en_tb_qids: list[str] = []
     en_tb_qbank: dict[str, dict] = {}
+    rs_tb_qids: list[str] = []
+    rs_tb_qbank: dict[str, dict] = {}
     for tf_name in (
         "data-ssc-chapter-math-testbook.js",
         "data-ssc-chapter-gk-testbook.js",
         "data-ssc-chapter-english-testbook.js",
+        "data-ssc-chapter-reasoning-testbook.js",
     ):
         tf_path = rrb_dir / tf_name
         if not tf_path.is_file():
             continue
         is_en_tb = "english" in tf_name
+        is_rs_tb = "reasoning" in tf_name
         tb_data = load_js_assignment(tf_path)
         for qid, raw_q in (tb_data.get("qbank") or {}).items():
             if is_en_tb:
                 if qid not in en_tb_qbank and qid not in qbank_all:
                     en_tb_qbank[qid] = convert_question(raw_q, default_subject="English")
+            elif is_rs_tb:
+                if qid not in rs_tb_qbank and qid not in qbank_all:
+                    rs_tb_qbank[qid] = convert_question(raw_q, default_subject="Reasoning")
             elif qid not in qbank_all:
                 qbank_all[qid] = convert_question(raw_q)
 
@@ -509,6 +464,8 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                     merged_parts.append({"p": f"PART-{pnum}", "qids": qids})
                     if is_en_tb:
                         en_tb_qids.extend(qids)
+                    elif is_rs_tb:
+                        rs_tb_qids.extend(qids)
             if not merged_parts:
                 continue
             clean_title = re.sub(r"\s*·\s*Testbook PYQ\s*\(Part \d+\)\s*$", "", str(first.get("t") or base_id)).strip()
@@ -518,7 +475,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                 {
                     "id": base_id,
                     "t": clean_title,
-                    "sb": first.get("sb") or ("English" if is_en_tb else "GK"),
+                    "sb": first.get("sb") or ("English" if is_en_tb else "Reasoning" if is_rs_tb else "GK"),
                     "y": str(first.get("y") or "2024"),
                     "c": first.get("c") or "General",
                     "st": first.get("st") or first.get("c") or "General",
@@ -671,6 +628,28 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         for qid in ordered_en_qids[idx : idx + shard_size]:
             qid_to_pack[qid] = pack_key
             chunk_dict[qid] = en_tb_qbank[qid]
+        put_priv(pack_key, chunk_dict)
+
+    # Shard Testbook Reasoning separately into packs/ssc-rs-qb-XXX.json so existing ssc-qb-* & ssc-en-qb-* stay SHA-1 unchanged
+    qbank_all.update(rs_tb_qbank)
+    ordered_rs_qids: list[str] = []
+    seen_rs_qids: set[str] = set()
+    for qid in rs_tb_qids:
+        if qid in rs_tb_qbank and qid not in seen_rs_qids:
+            seen_rs_qids.add(qid)
+            ordered_rs_qids.append(qid)
+    for qid in sorted(rs_tb_qbank.keys()):
+        if qid not in seen_rs_qids:
+            seen_rs_qids.add(qid)
+            ordered_rs_qids.append(qid)
+
+    for idx in range(0, len(ordered_rs_qids), shard_size):
+        pack_num = (idx // shard_size) + 1
+        pack_key = f"packs/ssc-rs-qb-{pack_num:03d}.json"
+        chunk_dict: dict[str, dict] = {}
+        for qid in ordered_rs_qids[idx : idx + shard_size]:
+            qid_to_pack[qid] = pack_key
+            chunk_dict[qid] = rs_tb_qbank[qid]
         put_priv(pack_key, chunk_dict)
 
     # ── 5. Write Private Test Manifests (examwise + chapterwise + top) ────────
@@ -895,7 +874,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                     "children": build_subject_children(yr_map[yr]),
                 },
             )
-            nodes.append({"id": slugify(yr), "title": yr, "src": f_name, "meta": "Maths, GK & English Chapters"})
+            nodes.append({"id": slugify(yr), "title": yr, "src": f_name, "meta": "Maths, Reasoning, GK & English Chapters"})
         return nodes
 
     for eid, title, desc, icon, badge in EXAM_META:
@@ -988,17 +967,17 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
                         "attemptsKey": eid,
                         "view": "cards",
                         "unit": "years",
-                        "title": f"{title} · Chapter Wise Maths, GK & English",
+                        "title": f"{title} · Chapter Wise Maths, Reasoning, GK & English",
                         "intro": "Select Year",
-                        "introSub": "Chapter-wise Maths, GK & English archive",
+                        "introSub": "Chapter-wise Maths, Reasoning, GK & English archive",
                         "children": tb_years,
                     },
                 )
                 root_children.append(
                     {
                         "id": "chapter-pyq",
-                        "title": "CHAPTER WISE PYQ (MATH, GK & ENG)",
-                        "description": "2016–2026 Topic-Wise Archive",
+                        "title": "CHAPTER WISE PYQ (ALL SUBJECTS)",
+                        "description": "2016–2026 Topic-Wise Maths, Reasoning, GK & English Archive",
                         "icon": "book-open",
                         "badge": "New",
                         "unit": "years",
@@ -1289,9 +1268,10 @@ def main() -> None:
     if not args.public_only:
         for fname, fid in uploader.list_all_versions(priv_bucket, "tests/SSC-AI-"):
             stale.append((fname, fid))
-        for fname, fid in uploader.list_all_versions(priv_bucket, "packs/ssc-qb-"):
-            if fname not in private_files:
-                stale.append((fname, fid))
+        for prefix in ("packs/ssc-qb-", "packs/ssc-en-qb-", "packs/ssc-rs-qb-"):
+            for fname, fid in uploader.list_all_versions(priv_bucket, prefix):
+                if fname not in private_files:
+                    stale.append((fname, fid))
 
     if stale:
         print(f"Removing {len(stale)} obsolete files from Backblaze B2...", flush=True)
