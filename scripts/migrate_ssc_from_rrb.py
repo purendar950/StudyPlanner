@@ -66,7 +66,7 @@ CORE_EXAM_SET = {"cgl", "chsl", "mts", "cpo", "steno", "selection-post", "gd"}
 def year_sort_key(y: str) -> tuple[int, str]:
     s = str(y or "").strip()
     if s.isdigit():
-        return (0, str(-int(s)).zfill(6))
+        return (0, f"{9999 - int(s):04d}")
     return (1, s)
 
 SECTION_DEFS = {

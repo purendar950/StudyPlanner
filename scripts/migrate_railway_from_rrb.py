@@ -182,13 +182,13 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         private_files[rel] = raw
 
-    # Update boards.json so Home Screen displays updated railway examCount = 13
+    # Update boards.json so Home Screen displays updated railway examCount = 14
     boards_path = STUDYPLANNER_ROOT / "b2-seed" / "public" / "catalog" / "v2" / "boards.json"
     if boards_path.is_file():
         b_doc = json.loads(boards_path.read_text(encoding="utf-8"))
         for b in b_doc.get("boards", []):
             if b.get("id") == "railway":
-                b["examCount"] = 13
+                b["examCount"] = 14
         put_pub("catalog/v2/boards.json", b_doc)
 
     # ── 1. Railway Board Index (catalog/v2/railway.json) ───────────────────
@@ -197,7 +197,8 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         "title": "RAILWAY EXAMS",
         "subtitle": "NTPC, Group D, ALP, JE, Technician, RPF...",
         "items": [
-            {"id": "rrb-sub", "title": "CHAPTER WISE PYQ", "subtitle": "All Exams Together", "icon": "book-open", "badge": "New", "src": "rrb-sub-data.json"},
+            {"id": "rrb-sub", "title": "CHAPTER WISE PYQ", "subtitle": "All Exams Together · 2018–2026", "icon": "book-open", "badge": "New", "src": "rrb-sub-data.json"},
+            {"id": "rrb-sci-chapter", "title": "RRB SCIENCE PYQ BANK", "subtitle": "Physics, Chemistry, Biology · 11,862 PYQs (2018–2026)", "icon": "atom", "badge": "New", "src": "rrb-sci-chapter-data.json"},
             {"id": "ntpcg", "title": "RRB NTPC GRADUATE LEVEL", "subtitle": "Non-Technical Popular Categories", "icon": "train-front", "badge": "", "src": "ntpcg-data.json"},
             {"id": "ntpc-ug", "title": "RRB NTPC UG", "subtitle": "Non-Technical Popular Categories", "icon": "tram", "badge": "", "src": "ntpc-ug-data.json"},
             {"id": "rrb-section-controller", "title": "RRB SECTION CONTROLLER", "subtitle": "Section Controller", "icon": "tram", "badge": "", "src": "rrb-section-controller-data.json"},
@@ -214,7 +215,7 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
     }
     put_pub("catalog/v2/railway.json", railway_board)
 
-    # ── 2. Load Chapter-wise (data-chapter-*.js) + GC Maths ────────────────
+    # ── 2. Load Chapter-wise (data-chapter-*.js) + GC Maths + Testbook Science ──
     chapter_quizzes: list[dict] = []
     for fn in ("data-chapter-math.js", "data-chapter-reasoning.js", "data-chapter-gk.js", "data-chapter-sci.js", "data-chapter-comp.js"):
         fp = rrb_dir / fn
@@ -225,6 +226,62 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
             qbank_all[qid] = ssc_mod.convert_question(raw_q)
         for qz in data.get("quizzes") or []:
             chapter_quizzes.append(qz)
+
+    rrb_ex_to_eid = {
+        "RRB ALP": "alp",
+        "RRB Group D": "group-d",
+        "Most Repeated 2025 PYQ (RRB Group D)": "group-d",
+        "RRB JE": "rrb-je",
+        "RRB Technician Grade 3": "rrb-technician-gr3",
+        "RRB NTPC 2025 Difficult PYQs": "ntpcg",
+        "PYCT": "pyct",
+    }
+    tb_sci_quizzes: list[dict] = []
+    tb_sci_qids: list[str] = []
+    tb_sci_qbank: dict[str, dict] = {}
+    tb_sci_path = rrb_dir / "data-rrb-chapter-sci-testbook.js"
+    if tb_sci_path.is_file():
+        tb_sci_data = ssc_mod.load_js_assignment(tb_sci_path)
+        for qid, raw_q in (tb_sci_data.get("qbank") or {}).items():
+            if qid not in qbank_all and qid not in tb_sci_qbank:
+                tb_sci_qbank[qid] = ssc_mod.convert_question(raw_q, default_subject="Science")
+
+        grouped_sci: dict[str, list[tuple[int, dict]]] = {}
+        for qz in tb_sci_data.get("quizzes") or []:
+            raw_id = str(qz.get("id") or "")
+            m_part = re.search(r"-P(\d+)$", raw_id)
+            pnum = int(m_part.group(1)) if m_part else 1
+            base_id = re.sub(r"-P\d+$", "", raw_id)
+            grouped_sci.setdefault(base_id, []).append((pnum, qz))
+
+        for base_id, entries in grouped_sci.items():
+            entries.sort(key=lambda x: x[0])
+            first = entries[0][1]
+            merged_parts = []
+            for pnum, qz in entries:
+                qids = [str(x) for p in (qz.get("parts") or []) for x in (p.get("qids") or [])]
+                if qids:
+                    merged_parts.append({"p": f"PART-{pnum}", "qids": qids})
+                    tb_sci_qids.extend(qids)
+            if not merged_parts:
+                continue
+            clean_title = re.sub(r"\s*·\s*Testbook PYQ\s*\(Part \d+\)\s*$", "", str(first.get("t") or base_id)).strip()
+            ex_label = str(first.get("ex") or "")
+            tb_sci_quizzes.append(
+                {
+                    "id": base_id,
+                    "t": clean_title,
+                    "sb": "Science",
+                    "y": str(first.get("y") or "2024"),
+                    "c": first.get("c") or "Science",
+                    "st": first.get("st") or first.get("c") or "All Topics",
+                    "ex": ex_label,
+                    "eid": rrb_ex_to_eid.get(ex_label, ssc_mod.slugify(ex_label)),
+                    "ty": "free" if str(first.get("ty", "free")).lower() == "free" else "paid",
+                    "src": "rrb-sub",
+                    "parts": merged_parts,
+                }
+            )
 
     gc_quizzes: list[dict] = []
     gc_path = rrb_dir / "data-rrb-gc-maths.js"
@@ -324,10 +381,10 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         ingest_arr(ssc_mod.load_js_assignment(gk_chunk), None)
 
     # ── 4. Shard QBank clustered by quiz order (~500 Qs/pack) ───────────────
-    all_topic_quizzes = chapter_quizzes + gc_quizzes
+    all_topic_quizzes = chapter_quizzes + gc_quizzes + tb_sci_quizzes
     ordered_qids: list[str] = []
     seen_qids: set[str] = set()
-    for qz in all_topic_quizzes:
+    for qz in chapter_quizzes + gc_quizzes:
         for part in qz.get("parts") or []:
             for qid in part.get("qids") or []:
                 sq = str(qid)
@@ -354,6 +411,28 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         for qid in ordered_qids[idx : idx + shard_size]:
             qid_to_pack[qid] = pack_key
             chunk_dict[qid] = qbank_all[qid]
+        put_priv(pack_key, chunk_dict)
+
+    # Shard Testbook Science separately into packs/rrb-sci-qb-XXX.json so packs/rrb-qb-* stay SHA-1 unchanged
+    qbank_all.update(tb_sci_qbank)
+    ordered_sci_qids: list[str] = []
+    seen_sci_qids: set[str] = set()
+    for qid in tb_sci_qids:
+        if qid in tb_sci_qbank and qid not in seen_sci_qids:
+            seen_sci_qids.add(qid)
+            ordered_sci_qids.append(qid)
+    for qid in sorted(tb_sci_qbank.keys()):
+        if qid not in seen_sci_qids:
+            seen_sci_qids.add(qid)
+            ordered_sci_qids.append(qid)
+
+    for idx in range(0, len(ordered_sci_qids), shard_size):
+        pack_num = (idx // shard_size) + 1
+        pack_key = f"packs/rrb-sci-qb-{pack_num:03d}.json"
+        chunk_dict: dict[str, dict] = {}
+        for qid in ordered_sci_qids[idx : idx + shard_size]:
+            qid_to_pack[qid] = pack_key
+            chunk_dict[qid] = tb_sci_qbank[qid]
         put_priv(pack_key, chunk_dict)
 
     # ── 5. Write Private Test Manifests (+1 / -0.33 Railway marking) ────────
@@ -553,7 +632,7 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         }
         put_pub(f"catalog/v2/{eid}-data.json", exam_doc)
 
-    # ── 7. Build Chapter-Wise PYQ (rrb-sub) + GC Maths Catalog ──────────────
+    # ── 7. Build Chapter-Wise PYQ (rrb-sub) + Science Bank + GC Maths ──────
     subj_meta = [
         ("Math", "math", "Math"),
         ("Reasoning", "reasoning", "Reasoning"),
@@ -578,24 +657,24 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                 for qz in qlist:
                     by_cat.setdefault(str(qz.get("c") or "General"), []).append(qz)
                 for cat_title, cat_qs in by_cat.items():
-                    sub_nodes = []
+                    sub_grouped: dict[str, tuple[str, list[dict]]] = {}
                     for qz in cat_qs:
                         pcounts = [len(p.get("qids") or []) for p in (qz.get("parts") or []) if p.get("qids")]
                         if not pcounts:
                             continue
                         st = str(qz.get("st") or qz.get("c") or qz.get("t"))
-                        sub_nodes.append(
-                            {
-                                "id": ssc_mod.slugify(st),
-                                "title": st,
-                                "items": {
-                                    "id": qz["id"],
-                                    "title": qz["t"],
-                                    "parts": pcounts,
-                                    "type": "free" if str(qz.get("ty", "free")).lower() == "free" else "paid",
-                                },
-                            }
-                        )
+                        sk = ssc_mod.slugify(st)
+                        ce = {
+                            "id": qz["id"],
+                            "title": qz["t"],
+                            "parts": pcounts,
+                            "type": "free" if str(qz.get("ty", "free")).lower() == "free" else "paid",
+                        }
+                        sub_grouped.setdefault(sk, (st, []))[1].append(ce)
+                    sub_nodes = [
+                        {"id": sk, "title": stitle, "items": clist[0] if len(clist) == 1 else clist}
+                        for sk, (stitle, clist) in sub_grouped.items()
+                    ]
                     if sub_nodes:
                         ch_nodes.append(
                             {
@@ -606,21 +685,27 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                             }
                         )
             else:
+                topic_grouped: dict[str, tuple[str, list[dict]]] = {}
                 for qz in qlist:
                     pcounts = [len(p.get("qids") or []) for p in (qz.get("parts") or []) if p.get("qids")]
                     if not pcounts:
                         continue
                     ct = str(qz.get("c") or qz.get("st") or qz.get("t"))
+                    tk = ssc_mod.slugify(ct)
+                    display = ct.upper() if sb_raw in ("Math", "Reasoning") else ct
+                    ce = {
+                        "id": qz["id"],
+                        "title": qz["t"],
+                        "parts": pcounts,
+                        "type": "free" if str(qz.get("ty", "free")).lower() == "free" else "paid",
+                    }
+                    topic_grouped.setdefault(tk, (display, []))[1].append(ce)
+                for tk, (display, clist) in topic_grouped.items():
                     ch_nodes.append(
                         {
-                            "id": ssc_mod.slugify(ct),
-                            "title": ct.upper() if sb_raw in ("Math", "Reasoning") else ct,
-                            "items": {
-                                "id": qz["id"],
-                                "title": qz["t"],
-                                "parts": pcounts,
-                                "type": "free" if str(qz.get("ty", "free")).lower() == "free" else "paid",
-                            },
+                            "id": tk,
+                            "title": display,
+                            "items": clist[0] if len(clist) == 1 else clist,
                         }
                     )
             out_subs.append(
@@ -634,13 +719,158 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
             )
         return out_subs
 
+    # Attach Testbook Science Chapter-Wise PYQs directly inside matching Railway exam cards
+    tb_sci_by_eid_yr: dict[str, dict[str, list[dict]]] = {}
+    for qz in tb_sci_quizzes:
+        tb_sci_by_eid_yr.setdefault(qz["eid"], {}).setdefault(str(qz.get("y") or "2024"), []).append(qz)
+
+    for cfg_ex in RAILWAY_EXAMS:
+        eid = cfg_ex["id"]
+        yr_map = tb_sci_by_eid_yr.get(eid, {})
+        if not yr_map:
+            continue
+        tb_yr_nodes = []
+        for yr in sorted(yr_map.keys(), key=ssc_mod.year_sort_key):
+            f_name = f"tb-rrb-{eid}-{ssc_mod.slugify(yr)}.json"
+            subs = build_rrb_subjects(yr_map[yr])
+            put_pub(
+                f"catalog/v2/{f_name}",
+                {
+                    "pkg": "rrb",
+                    "view": "chips",
+                    "unit": "topics",
+                    "config": {
+                        "partQs": 25,
+                        "marksPerQ": 1,
+                        "timePerQ": 0.9,
+                        "mergeLast": True,
+                        "mergeThreshold": 15,
+                        "partSuffixId": "-part-",
+                        "partSuffixLink": "&section=PART-",
+                        "partSuffixTitle": " PART-",
+                        "full_link": "test.html",
+                        "subject_link": "test.html",
+                    },
+                    "children": subs[0]["children"] if subs else [],
+                },
+            )
+            tb_yr_nodes.append({"id": ssc_mod.slugify(yr), "title": yr, "src": f_name, "meta": "Physics, Chemistry, Biology & Env Chapters"})
+
+        hub_file = f"tb-rrb-hub-{eid}.json"
+        put_pub(
+            f"catalog/v2/{hub_file}",
+            {
+                "pkg": "rrb",
+                "attemptsKey": eid,
+                "view": "cards",
+                "unit": "years",
+                "title": f"{cfg_ex['title']} · General Science Chapter Wise PYQ",
+                "intro": "Select Year",
+                "introSub": "Physics, Chemistry, Biology & Environment (2018–2026)",
+                "children": tb_yr_nodes,
+            },
+        )
+        exam_doc = json.loads(public_files[f"catalog/v2/{eid}-data.json"].decode("utf-8"))
+        exam_doc["children"].append(
+            {
+                "id": "chapter-pyq",
+                "title": "CHAPTER WISE PYQ (SCIENCE)",
+                "description": "2018–2026 Topic-Wise Physics, Chemistry, Biology & Env Archive",
+                "icon": "atom",
+                "badge": "New",
+                "unit": "years",
+                "src": hub_file,
+            }
+        )
+        put_pub(f"catalog/v2/{eid}-data.json", exam_doc)
+
+    # Dedicated Board-Level Science Bank (Year -> Exam -> Chapters, matching Exam-Wise structure)
+    tb_sci_by_yr_ex: dict[str, dict[str, list[dict]]] = {}
+    for qz in tb_sci_quizzes:
+        tb_sci_by_yr_ex.setdefault(str(qz.get("y") or "2024"), {}).setdefault(qz["eid"], []).append(qz)
+    sci_exam_titles = {
+        "group-d": ("RRB Group D", "Level 1 Post", "users"),
+        "alp": ("RRB ALP", "Assistant Loco Pilot", "gauge"),
+        "rrb-je": ("RRB JE", "Junior Engineer", "gauge"),
+        "rrb-technician-gr3": ("RRB TECHNICIAN GRADE III", "Technician Grade III", "gauge"),
+        "ntpcg": ("RRB NTPC", "Difficult Science PYQs", "train-front"),
+        "pyct": ("RAILWAY PYCT SETS", "Topic-Wise Practice Archive", "layers"),
+    }
+    sci_yr_nodes = []
+    for yr in sorted(tb_sci_by_yr_ex.keys(), key=ssc_mod.year_sort_key):
+        yr_exams = tb_sci_by_yr_ex[yr]
+        ex_cards = []
+        for ex_id, (ex_title, ex_desc, ex_icon) in sci_exam_titles.items():
+            qlist = yr_exams.get(ex_id, [])
+            if not qlist:
+                continue
+            f_name = f"rrb-sci-{ex_id}-{ssc_mod.slugify(yr)}.json"
+            subs = build_rrb_subjects(qlist)
+            put_pub(
+                f"catalog/v2/{f_name}",
+                {
+                    "pkg": "rrb",
+                    "view": "chips",
+                    "unit": "topics",
+                    "config": {
+                        "partQs": 25,
+                        "marksPerQ": 1,
+                        "timePerQ": 0.9,
+                        "mergeLast": True,
+                        "mergeThreshold": 15,
+                        "partSuffixId": "-part-",
+                        "partSuffixLink": "&section=PART-",
+                        "partSuffixTitle": " PART-",
+                        "full_link": "test.html",
+                        "subject_link": "test.html",
+                    },
+                    "children": subs[0]["children"] if subs else [],
+                },
+            )
+            ex_cards.append(
+                {
+                    "id": ex_id,
+                    "title": ex_title,
+                    "description": ex_desc,
+                    "icon": ex_icon,
+                    "unit": "topics",
+                    "src": f_name,
+                }
+            )
+        if ex_cards:
+            sci_yr_nodes.append(
+                {
+                    "id": ssc_mod.slugify(yr),
+                    "title": yr,
+                    "unit": "exams",
+                    "intro": "Select Exam",
+                    "introSub": "General Science PYQs of the exam you pick",
+                    "children": ex_cards,
+                }
+            )
+    put_pub(
+        "catalog/v2/rrb-sci-chapter-data.json",
+        {
+            "pkg": "rrb",
+            "attemptsKey": "rrb-sub",
+            "view": "cards",
+            "unit": "years",
+            "title": "RRB SCIENCE PYQ BANK",
+            "pageTitle": "Railway General Science PYQ Bank",
+            "introSub": "Pick a year (2018–2026) or PYCT to practice Physics, Chemistry & Biology",
+            "config": {"full_link": "test.html", "subject_link": "test.html"},
+            "children": sci_yr_nodes,
+        },
+    )
+
+    # Combined Year-Wise rrb-sub (All Exams Together · 2018–2026 + All)
     rrb_sub_by_yr: dict[str, list[dict]] = {}
-    for qz in chapter_quizzes:
+    for qz in chapter_quizzes + tb_sci_quizzes:
         rrb_sub_by_yr.setdefault(str(qz.get("y") or "2025"), []).append(qz)
 
     rrb_yr_nodes = []
-    for yr in sorted(rrb_sub_by_yr.keys(), reverse=True):
-        f_name = f"rrb-sub-{yr}.json"
+    for yr in sorted(rrb_sub_by_yr.keys(), key=ssc_mod.year_sort_key):
+        f_name = f"rrb-sub-{ssc_mod.slugify(yr)}.json"
         put_pub(
             f"catalog/v2/{f_name}",
             {
@@ -662,7 +892,7 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                 "children": build_rrb_subjects(rrb_sub_by_yr[yr]),
             },
         )
-        rrb_yr_nodes.append({"id": yr, "title": yr, "src": f_name, "meta": "Explore subjects"})
+        rrb_yr_nodes.append({"id": ssc_mod.slugify(yr), "title": yr, "src": f_name, "meta": "Explore subjects"})
 
     put_pub(
         "catalog/v2/rrb-sub-data.json",
