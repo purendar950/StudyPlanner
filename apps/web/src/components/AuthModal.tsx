@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { apiJson } from "@/lib/api";
 import { fetchAndCacheProfile, getSupabase } from "@/lib/supabase";
 
 const AUTH_SEEN_KEY = "sp_auth_seen_v1";
@@ -94,18 +95,15 @@ export function AuthModal({
       setBusy(true);
       setMsg(null);
       try {
-        let targetEmail = rawId;
-        if (!targetEmail.includes("@")) {
-          const { data: resolved, error: rpcErr } = await sb.rpc("get_login_email", { p_identifier: targetEmail });
-          if (rpcErr || !resolved) throw new Error("No account found for that username or mobile.");
-          targetEmail = String(resolved);
-        }
-        const { error } = await sb.auth.resetPasswordForEmail(targetEmail, {
-          redirectTo: window.location.origin + "/reset-password",
+        const res = await apiJson<{ ok: boolean; message?: string }>("/auth/forgot-password", {
+          method: "POST",
+          body: JSON.stringify({
+            identifier: rawId,
+            redirect_to: window.location.origin + "/reset-password",
+          }),
         });
-        if (error) throw error;
         setMsg({
-          text: `Password reset link sent to ${targetEmail}. Check your inbox (and spam folder).`,
+          text: res.message || "If an account matches that identifier, a password reset link has been sent.",
           ok: true,
         });
       } catch (err: unknown) {
@@ -125,13 +123,18 @@ export function AuthModal({
 
     try {
       if (mode === "signin") {
-        let targetEmail = rawId;
-        if (!targetEmail.includes("@")) {
-          const { data: resolved, error: rpcErr } = await sb.rpc("get_login_email", { p_identifier: targetEmail });
-          if (rpcErr || !resolved) throw new Error("No account found for that username or mobile.");
-          targetEmail = String(resolved);
-        }
-        const { data, error } = await sb.auth.signInWithPassword({ email: targetEmail, password });
+        const loginRes = await apiJson<{
+          ok: boolean;
+          access_token: string;
+          refresh_token: string;
+        }>("/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ identifier: rawId, password }),
+        });
+        const { data, error } = await sb.auth.setSession({
+          access_token: loginRes.access_token,
+          refresh_token: loginRes.refresh_token,
+        });
         if (error) throw error;
         if (!data.session) throw new Error("Sign in did not return a session.");
         await fetchAndCacheProfile(true);

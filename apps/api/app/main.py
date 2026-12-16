@@ -6,7 +6,7 @@ from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.core.security import AuthUser, require_admin
 from app.core.supabase_db import db
-from app.routers import admin, ai, attempts, builder, catalog, mistakes, profile, quizzes, reports, saved
+from app.routers import admin, ai, attempts, auth, builder, catalog, mistakes, profile, quizzes, reports, saved
 
 settings = get_settings()
 
@@ -33,6 +33,7 @@ app.add_middleware(
     expose_headers=["X-SP-Access", "X-SP-Attempt", "X-SP-AK", "X-SP-Pkg"],
 )
 
+app.include_router(auth.router)
 app.include_router(catalog.router)
 app.include_router(quizzes.router)
 app.include_router(attempts.router)

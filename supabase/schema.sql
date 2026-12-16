@@ -104,8 +104,10 @@ begin
 end;
 $$;
 
-grant execute on function public.check_availability(text, text, text) to anon, authenticated;
-grant execute on function public.get_login_email(text) to anon, authenticated;
+revoke execute on function public.check_availability(text, text, text) from anon, public;
+grant execute on function public.check_availability(text, text, text) to authenticated, service_role;
+revoke execute on function public.get_login_email(text) from anon, authenticated, public;
+grant execute on function public.get_login_email(text) to service_role;
 
 -- 2. Packages & Passes
 create table if not exists public.packages (

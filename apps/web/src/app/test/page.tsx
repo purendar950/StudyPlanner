@@ -320,8 +320,13 @@ function TestEngineInner() {
           return solRes?.solutions ? applySolutionsMap(curMap, solRes.solutions) : curMap;
         };
 
-        const hydrateCheckedSubset = async (curMap: Record<string, QuizQuestion[]>, checkedIds: string[]) => {
+        const hydrateCheckedSubset = async (
+          curMap: Record<string, QuizQuestion[]>,
+          checkedIds: string[],
+          modeForCheck: TestRunMode
+        ) => {
           if (quizId === "saved-custom" || checkedIds.length === 0) return curMap;
+          if (modeForCheck !== "practice" && modeForCheck !== "practice_notimer") return curMap;
           const sqs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
           const wanted = new Set(checkedIds);
           const targets: QuizQuestion[] = [];
@@ -335,7 +340,7 @@ function TestEngineInner() {
             targets.slice(0, 100).map((q) =>
               apiJson<QuestionSolutionPatch & { lid: string }>(
                 `/quizzes/${encodeURIComponent(quizId)}/check${sqs}`,
-                { method: "POST", body: JSON.stringify({ lid: q.id, quid: q.quid }) }
+                { method: "POST", body: JSON.stringify({ lid: q.id, quid: q.quid, runMode: modeForCheck }) }
               ).catch(() => null)
             )
           );
@@ -440,7 +445,8 @@ function TestEngineInner() {
                   for (const qid of rs.checked) cMap[qid] = true;
                   setChecked(cMap);
                   if (rs.checked.length > 0) {
-                    map = await hydrateCheckedSubset(map, rs.checked);
+                    const mMode = rs.runMode || initialRunMode;
+                    map = await hydrateCheckedSubset(map, rs.checked, mMode);
                     if (!active) return;
                     setSections(map);
                   }
@@ -591,7 +597,11 @@ function TestEngineInner() {
           setVisited(st.visited || {});
           setChecked(st.checked || {});
           if (st.checked && Object.keys(st.checked).length > 0) {
-            map = await hydrateCheckedSubset(map, Object.keys(st.checked).filter((k) => st.checked[k]));
+            map = await hydrateCheckedSubset(
+              map,
+              Object.keys(st.checked).filter((k) => st.checked[k]),
+              initialRunMode
+            );
             if (!active) return;
             setSections(map);
           }
@@ -1804,13 +1814,13 @@ function TestEngineInner() {
                       onClick={async () => {
                         answersRef.current = { ...answersRef.current, [currentQ.id]: opt };
                         setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }));
-                        if ((isPractice || reattemptToggle) && !currentQ.answer && quizId !== "saved-custom") {
+                        if (isPractice && viewMode === "quiz" && !currentQ.answer && quizId !== "saved-custom") {
                           setCheckingQId(currentQ.id);
                           try {
                             const sqs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
                             const checkedSol = await apiJson<QuestionSolutionPatch>(
                               `/quizzes/${encodeURIComponent(quizId)}/check${sqs}`,
-                              { method: "POST", body: JSON.stringify({ lid: currentQ.id, quid: currentQ.quid }) }
+                              { method: "POST", body: JSON.stringify({ lid: currentQ.id, quid: currentQ.quid, runMode }) }
                             );
                             setSections((prev) => applySolutionsMap(prev, { [currentQ.id]: checkedSol }));
                           } catch {

@@ -108,10 +108,18 @@ async def load_user_with_passes(user_id: str, *, use_cache: bool = True) -> Auth
     legacy_paid = bool(row.get("is_paid")) and (legacy_exp == 0 or legacy_exp > now_s)
     is_paid = legacy_paid or any(p["exp"] > now_s for p in passes)
 
+    raw_un = str(row.get("username") or "").strip()
+    raw_fn = str(row.get("full_name") or "").strip()
+    safe_un = (
+        raw_un
+        if raw_un and "@" not in raw_un
+        else (raw_fn if raw_fn and "@" not in raw_fn else "Aspirant")
+    )
+
     user_obj = AuthUser(
         id=str(row["id"]),
         email=row.get("email") or "",
-        username=row.get("username") or row.get("email") or "User",
+        username=safe_un,
         full_name=row.get("full_name") or "",
         role=row.get("role") or "user",
         is_paid=is_paid,

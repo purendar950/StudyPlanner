@@ -96,6 +96,13 @@ class UpdateAttemptReq(BaseModel):
         return _check_json_limit(v, 50, 32768, "sections")
 
 
+def _safe_display_name(raw: str | None) -> str:
+    s = str(raw or "").strip()
+    if not s or "@" in s:
+        return "Aspirant"
+    return s[:60]
+
+
 def _num_out(val: float) -> int | float:
     r = round(val, 2)
     return int(r) if r == int(r) else r
@@ -434,7 +441,7 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
 
     toppers = [
         {
-            "name": r.get("username") or "Aspirant",
+            "name": _safe_display_name(r.get("username")),
             "score": float(r.get("score") or 0),
             "timeTaken": int(r.get("time_taken") or 0),
             "correct": int(r.get("correct") or 0),
@@ -567,7 +574,7 @@ async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_
     )
     now_iso = datetime.now(timezone.utc).isoformat()
     payload = {
-        "username": user.username,
+        "username": _safe_display_name(user.username),
         "attempts_key": meta_ak,
         "status": "in_progress",
         "score": round(body.score, 2),
@@ -649,7 +656,7 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
     )
     now_iso = datetime.now(timezone.utc).isoformat()
     payload = {
-        "username": user.username,
+        "username": _safe_display_name(user.username),
         "attempts_key": meta_ak,
         "status": "completed",
         "score": scored["score"],

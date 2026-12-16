@@ -1,6 +1,8 @@
 import asyncio
+from collections import deque
 from datetime import datetime, timezone
 import json
+import time
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
@@ -13,10 +15,13 @@ from app.services.quiz_assembler import _fill_lang, assemble_question_bank_v4
 
 router = APIRouter(prefix="/api/quizzes", tags=["quizzes"])
 
+_CHECK_RATE: dict[tuple[str, str], deque[float]] = {}
+
 
 class CheckQuestionReq(BaseModel):
     lid: str = Field(..., min_length=1, max_length=64)
     quid: str = Field(default="", max_length=64)
+    runMode: str = Field(..., min_length=1, max_length=24)
 
 
 def _parse_iso(val: str | None) -> datetime | None:
@@ -231,8 +236,48 @@ async def check_single_question(
     section: str | None = Query(default=None),
     user: AuthUser = Depends(require_user),
 ):
-    """Reveal the answer & explanation for a single question (used by Practice / No-Timer mode)."""
-    _, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user)
+    """Reveal the answer & explanation for a single question ONLY in Practice / No-Timer mode."""
+    if body.runMode not in ("practice", "practice_notimer"):
+        raise HTTPException(
+            status_code=403,
+            detail="Pre-submit answer checking is only allowed in Practice mode.",
+        )
+
+    clean_id, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user)
+    meta = manifest.get("meta") or {}
+    if meta.get("allow_practice") is False or bool(meta.get("live_from")):
+        raise HTTPException(
+            status_code=403,
+            detail="Practice answer checking is disabled for this ranked mock.",
+        )
+
+    effective_quiz_id = f"{clean_id}-{section.replace(' ', '').lower()}" if section else clean_id
+    in_prog_rows, _ = await db.select(
+        "attempts",
+        select="resume_state",
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{effective_quiz_id}", "status": "eq.in_progress"},
+        limit=1,
+    )
+    if in_prog_rows:
+        rs = in_prog_rows[0].get("resume_state") or {}
+        if str(rs.get("runMode") or "") == "cbt":
+            raise HTTPException(
+                status_code=403,
+                detail="Cannot check answers while a timed CBT attempt is in progress.",
+            )
+
+    now = time.monotonic()
+    rk = (user.id, effective_quiz_id)
+    dq = _CHECK_RATE.get(rk)
+    if dq is None:
+        dq = deque()
+        _CHECK_RATE[rk] = dq
+    while dq and dq[0] < now - 60.0:
+        dq.popleft()
+    if len(dq) >= 60:
+        raise HTTPException(status_code=429, detail="Too many answer checks. Slow down slightly.")
+    dq.append(now)
+
     raw_sections = manifest.get("sections") or {}
     target_names = (
         [n for n in raw_sections if section and n.lower() == section.lower()]
