@@ -73,8 +73,6 @@ describe("test-helpers and test-session", () => {
       meta: {
         id: "ssc-1",
         title: "SSC",
-        exams: ["SSC"],
-        year: "2024",
         type: "free",
         duration_seconds: 3600,
         correct_score: 2,

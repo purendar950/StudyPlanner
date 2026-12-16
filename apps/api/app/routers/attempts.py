@@ -13,7 +13,6 @@ from app.services.attempt_scoring import (
     calc_percentile as _calc_percentile,
     compute_rank_and_toppers as _compute_rank_and_toppers,
     enforce_quiz_access as _enforce_quiz_access,
-    resolve_scored_sections as _resolve_scored_sections,
     safe_display_name as _safe_display_name,
     score_attempt_from_manifest as _score_attempt_from_manifest,
 )

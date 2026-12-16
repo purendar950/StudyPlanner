@@ -220,7 +220,7 @@ async def get_mistakes_overview(user: AuthUser = Depends(require_user)):
             *[b2_storage.get_json("private", pk) for pk in pack_list],
             return_exceptions=True,
         )
-        for pk, data in zip(pack_list, fetched):
+        for _pk, data in zip(pack_list, fetched):
             if isinstance(data, dict):
                 packs_data.update(data)
 
