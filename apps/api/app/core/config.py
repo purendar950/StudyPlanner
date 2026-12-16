@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = "openai"
 
+    upstash_redis_rest_url: str = ""
+    upstash_redis_rest_token: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

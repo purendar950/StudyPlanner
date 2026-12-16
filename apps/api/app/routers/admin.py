@@ -279,7 +279,7 @@ async def admin_list_reports(
         profs, _ = await db.select(
             "profiles",
             select="id,email,username,full_name",
-            filters={"id": f"in.({','.join(user_ids)})"},
+            filters={"id": db.in_(user_ids)},
         )
         prof_map = {str(p["id"]): p for p in profs}
 

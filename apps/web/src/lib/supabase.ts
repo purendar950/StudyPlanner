@@ -33,7 +33,14 @@ export function getLocalProfile(): UserProfile | null {
 
 export function saveLocalProfile(profile: UserProfile): void {
   if (typeof window === "undefined") return;
-  const json = JSON.stringify(profile) + VAULT_SALT;
+  // SECURITY NOTE: sp_vault is an unauthenticated client UI cache only (never an authorization source;
+  // all API gates re-verify JWT + DB entitlements). Strip PII fields (email/mobile) before persisting.
+  const sanitized: UserProfile = {
+    ...profile,
+    email: "",
+    mobile: "",
+  };
+  const json = JSON.stringify(sanitized) + VAULT_SALT;
   const encoded = btoa(unescape(encodeURIComponent(json)));
   try {
     localStorage.setItem(VAULT_KEY, encoded);

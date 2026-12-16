@@ -198,11 +198,10 @@ async def update_my_profile(body: UpdateProfileReq, user: AuthUser = Depends(req
 
     if body.username is not None:
         clean_u = _clean_username(body.username)
-        escaped_u = clean_u.replace("_", "\\_")
         dup_u, _ = await db.select(
             "profiles",
             select="id",
-            filters={"username": f"ilike.{escaped_u}", "id": f"neq.{user.id}"},
+            filters={"username": db.ilike_exact(clean_u), "id": f"neq.{user.id}"},
             limit=1,
         )
         if dup_u:

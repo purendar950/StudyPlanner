@@ -2,22 +2,28 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, CheckCircle2, Filter, Flag, Globe, Maximize2, Moon, Pause, Play, Sparkles, Sun, User, X } from "lucide-react";
+import { Bookmark, CheckCircle2, Flag, Globe, Maximize2, Moon, Pause, Play, Sparkles, Sun, User } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
 import {
   buildSectionTimers,
-  countSectionStatuses,
   deriveOptionalSelectionFromNames,
   getDefaultOptionalSelection,
   getEffectiveSections,
   parseOptionalGroups,
 } from "@/lib/test-helpers";
+import {
+  applySolutionsMap,
+  fmtTime,
+  makeAttemptSessionId,
+  normalizeSections,
+  toRankSummary,
+  type QuestionSolutionPatch,
+} from "@/lib/test-session";
 import { getLocalProfile } from "@/lib/supabase";
 import type {
   AssembledQuiz,
-  LangText,
   QuestionStatEntry,
   QuizQuestion,
   RankSummary,
@@ -30,82 +36,11 @@ import type {
 import { MathText, pickImg, pickLang, pickQuestionHtml } from "@/components/MathText";
 import { WelcomeInstructions } from "@/components/test/WelcomeInstructions";
 import { AttemptListEntry, ResultDashboard } from "@/components/test/ResultDashboard";
+import { QuestionPalette, type QuizPalFilter, type SolPalFilter } from "@/components/test/QuestionPalette";
+import { TestModals } from "@/components/test/TestModals";
 import { AiTutorModal } from "@/components/ai/AiTutorModal";
 import { useAiShortLabel } from "@/components/ai/FreeAiProviderStrip";
 import { SaveQuestionModal } from "@/components/SaveQuestionModal";
-
-function normalizeSections(quiz: AssembledQuiz): { names: string[]; map: Record<string, QuizQuestion[]> } {
-  const names = Object.keys(quiz.sections || {});
-  const map: Record<string, QuizQuestion[]> = {};
-  for (const name of names) {
-    const val = quiz.sections[name];
-    map[name] = Array.isArray(val) ? val : val.questions || [];
-  }
-  return { names, map };
-}
-
-interface QuestionSolutionPatch {
-  answer: string;
-  solution_text: LangText;
-  solution_image?: string | LangText;
-  solution_video?: string;
-}
-
-function applySolutionsMap(
-  secMap: Record<string, QuizQuestion[]>,
-  sols: Record<string, QuestionSolutionPatch> | undefined | null
-): Record<string, QuizQuestion[]> {
-  if (!sols || Object.keys(sols).length === 0) return secMap;
-  const out: Record<string, QuizQuestion[]> = {};
-  for (const [secName, list] of Object.entries(secMap)) {
-    out[secName] = list.map((q) => {
-      const s = sols[q.id];
-      if (!s) return q;
-      return {
-        ...q,
-        answer: s.answer ?? q.answer,
-        solution_text: s.solution_text ?? q.solution_text,
-        solution_image: s.solution_image ?? q.solution_image,
-        solution_video: s.solution_video ?? q.solution_video,
-      };
-    });
-  }
-  return out;
-}
-
-function toRankSummary(r: RankSummary): RankSummary {
-  return {
-    rank: r.rank,
-    percentile: r.percentile,
-    isFirstAttempt: r.isFirstAttempt,
-    projectedRank: r.projectedRank,
-    projectedPercentile: r.projectedPercentile,
-    total: r.total,
-    avgScore: r.avgScore,
-    avgTime: r.avgTime ?? null,
-    avgAcc: r.avgAcc ?? null,
-    topperScore: r.topperScore ?? null,
-    buckets: r.buckets || [],
-    scorePool: r.scorePool || [],
-  };
-}
-
-function makeAttemptSessionId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `s_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function fmtTime(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rem = s % 60;
-  return h > 0
-    ? `${h}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`
-    : `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
-}
 
 function TestEngineInner() {
   const router = useRouter();
@@ -153,8 +88,8 @@ function TestEngineInner() {
   const [palCollapsed, setPalCollapsed] = useState(false);
   const [edFilterOpen, setEdFilterOpen] = useState(false);
   const [mobPalOpen, setMobPalOpen] = useState(false);
-  const [palFilter, setPalFilter] = useState<"all" | "ans" | "na" | "nv" | "mr" | "amr">("all");
-  const [solFilter, setSolFilter] = useState<"all" | "right" | "wrong" | "skip">("all");
+  const [palFilter, setPalFilter] = useState<QuizPalFilter>("all");
+  const [solFilter, setSolFilter] = useState<SolPalFilter>("all");
   const [paletteScope, setPaletteScope] = useState<SolutionPaletteScope | null>(null);
   const [swipeNav, setSwipeNav] = useState(false);
   const [qScale, setQScale] = useState(1);
@@ -2030,329 +1965,38 @@ function TestEngineInner() {
 
         {/* Right Question Palette */}
         {!palCollapsed && (
-          <aside className={`cbt-pal ${mobPalOpen ? "mob-open" : ""}`}>
-            {mobPalOpen && (
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", borderBottom: "1px solid var(--border)", fontWeight: 800 }}>
-                <span>Question Palette</span>
-                <button type="button" onClick={() => setMobPalOpen(false)} style={{ border: 0, background: "transparent", cursor: "pointer", color: "var(--text)" }}>
-                  <X size={18} />
-                </button>
-              </div>
-            )}
-
-            <div className={`pal-legend ${iface === "ediquity" && edFilterOpen && viewMode === "quiz" ? "ed-open" : ""}`}>
-              {viewMode === "solution" ? (
-                <>
-                  <button
-                    type="button"
-                    className={`lg ${solFilter === "right" ? "on" : ""}`}
-                    onClick={() => setSolFilter((prev) => (prev === "right" ? "all" : "right"))}
-                    title="Filter Correct (click again to show all)"
-                  >
-                    <span className="tcs-ico s-ans" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.right}</span>
-                    <span>Correct</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`lg ${solFilter === "wrong" ? "on" : ""}`}
-                    onClick={() => setSolFilter((prev) => (prev === "wrong" ? "all" : "wrong"))}
-                    title="Filter Incorrect (click again to show all)"
-                  >
-                    <span className="tcs-ico s-na" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.wrong}</span>
-                    <span>Incorrect</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`lg full ${solFilter === "skip" ? "on" : ""}`}
-                    onClick={() => setSolFilter((prev) => (prev === "skip" ? "all" : "skip"))}
-                    title="Filter Not Attempted (click again to show all)"
-                  >
-                    <span className="tcs-ico s-nv" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.skip}</span>
-                    <span>Not Attempted</span>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className={`lg ${palFilter === "ans" ? "on" : ""}`}
-                    onClick={() => setPalFilter((prev) => (prev === "ans" ? "all" : "ans"))}
-                    title="Filter Answered (click again to show all)"
-                  >
-                    <span className="tcs-ico s-ans" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.ans + counts.right}</span>
-                    <span>Answered</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`lg ${palFilter === "na" ? "on" : ""}`}
-                    onClick={() => setPalFilter((prev) => (prev === "na" ? "all" : "na"))}
-                    title="Filter Not Answered (click again to show all)"
-                  >
-                    <span className="tcs-ico s-na" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.na + counts.wrong}</span>
-                    <span>Not Answered</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`lg ${palFilter === "nv" ? "on" : ""}`}
-                    onClick={() => setPalFilter((prev) => (prev === "nv" ? "all" : "nv"))}
-                    title="Filter Not Visited (click again to show all)"
-                  >
-                    <span className="tcs-ico s-nv" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.nv}</span>
-                    <span>Not Visited</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`lg ${palFilter === "mr" ? "on" : ""}`}
-                    onClick={() => setPalFilter((prev) => (prev === "mr" ? "all" : "mr"))}
-                    title="Filter Marked for Review (click again to show all)"
-                  >
-                    <span className="tcs-ico s-mr" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.mr}</span>
-                    <span>Marked for Review</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`lg full ${palFilter === "amr" ? "on" : ""}`}
-                    onClick={() => setPalFilter((prev) => (prev === "amr" ? "all" : "amr"))}
-                    title="Filter Answered & Marked for Review (click again to show all)"
-                  >
-                    <span className="tcs-ico s-amr" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.amr}</span>
-                    <span>Answered &amp; Marked for Review (will also be evaluated)</span>
-                  </button>
-                </>
-              )}
-            </div>
-
-            <div className="pal-sec-lbl">
-              {iface === "ediquity" ? (
-                <>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <button
-                      type="button"
-                      className="ed-tri-btn"
-                      title="Collapse palette"
-                      onClick={() => setPalCollapsed(true)}
-                    >
-                      ▶
-                    </button>
-                    <button
-                      type="button"
-                      className={`ed-filter-toggle ${edFilterOpen ? "on" : ""}`}
-                      onClick={() => setEdFilterOpen((o) => !o)}
-                    >
-                      <Filter size={12} /> Filter
-                    </button>
-                  </div>
-                  <span>{activeSection.toUpperCase()}</span>
-                </>
-              ) : (
-                <>
-                  <span>SECTION: {activeSection}</span>
-                  {viewMode === "solution" && (
-                    <select
-                      value={solFilter}
-                      onChange={(e) => setSolFilter(e.target.value as "all" | "right" | "wrong" | "skip")}
-                      style={{ fontSize: 11.5, borderRadius: 6, padding: "2px 6px", background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)" }}
-                    >
-                      <option value="all">All</option>
-                      <option value="right">Correct</option>
-                      <option value="wrong">Wrong</option>
-                      <option value="skip">Skipped</option>
-                    </select>
-                  )}
-                </>
-              )}
-            </div>
-
-            {iface === "ediquity" && edFilterOpen && viewMode === "solution" && (
-              <div className="pal-filters">
-                {(["all", "right", "wrong", "skip"] as const).map((f) => (
-                  <button key={f} type="button" className={solFilter === f ? "on" : ""} onClick={() => setSolFilter(f)}>
-                    {f === "all" ? "All" : f === "right" ? "Correct" : f === "wrong" ? "Wrong" : "Skipped"}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="tcs-choose">Choose a Question</div>
-
-            <div className="pal-grid" ref={palGridRef}>
-              {viewMode === "solution" && paletteScope ? (
-                paletteScope.groups.map((grp) => {
-                  const isCurGrp = !!currentQ && grp.items.some((x) => x.id === currentQ.id);
-                  return (
-                    <div key={grp.key} style={{ display: "contents" }}>
-                      <div className={`ta-pal-grp ${isCurGrp ? "cur" : ""}`}>
-                        <b>{grp.name}</b>
-                        {grp.status && <span className={`ta-tier-pill tier-${grp.status}`}>{grp.status}</span>}
-                        <small>{grp.sub}</small>
-                      </div>
-                      {grp.items.map((item) => {
-                        const targetQ = (sections[item.sName] || [])[item.qIdxInSec];
-                        if (!targetQ) return null;
-                        const st = getQuestionState(targetQ);
-                        const curCls = currentQ?.id === targetQ.id ? "current" : "";
-                        if (iface === "tcs") {
-                          const tcsCls =
-                            st === "right" ? "s-ans" : st === "wrong" ? "s-na" : "s-nv";
-                          return (
-                            <button
-                              key={`${grp.key}-${item.id}`}
-                              type="button"
-                              className={`tcs-ico ${tcsCls} ${curCls}`}
-                              onClick={() => {
-                                setActiveSection(item.sName);
-                                setQIdx(item.qIdxInSec);
-                                setMobPalOpen(false);
-                              }}
-                            >
-                              {item.qNo}
-                            </button>
-                          );
-                        }
-                        const edCls = st === "right" ? "sol-right" : st === "wrong" ? "sol-wrong" : "sol-skip";
-                        return (
-                          <button
-                            key={`${grp.key}-${item.id}`}
-                            type="button"
-                            className={`ed-btn ${edCls} ${curCls}`}
-                            onClick={() => {
-                              setActiveSection(item.sName);
-                              setQIdx(item.qIdxInSec);
-                              setMobPalOpen(false);
-                            }}
-                          >
-                            {item.qNo}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  );
-                })
-              ) : (
-              activeQuestions.map((q, idx) => {
-                const st = getQuestionState(q);
-                if (viewMode === "quiz" && palFilter !== "all") {
-                  if (palFilter === "ans" && st !== "ans" && st !== "right") return null;
-                  if (palFilter === "na" && st !== "na" && st !== "wrong") return null;
-                  if (palFilter === "nv" && st !== "nv") return null;
-                  if (palFilter === "mr" && st !== "mr") return null;
-                  if (palFilter === "amr" && st !== "amr") return null;
-                }
-                if (viewMode === "solution" && solFilter !== "all" && st !== solFilter) return null;
-
-                const curCls = idx === qIdx ? "current" : "";
-
-                if (iface === "tcs") {
-                  const tcsCls =
-                    st === "right" || st === "ans"
-                      ? "s-ans"
-                      : st === "wrong" || st === "na"
-                      ? "s-na"
-                      : st === "mr"
-                      ? "s-mr"
-                      : st === "amr"
-                      ? "s-amr"
-                      : "s-nv";
-                  return (
-                    <button
-                      key={q.id}
-                      type="button"
-                      className={`tcs-ico ${tcsCls} ${curCls}`}
-                      onClick={() => {
-                        setQIdx(idx);
-                        setMobPalOpen(false);
-                      }}
-                    >
-                      {idx + 1}
-                    </button>
-                  );
-                }
-
-                const edCls =
-                  st === "right"
-                    ? "sol-right"
-                    : st === "wrong"
-                    ? "sol-wrong"
-                    : st === "skip"
-                    ? "sol-skip"
-                    : st;
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    className={`ed-btn ${edCls} ${curCls}`}
-                    onClick={() => {
-                      setQIdx(idx);
-                      setMobPalOpen(false);
-                    }}
-                  >
-                    {idx + 1}
-                  </button>
-                );
-              })
-              )}
-            </div>
-
-            {iface === "ediquity" && (() => {
-              const ansCnt =
-                viewMode === "solution"
-                  ? counts.right + counts.wrong
-                  : counts.ans + counts.amr + counts.right;
-              const notAnsCnt =
-                viewMode === "solution"
-                  ? counts.skip
-                  : counts.na + counts.nv + counts.wrong;
-              return (
-                <div className="ed-analysis-box">
-                  <div className="ed-analysis-hd">{activeSection} Analysis</div>
-                  <table className="ed-analysis-tbl">
-                    <tbody>
-                      <tr>
-                        <td>Answered</td>
-                        <td><span className="ed-cnt-badge">{ansCnt}</span></td>
-                      </tr>
-                      <tr>
-                        <td>Not Answered</td>
-                        <td><span className="ed-cnt-badge">{notAnsCnt}</span></td>
-                      </tr>
-                      <tr>
-                        <td>Mark for Review</td>
-                        <td><span className="ed-cnt-badge">{counts.mr}</span></td>
-                      </tr>
-                      <tr>
-                        <td>Answered &amp; Marked for Review</td>
-                        <td><span className="ed-cnt-badge">{counts.amr}</span></td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              );
-            })()}
-
-            <div className="pal-foot">
-              {viewMode === "solution" ? (
-                <button
-                  type="button"
-                  className="sp-btn sp-btn-primary"
-                  style={{ width: "100%" }}
-                  onClick={() => {
-                    setPaletteScope(null);
-                    setViewMode("result");
-                  }}
-                >
-                  Go to Analysis
-                </button>
-              ) : hasSectionTimers && sectionNames.indexOf(activeSection) < sectionNames.length - 1 ? (
-                <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} onClick={() => setSubmitSectionOpen(true)}>
-                  Submit Section →
-                </button>
-              ) : (
-                <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} disabled={submitting} onClick={() => setSubmitOpen(true)}>
-                  {submitting ? "Submitting..." : isPractice ? "Finish & Summary" : "Submit Test"}
-                </button>
-              )}
-            </div>
-          </aside>
+          <QuestionPalette
+            iface={iface}
+            viewMode={viewMode === "solution" ? "solution" : "quiz"}
+            mobPalOpen={mobPalOpen}
+            setMobPalOpen={setMobPalOpen}
+            setPalCollapsed={setPalCollapsed}
+            edFilterOpen={edFilterOpen}
+            setEdFilterOpen={setEdFilterOpen}
+            counts={counts}
+            palFilter={palFilter}
+            setPalFilter={setPalFilter}
+            solFilter={solFilter}
+            setSolFilter={setSolFilter}
+            activeSection={activeSection}
+            setActiveSection={setActiveSection}
+            sectionNames={sectionNames}
+            hasSectionTimers={hasSectionTimers}
+            isPractice={isPractice}
+            submitting={submitting}
+            paletteScope={paletteScope}
+            setPaletteScope={setPaletteScope}
+            setViewMode={setViewMode}
+            activeQuestions={activeQuestions}
+            sections={sections}
+            currentQ={currentQ}
+            qIdx={qIdx}
+            setQIdx={setQIdx}
+            getQuestionState={getQuestionState}
+            palGridRef={palGridRef}
+            onOpenSubmitSection={() => setSubmitSectionOpen(true)}
+            onOpenSubmitTest={() => setSubmitOpen(true)}
+          />
         )}
 
         <button
@@ -2417,211 +2061,45 @@ function TestEngineInner() {
         )}
       </div>
 
-      {/* Confirm Exit Modal */}
-      {exitOpen && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 112, background: "rgba(15,23,42,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div className="sp-card" style={{ maxWidth: 420, width: "100%" }}>
-            <h3 style={{ margin: "0 0 8px" }}>Save &amp; Leave Test?</h3>
-            <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "var(--muted)" }}>
-              Your progress (<b>{totalAnsweredAll}/{totalQuestionsAll}</b> answered · <b>{fmtTime(isNoTimer ? elapsed : secondsLeft)}</b>) is saved automatically.
-            </p>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-              <button type="button" className="sp-btn" onClick={() => setExitOpen(false)}>Continue</button>
-              <button
-                type="button"
-                className="sp-btn"
-                onClick={async () => {
-                  await syncProgressToCloud(true);
-                  router.push("/attempts");
-                }}
-              >
-                Save &amp; Exit
-              </button>
-              <button type="button" className="sp-btn sp-btn-primary" onClick={() => { setExitOpen(false); submitQuiz(); }}>
-                Submit Test
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Confirm Submit Section Modal (Section-Locked Timers) */}
-      {submitSectionOpen && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 112, background: "rgba(15,23,42,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div className="sp-card" style={{ maxWidth: 520, width: "100%", display: "grid", gap: 12 }}>
-            <h3 style={{ margin: 0 }}>Submit Section: {activeSection}?</h3>
-            <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
-              Once you lock this section, you cannot return to it. You will advance to the next section.
-            </p>
-            {(() => {
-              const st = countSectionStatuses(sections[activeSection] || [], answers, marked, visited);
-              return (
-                <div style={{ overflowX: "auto" }}>
-                  <table className="res-table" style={{ fontSize: 12.5 }}>
-                    <thead>
-                      <tr>
-                        <th>Section</th>
-                        <th>Total</th>
-                        <th>Answered</th>
-                        <th>Not Answered</th>
-                        <th>Marked</th>
-                        <th>Not Visited</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td><b>{activeSection}</b></td>
-                        <td>{st.total}</td>
-                        <td className="res-num-ok">{st.answered}</td>
-                        <td className="res-num-bad">{st.notAnswered}</td>
-                        <td>{st.marked}</td>
-                        <td>{st.notVisited}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              );
-            })()}
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button type="button" className="sp-btn" onClick={() => setSubmitSectionOpen(false)}>Keep Solving</button>
-              <button
-                type="button"
-                className="sp-btn sp-btn-primary"
-                onClick={() => {
-                  setSubmitSectionOpen(false);
-                  lockAndAdvanceSection();
-                }}
-              >
-                Lock &amp; Next Section →
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Confirm Submit Test Modal with Full Section-Wise Breakdown */}
-      {submitOpen && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 112, background: "rgba(15,23,42,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div className="sp-card" style={{ maxWidth: 600, width: "100%", display: "grid", gap: 12 }}>
-            <h3 style={{ margin: 0 }}>Submit Test?</h3>
-            <div style={{ overflowX: "auto" }}>
-              <table className="res-table" style={{ fontSize: 12.5 }}>
-                <thead>
-                  <tr>
-                    <th>Section</th>
-                    <th>Total</th>
-                    <th>Answered</th>
-                    <th>Not Answered</th>
-                    <th>Marked</th>
-                    <th>Not Visited</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sectionNames.map((sName) => {
-                    const st = countSectionStatuses(sections[sName] || [], answers, marked, visited);
-                    return (
-                      <tr key={sName}>
-                        <td><b>{sName}</b></td>
-                        <td>{st.total}</td>
-                        <td className="res-num-ok">{st.answered}</td>
-                        <td className="res-num-bad">{st.notAnswered}</td>
-                        <td>{st.marked}</td>
-                        <td>{st.notVisited}</td>
-                      </tr>
-                    );
-                  })}
-                  {(() => {
-                    const allS = countSectionStatuses(
-                      sectionNames.flatMap((n) => sections[n] || []),
-                      answers,
-                      marked,
-                      visited
-                    );
-                    return (
-                      <tr className="total-row">
-                        <td>Total</td>
-                        <td>{allS.total}</td>
-                        <td className="res-num-ok">{allS.answered}</td>
-                        <td className="res-num-bad">{allS.notAnswered}</td>
-                        <td>{allS.marked}</td>
-                        <td>{allS.notVisited}</td>
-                      </tr>
-                    );
-                  })()}
-                </tbody>
-              </table>
-            </div>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button type="button" className="sp-btn" onClick={() => setSubmitOpen(false)}>Keep Solving</button>
-              <button type="button" className="sp-btn sp-btn-primary" disabled={submitting} onClick={submitQuiz}>
-                {submitting ? "Submitting..." : "Submit Now"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Pause Overlay */}
-      {paused && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 110, background: "rgba(15,23,42,0.75)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div className="sp-card" style={{ maxWidth: 380, width: "100%", textAlign: "center", display: "grid", gap: 12 }}>
-            <div>
-              <h2 style={{ margin: "0 0 6px" }}>Test Paused</h2>
-              <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
-                Progress saved ({totalAnsweredAll}/{totalQuestionsAll} answered · {fmtTime(isNoTimer ? elapsed : secondsLeft)}). Resume anytime from My Attempts.
-              </p>
-            </div>
-            <div style={{ display: "grid", gap: 8 }}>
-              <button type="button" className="sp-btn sp-btn-primary" style={{ width: "100%" }} onClick={() => setPaused(false)}>
-                Resume Test
-              </button>
-              <button
-                type="button"
-                className="sp-btn"
-                style={{ width: "100%" }}
-                onClick={async () => {
-                  await syncProgressToCloud(true);
-                  router.push("/attempts");
-                }}
-              >
-                Save &amp; Exit to My Attempts
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Report Modal */}
-      {reportOpen && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 115, background: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <form onSubmit={handleReportSubmit} className="sp-card" style={{ width: "100%", maxWidth: 420, display: "grid", gap: 10 }}>
-            <h3 style={{ margin: 0 }}>Report Question</h3>
-            <select
-              value={reportReason}
-              onChange={(e) => setReportReason(e.target.value)}
-              style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
-            >
-              <option>Wrong Answer</option>
-              <option>Typo / Formatting Issue</option>
-              <option>Incomplete Solution</option>
-              <option>Translation Error</option>
-            </select>
-            <textarea
-              required
-              rows={3}
-              placeholder="Describe the issue..."
-              value={reportDetails}
-              onChange={(e) => setReportDetails(e.target.value)}
-              style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
-            />
-            <input type="file" accept="image/png,image/jpeg" onChange={(e) => setReportFile(e.target.files?.[0] || null)} />
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button type="button" className="sp-btn" onClick={() => setReportOpen(false)}>Cancel</button>
-              <button type="submit" className="sp-btn sp-btn-primary">Submit Report</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <TestModals
+        exitOpen={exitOpen}
+        setExitOpen={setExitOpen}
+        submitSectionOpen={submitSectionOpen}
+        setSubmitSectionOpen={setSubmitSectionOpen}
+        submitOpen={submitOpen}
+        setSubmitOpen={setSubmitOpen}
+        paused={paused}
+        setPaused={setPaused}
+        reportOpen={reportOpen}
+        setReportOpen={setReportOpen}
+        reportReason={reportReason}
+        setReportReason={setReportReason}
+        reportDetails={reportDetails}
+        setReportDetails={setReportDetails}
+        setReportFile={setReportFile}
+        submitError={submitError}
+        setSubmitError={setSubmitError}
+        viewMode={viewMode}
+        submitting={submitting}
+        isNoTimer={isNoTimer}
+        elapsed={elapsed}
+        secondsLeft={secondsLeft}
+        totalAnsweredAll={totalAnsweredAll}
+        totalQuestionsAll={totalQuestionsAll}
+        activeSection={activeSection}
+        sectionNames={sectionNames}
+        sections={sections}
+        answers={answers}
+        marked={marked}
+        visited={visited}
+        onSaveAndExit={async () => {
+          await syncProgressToCloud(true);
+          router.push("/attempts");
+        }}
+        onSubmitQuiz={submitQuiz}
+        onLockAndNextSection={lockAndAdvanceSection}
+        onReportSubmit={handleReportSubmit}
+      />
 
       <AiTutorModal
         open={aiOpen}
@@ -2651,32 +2129,6 @@ function TestEngineInner() {
           showToast(`Saved to ${sub} • ${top}`);
         }}
       />
-
-      {submitError && viewMode === "quiz" && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 118, background: "rgba(15,23,42,0.72)", backdropFilter: "blur(5px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div className="sp-card" style={{ maxWidth: 420, width: "100%", display: "grid", gap: 12 }}>
-            <h3 style={{ margin: 0, color: "var(--rose)" }}>Submission Failed</h3>
-            <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)", lineHeight: 1.5 }}>
-              {submitError}
-            </p>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-              {secondsLeft > 0 || isNoTimer ? (
-                <button type="button" className="sp-btn" onClick={() => setSubmitError("")}>
-                  Back to Test
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="sp-btn sp-btn-primary"
-                disabled={submitting}
-                onClick={() => void submitQuiz()}
-              >
-                {submitting ? "Submitting..." : "Retry Submit"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {toast && (
         <div style={{ position: "fixed", bottom: 72, left: "50%", transform: "translateX(-50%)", background: "#0f172a", color: "#fff", padding: "10px 18px", borderRadius: 999, fontWeight: 600, fontSize: 13, zIndex: 120 }}>

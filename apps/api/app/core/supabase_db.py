@@ -1,16 +1,52 @@
 import asyncio
+from collections.abc import Iterable
 from typing import Any
 import httpx
 
 from app.core.config import get_settings
+from app.core.logging_utils import get_logger
+
+logger = get_logger("supabase")
 
 
 class SupabaseClient:
-    """Pooled async client for Supabase PostgREST, RPC, and Auth."""
+    """Pooled async client for Supabase PostgREST, RPC, and Auth with safe filter helpers."""
 
     def __init__(self) -> None:
         self._client: httpx.AsyncClient | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
+
+    @staticmethod
+    def eq_(value: Any) -> str:
+        """Build an exact PostgREST eq. filter string."""
+        return f"eq.{str(value)}"
+
+    @staticmethod
+    def ilike_exact(value: str) -> str:
+        """Build a wildcard-escaped case-insensitive exact ilike. filter."""
+        escaped = (
+            str(value)
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+            .replace("*", "")
+        )
+        return f"ilike.{escaped}"
+
+    @staticmethod
+    def in_(values: Iterable[Any]) -> str:
+        """Build a safely quoted PostgREST in.(...) filter avoiding syntax injection."""
+        cleaned: list[str] = []
+        for raw in values:
+            s = str(raw).strip()
+            if not s:
+                continue
+            if any(ch in s for ch in (",", "(", ")", '"', " ", "\t", "\n")):
+                s_esc = s.replace('"', '\\"')
+                cleaned.append(f'"{s_esc}"')
+            else:
+                cleaned.append(s)
+        return f"in.({','.join(cleaned)})"
 
     async def get_client(self) -> httpx.AsyncClient:
         loop = asyncio.get_running_loop()

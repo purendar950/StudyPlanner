@@ -2,14 +2,16 @@ import asyncio
 from datetime import datetime, timezone
 import re
 from typing import Any
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app.core.b2 import b2_storage
+from app.core.logging_utils import get_logger
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.services.quiz_assembler import assemble_question_bank_v4
 
+logger = get_logger("mistakes")
 router = APIRouter(prefix="/api/mistakes", tags=["mistakes"])
 
 TIME_SINK_SEC = 45
@@ -69,14 +71,14 @@ async def _load_manifest_for_quiz(quiz_id: str, user_id: str | None = None) -> t
         return None, None
     if quiz_id.startswith("CUSTOM-"):
         try:
-            filters: dict[str, str] = {"id": f"eq.{quiz_id}"}
+            filters: dict[str, str] = {"id": db.eq_(quiz_id)}
             if user_id:
-                filters["user_id"] = f"eq.{user_id}"
+                filters["user_id"] = db.eq_(user_id)
             rows, _ = await db.select("custom_mocks", select="manifest", filters=filters, limit=1)
             if rows and isinstance(rows[0].get("manifest"), dict):
                 return rows[0]["manifest"], None
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("custom_mocks lookup failed for quiz=%s: %s", quiz_id, exc)
         return None, None
     try:
         man = await b2_storage.get_json("private", f"tests/{quiz_id}.json")
@@ -84,7 +86,8 @@ async def _load_manifest_for_quiz(quiz_id: str, user_id: str | None = None) -> t
             return man, None
     except FileNotFoundError:
         pass
-    except Exception:
+    except Exception as exc:
+        logger.warning("Failed to load B2 manifest %s: %s", quiz_id, exc)
         return None, None
 
     m = re.match(r"^(.*)-part-(\d+)$", quiz_id, re.I)
@@ -94,8 +97,10 @@ async def _load_manifest_for_quiz(quiz_id: str, user_id: str | None = None) -> t
             man = await b2_storage.get_json("private", f"tests/{base_id}.json")
             if isinstance(man, dict):
                 return man, f"PART-{part_num}"
-        except Exception:
+        except FileNotFoundError:
             pass
+        except Exception as exc:
+            logger.warning("Failed to load part manifest %s: %s", base_id, exc)
 
     if "-" in quiz_id:
         base_id, sec_slug = quiz_id.rsplit("-", 1)
@@ -106,8 +111,10 @@ async def _load_manifest_for_quiz(quiz_id: str, user_id: str | None = None) -> t
                 for sn in (man.get("sections") or {}):
                     if str(sn).replace(" ", "").lower() == sec_slug_norm:
                         return man, str(sn)
-        except Exception:
+        except FileNotFoundError:
             pass
+        except Exception as exc:
+            logger.warning("Failed to load section manifest %s: %s", base_id, exc)
     return None, None
 
 
@@ -162,14 +169,14 @@ async def get_mistakes_overview(user: AuthUser = Depends(require_user)):
     att_rows, _ = await db.select(
         "attempts",
         select="quiz_id,attempts_key,at_no,status,response_stream,sections,created_at",
-        filters={"user_id": f"eq.{user.id}"},
+        filters={"user_id": db.eq_(user.id)},
         order="created_at.asc,at_no.asc",
         limit=1500,
     )
     res_rows, _ = await db.select(
         "mistake_resolutions",
         select="quid,status,resolved_at",
-        filters={"user_id": f"eq.{user.id}"},
+        filters={"user_id": db.eq_(user.id)},
         limit=5000,
     )
     resolved_map = {
@@ -508,8 +515,8 @@ async def hydrate_mistake_questions(body: HydrateMistakesReq, user: AuthUser = D
             q_list = assembled["sections"].get("_s") or []
             if q_list:
                 questions_out[it.quid] = q_list[0]
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("hydrate_mistake_questions failed for quid=%s: %s", it.quid, exc)
 
     return {"ok": True, "questions": questions_out}
 
@@ -531,6 +538,6 @@ async def resolve_mistakes(body: ResolveQuidsReq, user: AuthUser = Depends(requi
 @router.post("/unresolve")
 async def unresolve_mistakes(body: ResolveQuidsReq, user: AuthUser = Depends(require_user)):
     quids = [q.strip() for q in body.quids if q.strip()][:500]
-    for q in quids:
-        await db.delete("mistake_resolutions", {"user_id": f"eq.{user.id}", "quid": f"eq.{q}"})
+    if quids:
+        await db.delete("mistake_resolutions", {"user_id": db.eq_(user.id), "quid": db.in_(quids)})
     return {"ok": True}

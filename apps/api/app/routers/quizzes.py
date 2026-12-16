@@ -1,21 +1,18 @@
 import asyncio
-from collections import deque
 from datetime import datetime, timezone
 import json
-import time
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
+from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.services.overrides import load_overrides
 from app.services.quiz_assembler import _fill_lang, assemble_question_bank_v4
 
 router = APIRouter(prefix="/api/quizzes", tags=["quizzes"])
-
-_CHECK_RATE: dict[tuple[str, str], deque[float]] = {}
 
 
 class CheckQuestionReq(BaseModel):
@@ -266,17 +263,13 @@ async def check_single_question(
                 detail="Cannot check answers while a timed CBT attempt is in progress.",
             )
 
-    now = time.monotonic()
-    rk = (user.id, effective_quiz_id)
-    dq = _CHECK_RATE.get(rk)
-    if dq is None:
-        dq = deque()
-        _CHECK_RATE[rk] = dq
-    while dq and dq[0] < now - 60.0:
-        dq.popleft()
-    if len(dq) >= 60:
-        raise HTTPException(status_code=429, detail="Too many answer checks. Slow down slightly.")
-    dq.append(now)
+    await enforce_rate_limit(
+        "quiz_check",
+        f"{user.id}:{effective_quiz_id}",
+        limit=60,
+        window_sec=60.0,
+        detail="Too many answer checks. Slow down slightly.",
+    )
 
     raw_sections = manifest.get("sections") or {}
     target_names = (

@@ -1,6 +1,4 @@
-from collections import deque
 import re
-import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -8,11 +6,13 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
+from app.core.logging_utils import get_logger
+from app.core.rate_limit import enforce_rate_limit
 from app.core.supabase_db import db
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+logger = get_logger("auth")
 
-_RATE_WINDOWS: dict[str, deque[float]] = {}
 _USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,30}$")
 
 
@@ -33,28 +33,6 @@ def _client_ip(request: Request) -> str:
     if request.client and request.client.host:
         return request.client.host[:64]
     return "unknown"
-
-
-def _enforce_rate_limit(bucket: str, key: str, limit: int, window_sec: float) -> None:
-    now = time.monotonic()
-    full_key = f"{bucket}:{key}"
-    q = _RATE_WINDOWS.get(full_key)
-    if q is None:
-        q = deque()
-        _RATE_WINDOWS[full_key] = q
-    cutoff = now - window_sec
-    while q and q[0] < cutoff:
-        q.popleft()
-    if len(q) >= limit:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many authentication attempts. Please wait a minute and try again.",
-        )
-    q.append(now)
-    if len(_RATE_WINDOWS) > 5000:
-        stale = [k for k, v in list(_RATE_WINDOWS.items())[:1000] if not v or v[-1] < cutoff]
-        for k in stale:
-            _RATE_WINDOWS.pop(k, None)
 
 
 def _norm_key(raw: str) -> str:
@@ -78,17 +56,16 @@ async def _resolve_email_by_identifier(identifier: str) -> str | None:
         rows, _ = await db.select(
             "profiles",
             select="email",
-            filters={"mobile": f"eq.{mobile}"},
+            filters={"mobile": db.eq_(mobile)},
             limit=1,
         )
         return str(rows[0]["email"]).strip().lower() if rows and rows[0].get("email") else None
 
     if _USERNAME_RE.fullmatch(raw):
-        escaped_u = raw.replace("_", "\\_")
         rows, _ = await db.select(
             "profiles",
             select="email",
-            filters={"username": f"ilike.{escaped_u}"},
+            filters={"username": db.ilike_exact(raw)},
             limit=1,
         )
         return str(rows[0]["email"]).strip().lower() if rows and rows[0].get("email") else None
@@ -124,8 +101,14 @@ async def login_with_identifier(body: LoginReq, request: Request):
 
     ip = _client_ip(request)
     ident_key = _norm_key(body.identifier)
-    _enforce_rate_limit("login_ip", ip, limit=12, window_sec=60.0)
-    _enforce_rate_limit("login_id", ident_key, limit=6, window_sec=60.0)
+    await enforce_rate_limit(
+        "login_ip", ip, limit=12, window_sec=60.0,
+        detail="Too many authentication attempts. Please wait a minute and try again.",
+    )
+    await enforce_rate_limit(
+        "login_id", ident_key, limit=6, window_sec=60.0,
+        detail="Too many authentication attempts. Please wait a minute and try again.",
+    )
 
     email = await _resolve_email_by_identifier(body.identifier)
     if not email:
@@ -179,8 +162,14 @@ async def forgot_password(body: ForgotPasswordReq, request: Request):
 
     ip = _client_ip(request)
     ident_key = _norm_key(body.identifier)
-    _enforce_rate_limit("reset_ip", ip, limit=6, window_sec=300.0)
-    _enforce_rate_limit("reset_id", ident_key, limit=3, window_sec=300.0)
+    await enforce_rate_limit(
+        "reset_ip", ip, limit=6, window_sec=300.0,
+        detail="Too many password reset requests. Please try again later.",
+    )
+    await enforce_rate_limit(
+        "reset_id", ident_key, limit=3, window_sec=300.0,
+        detail="Too many password reset requests. Please try again later.",
+    )
 
     email = await _resolve_email_by_identifier(body.identifier)
     if email:
@@ -198,8 +187,8 @@ async def forgot_password(body: ForgotPasswordReq, request: Request):
                 json={"email": email},
                 timeout=15.0,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Password recovery request failed for ip=%s: %s", ip, exc)
 
     return {
         "ok": True,

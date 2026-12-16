@@ -1,5 +1,4 @@
 import asyncio
-from datetime import datetime
 import json
 import random
 import re
@@ -988,11 +987,10 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
         stats_by_quiz_lid: dict[tuple[str, str], float] = {}
         if bp.difficulty in ("easy", "medium", "hard") and quiz_ids_for_stats:
             try:
-                in_qids = ",".join(quiz_ids_for_stats[:40])
                 q_rows, _ = await db.select(
                     "question_stats",
                     select="quiz_id,local_id,correct_count,wrong_count,skip_count",
-                    filters={"quiz_id": f"in.({in_qids})"},
+                    filters={"quiz_id": db.in_(quiz_ids_for_stats[:40])},
                     limit=3000,
                 )
                 for qr in q_rows:

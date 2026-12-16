@@ -95,15 +95,35 @@ async def get_saved_tree(user: AuthUser = Depends(require_user)):
 
 @router.post("/status")
 async def get_saved_status(body: QuidsReq, user: AuthUser = Depends(require_user)):
-    items, _ = await db.select(
+    wanted = [str(q).strip() for q in body.quids if str(q).strip()][:200]
+    if wanted:
+        (_, total_count), (matched_items, _) = await asyncio.gather(
+            db.select(
+                "saved_questions",
+                select="id",
+                filters={"user_id": db.eq_(user.id)},
+                limit=1,
+                count_exact=True,
+            ),
+            db.select(
+                "saved_questions",
+                select="quid,folder_id",
+                filters={"user_id": db.eq_(user.id), "quid": db.in_(wanted)},
+                limit=len(wanted),
+            ),
+        )
+        saved_map = {it["quid"]: it["folder_id"] for it in matched_items}
+        return {"ok": True, "saved": saved_map, "used": total_count or len(matched_items), "paid": user.is_paid}
+
+    items, total_count = await db.select(
         "saved_questions",
         select="quid,folder_id",
-        filters={"user_id": f"eq.{user.id}"},
+        filters={"user_id": db.eq_(user.id)},
+        limit=5000,
+        count_exact=True,
     )
     saved_map = {it["quid"]: it["folder_id"] for it in items}
-    if body.quids:
-        saved_map = {q: saved_map[q] for q in body.quids if q in saved_map}
-    return {"ok": True, "saved": saved_map, "used": len(items), "paid": user.is_paid}
+    return {"ok": True, "saved": saved_map, "used": total_count or len(items), "paid": user.is_paid}
 
 
 @router.post("/save")

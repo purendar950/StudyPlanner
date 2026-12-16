@@ -1,14 +1,20 @@
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, HTTPException
+import time
+import uuid
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
+from app.core.logging_utils import get_logger, setup_logging
 from app.core.security import AuthUser, require_admin
 from app.core.supabase_db import db
 from app.routers import admin, ai, attempts, auth, builder, catalog, mistakes, profile, quizzes, reports, saved
 
 settings = get_settings()
+setup_logging()
+logger = get_logger("http")
 
 
 @asynccontextmanager
@@ -24,13 +30,33 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+@app.middleware("http")
+async def request_logging_middleware(request: Request, call_next):
+    req_id = (request.headers.get("x-request-id") or uuid.uuid4().hex[:12])[:32]
+    t0 = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        ms = round((time.perf_counter() - t0) * 1000, 1)
+        logger.exception("Unhandled error req_id=%s %s %s (%sms)", req_id, request.method, request.url.path, ms)
+        return JSONResponse(status_code=500, content={"detail": "Internal server error", "requestId": req_id})
+    ms = round((time.perf_counter() - t0) * 1000, 1)
+    response.headers["X-Request-ID"] = req_id
+    if response.status_code >= 500:
+        logger.error("HTTP %s req_id=%s %s %s (%sms)", response.status_code, req_id, request.method, request.url.path, ms)
+    elif ms > 1500:
+        logger.warning("Slow request %s req_id=%s %s %s (%sms)", response.status_code, req_id, request.method, request.url.path, ms)
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-SP-Access", "X-SP-Attempt", "X-SP-AK", "X-SP-Pkg"],
+    expose_headers=["X-SP-Access", "X-SP-Attempt", "X-SP-AK", "X-SP-Pkg", "X-Request-ID"],
 )
 
 app.include_router(auth.router)
@@ -49,7 +75,37 @@ app.include_router(builder.router)
 @app.get("/health")
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "b2_enabled": settings.b2_enabled}
+    t0 = time.perf_counter()
+    checks: dict[str, str] = {"supabase": "unconfigured", "b2": "fallback"}
+    supa_failed = False
+
+    if settings.supabase_url and settings.supabase_service_role_key:
+        try:
+            await db.select("profiles", select="id", limit=1)
+            checks["supabase"] = "ok"
+        except Exception as exc:
+            logger.error("Health check supabase error: %s", exc)
+            checks["supabase"] = "error"
+            supa_failed = True
+
+    if settings.b2_enabled:
+        try:
+            await b2_storage.get_json("public", "catalog/v2/boards.json", ttl=60)
+            checks["b2"] = "ok"
+        except FileNotFoundError:
+            checks["b2"] = "ok"
+        except Exception as exc:
+            logger.error("Health check b2 error: %s", exc)
+            checks["b2"] = "error"
+
+    latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+    payload = {
+        "status": "degraded" if (supa_failed or checks["b2"] == "error") else "ok",
+        "b2_enabled": settings.b2_enabled,
+        "checks": checks,
+        "latency_ms": latency_ms,
+    }
+    return JSONResponse(status_code=503 if supa_failed else 200, content=payload)
 
 
 @app.post("/api/admin/cache-purge")

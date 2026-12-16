@@ -1,46 +1,37 @@
-import asyncio
-from collections import OrderedDict
 from datetime import datetime, timezone
 import json
-import re
-import time
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
-from app.core.b2 import b2_storage
+from app.core.logging_utils import get_logger
+from app.core.rate_limit import is_key_marked, mark_key_ttl
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.routers.mistakes import _load_manifest_for_quiz
-from app.services.overrides import load_overrides
-from app.services.quiz_assembler import _fill_lang, parse_response_stream
+from app.services.attempt_scoring import (
+    calc_percentile as _calc_percentile,
+    compute_rank_and_toppers as _compute_rank_and_toppers,
+    enforce_quiz_access as _enforce_quiz_access,
+    resolve_scored_sections as _resolve_scored_sections,
+    safe_display_name as _safe_display_name,
+    score_attempt_from_manifest as _score_attempt_from_manifest,
+)
 
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
+logger = get_logger("attempts")
 
-_COMPLETED_SESSIONS: OrderedDict[str, float] = OrderedDict()
 
-
-def _mark_session_completed(user_id: str, quiz_id: str, session_id: str) -> None:
+async def _mark_session_completed(user_id: str, quiz_id: str, session_id: str) -> None:
     if not session_id:
         return
-    key = f"{user_id}:{quiz_id}:{session_id}"
-    _COMPLETED_SESSIONS[key] = time.monotonic()
-    _COMPLETED_SESSIONS.move_to_end(key)
-    while len(_COMPLETED_SESSIONS) > 5000:
-        _COMPLETED_SESSIONS.popitem(last=False)
+    await mark_key_ttl(f"done:{user_id}:{quiz_id}:{session_id}", ttl_sec=600.0)
 
 
-def _is_session_completed(user_id: str, quiz_id: str, session_id: str) -> bool:
+async def _is_session_completed(user_id: str, quiz_id: str, session_id: str) -> bool:
     if not session_id:
         return False
-    key = f"{user_id}:{quiz_id}:{session_id}"
-    ts = _COMPLETED_SESSIONS.get(key)
-    if ts is None:
-        return False
-    if time.monotonic() - ts > 600.0:
-        _COMPLETED_SESSIONS.pop(key, None)
-        return False
-    return True
+    return await is_key_marked(f"done:{user_id}:{quiz_id}:{session_id}")
 
 
 def _check_json_limit(val: dict[str, Any], max_keys: int, max_bytes: int, field_name: str) -> dict[str, Any]:
@@ -124,271 +115,6 @@ class UpdateAttemptReq(BaseModel):
         return _check_json_limit(v, 50, 32768, "sections")
 
 
-def _safe_display_name(raw: str | None) -> str:
-    s = str(raw or "").strip()
-    if not s or "@" in s:
-        return "Aspirant"
-    return s[:60]
-
-
-def _num_out(val: float) -> int | float:
-    r = round(val, 2)
-    return int(r) if r == int(r) else r
-
-
-def _enforce_quiz_access(man: dict[str, Any], user: AuthUser) -> None:
-    meta = man.get("meta") or {}
-    live_from_raw = meta.get("live_from")
-    if live_from_raw:
-        try:
-            live_from = datetime.fromisoformat(str(live_from_raw).replace("Z", "+00:00"))
-            if datetime.now(timezone.utc) < live_from:
-                raise HTTPException(status_code=403, detail="This test is not live yet")
-        except ValueError:
-            pass
-
-    if str(meta.get("type") or "").lower() == "paid":
-        pkg_raw = meta.get("pkg")
-        required_pkgs = (
-            [str(pkg_raw)] if isinstance(pkg_raw, str) and pkg_raw
-            else [str(p) for p in (pkg_raw or []) if p]
-        )
-        active = {str(p).lower() for p in user.active_pkgs}
-        if "rrb" in active:
-            active.add("railway")
-        if "railway" in active:
-            active.add("rrb")
-        allowed = user.is_paid and (
-            not required_pkgs
-            or "all" in active
-            or any(p.lower() in active for p in required_pkgs)
-        )
-        if not allowed:
-            raise HTTPException(
-                status_code=402,
-                detail="Premium pass required",
-                headers={"X-SP-Pkg": ",".join(required_pkgs)},
-            )
-
-
-def _resolve_scored_sections(
-    man: dict[str, Any],
-    sec_filter: str | None,
-    client_sections: dict[str, Any] | None,
-) -> list[str]:
-    meta = man.get("meta") or {}
-    raw_sections = man.get("sections") or {}
-    order = list(meta.get("section_order") or [])
-    all_names = [n for n in order if n in raw_sections] + [n for n in raw_sections if n not in order]
-
-    if sec_filter:
-        matched = [n for n in all_names if n.lower() == sec_filter.lower()]
-        if not matched:
-            raise HTTPException(status_code=404, detail="Section not found in quiz")
-        return matched
-
-    name_by_lower = {n.lower(): n for n in all_names}
-    groups: list[list[str]] = []
-    raw_groups = meta.get("optional_groups")
-    if isinstance(raw_groups, list) and len(raw_groups) > 0:
-        for grp in raw_groups:
-            if not isinstance(grp, list):
-                continue
-            cleaned = [name_by_lower[str(g).strip().lower()] for g in grp if str(g).strip().lower() in name_by_lower]
-            if len(cleaned) > 1:
-                groups.append(cleaned)
-    else:
-        raw_opt = str(meta.get("optional_subject") or "").strip()
-        if raw_opt:
-            parts = [
-                name_by_lower[s.strip().lower()]
-                for s in re.split(r"[/,|]+", raw_opt)
-                if s.strip().lower() in name_by_lower
-            ]
-            if len(parts) > 1:
-                groups.append(parts)
-
-    if not groups:
-        return all_names
-
-    cli_lower = {str(k).lower() for k in (client_sections or {}).keys()}
-    hidden: set[str] = set()
-    for grp in groups:
-        chosen = next((c for c in grp if c.lower() in cli_lower), grp[0])
-        for c in grp:
-            if c != chosen:
-                hidden.add(c)
-    return [n for n in all_names if n not in hidden]
-
-
-async def _load_question_bank_for_manifest(man: dict[str, Any], allow_missing: bool = False) -> dict[str, dict[str, Any]]:
-    pack_keys = list(man.get("pack_keys") or [])
-    question_bank: dict[str, dict[str, Any]] = {}
-    if pack_keys:
-        packs = await asyncio.gather(
-            *[b2_storage.get_json("private", pk) for pk in pack_keys],
-            return_exceptions=allow_missing,
-        )
-        for pack_data in packs:
-            if isinstance(pack_data, dict):
-                question_bank.update(pack_data)
-
-    try:
-        ov_doc = await load_overrides(fresh=False)
-        if isinstance(ov_doc, dict) and ov_doc:
-            for sec_val in (man.get("sections") or {}).values():
-                pairs = sec_val.get("questions", []) if isinstance(sec_val, dict) else (sec_val or [])
-                for pair in pairs:
-                    if isinstance(pair, (list, tuple)) and len(pair) >= 2:
-                        qid = str(pair[1])
-                        if qid in ov_doc and isinstance(ov_doc[qid], dict) and isinstance(ov_doc[qid].get("patch"), dict):
-                            base_q = dict(question_bank.get(qid) or {})
-                            base_q.update(ov_doc[qid]["patch"])
-                            question_bank[qid] = base_q
-    except HTTPException:
-        raise
-    except Exception:
-        pass
-
-    return question_bank
-
-
-async def _score_attempt_from_manifest(
-    man: dict[str, Any],
-    sec_filter: str | None,
-    client_sections: dict[str, Any] | None,
-    response_stream: str,
-    client_time_taken: int | float | None,
-    is_custom: bool = False,
-) -> dict[str, Any]:
-    meta = man.get("meta") or {}
-    raw_sections = man.get("sections") or {}
-    ordered_names = _resolve_scored_sections(man, sec_filter, client_sections)
-    question_bank = await _load_question_bank_for_manifest(man, allow_missing=is_custom)
-    parsed_tokens = parse_response_stream(response_stream)
-
-    qual_set = {str(s).lower() for s in (meta.get("qualifying_sections") or [])}
-    cli_sec_by_lower = {str(k).lower(): v for k, v in (client_sections or {}).items() if isinstance(v, dict)}
-
-    total_correct = 0
-    total_wrong = 0
-    total_marks = 0.0
-    max_total_marks = 0.0
-    sum_token_time = 0
-    sectional_data: dict[str, dict[str, Any]] = {}
-    q_details: dict[str, dict[str, Any]] = {}
-    solutions: dict[str, dict[str, Any]] = {}
-
-    tok_idx = 0
-    for s_name in ordered_names:
-        sec_val = raw_sections.get(s_name)
-        items = sec_val if isinstance(sec_val, list) else (sec_val or {}).get("questions", [])
-        s_cor = 0
-        s_wr = 0
-        s_score = 0.0
-        s_max = 0.0
-        s_tok_time = 0
-        counted_items = 0
-
-        for entry in items:
-            if not isinstance(entry, (list, tuple)) or len(entry) < 2:
-                continue
-            lid, quid = str(entry[0]), str(entry[1])
-            raw_q = question_bank.get(quid)
-            if not raw_q and is_custom:
-                continue
-            if not raw_q:
-                raise HTTPException(status_code=503, detail=f"Question {quid} missing from question bank")
-
-            counted_items += 1
-            q_body = dict(raw_q)
-            c_score = entry[2] if len(entry) >= 3 and entry[2] is not None else meta.get("correct_score", 2)
-            n_score = entry[3] if len(entry) >= 4 and entry[3] is not None else meta.get("negative_score", 0.5)
-            q_body["correct_score"] = c_score
-            q_body["negative_score"] = n_score
-            if len(entry) >= 5 and isinstance(entry[4], dict):
-                for k, v in entry[4].items():
-                    if v is None:
-                        q_body.pop(k, None)
-                    else:
-                        q_body[k] = v
-
-            cor = float(q_body.get("correct_score") if q_body.get("correct_score") is not None else 2)
-            neg = float(q_body.get("negative_score") if q_body.get("negative_score") is not None else 0.5)
-            ans_key = str(q_body.get("answer") or "").strip()
-
-            ans, q_sec, _ = parsed_tokens[tok_idx] if tok_idx < len(parsed_tokens) else ("0", 0, False)
-            tok_idx += 1
-            q_sec = max(0, min(1800, int(q_sec or 0)))
-            s_tok_time += q_sec
-            sum_token_time += q_sec
-
-            ans = str(ans or "0").strip()
-            s_max += cor
-            if ans and ans != "0":
-                if ans_key and ans == ans_key:
-                    s_cor += 1
-                    s_score += cor
-                    outcome = "right"
-                else:
-                    s_wr += 1
-                    is_third = abs(neg - cor / 3.0) < 0.01
-                    s_score -= (cor / 3.0) if is_third else neg
-                    outcome = "wrong"
-            else:
-                ans = "0"
-                outcome = "skip"
-
-            q_details[lid] = {"outcome": outcome, "ans": ans, "time": q_sec}
-            solutions[lid] = {
-                "answer": ans_key,
-                "solution_text": _fill_lang(q_body.get("solution_text")),
-                "solution_image": q_body.get("solution_image") or "",
-                "solution_video": q_body.get("solution_video") or "",
-            }
-
-        cli_sec = cli_sec_by_lower.get(s_name.lower())
-        sec_time = s_tok_time
-        if isinstance(cli_sec, dict) and cli_sec.get("timeTaken") is not None:
-            try:
-                sec_time = max(s_tok_time, min(86400, int(cli_sec.get("timeTaken") or 0)))
-            except Exception:
-                sec_time = s_tok_time
-
-        s_score_r = round(s_score, 2)
-        sectional_data[s_name] = {
-            "score": s_score_r,
-            "total": _num_out(s_max),
-            "correct": s_cor,
-            "wrong": s_wr,
-            "unattempted": counted_items - (s_cor + s_wr),
-            "timeTaken": sec_time,
-        }
-
-        if s_name.lower() not in qual_set:
-            total_correct += s_cor
-            total_wrong += s_wr
-            total_marks += s_score
-            max_total_marks += s_max
-
-    try:
-        raw_tt = max(0, min(86400, int(client_time_taken or 0)))
-    except Exception:
-        raw_tt = 0
-    time_taken = min(86400, max(sum_token_time, raw_tt))
-
-    return {
-        "score": round(total_marks, 2),
-        "totalMarks": _num_out(max_total_marks),
-        "correct": total_correct,
-        "wrong": total_wrong,
-        "timeTaken": time_taken,
-        "sections": sectional_data,
-        "qDetails": q_details,
-        "solutions": solutions,
-    }
-
-
 def _format_attempt_detail(r: dict[str, Any]) -> dict[str, Any]:
     return {
         "found": True,
@@ -402,158 +128,6 @@ def _format_attempt_detail(r: dict[str, Any]) -> dict[str, Any]:
         "sections": r["sections"],
         "resumeState": r.get("resume_state") or {},
         "createdAt": r["created_at"],
-    }
-
-
-def _calc_percentile(rank: int, total: int) -> str:
-    if total <= 0 or rank <= 0:
-        return "0.00"
-    if total == 1:
-        return "100.00"
-    return f"{(max(0, total - rank) / (total - 1) * 100):.2f}"
-
-
-async def _compute_rank_and_toppers(
-    quiz_id: str,
-    score: float,
-    time_taken: int,
-    full_marks: float = 0,
-    at_no: int = 1,
-) -> dict[str, Any]:
-    first_only_filter = {"quiz_id": f"eq.{quiz_id}", "status": "eq.completed", "at_no": "eq.1"}
-    (
-        (_, total_count),
-        (_, higher_score_count),
-        (_, tie_faster_count),
-        (top_rows, _),
-        (all_rows, _),
-        (q_stats_rows, _),
-    ) = await asyncio.gather(
-        db.select(
-            "attempts",
-            select="id",
-            filters=first_only_filter,
-            limit=1,
-            count_exact=True,
-        ),
-        db.select(
-            "attempts",
-            select="id",
-            filters={**first_only_filter, "score": f"gt.{score}"},
-            limit=1,
-            count_exact=True,
-        ),
-        db.select(
-            "attempts",
-            select="id",
-            filters={**first_only_filter, "score": f"eq.{score}", "time_taken": f"lt.{time_taken}"},
-            limit=1,
-            count_exact=True,
-        ),
-        db.select(
-            "attempts",
-            select="username,score,time_taken,correct,wrong,sections",
-            filters=first_only_filter,
-            order="score.desc,time_taken.asc",
-            limit=10,
-        ),
-        db.select(
-            "attempts",
-            select="score,time_taken,correct,wrong",
-            filters=first_only_filter,
-            limit=2000,
-        ),
-        db.select(
-            "question_stats",
-            select="local_id,correct_count,wrong_count,skip_count,opt1_count,opt2_count,opt3_count,opt4_count,total_time_sec,timed_count",
-            filters={"quiz_id": f"eq.{quiz_id}"},
-        ),
-    )
-
-    total = total_count or 0
-    is_first_attempt = int(at_no or 1) == 1
-    standing_rank = (higher_score_count or 0) + (tie_faster_count or 0) + 1 if total > 0 else 0
-    standing_pct = _calc_percentile(standing_rank, total)
-    rank = standing_rank if is_first_attempt else 0
-    percentile = standing_pct if is_first_attempt else "0.00"
-
-    toppers = [
-        {
-            "name": _safe_display_name(r.get("username")),
-            "score": float(r.get("score") or 0),
-            "timeTaken": int(r.get("time_taken") or 0),
-            "correct": int(r.get("correct") or 0),
-            "wrong": int(r.get("wrong") or 0),
-            "sections": r.get("sections") or {},
-        }
-        for r in top_rows
-    ]
-
-    threshold = full_marks * 0.25 if full_marks > 0 else float("-inf")
-    serious_scores = [float(r["score"]) for r in all_rows if r.get("score") is not None and float(r["score"]) > threshold]
-    if not serious_scores and all_rows:
-        serious_scores = [float(r["score"]) for r in all_rows if r.get("score") is not None]
-    avg_score = round(sum(serious_scores) / len(serious_scores), 2) if serious_scores else None
-
-    times = [int(r.get("time_taken") or 0) for r in all_rows if int(r.get("time_taken") or 0) > 0]
-    avg_time = round(sum(times) / len(times)) if times else None
-
-    accs = []
-    for r in all_rows:
-        c = int(r.get("correct") or 0)
-        w = int(r.get("wrong") or 0)
-        if c + w > 0:
-            accs.append(c / (c + w) * 100.0)
-    avg_acc = round(sum(accs) / len(accs), 1) if accs else None
-
-    buckets: list[dict[str, Any]] = []
-    if full_marks > 0 and all_rows:
-        labels = ["0–20%", "20–40%", "40–60%", "60–80%", "80–100%"]
-        counts = [0, 0, 0, 0, 0]
-        for r in all_rows:
-            pct = max(0.0, min(100.0, float(r.get("score") or 0) / full_marks * 100.0))
-            b_idx = min(4, int(pct // 20))
-            counts[b_idx] += 1
-        buckets = [{"label": lbl, "count": cnt} for lbl, cnt in zip(labels, counts)]
-
-    question_stats = {
-        r["local_id"]: {
-            "correct": int(r.get("correct_count") or 0),
-            "wrong": int(r.get("wrong_count") or 0),
-            "skip": int(r.get("skip_count") or 0),
-            "opt1": int(r.get("opt1_count") or 0),
-            "opt2": int(r.get("opt2_count") or 0),
-            "opt3": int(r.get("opt3_count") or 0),
-            "opt4": int(r.get("opt4_count") or 0),
-            "avgTime": (
-                round(int(r.get("total_time_sec") or 0) / int(r.get("timed_count") or 1))
-                if int(r.get("timed_count") or 0) > 0
-                else None
-            ),
-        }
-        for r in q_stats_rows
-    }
-
-    score_pool = sorted(
-        [round(float(r["score"]), 2) for r in all_rows if r.get("score") is not None],
-        reverse=True,
-    )
-
-    return {
-        "rank": rank,
-        "percentile": percentile,
-        "isFirstAttempt": is_first_attempt,
-        "projectedRank": standing_rank,
-        "projectedPercentile": standing_pct,
-        "total": total,
-        "avgScore": avg_score,
-        "avgTime": avg_time,
-        "avgAcc": avg_acc,
-        "topperScore": toppers[0]["score"] if toppers else float(score),
-        "buckets": buckets,
-        "scorePool": score_pool,
-        "toppers": toppers,
-        "questionStats": question_stats,
     }
 
 
@@ -601,7 +175,7 @@ async def get_attempted_status(body: AttemptStatusReq, user: AuthUser = Depends(
 @router.post("/progress")
 async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_user)):
     req_sid = str((body.resumeState or {}).get("sessionId") or "").strip()
-    if _is_session_completed(user.id, body.quizId, req_sid):
+    if await _is_session_completed(user.id, body.quizId, req_sid):
         raise HTTPException(status_code=409, detail="Attempt already submitted")
 
     man, _ = await _load_manifest_for_quiz(body.quizId, user.id)
@@ -700,7 +274,7 @@ async def discard_progress(quiz_id: str = Query(...), user: AuthUser = Depends(r
 
 @router.post("/save")
 async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_user)):
-    _mark_session_completed(user.id, body.quizId, body.sessionId.strip())
+    await _mark_session_completed(user.id, body.quizId, body.sessionId.strip())
     man, sec_filter = await _load_manifest_for_quiz(body.quizId, user.id)
     if not man:
         raise HTTPException(status_code=404, detail="Quiz not found")
@@ -727,7 +301,7 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
     if existing_paused and isinstance(existing_paused[0].get("resume_state"), dict):
         paused_sid = str(existing_paused[0]["resume_state"].get("sessionId") or "").strip()
         if paused_sid:
-            _mark_session_completed(user.id, body.quizId, paused_sid)
+            await _mark_session_completed(user.id, body.quizId, paused_sid)
     sid_to_store = body.sessionId.strip() or paused_sid
 
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -816,8 +390,8 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
                 )
             if upsert_rows:
                 await db.insert("question_stats", upsert_rows, upsert=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed updating question_stats for quiz=%s: %s", body.quizId, exc)
 
     analytics = await _compute_rank_and_toppers(
         body.quizId,
@@ -1008,11 +582,10 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
     qids = list(completed_by_quiz.keys())[:100]
     if qids:
         try:
-            in_expr = ",".join(qids)
             pool_rows, _ = await db.select(
                 "attempts",
                 select="quiz_id,score,time_taken",
-                filters={"quiz_id": f"in.({in_expr})", "status": "eq.completed", "at_no": "eq.1"},
+                filters={"quiz_id": db.in_(qids), "status": "eq.completed", "at_no": "eq.1"},
                 limit=5000,
             )
             for pr in pool_rows:
@@ -1021,8 +594,8 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
                     rank_pool.setdefault(pqid, []).append(
                         (float(pr.get("score") or 0), int(pr.get("time_taken") or 0))
                     )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed loading rank_pool for /attempts/all: %s", exc)
 
     # Lookup custom_mocks titles so AI-generated CUSTOM-* mocks show real names in /attempts
     custom_titles: dict[str, str] = {}
