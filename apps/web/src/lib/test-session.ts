@@ -79,3 +79,57 @@ export function fmtTime(sec: number): string {
     ? `${h}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`
     : `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
 }
+
+export interface ParsedSolutionVideo {
+  kind: "youtube" | "video" | "link";
+  src: string;
+  href: string;
+}
+
+/** Parse and validate `solution_video` URLs for safe rendering in Solution Mode. */
+export function parseSolutionVideo(raw?: string | null): ParsedSolutionVideo | null {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return null;
+
+  const isRelPath = trimmed.startsWith("/") && !trimmed.startsWith("//");
+  if (!isRelPath && !/^https?:\/\//i.test(trimmed)) return null;
+
+  if (isRelPath) {
+    const isMedia = /\.(mp4|webm|ogg|m4v)(\?.*)?$/i.test(trimmed);
+    return { kind: isMedia ? "video" : "link", src: trimmed, href: trimmed };
+  }
+
+  try {
+    const url = new URL(trimmed);
+    const host = url.hostname.toLowerCase();
+    let ytId = "";
+    if (host === "youtu.be") {
+      ytId = url.pathname.replace(/^\/+/, "").split("/")[0] || "";
+    } else if (host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com")) {
+      if (url.pathname === "/watch") {
+        ytId = url.searchParams.get("v") || "";
+      } else {
+        const segs = url.pathname.split("/").filter(Boolean);
+        if (segs.length >= 2 && (segs[0] === "embed" || segs[0] === "shorts" || segs[0] === "live")) {
+          ytId = segs[1];
+        }
+      }
+    }
+    if (ytId && /^[A-Za-z0-9_-]{6,20}$/.test(ytId)) {
+      return {
+        kind: "youtube",
+        src: `https://www.youtube-nocookie.com/embed/${ytId}?rel=0`,
+        href: trimmed,
+      };
+    }
+
+    const isDirectVideo = /\.(mp4|webm|ogg|m4v)(\?.*)?$/i.test(url.pathname);
+    return {
+      kind: isDirectVideo ? "video" : "link",
+      src: trimmed,
+      href: trimmed,
+    };
+  } catch {
+    return null;
+  }
+}

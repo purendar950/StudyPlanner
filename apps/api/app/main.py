@@ -50,13 +50,24 @@ async def request_logging_middleware(request: Request, call_next):
     return response
 
 
+CORS_ALLOW_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+CORS_ALLOW_HEADERS = ["Authorization", "Content-Type", "Accept", "X-Request-ID"]
+CORS_EXPOSE_HEADERS = [
+    "X-SP-Access",
+    "X-SP-Attempt",
+    "X-SP-Attempt-Status",
+    "X-SP-AK",
+    "X-SP-Pkg",
+    "X-Request-ID",
+]
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["X-SP-Access", "X-SP-Attempt", "X-SP-AK", "X-SP-Pkg", "X-Request-ID"],
+    allow_methods=CORS_ALLOW_METHODS,
+    allow_headers=CORS_ALLOW_HEADERS,
+    expose_headers=CORS_EXPOSE_HEADERS,
 )
 
 app.include_router(auth.router)

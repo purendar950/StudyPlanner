@@ -253,6 +253,15 @@ class SecurityAndOverridesTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(res["ok"])
             self.assertNotIn("@", res["message"])
 
+    def test_cors_policy_not_wildcard(self):
+        from app.main import CORS_ALLOW_HEADERS, CORS_ALLOW_METHODS
+
+        self.assertNotIn("*", CORS_ALLOW_METHODS)
+        self.assertNotIn("*", CORS_ALLOW_HEADERS)
+        self.assertIn("Authorization", CORS_ALLOW_HEADERS)
+        self.assertIn("Content-Type", CORS_ALLOW_HEADERS)
+        self.assertIn("POST", CORS_ALLOW_METHODS)
+
 
 if __name__ == "__main__":
     unittest.main()

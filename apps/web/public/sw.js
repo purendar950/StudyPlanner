@@ -1,5 +1,14 @@
-const CACHE_NAME = "studyplanner-static-v1";
+const CACHE_NAME = "studyplanner-static-v2";
+const MAX_CACHE_ENTRIES = 80;
 const PRECACHE = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon.svg"];
+const BYPASS_PREFIXES = ["/api/", "/_next/", "/admin", "/reset-password", "/profile"];
+
+async function trimCache(cache) {
+  const keys = await cache.keys();
+  if (keys.length <= MAX_CACHE_ENTRIES) return;
+  const excess = keys.length - MAX_CACHE_ENTRIES;
+  await Promise.all(keys.slice(0, excess).map((k) => cache.delete(k)));
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -19,27 +28,43 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/")) return;
+  if (BYPASS_PREFIXES.some((p) => url.pathname.startsWith(p))) return;
 
-  // Network-first for HTML navigations so dynamic SSR/B2 updates stay fresh
+  // Network-first for HTML navigations without storing dynamic SSR routes in static cache
   if (req.mode === "navigate") {
-    event.respondWith(fetch(req).catch(() => caches.match(req)));
+    event.respondWith(
+      fetch(req).catch(() =>
+        caches.match(req).then((hit) => hit || caches.match("/manifest.webmanifest"))
+      )
+    );
     return;
   }
 
-  // Stale-while-revalidate for icons & vocab assets
-  if (url.pathname.startsWith("/icon") || url.pathname.startsWith("/vocab/")) {
+  // Stale-while-revalidate strictly for static PWA icons & vocab bundles
+  if (
+    url.pathname === "/manifest.webmanifest" ||
+    url.pathname.startsWith("/icon") ||
+    url.pathname.startsWith("/vocab/")
+  ) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         cache.match(req).then((cached) => {
           const net = fetch(req)
             .then((res) => {
-              if (res && res.ok) cache.put(req, res.clone());
+              if (res && res.ok) {
+                cache.put(req, res.clone()).then(() => trimCache(cache)).catch(() => {});
+              }
               return res;
             })
             .catch(() => cached);

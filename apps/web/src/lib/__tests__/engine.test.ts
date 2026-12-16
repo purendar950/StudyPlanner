@@ -7,7 +7,7 @@ import {
   getEffectiveSections,
   parseOptionalGroups,
 } from "../test-helpers";
-import { applySolutionsMap, fmtTime, normalizeSections } from "../test-session";
+import { applySolutionsMap, fmtTime, normalizeSections, parseSolutionVideo } from "../test-session";
 import type { AssembledQuiz, QuizQuestion } from "../types";
 
 function makeQ(id: string, answer = "1", cor = 2, neg = 0.5): QuizQuestion {
@@ -152,5 +152,30 @@ describe("spStore.enforceMaxAttempts", () => {
     expect(spStore.get("state_u1_q5")).not.toBeNull();
 
     vi.unstubAllGlobals();
+  });
+
+  it("parses and sanitizes solution_video URLs safely", () => {
+    expect(parseSolutionVideo("")).toBeNull();
+    expect(parseSolutionVideo("javascript:alert(1)")).toBeNull();
+    expect(parseSolutionVideo("https://youtu.be/dQw4w9WgXcQ")).toEqual({
+      kind: "youtube",
+      src: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0",
+      href: "https://youtu.be/dQw4w9WgXcQ",
+    });
+    expect(parseSolutionVideo("https://www.youtube.com/watch?v=abc_DEF-123")).toEqual({
+      kind: "youtube",
+      src: "https://www.youtube-nocookie.com/embed/abc_DEF-123?rel=0",
+      href: "https://www.youtube.com/watch?v=abc_DEF-123",
+    });
+    expect(parseSolutionVideo("https://cdn.example.com/sol/q1.mp4")).toEqual({
+      kind: "video",
+      src: "https://cdn.example.com/sol/q1.mp4",
+      href: "https://cdn.example.com/sol/q1.mp4",
+    });
+    expect(parseSolutionVideo("https://vimeo.com/12345")).toEqual({
+      kind: "link",
+      src: "https://vimeo.com/12345",
+      href: "https://vimeo.com/12345",
+    });
   });
 });

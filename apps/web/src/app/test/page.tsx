@@ -37,6 +37,7 @@ import { MathText, pickImg, pickLang, pickQuestionHtml } from "@/components/Math
 import { WelcomeInstructions } from "@/components/test/WelcomeInstructions";
 import { AttemptListEntry, ResultDashboard } from "@/components/test/ResultDashboard";
 import { QuestionPalette, type QuizPalFilter, type SolPalFilter } from "@/components/test/QuestionPalette";
+import { SolutionVideo } from "@/components/test/SolutionVideo";
 import { TestModals } from "@/components/test/TestModals";
 import { AiTutorModal } from "@/components/ai/AiTutorModal";
 import { useAiShortLabel } from "@/components/ai/FreeAiProviderStrip";
@@ -1956,6 +1957,7 @@ function TestEngineInner() {
                     {solImg && (
                       <img src={solImg} alt="Solution diagram" className="sol-img" loading="lazy" />
                     )}
+                    <SolutionVideo url={currentQ.solution_video} />
                   </div>
                 );
               })()}
