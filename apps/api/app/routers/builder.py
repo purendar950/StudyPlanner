@@ -811,7 +811,7 @@ def _score_candidate_entry(entry: dict[str, Any], exams: set[str], years: set[st
     # Check exam & year match
     if exams and entry["exam"] not in exams:
         # Allow aggregated ssc-sub / rrb-sub only if exam belongs to same package and year matches
-        if not (entry["exam"] in ("ssc", "ssc-sub", "exam-ssc-sub", "rrb", "rrb-sub", "rrb-sci-chapter", "rrb-gc-maths")):
+        if entry["exam"] not in ("ssc", "ssc-sub", "exam-ssc-sub", "rrb", "rrb-sub", "rrb-sci-chapter", "rrb-gc-maths"):
             return -1
         # Check pkg compatibility
         wanted_pkgs = {EXAM_CATALOG_LABELS.get(e, ("", ""))[1] for e in exams}

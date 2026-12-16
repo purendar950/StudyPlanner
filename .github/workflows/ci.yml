@@ -24,7 +24,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest ruff
       - name: Ruff lint
-        run: ruff check app tests
+        run: ruff check --output-format=github app tests
       - name: Pytest suite
         run: pytest -v tests
 
