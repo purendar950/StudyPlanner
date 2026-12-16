@@ -20,6 +20,7 @@ import { apiJson } from "@/lib/api";
 import { getActiveProvider, loadAiConfig } from "@/lib/ai-client";
 import { getLocalProfile } from "@/lib/supabase";
 import type { AssembledQuiz, TestInterfaceMode, TestRunMode } from "@/lib/types";
+import { AiSettingsModal } from "@/components/ai/AiSettingsModal";
 import { FreeAiProviderStrip, useAiShortLabel } from "@/components/ai/FreeAiProviderStrip";
 
 interface BuilderExamFacet {
@@ -150,6 +151,7 @@ function AiBuilderInner() {
   const [showFilters, setShowFilters] = useState(true);
   const [examSearch, setExamSearch] = useState("");
   const [presets, setPresets] = useState<SavedPreset[]>([]);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -376,7 +378,7 @@ function AiBuilderInner() {
                 </Link>
               )
             )}
-            <FreeAiProviderStrip />
+            <FreeAiProviderStrip onOpenSettings={() => setAiSettingsOpen(true)} />
           </div>
         </div>
 
@@ -880,6 +882,7 @@ function AiBuilderInner() {
           </div>
         </section>
       )}
+      <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
     </div>
   );
 }
