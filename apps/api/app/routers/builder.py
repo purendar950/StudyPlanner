@@ -4,6 +4,7 @@ import json
 import random
 import re
 from typing import Any
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -769,7 +770,7 @@ async def _get_user_question_sets(user: AuthUser) -> tuple[set[str], set[str]]:
 
     # Load unique manifests concurrently
     qids_ordered = list(dict.fromkeys(str(r.get("quiz_id") or "") for r in attempted_rows if r.get("quiz_id")))[:60]
-    manifests = await asyncio.gather(*[_load_manifest_for_quiz(qid) for qid in qids_ordered])
+    manifests = await asyncio.gather(*[_load_manifest_for_quiz(qid, user_id=user.id) for qid in qids_ordered])
     man_map = dict(zip(qids_ordered, manifests))
     pack_keys: set[str] = set()
     for man, _ in manifests:
@@ -903,6 +904,9 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
     locked_qs_est = 0
     locked_pkgs: set[str] = set()
     sources_used: dict[str, dict[str, Any]] = {}
+    used_pack_keys: set[str] = set()
+    used_paid_pkgs: set[str] = set()
+    any_paid_picked = False
 
     sections_out: dict[str, Any] = {}
     section_order: list[str] = []
@@ -952,9 +956,10 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
             continue
 
         # Load candidate manifests concurrently
-        man_results = await asyncio.gather(*[_load_manifest_for_quiz(e["test_id"]) for e in chosen_entries])
+        man_results = await asyncio.gather(*[_load_manifest_for_quiz(e["test_id"], user_id=user.id) for e in chosen_entries])
         valid_mans: list[tuple[dict[str, Any], dict[str, Any], str | None]] = []
         pack_keys: set[str] = set()
+        tid_meta: dict[str, dict[str, Any]] = {}
         quiz_ids_for_stats: list[str] = []
 
         for entry, (man, part_sec) in zip(chosen_entries, man_results):
@@ -962,7 +967,13 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                 continue
             valid_mans.append((entry, man, part_sec))
             quiz_ids_for_stats.append(entry["test_id"])
-            for pk in man.get("pack_keys") or []:
+            man_packs = list(man.get("pack_keys") or [])
+            tid_meta[entry["test_id"]] = {
+                "pack_keys": man_packs,
+                "is_paid": bool(entry.get("is_paid")),
+                "pkg": str(entry.get("pkg") or ""),
+            }
+            for pk in man_packs:
                 pack_keys.add(pk)
 
         # Load packs concurrently
@@ -1068,6 +1079,13 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
             sec_qs.append(q_obj)
             src_rec = sources_used.setdefault(tid, {"testId": tid, "title": ttitle, "picked": 0})
             src_rec["picked"] += 1
+            tm = tid_meta.get(tid)
+            if tm:
+                used_pack_keys.update(tm["pack_keys"])
+                if tm["is_paid"]:
+                    any_paid_picked = True
+                    if tm["pkg"]:
+                        used_paid_pkgs.add(tm["pkg"])
 
         sections_out[sec_title] = sec_qs
         section_order.append(sec_title)
@@ -1088,24 +1106,38 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
     elif total_matched < total_requested:
         status = "partial"
 
+    meta_obj: dict[str, Any] = {
+        "id": "saved-custom",
+        "title": bp.title or "Custom AI Mock",
+        "attemptsKey": "ai-builder",
+        "type": "paid" if any_paid_picked else "free",
+        "pkg": sorted(used_paid_pkgs) if any_paid_picked else [],
+        "duration_seconds": duration_sec,
+        "total_questions": total_matched,
+        "correct_score": bp.correctScore,
+        "negative_score": bp.negativeScore,
+        "section_order": section_order,
+    }
+
     quiz_payload = {
-        "meta": {
-            "id": "saved-custom",
-            "title": bp.title or "Custom AI Mock",
-            "attemptsKey": "ai-builder",
-            "type": "free",
-            "duration_seconds": duration_sec,
-            "total_questions": total_matched,
-            "correct_score": bp.correctScore,
-            "negative_score": bp.negativeScore,
-            "section_order": section_order,
-        },
+        "meta": meta_obj,
         "sections": sections_out,
+    }
+
+    # Lightweight pointer manifest (stores ONLY [lid, quid, c_score, n_score] + pack_keys — zero HTML duplication)
+    manifest_skeleton = {
+        "meta": meta_obj,
+        "pack_keys": sorted(used_pack_keys),
+        "sections": {
+            sec_name: [[q["id"], q["quid"], q["correct_score"], q["negative_score"]] for q in sec_qs]
+            for sec_name, sec_qs in sections_out.items()
+        },
     }
 
     return {
         "status": status,
         "quiz": quiz_payload,
+        "manifest": manifest_skeleton,
         "report": {
             "totalRequested": total_requested,
             "totalMatched": total_matched,
@@ -1116,3 +1148,179 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
             "warnings": warnings,
         },
     }
+
+
+class SaveCustomMockReq(BaseModel):
+    id: str = ""
+    title: str
+    blueprint: dict[str, Any] = Field(default_factory=dict)
+    manifest: dict[str, Any] = Field(default_factory=dict)
+    totalQuestions: int = 0
+    isPinned: bool = False
+
+
+class PatchCustomMockReq(BaseModel):
+    isPinned: bool | None = None
+    title: str | None = None
+
+
+@router.get("/saved")
+async def list_saved_custom_mocks(user: AuthUser = Depends(require_user)):
+    mocks_rows, _ = await db.select(
+        "custom_mocks",
+        select="id,title,blueprint,total_questions,is_pinned,created_at",
+        filters={"user_id": f"eq.{user.id}"},
+        order="created_at.desc",
+        limit=100,
+    )
+    att_rows, _ = await db.select(
+        "attempts",
+        select="quiz_id,status,at_no,score,total_marks,correct,wrong,time_taken,created_at",
+        filters={"user_id": f"eq.{user.id}", "attempts_key": "eq.ai-builder"},
+        order="at_no.desc",
+        limit=500,
+    )
+
+    best_att: dict[str, dict[str, Any]] = {}
+    att_counts: dict[str, int] = {}
+    for r in att_rows:
+        qid = str(r.get("quiz_id") or "")
+        if not qid:
+            continue
+        if str(r.get("status") or "completed") == "completed":
+            att_counts[qid] = att_counts.get(qid, 0) + 1
+        prev = best_att.get(qid)
+        # Prefer showing in-progress paused status first, else newest completed
+        if not prev or (str(r.get("status")) == "in_progress" and prev.get("status") != "in_progress"):
+            best_att[qid] = {
+                "status": str(r.get("status") or "completed"),
+                "atNo": int(r.get("at_no") or 1),
+                "score": float(r.get("score") or 0),
+                "totalMarks": float(r.get("total_marks") or 0),
+                "correct": int(r.get("correct") or 0),
+                "wrong": int(r.get("wrong") or 0),
+                "timeTaken": int(r.get("time_taken") or 0),
+                "createdAt": r.get("created_at"),
+            }
+
+    items = []
+    for m in mocks_rows:
+        mid = str(m["id"])
+        items.append(
+            {
+                "id": mid,
+                "title": m.get("title") or mid,
+                "blueprint": m.get("blueprint") or {},
+                "totalQuestions": int(m.get("total_questions") or 0),
+                "isPinned": bool(m.get("is_pinned")),
+                "createdAt": m.get("created_at"),
+                "attemptCount": att_counts.get(mid, 0),
+                "latestAttempt": best_att.get(mid),
+            }
+        )
+    return {"items": items}
+
+
+@router.post("/save")
+async def save_custom_mock(body: SaveCustomMockReq, user: AuthUser = Depends(require_user)):
+    clean_existing = "".join(c for c in body.id if c.isalnum() or c in ("-", "_"))
+    if clean_existing.startswith("CUSTOM-"):
+        existing, _ = await db.select(
+            "custom_mocks",
+            select="id",
+            filters={"id": f"eq.{clean_existing}", "user_id": f"eq.{user.id}"},
+            limit=1,
+        )
+        if existing:
+            await db.update(
+                "custom_mocks",
+                filters={"id": f"eq.{clean_existing}", "user_id": f"eq.{user.id}"},
+                payload={"title": body.title[:120], "is_pinned": body.isPinned},
+            )
+            return {"ok": True, "id": clean_existing, "isPinned": body.isPinned}
+
+    manifest = dict(body.manifest or {})
+    sections = manifest.get("sections") or {}
+    pack_keys = manifest.get("pack_keys") or []
+    if not sections:
+        raise HTTPException(status_code=400, detail="Manifest sections cannot be empty.")
+
+    new_id = f"CUSTOM-{uuid4().hex[:10].upper()}"
+    meta = dict(manifest.get("meta") or {})
+    meta["id"] = new_id
+    meta["title"] = (body.title or meta.get("title") or new_id)[:120]
+    meta["attemptsKey"] = "ai-builder"
+    manifest["meta"] = meta
+    manifest["pack_keys"] = list(pack_keys)
+
+    q_total = body.totalQuestions or sum(len(v if isinstance(v, list) else v.get("questions", [])) for v in sections.values())
+
+    await db.insert(
+        "custom_mocks",
+        {
+            "id": new_id,
+            "user_id": user.id,
+            "title": meta["title"],
+            "blueprint": body.blueprint,
+            "manifest": manifest,
+            "total_questions": int(q_total),
+            "is_pinned": bool(body.isPinned),
+        },
+    )
+
+    # Auto-prune unpinned & unattempted custom drafts beyond latest 12 so DB stays tidy
+    try:
+        unpinned, _ = await db.select(
+            "custom_mocks",
+            select="id",
+            filters={"user_id": f"eq.{user.id}", "is_pinned": "eq.false"},
+            order="created_at.desc",
+            limit=60,
+        )
+        if len(unpinned) > 12:
+            att_rows, _ = await db.select(
+                "attempts",
+                select="quiz_id",
+                filters={"user_id": f"eq.{user.id}", "attempts_key": "eq.ai-builder"},
+                limit=500,
+            )
+            attempted_ids = {str(a.get("quiz_id") or "") for a in att_rows}
+            kept_unattempted = 0
+            for row in unpinned:
+                rid = str(row["id"])
+                if rid == new_id or rid in attempted_ids:
+                    continue
+                kept_unattempted += 1
+                if kept_unattempted > 12:
+                    await db.delete("custom_mocks", {"id": f"eq.{rid}", "user_id": f"eq.{user.id}"})
+    except Exception:
+        pass
+
+    return {"ok": True, "id": new_id, "isPinned": bool(body.isPinned)}
+
+
+@router.patch("/saved/{mock_id}")
+async def patch_saved_custom_mock(mock_id: str, body: PatchCustomMockReq, user: AuthUser = Depends(require_user)):
+    clean_id = "".join(c for c in mock_id if c.isalnum() or c in ("-", "_"))
+    payload: dict[str, Any] = {}
+    if body.isPinned is not None:
+        payload["is_pinned"] = body.isPinned
+    if body.title is not None and body.title.strip():
+        payload["title"] = body.title.strip()[:120]
+    if not payload:
+        return {"ok": True}
+    rows = await db.update(
+        "custom_mocks",
+        filters={"id": f"eq.{clean_id}", "user_id": f"eq.{user.id}"},
+        payload=payload,
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Custom mock not found.")
+    return {"ok": True, "item": rows[0]}
+
+
+@router.delete("/saved/{mock_id}")
+async def delete_saved_custom_mock(mock_id: str, user: AuthUser = Depends(require_user)):
+    clean_id = "".join(c for c in mock_id if c.isalnum() or c in ("-", "_"))
+    await db.delete("custom_mocks", {"id": f"eq.{clean_id}", "user_id": f"eq.{user.id}"})
+    return {"ok": True}

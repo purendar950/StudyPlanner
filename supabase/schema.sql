@@ -291,3 +291,20 @@ create index if not exists idx_mistake_resolutions_user
   on public.mistake_resolutions (user_id, status);
 
 alter table public.mistake_resolutions enable row level security;
+
+-- 8. AI Builder Saved Custom Mocks (quid pointer manifests)
+create table if not exists public.custom_mocks (
+  id text primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  blueprint jsonb not null default '{}'::jsonb,
+  manifest jsonb not null default '{}'::jsonb,
+  total_questions int not null default 0,
+  is_pinned boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_custom_mocks_user_created
+  on public.custom_mocks (user_id, created_at desc);
+
+alter table public.custom_mocks enable row level security;

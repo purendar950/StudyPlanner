@@ -64,8 +64,19 @@ def _normalize_subject(raw_sub: str | None, topic: str | None, attempts_key: str
     return "General"
 
 
-async def _load_manifest_for_quiz(quiz_id: str) -> tuple[dict[str, Any] | None, str | None]:
+async def _load_manifest_for_quiz(quiz_id: str, user_id: str | None = None) -> tuple[dict[str, Any] | None, str | None]:
     if not quiz_id or quiz_id == "saved-custom":
+        return None, None
+    if quiz_id.startswith("CUSTOM-"):
+        try:
+            filters: dict[str, str] = {"id": f"eq.{quiz_id}"}
+            if user_id:
+                filters["user_id"] = f"eq.{user_id}"
+            rows, _ = await db.select("custom_mocks", select="manifest", filters=filters, limit=1)
+            if rows and isinstance(rows[0].get("manifest"), dict):
+                return rows[0]["manifest"], None
+        except Exception:
+            pass
         return None, None
     try:
         man = await b2_storage.get_json("private", f"tests/{quiz_id}.json")
@@ -174,7 +185,7 @@ async def get_mistakes_overview(user: AuthUser = Depends(require_user)):
         }
 
     unique_qids = sorted({str(r.get("quiz_id") or "") for r in att_rows if r.get("quiz_id") and r.get("quiz_id") != "saved-custom"})
-    man_results = await asyncio.gather(*[_load_manifest_for_quiz(q) for q in unique_qids])
+    man_results = await asyncio.gather(*[_load_manifest_for_quiz(q, user_id=user.id) for q in unique_qids])
     manifests: dict[str, tuple[dict[str, Any], str | None]] = {}
     needed_packs: set[str] = set()
     for qid, (man, sec_flt) in zip(unique_qids, man_results):

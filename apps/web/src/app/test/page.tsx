@@ -1111,6 +1111,8 @@ function TestEngineInner() {
         onBack={() =>
           quizId === "saved-custom"
             ? router.push("/saved")
+            : quizId.startsWith("CUSTOM-") || quiz.meta.attemptsKey === "ai-builder"
+            ? router.push("/builder")
             : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)
         }
         onBegin={() => {
@@ -1136,6 +1138,8 @@ function TestEngineInner() {
         onBack={() =>
           quizId === "saved-custom"
             ? router.push("/saved")
+            : quizId.startsWith("CUSTOM-") || quiz.meta.attemptsKey === "ai-builder"
+            ? router.push("/builder")
             : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)
         }
         onViewSolutions={(f = "all") => {

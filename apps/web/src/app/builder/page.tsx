@@ -4,13 +4,18 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  BarChart3,
   Bookmark,
+  Cloud,
   Crown,
   Filter,
   Lock,
+  Pin,
+  PinOff,
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Shuffle,
   Sparkles,
   Trash2,
@@ -76,7 +81,28 @@ interface GenerateReport {
 interface GenerateResponse {
   status: "ready" | "partial" | "locked" | "empty";
   quiz: AssembledQuiz;
+  manifest?: Record<string, unknown>;
   report: GenerateReport;
+}
+
+interface SavedCustomMockItem {
+  id: string;
+  title: string;
+  blueprint: QuizBlueprint;
+  totalQuestions: number;
+  isPinned: boolean;
+  createdAt: string;
+  attemptCount: number;
+  latestAttempt: {
+    status: "completed" | "in_progress";
+    atNo: number;
+    score: number;
+    totalMarks: number;
+    correct: number;
+    wrong: number;
+    timeTaken: number;
+    createdAt: string;
+  } | null;
 }
 
 interface SavedPreset {
@@ -151,6 +177,9 @@ function AiBuilderInner() {
   const [showFilters, setShowFilters] = useState(true);
   const [examSearch, setExamSearch] = useState("");
   const [presets, setPresets] = useState<SavedPreset[]>([]);
+  const [savedMocks, setSavedMocks] = useState<SavedCustomMockItem[]>([]);
+  const [savedMockId, setSavedMockId] = useState("");
+  const [savingCloud, setSavingCloud] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
 
   const showToast = (msg: string) => {
@@ -165,6 +194,13 @@ function AiBuilderInner() {
     } catch {}
   }, []);
 
+  const fetchSavedMocks = useCallback(async () => {
+    try {
+      const res = await apiJson<{ items?: SavedCustomMockItem[] }>("/builder/saved");
+      setSavedMocks(res.items || []);
+    } catch {}
+  }, []);
+
   const fetchFacets = useCallback(async () => {
     if (!getLocalProfile()) {
       setAuthNeeded(true);
@@ -174,8 +210,12 @@ function AiBuilderInner() {
     setAuthNeeded(false);
     setLoadingFacets(true);
     try {
-      const res = await apiJson<BuilderFacetsResponse>("/builder/facets");
+      const [res, savedRes] = await Promise.all([
+        apiJson<BuilderFacetsResponse>("/builder/facets"),
+        apiJson<{ items?: SavedCustomMockItem[] }>("/builder/saved").catch(() => ({ items: [] })),
+      ]);
       setFacets(res);
+      setSavedMocks(savedRes.items || []);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to load database catalog index.");
     } finally {
@@ -209,6 +249,7 @@ function AiBuilderInner() {
   const generateFromBlueprint = useCallback(
     async (bp: QuizBlueprint, broaden = false) => {
       setGenerating(true);
+      setSavedMockId("");
       setError("");
       try {
         const res = await apiJson<GenerateResponse>("/builder/generate", {
@@ -323,10 +364,61 @@ function AiBuilderInner() {
     } catch {}
   };
 
-  const launchGeneratedTest = () => {
+  const persistCurrentMock = async (pin: boolean): Promise<string | null> => {
+    if (!result || !result.manifest || result.report.totalMatched === 0) return null;
+    setSavingCloud(true);
+    try {
+      const res = await apiJson<{ id: string; isPinned: boolean }>("/builder/save", {
+        method: "POST",
+        body: JSON.stringify({
+          id: savedMockId,
+          title: result.quiz.meta.title || blueprint.title || "Custom AI Mock",
+          blueprint,
+          manifest: result.manifest,
+          totalQuestions: result.report.totalMatched,
+          isPinned: pin,
+        }),
+      });
+      setSavedMockId(res.id);
+      await fetchSavedMocks();
+      if (pin) showToast("Saved custom mock to Cloud Library!");
+      return res.id;
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to save mock to cloud.");
+      return null;
+    } finally {
+      setSavingCloud(false);
+    }
+  };
+
+  const launchGeneratedTest = async () => {
     if (!result || !result.quiz || result.report.totalMatched === 0) return;
+    const cloudId = savedMockId || (await persistCurrentMock(false));
+    if (cloudId) {
+      window.location.assign(`/test?id=${encodeURIComponent(cloudId)}&run=${runMode}&interface=${iface}`);
+      return;
+    }
     sessionStorage.setItem("sp_saved_custom_quiz", JSON.stringify(result.quiz));
     window.location.assign(`/test?id=saved-custom&run=${runMode}&interface=${iface}`);
+  };
+
+  const togglePinMock = async (m: SavedCustomMockItem) => {
+    try {
+      await apiJson(`/builder/saved/${encodeURIComponent(m.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isPinned: !m.isPinned }),
+      });
+      setSavedMocks((prev) => prev.map((x) => (x.id === m.id ? { ...x, isPinned: !m.isPinned } : x)));
+    } catch {}
+  };
+
+  const deleteCloudMock = async (id: string) => {
+    try {
+      await apiJson(`/builder/saved/${encodeURIComponent(id)}`, { method: "DELETE" });
+      setSavedMocks((prev) => prev.filter((x) => x.id !== id));
+      if (savedMockId === id) setSavedMockId("");
+      showToast("Deleted custom mock.");
+    } catch {}
   };
 
   if (authNeeded) {
@@ -567,14 +659,23 @@ function AiBuilderInner() {
                 <button
                   type="button"
                   className="sp-btn"
+                  onClick={() => persistCurrentMock(true)}
+                  disabled={savingCloud}
+                  title="Pin this exact set of PYQs to your Cloud Library"
+                >
+                  <Cloud size={14} /> {savedMockId ? "Saved to Cloud ✓" : savingCloud ? "Saving..." : "Save to Cloud"}
+                </button>
+                <button
+                  type="button"
+                  className="sp-btn"
                   onClick={() => generateFromBlueprint({ ...blueprint, shuffle: true })}
                   disabled={generating}
                   title="Pick a fresh random mix of matching questions"
                 >
                   <Shuffle size={14} /> Re-roll Mix
                 </button>
-                <button type="button" className="sp-btn sp-btn-primary" onClick={launchGeneratedTest}>
-                  <Play size={15} /> Start Custom Test ({result.report.totalMatched} Qs) →
+                <button type="button" className="sp-btn sp-btn-primary" onClick={launchGeneratedTest} disabled={savingCloud}>
+                  <Play size={15} /> {savingCloud ? "Saving..." : `Start Test (${result.report.totalMatched} Qs) →`}
                 </button>
               </div>
             </div>
@@ -882,6 +983,131 @@ function AiBuilderInner() {
           </div>
         </section>
       )}
+
+      {/* Your Cloud Custom Mocks & Attempts */}
+      <section className="sp-card">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 16, display: "flex", alignItems: "center", gap: 6 }}>
+              <Cloud size={17} color="var(--primary)" /> Your Cloud Custom Mocks &amp; Attempts ({savedMocks.length})
+            </h3>
+            <small style={{ color: "var(--muted)", fontSize: 12 }}>
+              Stored as lightweight Question ID manifests in Supabase — pause, resume &amp; review across any device.
+            </small>
+          </div>
+          <Link href="/attempts" className="sp-btn" style={{ padding: "5px 11px", fontSize: 12, textDecoration: "none" }}>
+            Open All Attempts →
+          </Link>
+        </div>
+
+        {savedMocks.length === 0 ? (
+          <div style={{ fontSize: 13, color: "var(--muted)", padding: "8px 0" }}>
+            No saved custom mocks yet. Build and start a test above — it will automatically sync here and in My Attempts.
+          </div>
+        ) : (
+          <div className="bld-cloud-list">
+            {savedMocks.map((m) => {
+              const att = m.latestAttempt;
+              return (
+                <div key={m.id} className="bld-cloud-row">
+                  <div style={{ flex: 1, minWidth: 220 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                      <b style={{ fontSize: 14 }}>{m.title}</b>
+                      <span className="sp-badge">{m.totalQuestions} Qs</span>
+                      {m.isPinned && (
+                        <span className="sp-badge sp-badge-free">Pinned</span>
+                      )}
+                      {att?.status === "in_progress" ? (
+                        <span className="sp-badge" style={{ background: "var(--amber-soft)", color: "var(--amber)" }}>
+                          Paused · Resume ready
+                        </span>
+                      ) : att?.status === "completed" ? (
+                        <span className="sp-badge sp-badge-free">
+                          Score {att.score}/{att.totalMarks || m.totalQuestions * 2} ({att.correct}✓ {att.wrong}✗)
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: 11.5, color: "var(--muted)" }}>Not Attempted</span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>
+                      ID: {m.id} · {new Date(m.createdAt).toLocaleDateString()}
+                      {m.attemptCount > 1 ? ` · ${m.attemptCount} attempts` : ""}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                    {att?.status === "in_progress" ? (
+                      <Link
+                        href={`/test?id=${encodeURIComponent(m.id)}&resume=1&interface=${iface}`}
+                        className="sp-btn sp-btn-primary"
+                        style={{ padding: "6px 12px", fontSize: 12, textDecoration: "none" }}
+                      >
+                        <Play size={13} /> Resume
+                      </Link>
+                    ) : att?.status === "completed" ? (
+                      <>
+                        <Link
+                          href={`/test?id=${encodeURIComponent(m.id)}&interface=${iface}`}
+                          className="sp-btn sp-btn-primary"
+                          style={{ padding: "6px 11px", fontSize: 12, textDecoration: "none" }}
+                        >
+                          <BarChart3 size={13} /> Result
+                        </Link>
+                        <Link
+                          href={`/test?id=${encodeURIComponent(m.id)}&mode=reattempt&run=${runMode}&interface=${iface}`}
+                          className="sp-btn"
+                          style={{ padding: "6px 11px", fontSize: 12, textDecoration: "none" }}
+                        >
+                          <RotateCcw size={13} /> Reattempt
+                        </Link>
+                      </>
+                    ) : (
+                      <Link
+                        href={`/test?id=${encodeURIComponent(m.id)}&run=${runMode}&interface=${iface}`}
+                        className="sp-btn sp-btn-primary"
+                        style={{ padding: "6px 12px", fontSize: 12, textDecoration: "none" }}
+                      >
+                        <Play size={13} /> Start
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      className="sp-btn"
+                      style={{ padding: "6px 9px" }}
+                      onClick={() => togglePinMock(m)}
+                      title={m.isPinned ? "Unpin" : "Pin so it is never auto-pruned"}
+                    >
+                      {m.isPinned ? <PinOff size={13} /> : <Pin size={13} />}
+                    </button>
+                    {m.blueprint?.sections && (
+                      <button
+                        type="button"
+                        className="sp-btn"
+                        style={{ padding: "6px 9px", fontSize: 11.5 }}
+                        onClick={() => {
+                          setBlueprint(m.blueprint);
+                          showToast("Loaded blueprint into editor!");
+                        }}
+                        title="Load this mock's filter blueprint to generate a fresh variant"
+                      >
+                        Load Filter
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="sp-btn"
+                      style={{ padding: "6px 9px", color: "var(--rose)" }}
+                      onClick={() => deleteCloudMock(m.id)}
+                      aria-label="Delete custom mock"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
       <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
     </div>
   );

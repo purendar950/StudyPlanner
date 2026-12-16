@@ -27,6 +27,7 @@ def assemble_question_bank_v4(
     manifest: dict[str, Any],
     question_bank: dict[str, dict[str, Any]],
     section_filter: str | None = None,
+    allow_missing: bool = False,
 ) -> dict[str, Any]:
     """Hydrate Question Bank v4 manifest + packs into full {meta, sections} payload (answers upfront)."""
     meta = deepcopy(manifest.get("meta") or {})
@@ -49,6 +50,8 @@ def assemble_question_bank_v4(
             lid, quid = entry[0], entry[1]
             q_body = question_bank.get(quid)
             if not q_body:
+                if allow_missing:
+                    continue
                 raise KeyError(f"Question {quid} missing from question bank")
 
             q = deepcopy(q_body)

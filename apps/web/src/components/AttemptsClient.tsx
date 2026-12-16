@@ -44,6 +44,7 @@ interface ResumeStateApi {
 
 interface AttemptRowApi {
   quizId: string;
+  quizTitle?: string;
   attemptsKey: string;
   atNo: number;
   attemptCount: number;
@@ -177,9 +178,9 @@ function inferMeta(raw: AttemptRowApi, idxEntry?: QuizIndexEntry): Omit<DerivedR
     : `/test?id=${encodeURIComponent(raw.quizId)}&run=cbt`;
   return {
     id: raw.quizId,
-    title: raw.quizId.replace(/-/g, " "),
+    title: raw.quizTitle || raw.quizId.replace(/-/g, " "),
     exam: ak === "default" ? "other" : ak,
-    examName: ak === "default" ? "Other" : ak.toUpperCase(),
+    examName: ak === "default" ? "Other" : ak === "ai-builder" ? "AI Builder" : ak.toUpperCase(),
     kind: partMatch ? "sub" : "full",
     qs: raw.correct + raw.wrong,
     time: `${Math.max(1, Math.round((raw.timeTaken || 60) / 60))} Min`,

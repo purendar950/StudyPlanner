@@ -28,10 +28,22 @@ async def get_quiz(
     user: AuthUser = Depends(require_user),
 ):
     clean_id = "".join(c for c in quiz_id if c.isalnum() or c in ("-", "_"))
-    try:
-        manifest = await b2_storage.get_json("private", f"tests/{clean_id}.json")
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail="Quiz content is not ready yet.") from exc
+    is_custom_mock = clean_id.startswith("CUSTOM-")
+    if is_custom_mock:
+        cm_rows, _ = await db.select(
+            "custom_mocks",
+            select="manifest",
+            filters={"id": f"eq.{clean_id}", "user_id": f"eq.{user.id}"},
+            limit=1,
+        )
+        if not cm_rows or not isinstance(cm_rows[0].get("manifest"), dict):
+            raise HTTPException(status_code=404, detail="Custom mock not found.")
+        manifest = cm_rows[0]["manifest"]
+    else:
+        try:
+            manifest = await b2_storage.get_json("private", f"tests/{clean_id}.json")
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Quiz content is not ready yet.") from exc
 
     meta = manifest.get("meta") or {}
 
@@ -85,7 +97,12 @@ async def get_quiz(
         pass
 
     try:
-        assembled = assemble_question_bank_v4(manifest, question_bank, section_filter=section)
+        assembled = assemble_question_bank_v4(
+            manifest,
+            question_bank,
+            section_filter=section,
+            allow_missing=is_custom_mock,
+        )
     except KeyError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

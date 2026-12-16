@@ -554,12 +554,28 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
         except Exception:
             pass
 
+    # Lookup custom_mocks titles so AI-generated CUSTOM-* mocks show real names in /attempts
+    custom_titles: dict[str, str] = {}
+    has_custom = any(str(r.get("quiz_id") or "").startswith("CUSTOM-") for r in rows)
+    if has_custom:
+        try:
+            cm_rows, _ = await db.select(
+                "custom_mocks",
+                select="id,title",
+                filters={"user_id": f"eq.{user.id}"},
+                limit=200,
+            )
+            custom_titles = {str(cr["id"]): str(cr.get("title") or cr["id"]) for cr in cm_rows}
+        except Exception:
+            pass
+
     items: list[dict[str, Any]] = []
     for qid, r in paused_by_quiz.items():
         rs = r.get("resume_state") or {}
         items.append(
             {
                 "quizId": qid,
+                "quizTitle": custom_titles.get(qid, ""),
                 "attemptsKey": str(r.get("attempts_key") or "default").lower(),
                 "atNo": int(r.get("at_no") or 1),
                 "attemptCount": 1,
@@ -600,6 +616,7 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
         items.append(
             {
                 "quizId": qid,
+                "quizTitle": custom_titles.get(qid, ""),
                 "attemptsKey": str(latest.get("attempts_key") or "default").lower(),
                 "atNo": int(latest.get("at_no") or 1),
                 "attemptCount": len(q_rows),

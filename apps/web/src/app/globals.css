@@ -6329,3 +6329,20 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   border: 1px solid var(--border);
 }
 
+.bld-cloud-list {
+  display: grid;
+  gap: 10px;
+}
+
+.bld-cloud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
