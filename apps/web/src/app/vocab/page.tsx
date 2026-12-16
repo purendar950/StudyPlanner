@@ -23,6 +23,7 @@ import {
   detectWordLetter,
   getVocabEntryState,
   getVocabItemState,
+  loadVocabDatasetCached,
   loadVocabProg,
   normVocabKey,
   toggleVocabEntryState,
@@ -64,7 +65,8 @@ function VocabMatrixInner() {
 
   const [words, setWords] = useState<VocabWordsPayload | null>(memWords);
   const [quiz, setQuiz] = useState<VocabQuizPayload | null>(memQuiz);
-  const [loading, setLoading] = useState(!memWords || !memQuiz);
+  const [loading, setLoading] = useState(!memWords);
+  const [quizLoading, setQuizLoading] = useState(false);
   const [error, setError] = useState("");
   const [prog, setProg] = useState<VocabProg>({ known: {}, revise: {} });
 
@@ -107,31 +109,20 @@ function VocabMatrixInner() {
     });
   }, []);
 
+  // Load 1.1 MB vocab-words from versioned IndexedDB cache (or fetch once)
   useEffect(() => {
-    if (memWords && memQuiz) {
+    if (memWords) {
       setWords(memWords);
-      setQuiz(memQuiz);
       setLoading(false);
       return;
     }
     let active = true;
     setLoading(true);
-    Promise.all([
-      fetch("/vocab/vocab-words.json").then((r) => {
-        if (!r.ok) throw new Error("Failed to load Vocab Words dataset");
-        return r.json() as Promise<VocabWordsPayload>;
-      }),
-      fetch("/vocab/vocab-quiz.json").then((r) => {
-        if (!r.ok) throw new Error("Failed to load Vocab PYQ dataset");
-        return r.json() as Promise<VocabQuizPayload>;
-      }),
-    ])
-      .then(([w, q]) => {
+    loadVocabDatasetCached<VocabWordsPayload>("words", "/vocab/vocab-words.json")
+      .then((w) => {
         if (!active) return;
         memWords = w;
-        memQuiz = q;
         setWords(w);
-        setQuiz(q);
       })
       .catch((e: unknown) => {
         if (active) setError(e instanceof Error ? e.message : "Failed to load Vocab Matrix");
@@ -144,8 +135,33 @@ function VocabMatrixInner() {
     };
   }, []);
 
+  // Lazy-load 1.6 MB vocab-quiz only when user opens PYQ Quiz tabs or Word Dossier modal, cached in IndexedDB
+  const ensureQuizLoaded = useCallback(async (): Promise<VocabQuizPayload | null> => {
+    if (memQuiz) {
+      if (!quiz) setQuiz(memQuiz);
+      return memQuiz;
+    }
+    setQuizLoading(true);
+    try {
+      const q = await loadVocabDatasetCached<VocabQuizPayload>("quiz", "/vocab/vocab-quiz.json");
+      memQuiz = q;
+      setQuiz(q);
+      return q;
+    } catch {
+      return null;
+    } finally {
+      setQuizLoading(false);
+    }
+  }, [quiz]);
+
+  useEffect(() => {
+    if (hubView === "quiz" || (activeTopicMeta && topicTab === "quiz")) {
+      void ensureQuizLoaded();
+    }
+  }, [hubView, activeTopicMeta, topicTab, ensureQuizLoaded]);
+
   const masterIdx = useMemo(() => {
-    if (!words || !quiz) return { byKey: new Map<string, VocabMasterRecord>(), list: [] as VocabMasterRecord[] };
+    if (!words) return { byKey: new Map<string, VocabMasterRecord>(), list: [] as VocabMasterRecord[] };
     return buildVocabMasterIndex(words, quiz);
   }, [words, quiz]);
 
@@ -157,10 +173,10 @@ function VocabMatrixInner() {
   }, [words]);
 
   const totalStar = useMemo(() => allTaggedWords.filter((x) => x.st).length, [allTaggedWords]);
-  const totalQuizQ = useMemo(
-    () => Object.values(quiz?.topics || {}).reduce((s, q) => s + (q.total || 0), 0),
-    [quiz]
-  );
+  const totalQuizQ = useMemo(() => {
+    const sum = Object.values(quiz?.topics || {}).reduce((s, q) => s + (q.total || 0), 0);
+    return sum || 2903;
+  }, [quiz]);
 
   const navigateHub = useCallback(
     (view: HubView) => {
@@ -198,6 +214,7 @@ function VocabMatrixInner() {
 
   const openWordDossier = useCallback(
     (wordOrKey: VocabWordItem | VocabMasterRecord | string, navList?: VocabMasterRecord[], navIdx = -1, stack: string[] = []) => {
+      void ensureQuizLoaded();
       const rawKey =
         typeof wordOrKey === "string"
           ? normVocabKey(wordOrKey)
@@ -246,18 +263,24 @@ function VocabMatrixInner() {
     setProg((prev) => toggleVocabEntryState(ids, st, prev));
   };
 
+  // Keep open dossier entry synced with linked PYQs once lazy quiz bank finishes loading
+  const activePopupEntry = useMemo(() => {
+    if (!popupState?.entry) return null;
+    return masterIdx.byKey.get(popupState.entry.key) || popupState.entry;
+  }, [popupState, masterIdx]);
+
   if (loading) {
     return (
       <div className="sp-container">
         <div className="sp-card" style={{ padding: 32, textAlign: "center", display: "grid", gap: 8 }}>
           <b>Loading VOCAB MATRIX (SSC 2025–26)...</b>
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>5,445 Study Entries · 2,903 Practice PYQs</span>
+          <span style={{ fontSize: 13, color: "var(--muted)" }}>5,445 Study Entries (cached offline in IndexedDB after first load)</span>
         </div>
       </div>
     );
   }
 
-  if (error || !words || !quiz) {
+  if (error || !words) {
     return (
       <div className="sp-container">
         <div className="sp-card" style={{ color: "var(--rose)" }}>{error || "Failed to load Vocab datasets."}</div>
@@ -367,8 +390,15 @@ function VocabMatrixInner() {
     });
 
   // Render helper for Practice PYQ Sections
-  const renderQuizSections = (secKeys: string[]) =>
-    secKeys.map((sk) => {
+  const renderQuizSections = (secKeys: string[]) => {
+    if (!quiz || quizLoading) {
+      return (
+        <div className="sp-card" style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>
+          Loading 2,903 Vocab Practice PYQs (cached in IndexedDB for instant offline load next time)...
+        </div>
+      );
+    }
+    return secKeys.map((sk) => {
       const sec = quiz.topics?.[sk];
       if (!sec) return null;
       const chunks = vocabPracticeChunks(sec);
@@ -403,6 +433,7 @@ function VocabMatrixInner() {
         </div>
       );
     });
+  };
 
   // ── TOPIC DRILL-DOWN PAGE (/vocab?topic=...) ─────────────────────────────
   if (activeTopicMeta) {
@@ -410,7 +441,9 @@ function VocabMatrixInner() {
     const knownTopicCount = rawItems.filter((x) => getVocabItemState(x.id, prog) === "known").length;
     const reviseTopicCount = rawItems.filter((x) => getVocabItemState(x.id, prog) === "revise").length;
     const starTopicCount = rawItems.filter((x) => x.st).length;
-    const totalQTopic = activeTopicMeta.quizKeys.reduce((s, sk) => s + (quiz.topics?.[sk]?.total || 0), 0);
+    const totalQTopic = quiz
+      ? activeTopicMeta.quizKeys.reduce((s, sk) => s + (quiz.topics?.[sk]?.total || 0), 0)
+      : null;
     const lettersPresent = Array.from(new Set(rawItems.map((x) => x.l).filter(Boolean) as string[])).sort();
 
     const filteredTopic = rawItems.filter((it) => {
@@ -433,7 +466,7 @@ function VocabMatrixInner() {
             <div>
               <h1 className="att-title">{activeTopicMeta.icon} {activeTopicMeta.num}. {activeTopicMeta.name}</h1>
               <div className="att-sub">
-                {rawItems.length.toLocaleString()} entries · {totalQTopic.toLocaleString()} PYQs ·{" "}
+                {rawItems.length.toLocaleString()} entries{totalQTopic !== null ? ` · ${totalQTopic.toLocaleString()} PYQs` : ""} ·{" "}
                 <b>{knownTopicCount}/{rawItems.length} Known ({rawItems.length ? Math.round((knownTopicCount / rawItems.length) * 100) : 0}%)</b>
               </div>
             </div>
@@ -460,7 +493,7 @@ function VocabMatrixInner() {
             className={`att-chip ${topicTab === "quiz" ? "is-on" : ""}`}
             onClick={() => navigateTopic(activeTopicMeta.id, "quiz")}
           >
-            🎯 PYQ Practice <span>{totalQTopic}</span>
+            🎯 PYQ Practice {totalQTopic !== null && <span>{totalQTopic}</span>}
           </button>
         </div>
 
@@ -567,9 +600,9 @@ function VocabMatrixInner() {
         )}
 
         <VocabWordModal
-          entry={popupState?.entry || null}
+          entry={activePopupEntry}
           byKey={masterIdx.byKey}
-          qbank={quiz.qbank || {}}
+          qbank={quiz?.qbank || {}}
           prog={prog}
           hasPrev={Boolean(popupState?.navList && (popupState.navIdx ?? -1) > 0)}
           hasNext={Boolean(popupState?.navList && (popupState.navIdx ?? -1) >= 0 && (popupState.navIdx ?? 0) < popupState.navList.length - 1)}
@@ -691,7 +724,7 @@ function VocabMatrixInner() {
               const knownN = wList.filter((x) => getVocabItemState(x.id, prog) === "known").length;
               const starC = wList.filter((x) => x.st).length;
               const qLabel = m.quizKeys
-                .map((sk) => (quiz.topics?.[sk] ? `${quiz.topics[sk].label}: ${quiz.topics[sk].total}` : ""))
+                .map((sk) => (quiz?.topics?.[sk] ? `${quiz.topics[sk].label}: ${quiz.topics[sk].total}` : ""))
                 .filter(Boolean)
                 .join(" · ");
               const studyPct = wList.length ? Math.round((knownN / wList.length) * 100) : 0;
@@ -703,7 +736,7 @@ function VocabMatrixInner() {
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontSize: 15, fontWeight: 800 }}>{m.icon} {m.name}</div>
                       <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
-                        {wList.length.toLocaleString()} entries · ⭐ {starC} (4×+) · {qLabel}
+                        {wList.length.toLocaleString()} entries · ⭐ {starC} (4×+){qLabel ? ` · ${qLabel}` : ""}
                       </div>
                       <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 3 }}>{m.desc}</div>
                     </div>
@@ -856,9 +889,9 @@ function VocabMatrixInner() {
       )}
 
       <VocabWordModal
-        entry={popupState?.entry || null}
+        entry={activePopupEntry}
         byKey={masterIdx.byKey}
-        qbank={quiz.qbank || {}}
+        qbank={quiz?.qbank || {}}
         prog={prog}
         hasPrev={Boolean(popupState?.navList && (popupState.navIdx ?? -1) > 0)}
         hasNext={Boolean(popupState?.navList && (popupState.navIdx ?? -1) >= 0 && (popupState.navIdx ?? 0) < popupState.navList.length - 1)}

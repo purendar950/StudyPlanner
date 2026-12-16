@@ -2,7 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import type { RawHubNode } from "./hub-engine";
 
-const V2_DIR = path.join(process.cwd(), "src", "data", "v2");
+const V2_CANDIDATES = [
+  path.join(process.cwd(), "src", "data", "v2"),
+  path.resolve(process.cwd(), "..", "..", "b2-seed", "public", "catalog", "v2"),
+];
+const V2_DIR = V2_CANDIDATES.find((d) => fs.existsSync(d)) || V2_CANDIDATES[0];
 
 function safeReadJson<T>(filename: string): T | null {
   try {

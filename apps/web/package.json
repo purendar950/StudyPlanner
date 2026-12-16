@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "predev": "node ../../scripts/sync_catalog_v2.mjs",
     "dev": "next dev --port 3000",
+    "prebuild": "node ../../scripts/sync_catalog_v2.mjs",
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit"

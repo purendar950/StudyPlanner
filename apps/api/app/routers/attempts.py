@@ -1,10 +1,15 @@
+import asyncio
 from datetime import datetime, timezone
+import re
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from app.core.b2 import b2_storage
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
+from app.routers.mistakes import _load_manifest_for_quiz
+from app.services.quiz_assembler import parse_response_stream
 
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
 
@@ -16,11 +21,11 @@ class AttemptStatusReq(BaseModel):
 class SaveAttemptReq(BaseModel):
     quizId: str
     attemptsKey: str = "default"
-    score: float
+    score: float = 0
     totalMarks: float = 0
-    correct: int
-    wrong: int
-    timeTaken: int
+    correct: int = 0
+    wrong: int = 0
+    timeTaken: int = 0
     responseStream: str
     sections: dict[str, Any] = {}
     qOutcomes: dict[str, str] = {}
@@ -43,11 +48,261 @@ class SaveProgressReq(BaseModel):
 class UpdateAttemptReq(BaseModel):
     quizId: str
     atNo: int
-    score: float
+    score: float = 0
     totalMarks: float = 0
-    correct: int
-    wrong: int
+    correct: int = 0
+    wrong: int = 0
     sections: dict[str, Any] = {}
+
+
+def _num_out(val: float) -> int | float:
+    r = round(val, 2)
+    return int(r) if r == int(r) else r
+
+
+def _enforce_quiz_access(man: dict[str, Any], user: AuthUser) -> None:
+    meta = man.get("meta") or {}
+    live_from_raw = meta.get("live_from")
+    if live_from_raw:
+        try:
+            live_from = datetime.fromisoformat(str(live_from_raw).replace("Z", "+00:00"))
+            if datetime.now(timezone.utc) < live_from:
+                raise HTTPException(status_code=403, detail="This test is not live yet")
+        except ValueError:
+            pass
+
+    if str(meta.get("type") or "").lower() == "paid":
+        pkg_raw = meta.get("pkg")
+        required_pkgs = (
+            [str(pkg_raw)] if isinstance(pkg_raw, str) and pkg_raw
+            else [str(p) for p in (pkg_raw or []) if p]
+        )
+        active = {str(p).lower() for p in user.active_pkgs}
+        if "rrb" in active:
+            active.add("railway")
+        if "railway" in active:
+            active.add("rrb")
+        allowed = user.is_paid and (
+            not required_pkgs
+            or "all" in active
+            or any(p.lower() in active for p in required_pkgs)
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=402,
+                detail="Premium pass required",
+                headers={"X-SP-Pkg": ",".join(required_pkgs)},
+            )
+
+
+def _resolve_scored_sections(
+    man: dict[str, Any],
+    sec_filter: str | None,
+    client_sections: dict[str, Any] | None,
+) -> list[str]:
+    meta = man.get("meta") or {}
+    raw_sections = man.get("sections") or {}
+    order = list(meta.get("section_order") or [])
+    all_names = [n for n in order if n in raw_sections] + [n for n in raw_sections if n not in order]
+
+    if sec_filter:
+        matched = [n for n in all_names if n.lower() == sec_filter.lower()]
+        if not matched:
+            raise HTTPException(status_code=404, detail="Section not found in quiz")
+        return matched
+
+    name_by_lower = {n.lower(): n for n in all_names}
+    groups: list[list[str]] = []
+    raw_groups = meta.get("optional_groups")
+    if isinstance(raw_groups, list) and len(raw_groups) > 0:
+        for grp in raw_groups:
+            if not isinstance(grp, list):
+                continue
+            cleaned = [name_by_lower[str(g).strip().lower()] for g in grp if str(g).strip().lower() in name_by_lower]
+            if len(cleaned) > 1:
+                groups.append(cleaned)
+    else:
+        raw_opt = str(meta.get("optional_subject") or "").strip()
+        if raw_opt:
+            parts = [
+                name_by_lower[s.strip().lower()]
+                for s in re.split(r"[/,|]+", raw_opt)
+                if s.strip().lower() in name_by_lower
+            ]
+            if len(parts) > 1:
+                groups.append(parts)
+
+    if not groups:
+        return all_names
+
+    cli_lower = {str(k).lower() for k in (client_sections or {}).keys()}
+    hidden: set[str] = set()
+    for grp in groups:
+        chosen = next((c for c in grp if c.lower() in cli_lower), grp[0])
+        for c in grp:
+            if c != chosen:
+                hidden.add(c)
+    return [n for n in all_names if n not in hidden]
+
+
+async def _load_question_bank_for_manifest(man: dict[str, Any], allow_missing: bool = False) -> dict[str, dict[str, Any]]:
+    pack_keys = list(man.get("pack_keys") or [])
+    question_bank: dict[str, dict[str, Any]] = {}
+    if pack_keys:
+        packs = await asyncio.gather(
+            *[b2_storage.get_json("private", pk) for pk in pack_keys],
+            return_exceptions=allow_missing,
+        )
+        for pack_data in packs:
+            if isinstance(pack_data, dict):
+                question_bank.update(pack_data)
+
+    try:
+        ov_doc = await b2_storage.get_json("private", "overrides/question-overrides.json", ttl=60)
+        if isinstance(ov_doc, dict):
+            for sec_val in (man.get("sections") or {}).values():
+                pairs = sec_val.get("questions", []) if isinstance(sec_val, dict) else (sec_val or [])
+                for pair in pairs:
+                    if isinstance(pair, (list, tuple)) and len(pair) >= 2:
+                        qid = str(pair[1])
+                        if qid in ov_doc and isinstance(ov_doc[qid], dict) and isinstance(ov_doc[qid].get("patch"), dict):
+                            base_q = dict(question_bank.get(qid) or {})
+                            base_q.update(ov_doc[qid]["patch"])
+                            question_bank[qid] = base_q
+    except FileNotFoundError:
+        pass
+    except Exception:
+        pass
+
+    return question_bank
+
+
+async def _score_attempt_from_manifest(
+    man: dict[str, Any],
+    sec_filter: str | None,
+    client_sections: dict[str, Any] | None,
+    response_stream: str,
+    client_time_taken: int | float | None,
+    is_custom: bool = False,
+) -> dict[str, Any]:
+    meta = man.get("meta") or {}
+    raw_sections = man.get("sections") or {}
+    ordered_names = _resolve_scored_sections(man, sec_filter, client_sections)
+    question_bank = await _load_question_bank_for_manifest(man, allow_missing=is_custom)
+    parsed_tokens = parse_response_stream(response_stream)
+
+    qual_set = {str(s).lower() for s in (meta.get("qualifying_sections") or [])}
+    cli_sec_by_lower = {str(k).lower(): v for k, v in (client_sections or {}).items() if isinstance(v, dict)}
+
+    total_correct = 0
+    total_wrong = 0
+    total_marks = 0.0
+    max_total_marks = 0.0
+    sum_token_time = 0
+    sectional_data: dict[str, dict[str, Any]] = {}
+    q_details: dict[str, dict[str, Any]] = {}
+
+    tok_idx = 0
+    for s_name in ordered_names:
+        sec_val = raw_sections.get(s_name)
+        items = sec_val if isinstance(sec_val, list) else (sec_val or {}).get("questions", [])
+        s_cor = 0
+        s_wr = 0
+        s_score = 0.0
+        s_max = 0.0
+        s_tok_time = 0
+        counted_items = 0
+
+        for entry in items:
+            if not isinstance(entry, (list, tuple)) or len(entry) < 2:
+                continue
+            lid, quid = str(entry[0]), str(entry[1])
+            raw_q = question_bank.get(quid)
+            if not raw_q and is_custom:
+                continue
+            if not raw_q:
+                raise HTTPException(status_code=503, detail=f"Question {quid} missing from question bank")
+
+            counted_items += 1
+            q_body = dict(raw_q)
+            c_score = entry[2] if len(entry) >= 3 and entry[2] is not None else meta.get("correct_score", 2)
+            n_score = entry[3] if len(entry) >= 4 and entry[3] is not None else meta.get("negative_score", 0.5)
+            q_body["correct_score"] = c_score
+            q_body["negative_score"] = n_score
+            if len(entry) >= 5 and isinstance(entry[4], dict):
+                for k, v in entry[4].items():
+                    if v is None:
+                        q_body.pop(k, None)
+                    else:
+                        q_body[k] = v
+
+            cor = float(q_body.get("correct_score") if q_body.get("correct_score") is not None else 2)
+            neg = float(q_body.get("negative_score") if q_body.get("negative_score") is not None else 0.5)
+            ans_key = str(q_body.get("answer") or "").strip()
+
+            ans, q_sec, _ = parsed_tokens[tok_idx] if tok_idx < len(parsed_tokens) else ("0", 0, False)
+            tok_idx += 1
+            q_sec = max(0, min(1800, int(q_sec or 0)))
+            s_tok_time += q_sec
+            sum_token_time += q_sec
+
+            ans = str(ans or "0").strip()
+            s_max += cor
+            if ans and ans != "0":
+                if ans_key and ans == ans_key:
+                    s_cor += 1
+                    s_score += cor
+                    outcome = "right"
+                else:
+                    s_wr += 1
+                    is_third = abs(neg - cor / 3.0) < 0.01
+                    s_score -= (cor / 3.0) if is_third else neg
+                    outcome = "wrong"
+            else:
+                ans = "0"
+                outcome = "skip"
+
+            q_details[lid] = {"outcome": outcome, "ans": ans, "time": q_sec}
+
+        cli_sec = cli_sec_by_lower.get(s_name.lower())
+        sec_time = s_tok_time
+        if isinstance(cli_sec, dict) and cli_sec.get("timeTaken") is not None:
+            try:
+                sec_time = max(s_tok_time, min(86400, int(cli_sec.get("timeTaken") or 0)))
+            except Exception:
+                sec_time = s_tok_time
+
+        s_score_r = round(s_score, 2)
+        sectional_data[s_name] = {
+            "score": s_score_r,
+            "total": _num_out(s_max),
+            "correct": s_cor,
+            "wrong": s_wr,
+            "unattempted": counted_items - (s_cor + s_wr),
+            "timeTaken": sec_time,
+        }
+
+        if s_name.lower() not in qual_set:
+            total_correct += s_cor
+            total_wrong += s_wr
+            total_marks += s_score
+            max_total_marks += s_max
+
+    try:
+        raw_tt = max(0, min(86400, int(client_time_taken or 0)))
+    except Exception:
+        raw_tt = 0
+    time_taken = min(86400, max(sum_token_time, raw_tt))
+
+    return {
+        "score": round(total_marks, 2),
+        "totalMarks": _num_out(max_total_marks),
+        "correct": total_correct,
+        "wrong": total_wrong,
+        "timeTaken": time_taken,
+        "sections": sectional_data,
+        "qDetails": q_details,
+    }
 
 
 def _format_attempt_detail(r: dict[str, Any]) -> dict[str, Any]:
@@ -240,6 +495,12 @@ async def get_attempted_status(body: AttemptStatusReq, user: AuthUser = Depends(
 
 @router.post("/progress")
 async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_user)):
+    man, _ = await _load_manifest_for_quiz(body.quizId, user.id)
+    if not man:
+        raise HTTPException(status_code=404, detail="Quiz not found")
+    _enforce_quiz_access(man, user)
+    meta_ak = str((man.get("meta") or {}).get("attemptsKey") or body.attemptsKey or "default").lower()
+
     existing_paused, _ = await db.select(
         "attempts",
         select="id,at_no",
@@ -250,13 +511,13 @@ async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_
     now_iso = datetime.now(timezone.utc).isoformat()
     payload = {
         "username": user.username,
-        "attempts_key": body.attemptsKey.lower(),
+        "attempts_key": meta_ak,
         "status": "in_progress",
         "score": round(body.score, 2),
         "total_marks": round(body.totalMarks, 2),
         "correct": body.correct,
         "wrong": body.wrong,
-        "time_taken": max(0, int(body.timeTaken)),
+        "time_taken": max(0, min(86400, int(body.timeTaken))),
         "response_stream": body.responseStream,
         "sections": body.sections,
         "resume_state": body.resumeState,
@@ -307,6 +568,21 @@ async def discard_progress(quiz_id: str = Query(...), user: AuthUser = Depends(r
 
 @router.post("/save")
 async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_user)):
+    man, sec_filter = await _load_manifest_for_quiz(body.quizId, user.id)
+    if not man:
+        raise HTTPException(status_code=404, detail="Quiz not found")
+    _enforce_quiz_access(man, user)
+
+    scored = await _score_attempt_from_manifest(
+        man,
+        sec_filter,
+        body.sections,
+        body.responseStream,
+        body.timeTaken,
+        is_custom=body.quizId.startswith("CUSTOM-"),
+    )
+    meta_ak = str((man.get("meta") or {}).get("attemptsKey") or body.attemptsKey or "default").lower()
+
     existing_paused, _ = await db.select(
         "attempts",
         select="id,at_no",
@@ -317,15 +593,15 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
     now_iso = datetime.now(timezone.utc).isoformat()
     payload = {
         "username": user.username,
-        "attempts_key": body.attemptsKey.lower(),
+        "attempts_key": meta_ak,
         "status": "completed",
-        "score": round(body.score, 2),
-        "total_marks": round(body.totalMarks, 2),
-        "correct": body.correct,
-        "wrong": body.wrong,
-        "time_taken": body.timeTaken,
+        "score": scored["score"],
+        "total_marks": round(float(scored["totalMarks"]), 2),
+        "correct": scored["correct"],
+        "wrong": scored["wrong"],
+        "time_taken": scored["timeTaken"],
         "response_stream": body.responseStream,
-        "sections": body.sections,
+        "sections": scored["sections"],
         "resume_state": {},
         "created_at": now_iso,
     }
@@ -355,12 +631,8 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
             },
         )
         row = inserted[0]
-    detail_source: dict[str, dict[str, Any]] = {}
-    if body.qDetails:
-        detail_source = body.qDetails
-    elif body.qOutcomes:
-        detail_source = {lid: {"outcome": oc} for lid, oc in body.qOutcomes.items()}
 
+    detail_source: dict[str, dict[str, Any]] = scored["qDetails"]
     if detail_source:
         try:
             existing_qs, _ = await db.select(
@@ -407,30 +679,77 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         except Exception:
             pass
 
-    analytics = await _compute_rank_and_toppers(body.quizId, body.score, body.timeTaken, body.totalMarks)
+    analytics = await _compute_rank_and_toppers(
+        body.quizId, scored["score"], scored["timeTaken"], float(scored["totalMarks"])
+    )
     return {
         "atNo": row["at_no"],
         "createdAt": row["created_at"],
+        "score": scored["score"],
+        "totalMarks": scored["totalMarks"],
+        "correct": scored["correct"],
+        "wrong": scored["wrong"],
+        "timeTaken": scored["timeTaken"],
+        "sections": scored["sections"],
         **analytics,
     }
 
 
 @router.put("/update")
 async def update_attempt(body: UpdateAttemptReq, user: AuthUser = Depends(require_user)):
+    existing_rows, _ = await db.select(
+        "attempts",
+        select="id,at_no,status,time_taken,response_stream,sections",
+        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}", "at_no": f"eq.{body.atNo}"},
+        limit=1,
+    )
+    if not existing_rows:
+        raise HTTPException(status_code=404, detail="Attempt not found")
+    prev = existing_rows[0]
+    if str(prev.get("status") or "completed") != "completed":
+        raise HTTPException(status_code=400, detail="Only completed attempts can be rescored")
+
+    man, sec_filter = await _load_manifest_for_quiz(body.quizId, user.id)
+    if not man:
+        raise HTTPException(status_code=404, detail="Quiz not found")
+    _enforce_quiz_access(man, user)
+
+    saved_sections = prev.get("sections") if isinstance(prev.get("sections"), dict) and prev.get("sections") else body.sections
+    scored = await _score_attempt_from_manifest(
+        man,
+        sec_filter,
+        saved_sections,
+        str(prev.get("response_stream") or ""),
+        int(prev.get("time_taken") or 0),
+        is_custom=body.quizId.startswith("CUSTOM-"),
+    )
+
     rows = await db.update(
         "attempts",
-        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}", "at_no": f"eq.{body.atNo}"},
+        filters={"id": f"eq.{prev['id']}", "user_id": f"eq.{user.id}"},
         payload={
-            "score": round(body.score, 2),
-            "correct": body.correct,
-            "wrong": body.wrong,
-            "sections": body.sections,
+            "score": scored["score"],
+            "total_marks": round(float(scored["totalMarks"]), 2),
+            "correct": scored["correct"],
+            "wrong": scored["wrong"],
+            "time_taken": scored["timeTaken"],
+            "sections": scored["sections"],
         },
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Attempt not found")
-    row = rows[0]
-    return await _compute_rank_and_toppers(body.quizId, body.score, int(row["time_taken"]), body.totalMarks)
+    analytics = await _compute_rank_and_toppers(
+        body.quizId, scored["score"], scored["timeTaken"], float(scored["totalMarks"])
+    )
+    return {
+        "score": scored["score"],
+        "totalMarks": scored["totalMarks"],
+        "correct": scored["correct"],
+        "wrong": scored["wrong"],
+        "timeTaken": scored["timeTaken"],
+        "sections": scored["sections"],
+        **analytics,
+    }
 
 
 @router.get("/latest")

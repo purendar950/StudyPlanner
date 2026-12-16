@@ -96,6 +96,18 @@ async def _load_manifest_for_quiz(quiz_id: str, user_id: str | None = None) -> t
                 return man, f"PART-{part_num}"
         except Exception:
             pass
+
+    if "-" in quiz_id:
+        base_id, sec_slug = quiz_id.rsplit("-", 1)
+        sec_slug_norm = sec_slug.replace(" ", "").lower()
+        try:
+            man = await b2_storage.get_json("private", f"tests/{base_id}.json")
+            if isinstance(man, dict):
+                for sn in (man.get("sections") or {}):
+                    if str(sn).replace(" ", "").lower() == sec_slug_norm:
+                        return man, str(sn)
+        except Exception:
+            pass
     return None, None
 
 

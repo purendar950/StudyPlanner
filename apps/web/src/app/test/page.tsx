@@ -454,7 +454,16 @@ function TestEngineInner() {
             loaded.meta.qualifying_sections || []
           );
           if (parsed.payload.atNo && rescored.totalMarks !== parsed.payload.score) {
-            const upd = await apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>("/attempts/update", {
+            const upd = await apiJson<RankSummary & {
+              score?: number;
+              totalMarks?: number;
+              correct?: number;
+              wrong?: number;
+              timeTaken?: number;
+              sections?: Record<string, { score: number; total: number; correct: number; wrong: number; unattempted: number; timeTaken: number }>;
+              toppers: TopperEntry[];
+              questionStats?: StoredResultRecord["questionStats"];
+            }>("/attempts/update", {
               method: "PUT",
               body: JSON.stringify({
                 quizId: effectiveQuizId,
@@ -467,8 +476,11 @@ function TestEngineInner() {
               }),
             }).catch(() => null);
             if (upd) {
-              parsed.payload.score = rescored.totalMarks;
-              parsed.payload.sections = rescored.sectionalData;
+              parsed.payload.score = upd.score ?? rescored.totalMarks;
+              parsed.payload.total = upd.totalMarks ?? rescored.maxTotalMarks;
+              parsed.payload.correct = upd.correct ?? rescored.totalCorrect;
+              parsed.payload.wrong = upd.wrong ?? rescored.totalWrong;
+              parsed.payload.sections = upd.sections ?? rescored.sectionalData;
               parsed.rankData = toRankSummary(upd);
               parsed.toppersList = upd.toppers || [];
               if (upd.questionStats) parsed.questionStats = upd.questionStats;
@@ -615,6 +627,12 @@ function TestEngineInner() {
         ? {
             atNo: 1,
             createdAt: new Date().toISOString(),
+            score: scores.totalMarks,
+            totalMarks: scores.maxTotalMarks,
+            correct: scores.totalCorrect,
+            wrong: scores.totalWrong,
+            timeTaken,
+            sections: scores.sectionalData,
             rank: 1,
             percentile: "100.00",
             total: 1,
@@ -626,6 +644,12 @@ function TestEngineInner() {
         : await apiJson<{
             atNo: number;
             createdAt: string;
+            score?: number;
+            totalMarks?: number;
+            correct?: number;
+            wrong?: number;
+            timeTaken?: number;
+            sections?: typeof scores.sectionalData;
             rank: number;
             percentile: string;
             total: number;
@@ -650,18 +674,25 @@ function TestEngineInner() {
             }),
           });
 
+      const finalScore = saved.score ?? scores.totalMarks;
+      const finalTotal = saved.totalMarks ?? scores.maxTotalMarks;
+      const finalCorrect = saved.correct ?? scores.totalCorrect;
+      const finalWrong = saved.wrong ?? scores.totalWrong;
+      const finalTimeTaken = saved.timeTaken ?? timeTaken;
+      const finalSections = saved.sections ?? scores.sectionalData;
+
       const record: StoredResultRecord = {
         submitted: true,
         payload: {
           name: username,
-          score: scores.totalMarks,
-          total: scores.maxTotalMarks,
-          correct: scores.totalCorrect,
-          wrong: scores.totalWrong,
-          timeTaken,
+          score: finalScore,
+          total: finalTotal,
+          correct: finalCorrect,
+          wrong: finalWrong,
+          timeTaken: finalTimeTaken,
           quizId: effectiveQuizId,
           attemptsKey: quiz.meta.attemptsKey || "default",
-          sections: scores.sectionalData,
+          sections: finalSections,
           responseStream: stream,
           submittedAt: Date.now(),
           atNo: saved.atNo,
@@ -673,7 +704,7 @@ function TestEngineInner() {
       };
 
       spStore.set(resultKey, JSON.stringify(record));
-      spStore.set(qsumKey, JSON.stringify({ score: scores.totalMarks, submittedAt: Date.now() }));
+      spStore.set(qsumKey, JSON.stringify({ score: finalScore, submittedAt: Date.now() }));
       spStore.remove(stateKey);
       spStore.enforceMaxAttempts(username);
 

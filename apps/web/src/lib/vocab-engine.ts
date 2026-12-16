@@ -160,9 +160,73 @@ export function detectWordLetter(w?: string): string {
   return m ? m[0].toUpperCase() : "A";
 }
 
+const VOCAB_IDB_NAME = "sp_vocab_cache";
+const VOCAB_IDB_STORE = "datasets";
+const VOCAB_CACHE_VERSION = "2026-12-16-v1";
+
+function openVocabIdb(): Promise<IDBDatabase | null> {
+  if (typeof window === "undefined" || !("indexedDB" in window)) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(VOCAB_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(VOCAB_IDB_STORE)) {
+          db.createObjectStore(VOCAB_IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbGetVocab<T>(key: string): Promise<T | null> {
+  const db = await openVocabIdb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(VOCAB_IDB_STORE, "readonly");
+      const req = tx.objectStore(VOCAB_IDB_STORE).get(key);
+      req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbPutVocab<T>(key: string, val: T): Promise<void> {
+  const db = await openVocabIdb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(VOCAB_IDB_STORE, "readwrite");
+      tx.objectStore(VOCAB_IDB_STORE).put(val, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export async function loadVocabDatasetCached<T>(kind: "words" | "quiz", url: string): Promise<T> {
+  const idbKey = `${kind}:${VOCAB_CACHE_VERSION}`;
+  const cached = await idbGetVocab<T>(idbKey);
+  if (cached) return cached;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to load Vocab ${kind} dataset`);
+  const data = (await res.json()) as T;
+  void idbPutVocab(idbKey, data);
+  return data;
+}
+
 export function buildVocabMasterIndex(
   words: VocabWordsPayload,
-  quiz: VocabQuizPayload
+  quiz?: VocabQuizPayload | null
 ): { byKey: Map<string, VocabMasterRecord>; list: VocabMasterRecord[] } {
   const wordsObj = words?.topics || {};
   const qbank = quiz?.qbank || {};
