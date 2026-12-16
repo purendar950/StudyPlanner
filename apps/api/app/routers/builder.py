@@ -1,0 +1,1118 @@
+import asyncio
+from datetime import datetime
+import json
+import random
+import re
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from app.core.b2 import b2_storage
+from app.core.security import AuthUser, require_user
+from app.core.supabase_db import db
+from app.routers.ai import AiChatRequest, ChatMessage, CustomProviderConfig, ai_chat
+from app.routers.mistakes import TIME_SINK_SEC, _load_manifest_for_quiz, _ordered_slots
+from app.services.quiz_assembler import LANG_FIELDS, STR_FIELDS, _fill_lang
+from app.services.quiz_assembler import parse_response_stream
+
+router = APIRouter(prefix="/api/builder", tags=["builder"])
+
+SKIP_CATALOG_FILES = {
+    "app-flags.json",
+    "boards.json",
+    "cop.json",
+    "dsssb.json",
+    "featured-cards.json",
+    "home-config.json",
+    "ib.json",
+    "railway.json",
+    "ssc.json",
+    "vocab-data.json",
+}
+
+EXAM_CATALOG_LABELS: dict[str, tuple[str, str]] = {
+    "cgl": ("SSC CGL", "ssc"),
+    "chsl": ("SSC CHSL", "ssc"),
+    "mts": ("SSC MTS", "ssc"),
+    "cpo": ("SSC CPO", "ssc"),
+    "steno": ("SSC Steno", "ssc"),
+    "selection-post": ("SSC Phase / Selection Post", "ssc"),
+    "gd": ("SSC GD Constable", "ssc"),
+    "je": ("SSC JE", "ssc"),
+    "delhi-police": ("Delhi Police Constable", "ssc"),
+    "dp-head-constable": ("DP Head Constable", "ssc"),
+    "challenge-75": ("75 Days Hard Challenge", "ssc"),
+    "current-affairs": ("Current Affairs 2026", "ssc"),
+    "ssc-sub": ("SSC Chapter-Wise Archive", "ssc"),
+    "exam-ssc-sub": ("SSC Exam-Wise Chapters", "ssc"),
+    "ntpcg": ("RRB NTPC Graduate", "rrb"),
+    "ntpc-ug": ("RRB NTPC UG", "rrb"),
+    "group-d": ("RRB Group D", "rrb"),
+    "alp": ("RRB ALP", "rrb"),
+    "rrb-je": ("RRB JE", "rrb"),
+    "rrb-technician-gr1": ("RRB Technician Gr-I", "rrb"),
+    "rrb-technician-gr3": ("RRB Technician Gr-III", "rrb"),
+    "rrb-section-controller": ("RRB Section Controller", "rrb"),
+    "rrb-sub": ("Railway Chapter-Wise Archive", "rrb"),
+    "rrb-sci-chapter": ("RRB Science PYQ Bank", "rrb"),
+    "rrb-gc-maths": ("RRB Maths Chapter Bank", "rrb"),
+    "upp-cop": ("UP Police Computer Operator", "cop"),
+    "cop-section": ("Computer Section & Chapter PYPs", "cop"),
+}
+
+SUBJECT_CANONICAL = [
+    "Maths",
+    "Reasoning",
+    "English",
+    "General Awareness",
+    "Science",
+    "Current Affairs",
+    "Computer",
+    "Hindi",
+]
+
+TOPIC_SYNONYMS: dict[str, list[str]] = {
+    "profit and loss": ["profit and loss", "profit & loss", "profite loss", "profit loss", "p&l"],
+    "discount": ["discount"],
+    "simple interest": ["simple interest", "s.i."],
+    "compound interest": ["compound interest", "c.i.", "installment"],
+    "si and ci": ["si and ci", "si & ci"],
+    "percentage": ["percentage", "percent"],
+    "ratio and proportion": ["ratio and proportion", "ratio & proportion"],
+    "mixture and alligation": ["mixture and alligation", "mixture", "alligation"],
+    "partnership": ["partnership"],
+    "average": ["average"],
+    "time and work": ["time and work", "time & work", "work and wages"],
+    "pipe and cistern": ["pipe and cistern", "pipes"],
+    "time speed and distance": ["time speed and distance", "time, speed", "speed and distance", "boat and stream", "boats and streams"],
+    "number system": ["number system", "divisibility", "remainder", "unit digit"],
+    "lcm and hcf": ["lcm and hcf", "lcm & hcf", "hcf and lcm"],
+    "simplification": ["simplification", "approximation", "bodmas", "surds", "indices"],
+    "algebra": ["algebra", "polynomial", "quadratic"],
+    "trigonometry": ["trigonometry", "trigonometric", "trignometry"],
+    "height and distance": ["height and distance", "heights and distances"],
+    "geometry": ["geometry", "triangle", "circle", "quadrilateral", "polygon", "line and angle"],
+    "mensuration": ["mensuration", "2d", "3d", "area", "volume", "cylinder", "cone", "sphere"],
+    "data interpretation": ["data interpretation", "di", "pie chart", "bar graph", "table"],
+    "elementary statistics": ["statistics", "mean", "median", "mode"],
+    "coding decoding": ["coding", "decoding"],
+    "syllogism": ["syllogism", "statement & conclusion"],
+    "blood relations": ["blood relation"],
+    "direction and distance": ["direction", "distance"],
+    "seating arrangement": ["seating", "arrangement", "puzzle"],
+    "number series": ["number series", "missing number"],
+    "letter series": ["letter series", "alphanumeric series"],
+    "analogy": ["analogy", "number analogy", "word analogy", "letter analogy"],
+    "odd one out": ["odd one out", "classification"],
+    "venn diagrams": ["venn diagram"],
+    "dice and cube": ["dice", "cube"],
+    "clock and calendar": ["clock", "calendar"],
+    "non-verbal": ["non-verbal", "mirror", "water image", "counting figure", "embedded", "paper folding", "figure series", "figure completing"],
+    "spotting errors": ["spotting error", "error detection", "common error"],
+    "sentence improvement": ["sentence improvement", "phrase replacement"],
+    "fill in the blanks": ["fill in the blank", "cloze"],
+    "cloze test": ["cloze test", "cloze"],
+    "reading comprehension": ["reading comprehension", "comprehension", "passage"],
+    "idioms and phrases": ["idioms", "phrases"],
+    "one word substitution": ["one word substitution", "ows"],
+    "synonyms": ["synonym", "vocab"],
+    "antonyms": ["antonym", "vocab"],
+    "active passive voice": ["active passive", "voice"],
+    "direct indirect narration": ["direct indirect", "narration"],
+    "para jumbles": ["para jumble", "pqrs", "sentence rearrangement"],
+    "spelling check": ["spelling"],
+    "history": ["history", "ancient", "medieval", "modern", "indus valley", "revolt", "mughal", "gandhi"],
+    "polity": ["polity", "constitution", "parliament", "fundamental", "dpsp", "president", "amendment", "article"],
+    "geography": ["geography", "river", "mountain", "climate", "monsoon", "soil", "universe", "wind"],
+    "economics": ["economics", "economy", "banking", "rbi", "budget", "five year plan", "gdp", "tax"],
+    "static gk": ["static gk", "art and culture", "folk dance", "festival", "musical instrument", "temple", "book", "award"],
+    "current affairs": ["current affairs", "awards", "appointments", "summit", "sports", "scheme"],
+    "physics": ["physics", "light", "optics", "electricity", "motion", "gravitation", "sound", "heat", "unit"],
+    "chemistry": ["chemistry", "periodic", "acid", "base", "metal", "non-metal", "matter", "reaction", "carbon"],
+    "biology": ["biology", "cell", "tissue", "disease", "vitamin", "nutrition", "genetics", "plant", "human body"],
+    "environment": ["environment", "ecology", "national park", "biosphere", "pollution"],
+    "computer": ["computer", "hardware", "memory", "operating system", "windows", "ms office", "word", "excel", "powerpoint", "internet", "networking", "dbms", "sql", "cyber", "shortcut"],
+}
+
+
+class BlueprintSection(BaseModel):
+    name: str = "Mixed Section"
+    subject: str = "ALL"
+    topics: list[str] = Field(default_factory=list)
+    count: int = Field(default=25, ge=1, le=150)
+
+
+class QuizBlueprint(BaseModel):
+    title: str = "Custom AI Practice Mock"
+    exams: list[str] = Field(default_factory=list)
+    years: list[str] = Field(default_factory=list)
+    difficulty: str = "all"  # all | easy | medium | hard
+    excludeAttempted: bool = False
+    onlyMistakes: bool = False
+    shuffle: bool = True
+    durationMinutes: int = Field(default=0, ge=0, le=300)
+    correctScore: float = 2.0
+    negativeScore: float = 0.5
+    broadenIfShort: bool = False
+    sections: list[BlueprintSection] = Field(default_factory=list)
+
+
+class ParsePromptReq(BaseModel):
+    prompt: str = Field(..., min_length=2, max_length=800)
+    provider: CustomProviderConfig | None = None
+
+
+def _norm_subject(raw: str | None, fallback: str = "") -> str:
+    s = f"{raw or ''} {fallback or ''}".lower()
+    if any(
+        k in s
+        for k in (
+            "math",
+            "quant",
+            "arith",
+            "algebra",
+            "geom",
+            "trig",
+            "mensur",
+            "profit",
+            "discount",
+            "percent",
+            "ratio",
+            "interest",
+            "simplif",
+            "average",
+            "number system",
+            "lcm",
+            "hcf",
+            "partnership",
+            "mixture",
+            "alligation",
+            "pipe",
+            "height",
+            "time and work",
+            "time speed",
+            "data interpretation",
+            "statistics",
+        )
+    ):
+        return "Maths"
+    if any(k in s for k in ("reason", "intelligence", "syllog", "coding", "analogy", "puzzle", "non-verbal", "blood relation", "seating", "venn", "dice", "clock", "series", "odd one")):
+        return "Reasoning"
+    if any(k in s for k in ("english", "vocab", "cloze", "grammar", "idiom", "synonym", "antonym", "narration", "voice", "one word", "spotting", "comprehension", "para jumble", "spelling", "fill in")):
+        return "English"
+    if any(k in s for k in ("current", "ca-")):
+        return "Current Affairs"
+    if any(k in s for k in ("comp", "cop", "dbms", "sql", "windows", "office", "network", "internet")):
+        return "Computer"
+    if any(k in s for k in ("sci", "phys", "chem", "bio", "env")):
+        return "Science"
+    if any(k in s for k in ("hindi",)):
+        return "Hindi"
+    if any(k in s for k in ("gk", "gs", "ga", "general awareness", "general knowledge", "polity", "history", "geog", "econ", "static")):
+        return "General Awareness"
+    return (raw or fallback or "General").strip()
+
+
+def _infer_exam_from_filename(fname: str, ak: str, pkg: str) -> str:
+    base = fname.replace(".json", "").lower()
+    if ak and ak.lower() not in ("default", "ssc-sub", "ssc-sub-top", "rrb-sub"):
+        return ak.lower()
+    if base.endswith("-data"):
+        cand = base[:-5]
+        if cand in EXAM_CATALOG_LABELS:
+            return cand
+    for prefix in ("tb-rrb-", "rrb-sci-", "ssc-sub-", "tb-"):
+        if base.startswith(prefix):
+            rest = base[len(prefix):]
+            if rest.startswith("hub-"):
+                rest = rest[4:]
+            # Strip trailing -YYYY or -all
+            rest = re.sub(r"-(\d{4}|all)$", "", rest)
+            if rest in EXAM_CATALOG_LABELS:
+                return rest
+    if "upp-cop" in base:
+        return "upp-cop"
+    if "cop-section" in base:
+        return "cop-section"
+    return (ak or pkg or "ssc-sub").lower()
+
+
+def _extract_year_from_units(units: list[tuple[str, str, str]], fname: str, title: str, tid: str) -> str:
+    for unit_type, uid, utitle in units:
+        if unit_type == "years":
+            m = re.search(r"(20\d{2}|all)", f"{uid} {utitle}", re.I)
+            if m:
+                return m.group(1).lower()
+    for src in (fname, title, tid):
+        m = re.search(r"\b(201\d|202\d)\b", src)
+        if m:
+            return m.group(1)
+    # 2-digit shorthand like SSC-SUB-26-CGL or NTPCG-25-
+    m2 = re.search(r"-(1[5-9]|2[0-9])-", tid)
+    if m2:
+        return f"20{m2.group(1)}"
+    return "all"
+
+
+def _walk_catalog_entries(node: Any, meta: dict[str, Any], out: list[dict[str, Any]]) -> None:
+    if not isinstance(node, dict):
+        return
+    units: list[tuple[str, str, str]] = meta.get("units") or []
+
+    def emit(raw_item: dict[str, Any], kind: str) -> None:
+        tid = str(raw_item.get("id") or "").strip()
+        if not tid:
+            return
+        title = str(raw_item.get("title") or tid).strip()
+        is_paid = str(raw_item.get("type") or "free").lower() == "paid"
+        parts = raw_item.get("parts")
+        if isinstance(parts, list) and parts:
+            qs_cnt = sum(int(x) for x in parts if isinstance(x, (int, float)))
+        else:
+            qs_cnt = int(raw_item.get("qs") or 25)
+
+        subj = ""
+        topic = ""
+        tier = ""
+        for utype, uid, utitle in units:
+            if utype in ("subjects", "subject"):
+                subj = utitle or uid
+            elif utype in ("topics", "topic"):
+                topic = utitle or uid
+            elif utype in ("tiers", "tier"):
+                tier = uid
+
+        if not topic and "chapter" in kind:
+            topic = title
+        if not topic and "·" in title:
+            topic = title.split("·", 1)[1].strip()
+        if not topic and meta["file"].startswith(("tb-", "ssc-sub", "rrb-sub", "rrb-sci", "cop-section", "current-affairs")):
+            topic = title
+
+        yr = _extract_year_from_units(units, meta["file"], title, tid)
+        exam = meta["exam"]
+        # Infer specific exam from id inside aggregated files (ssc-sub-2026 / tb-rrb-*)
+        up = f"-{tid.upper()}-"
+        if exam in ("ssc", "ssc-sub", "exam-ssc-sub", "rrb", "rrb-sub", "rrb-sci-chapter", "rrb-gc-maths"):
+            for eid in ("selection-post", "delhi-police", "dp-head-constable", "cgl", "chsl", "mts", "cpo", "steno", "gd", "je"):
+                if f"-{eid.upper()}-" in up:
+                    exam = eid
+                    break
+            else:
+                for eid in ("ntpcg", "ntpc-ug", "group-d", "alp", "rrb-je", "rrb-technician-gr1", "rrb-technician-gr3", "rrb-section-controller"):
+                    if eid.upper() in up:
+                        exam = eid
+                        break
+
+        norm_subj = _norm_subject(subj or topic or title, meta["file"])
+        out.append(
+            {
+                "test_id": tid,
+                "title": title,
+                "pkg": meta["pkg"] or "ssc",
+                "exam": exam,
+                "tier": tier,
+                "year": yr,
+                "subject": norm_subj,
+                "topic": topic.strip(),
+                "topic_l": topic.strip().lower(),
+                "kind": kind,
+                "is_paid": is_paid,
+                "qs": qs_cnt,
+            }
+        )
+
+    lists = node.get("lists")
+    if isinstance(lists, dict):
+        for lkey, lval in lists.items():
+            if not isinstance(lval, dict):
+                continue
+            lk = str(lval.get("kind") or lkey or "full").lower()
+            kind = "full" if "full" in lk else ("chapter" if "chapter" in lk or "subject" in lk else lk)
+            for it in lval.get("items") or []:
+                if isinstance(it, dict):
+                    emit(it, kind)
+
+    items = node.get("items")
+    if isinstance(items, dict) and items.get("id"):
+        emit(items, "chapter")
+    elif isinstance(items, list):
+        for it in items:
+            if isinstance(it, dict):
+                emit(it, "subject")
+
+    for ch in node.get("children") or []:
+        if isinstance(ch, dict):
+            next_meta = {
+                **meta,
+                "units": [*units, (str(node.get("unit") or ""), str(ch.get("id") or ""), str(ch.get("title") or ""))],
+            }
+            _walk_catalog_entries(ch, next_meta, out)
+
+
+async def _get_catalog_index() -> list[dict[str, Any]]:
+    keys = await b2_storage.list_keys("public", "catalog/v2/", ttl=300)
+    target_keys = [
+        k for k in keys
+        if k.endswith(".json") and k.split("/")[-1] not in SKIP_CATALOG_FILES and "-hub-" not in k
+    ]
+    if not target_keys:
+        return []
+
+    sem = asyncio.Semaphore(24)
+
+    async def load_one(k: str) -> list[dict[str, Any]]:
+        async with sem:
+            try:
+                doc = await b2_storage.get_json("public", k, ttl=300)
+            except Exception:
+                return []
+        if not isinstance(doc, dict):
+            return []
+        fname = k.split("/")[-1]
+        pkg = str(doc.get("pkg") or "").lower()
+        ak = str(doc.get("attemptsKey") or "").lower()
+        if not pkg:
+            if fname.startswith(("rrb", "tb-rrb", "ntpc", "alp", "group")):
+                pkg = "rrb"
+            elif "cop" in fname:
+                pkg = "cop"
+            else:
+                pkg = "ssc"
+        exam = _infer_exam_from_filename(fname, ak, pkg)
+        rows: list[dict[str, Any]] = []
+        _walk_catalog_entries(doc, {"file": fname, "pkg": pkg, "ak": ak, "exam": exam, "units": []}, rows)
+        return rows
+
+    nested = await asyncio.gather(*[load_one(k) for k in target_keys])
+    seen: dict[str, dict[str, Any]] = {}
+    generic_exams = {"ssc", "rrb", "ssc-sub", "exam-ssc-sub", "rrb-sub"}
+    for batch in nested:
+        for row in batch:
+            tid = row["test_id"]
+            prev = seen.get(tid)
+            if not prev:
+                seen[tid] = row
+                continue
+            row_better = (
+                (row["kind"] == "chapter" and prev["kind"] != "chapter")
+                or (row["exam"] not in generic_exams and prev["exam"] in generic_exams)
+                or (bool(row["topic"]) and not prev["topic"])
+                or (row["year"] != "all" and prev["year"] == "all")
+            )
+            row_worse = (prev["year"] != "all" and row["year"] == "all") or (prev["exam"] not in generic_exams and row["exam"] in generic_exams)
+            if row_better and not row_worse:
+                seen[tid] = row
+    return list(seen.values())
+
+
+def _user_has_entry_access(entry: dict[str, Any], user: AuthUser) -> bool:
+    if not entry.get("is_paid"):
+        return True
+    if not user.is_paid:
+        return False
+    if not user.active_pkgs:
+        return True
+    pkg = str(entry.get("pkg") or "").lower()
+    if not pkg:
+        return True
+    if pkg in user.active_pkgs:
+        return True
+    if pkg == "rrb" and "railway" in user.active_pkgs:
+        return True
+    if pkg == "railway" and "rrb" in user.active_pkgs:
+        return True
+    return False
+
+
+def _expand_topic_terms(topics: list[str]) -> list[str]:
+    terms: list[str] = []
+    for raw in topics:
+        tl = raw.strip().lower()
+        if not tl:
+            continue
+        terms.append(tl)
+        for key, syns in TOPIC_SYNONYMS.items():
+            if tl == key or any(tl in s or s in tl for s in syns):
+                terms.extend(syns)
+                terms.append(key)
+    dedup: list[str] = []
+    seen: set[str] = set()
+    for t in terms:
+        if t and t not in seen:
+            seen.add(t)
+            dedup.append(t)
+    return dedup
+
+
+def _deterministic_parse_prompt(prompt: str) -> QuizBlueprint:
+    p = prompt.strip()
+    pl = p.lower()
+
+    # 1. Detect exams
+    exams: list[str] = []
+    exam_patterns: list[tuple[list[str], str]] = [
+        (["cgl"], "cgl"),
+        (["chsl"], "chsl"),
+        (["mts"], "mts"),
+        (["cpo"], "cpo"),
+        (["steno", "stenographer"], "steno"),
+        (["selection post", "phase"], "selection-post"),
+        (["ssc gd", "gd constable", " gd "], "gd"),
+        (["ssc je"], "je"),
+        (["head constable", "awo", "tpo"], "dp-head-constable"),
+        (["delhi police"], "delhi-police"),
+        (["75 day", "75-day", "hard challenge"], "challenge-75"),
+        (["ntpc graduate", "ntpcg", "ntpc grad"], "ntpcg"),
+        (["ntpc ug", "ntpc undergraduate"], "ntpc-ug"),
+        (["ntpc"], "ntpcg"),
+        (["group d", "group-d"], "group-d"),
+        (["alp", "loco pilot"], "alp"),
+        (["rrb je"], "rrb-je"),
+        (["technician gr 1", "grade 1", "grade i"], "rrb-technician-gr1"),
+        (["technician", "tech gr 3"], "rrb-technician-gr3"),
+        (["section controller"], "rrb-section-controller"),
+        (["computer operator", "upp cop", "up police computer"], "upp-cop"),
+    ]
+    for kws, eid in exam_patterns:
+        if any(kw in f" {pl} " if kw.strip() != kw else kw in pl for kw in kws):
+            if eid not in exams:
+                exams.append(eid)
+            if eid == "upp-cop" and "cop-section" not in exams:
+                exams.append("cop-section")
+
+    if not exams:
+        if "railway" in pl or "rrb" in pl:
+            exams = ["ntpcg", "group-d", "alp"]
+        elif "ssc" in pl:
+            exams = ["cgl", "chsl", "mts"]
+
+    # 2. Detect years (single, ranges 2024-2026 / 2024 to 2026 / latest)
+    years: list[str] = []
+    rng = re.search(r"(201\d|202\d)\s*(?:-|to|–)\s*(201\d|202\d)", pl)
+    if rng:
+        y1, y2 = int(rng.group(1)), int(rng.group(2))
+        lo, hi = min(y1, y2), max(y1, y2)
+        years = [str(y) for y in range(hi, lo - 1, -1) if 2015 <= y <= 2027]
+    else:
+        found_yrs = re.findall(r"\b(201\d|202\d)\b", pl)
+        years = sorted(set(found_yrs), reverse=True)
+    if not years and any(w in pl for w in ("latest", "recent", "new")):
+        years = ["2026", "2025"]
+
+    # 3. Difficulty & personal history flags
+    difficulty = "all"
+    if any(w in pl for w in ("hard", "tough", "difficult", "tricky")):
+        difficulty = "hard"
+    elif "medium" in pl or "moderate" in pl:
+        difficulty = "medium"
+    elif "easy" in pl or "basic" in pl:
+        difficulty = "easy"
+
+    only_mistakes = any(w in pl for w in ("mistake", "wrong", "weak", "error log", "time sink"))
+    exclude_attempted = any(w in pl for w in ("unattempted", "fresh", "new question", "never attempted", "not attempted"))
+
+    # 4. Global count
+    m_cnt = re.search(r"\b(\d{1,3})\s*(?:q|qs|ques|question|questions|mcqs|mcq)\b", pl)
+    if m_cnt:
+        global_cnt = int(m_cnt.group(1))
+    else:
+        pl_no_min = re.sub(r"\b\d{1,3}\s*(?:min|mins|minute|minutes)\b", " ", pl)
+        nums = [int(x) for x in re.findall(r"\b(\d{1,3})\b", pl_no_min) if 5 <= int(x) <= 150]
+        global_cnt = nums[0] if nums else 25
+    global_cnt = max(5, min(150, global_cnt))
+
+    # 5. Duration
+    m_dur = re.search(r"\b(\d{1,3})\s*(?:min|mins|minute|minutes)\b", pl)
+    dur_mins = int(m_dur.group(1)) if m_dur else 0
+
+    # 6. Detect explicit topics from TOPIC_SYNONYMS
+    matched_topics: list[tuple[str, str]] = []
+    for canon_topic, syns in TOPIC_SYNONYMS.items():
+        if any(s in pl for s in syns):
+            subj = _norm_subject(canon_topic)
+            matched_topics.append((canon_topic, subj))
+
+    # 7. Detect explicit sections / subjects
+    is_full_mock = any(w in pl for w in ("full mock", "full paper", "tier 1", "tier-1", "tier 2", "cbt 1", "cbt-1"))
+    sections: list[BlueprintSection] = []
+
+    if is_full_mock and not matched_topics:
+        if any(e in exams for e in ("ntpcg", "ntpc-ug", "group-d", "alp")):
+            sections = [
+                BlueprintSection(name="General Awareness", subject="General Awareness", count=40),
+                BlueprintSection(name="Maths", subject="Maths", count=30),
+                BlueprintSection(name="Reasoning", subject="Reasoning", count=30),
+            ]
+        elif "upp-cop" in exams:
+            sections = [
+                BlueprintSection(name="General Knowledge", subject="General Awareness", count=40),
+                BlueprintSection(name="Reasoning", subject="Reasoning", count=40),
+                BlueprintSection(name="Maths & Mental Ability", subject="Maths", count=40),
+                BlueprintSection(name="Computer", subject="Computer", count=40),
+            ]
+        else:
+            sections = [
+                BlueprintSection(name="Reasoning", subject="Reasoning", count=25),
+                BlueprintSection(name="General Awareness", subject="General Awareness", count=25),
+                BlueprintSection(name="Maths", subject="Maths", count=25),
+                BlueprintSection(name="English", subject="English", count=25),
+            ]
+    elif matched_topics:
+        # Group matched topics by subject if multiple subjects, or create topic section
+        by_subj: dict[str, list[str]] = {}
+        for tp, sb in matched_topics:
+            by_subj.setdefault(sb, []).append(tp)
+        per_sec = max(5, round(global_cnt / len(by_subj)))
+        for sb, tps in by_subj.items():
+            label = " + ".join(t.title() for t in tps[:2]) if len(by_subj) == 1 else sb
+            sections.append(BlueprintSection(name=label, subject=sb, topics=tps, count=per_sec))
+    else:
+        # Subject-level prompt?
+        detected_subjs: list[str] = []
+        subj_kws = [
+            ("Maths", ["math", "maths", "quant", "arithmetic"]),
+            ("Reasoning", ["reasoning", "gi"]),
+            ("English", ["english"]),
+            ("General Awareness", ["gk", "gs", "general awareness", "general knowledge"]),
+            ("Science", ["science"]),
+            ("Current Affairs", ["current affairs"]),
+            ("Computer", ["computer"]),
+        ]
+        for s_name, kws in subj_kws:
+            if any(re.search(rf"\b{re.escape(kw)}\b", pl) for kw in kws):
+                detected_subjs.append(s_name)
+
+        if detected_subjs:
+            per_sec = max(5, round(global_cnt / len(detected_subjs)))
+            for sb in detected_subjs:
+                sections.append(BlueprintSection(name=sb, subject=sb, topics=[], count=per_sec))
+        else:
+            sections = [BlueprintSection(name="Custom Practice Mix", subject="ALL", topics=[], count=global_cnt)]
+
+    exam_str = ", ".join(EXAM_CATALOG_LABELS[e][0] for e in exams[:2]) if exams else "All Exams"
+    yr_str = f" ({', '.join(years[:3])})" if years else ""
+    sec_str = " + ".join(s.name for s in sections[:2])
+    title = f"AI Builder · {exam_str}{yr_str} · {sec_str}"[:90]
+
+    c_score, n_score = (3.0, 1.0) if "tier 2" in pl or "mts" in exams else (1.0, 0.25) if any(e in exams for e in ("cpo", "steno", "delhi-police")) else (2.0, 0.5)
+    return QuizBlueprint(
+        title=title,
+        exams=exams,
+        years=years,
+        difficulty=difficulty,
+        excludeAttempted=exclude_attempted,
+        onlyMistakes=only_mistakes,
+        shuffle=True,
+        durationMinutes=dur_mins,
+        correctScore=c_score,
+        negativeScore=n_score,
+        sections=sections,
+    )
+
+
+def _extract_json_block(text: str) -> dict[str, Any] | None:
+    s = (text or "").strip()
+    if not s:
+        return None
+    m = re.search(r"\{[\s\S]*\}", s)
+    if not m:
+        return None
+    try:
+        obj = json.loads(m.group(0))
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        return None
+
+
+@router.get("/facets")
+async def get_builder_facets(user: AuthUser = Depends(require_user)):
+    index = await _get_catalog_index()
+    exam_stats: dict[str, dict[str, Any]] = {}
+    years_set: set[str] = set()
+    topics_by_subj: dict[str, set[str]] = {}
+
+    for row in index:
+        eid = row["exam"]
+        if eid not in exam_stats:
+            lbl, grp = EXAM_CATALOG_LABELS.get(eid, (eid.upper(), row["pkg"] or "ssc"))
+            exam_stats[eid] = {
+                "id": eid,
+                "label": lbl,
+                "board": grp,
+                "freeTests": 0,
+                "paidTests": 0,
+            }
+        if row["is_paid"]:
+            exam_stats[eid]["paidTests"] += 1
+        else:
+            exam_stats[eid]["freeTests"] += 1
+
+        if row["year"] and row["year"] != "all":
+            years_set.add(row["year"])
+        if row["topic"]:
+            topics_by_subj.setdefault(row["subject"], set()).add(row["topic"])
+
+    exams_sorted = sorted(
+        exam_stats.values(),
+        key=lambda x: (0 if x["board"] == "ssc" else 1 if x["board"] == "rrb" else 2, -(x["freeTests"] + x["paidTests"])),
+    )
+    years_sorted = sorted(years_set, reverse=True)
+    return {
+        "isPaid": user.is_paid,
+        "activePkgs": sorted(user.active_pkgs),
+        "exams": exams_sorted,
+        "years": years_sorted,
+        "subjects": SUBJECT_CANONICAL,
+        "topicsBySubject": {k: sorted(v)[:80] for k, v in topics_by_subj.items()},
+        "totalCatalogTests": len(index),
+    }
+
+
+@router.post("/parse")
+async def parse_builder_prompt(body: ParsePromptReq, user: AuthUser = Depends(require_user)):
+    fallback = _deterministic_parse_prompt(body.prompt)
+    used_ai = False
+
+    # Try configured AI (or fast Pollinations fallback when user wants AI planning),
+    # always sanitizing & backing up with deterministic parsing so it never breaks.
+    prov = body.provider
+    valid_exam_ids = sorted(EXAM_CATALOG_LABELS.keys())
+    sys_msg = (
+        "Convert the student's mock-test request into STRICT JSON ONLY (no markdown, no explanation). "
+        "Allowed exam IDs: " + ", ".join(valid_exam_ids) + ". "
+        "Allowed subjects: ALL, Maths, Reasoning, English, General Awareness, Science, Current Affairs, Computer, Hindi. "
+        "JSON schema: {\"title\":str,\"exams\":[str],\"years\":[str],\"difficulty\":\"all\"|\"easy\"|\"medium\"|\"hard\","
+        "\"excludeAttempted\":bool,\"onlyMistakes\":bool,\"durationMinutes\":int,\"correctScore\":number,\"negativeScore\":number,"
+        "\"sections\":[{\"name\":str,\"subject\":str,\"topics\":[str],\"count\":int}]}."
+    )
+    if prov and (prov.baseUrl or prov.mode == "horde" or prov.model):
+        try:
+            res = await ai_chat(
+                AiChatRequest(
+                    messages=[
+                        ChatMessage(role="system", content=sys_msg),
+                        ChatMessage(role="user", content=body.prompt),
+                    ],
+                    provider=prov,
+                    temperature=0.1,
+                    max_tokens=500,
+                ),
+                user=user,
+            )
+            parsed = _extract_json_block(res.get("reply", ""))
+            if parsed and isinstance(parsed.get("sections"), list) and parsed["sections"]:
+                cleaned_exams = [str(e).lower() for e in (parsed.get("exams") or []) if str(e).lower() in EXAM_CATALOG_LABELS]
+                cleaned_years = [str(y) for y in (parsed.get("years") or []) if re.fullmatch(r"20\d{2}", str(y))]
+                secs: list[BlueprintSection] = []
+                for sc in parsed["sections"][:8]:
+                    if not isinstance(sc, dict):
+                        continue
+                    sb = str(sc.get("subject") or "ALL")
+                    sb_norm = "ALL" if sb.upper() == "ALL" else _norm_subject(sb)
+                    tps = [str(t).strip() for t in (sc.get("topics") or []) if str(t).strip()]
+                    cnt = max(1, min(150, int(sc.get("count") or 25)))
+                    secs.append(
+                        BlueprintSection(
+                            name=str(sc.get("name") or (tps[0].title() if tps else sb_norm)),
+                            subject=sb_norm,
+                            topics=tps,
+                            count=cnt,
+                        )
+                    )
+                if secs:
+                    diff = str(parsed.get("difficulty") or fallback.difficulty).lower()
+                    if diff not in ("all", "easy", "medium", "hard"):
+                        diff = fallback.difficulty
+                    used_ai = True
+                    bp = QuizBlueprint(
+                        title=str(parsed.get("title") or fallback.title)[:90],
+                        exams=cleaned_exams or fallback.exams,
+                        years=cleaned_years or fallback.years,
+                        difficulty=diff,
+                        excludeAttempted=bool(parsed.get("excludeAttempted", fallback.excludeAttempted)),
+                        onlyMistakes=bool(parsed.get("onlyMistakes", fallback.onlyMistakes)),
+                        shuffle=True,
+                        durationMinutes=max(0, min(300, int(parsed.get("durationMinutes") or fallback.durationMinutes))),
+                        correctScore=float(parsed.get("correctScore") or fallback.correctScore),
+                        negativeScore=float(parsed.get("negativeScore") if parsed.get("negativeScore") is not None else fallback.negativeScore),
+                        sections=secs,
+                    )
+                    return {"blueprint": bp.model_dump(), "usedAi": used_ai}
+        except Exception:
+            pass
+
+    return {"blueprint": fallback.model_dump(), "usedAi": False}
+
+
+async def _get_user_question_sets(user: AuthUser) -> tuple[set[str], set[str]]:
+    """Return (attempted_quids, active_mistake_quids) for the user."""
+    attempted_rows, _ = await db.select(
+        "attempts",
+        select="quiz_id,response_stream,sections",
+        filters={"user_id": f"eq.{user.id}", "status": "eq.completed"},
+        order="created_at.desc",
+        limit=160,
+    )
+    resolved_rows, _ = await db.select(
+        "mistake_resolutions",
+        select="quid",
+        filters={"user_id": f"eq.{user.id}"},
+        limit=3000,
+    )
+    resolved_set = {str(r["quid"]) for r in resolved_rows if r.get("quid")}
+
+    attempted_quids: set[str] = set()
+    mistake_quids: set[str] = set()
+    latest_ok: set[str] = set()
+
+    # Load unique manifests concurrently
+    qids_ordered = list(dict.fromkeys(str(r.get("quiz_id") or "") for r in attempted_rows if r.get("quiz_id")))[:60]
+    manifests = await asyncio.gather(*[_load_manifest_for_quiz(qid) for qid in qids_ordered])
+    man_map = dict(zip(qids_ordered, manifests))
+    pack_keys: set[str] = set()
+    for man, _ in manifests:
+        if man:
+            pack_keys.update(man.get("pack_keys") or [])
+
+    packs = await asyncio.gather(*[b2_storage.get_json("private", pk) for pk in list(pack_keys)[:80]])
+    qbank: dict[str, dict[str, Any]] = {}
+    for pd in packs:
+        if isinstance(pd, dict):
+            qbank.update(pd)
+
+    for r in attempted_rows:
+        qid = str(r.get("quiz_id") or "")
+        man, sec_filter = man_map.get(qid, (None, None))
+        if not man:
+            continue
+        toks = parse_response_stream(str(r.get("response_stream") or ""))
+        slots = _ordered_slots(man, sec_filter, r.get("sections"), len(toks))
+        for i, (_, _, quid) in enumerate(slots):
+            if i >= len(toks):
+                break
+            ans, t_sec, _ = toks[i]
+            if ans and ans != "0":
+                attempted_quids.add(quid)
+            qb = qbank.get(quid)
+            if not qb:
+                continue
+            corr = str(qb.get("answer") or "1")
+            if ans == corr and quid not in latest_ok:
+                latest_ok.add(quid)
+            elif ((ans and ans != "0" and ans != corr) or t_sec >= TIME_SINK_SEC) and quid not in resolved_set:
+                mistake_quids.add(quid)
+
+    return attempted_quids, mistake_quids
+
+
+def _score_candidate_entry(entry: dict[str, Any], exams: set[str], years: set[str], sec: BlueprintSection, terms: list[str]) -> int:
+    # Check exam & year match
+    if exams and entry["exam"] not in exams:
+        # Allow aggregated ssc-sub / rrb-sub only if exam belongs to same package and year matches
+        if not (entry["exam"] in ("ssc", "ssc-sub", "exam-ssc-sub", "rrb", "rrb-sub", "rrb-sci-chapter", "rrb-gc-maths")):
+            return -1
+        # Check pkg compatibility
+        wanted_pkgs = {EXAM_CATALOG_LABELS.get(e, ("", ""))[1] for e in exams}
+        if entry["pkg"] not in wanted_pkgs:
+            return -1
+
+    if years and entry["year"] != "all" and entry["year"] not in years:
+        return -1
+
+    # Subject match
+    sec_subj = sec.subject
+    if sec_subj != "ALL" and (entry["kind"] == "chapter" or entry["topic"]):
+        if entry["subject"] != sec_subj:
+            # Allow Science <-> General Awareness bridge for GK tests
+            if not ({entry["subject"], sec_subj} <= {"Science", "General Awareness"}):
+                return -1
+
+    # Topic scoring
+    if terms:
+        if entry["kind"] == "chapter" or entry["topic"]:
+            tp_text = f"{entry['topic_l']} {entry['title'].lower()}"
+            if any(term in tp_text or tp_text in term for term in terms):
+                score = 100
+                if entry["exam"] in exams:
+                    score += 40
+                if years and entry["year"] in years:
+                    score += 30
+                if not entry["is_paid"]:
+                    score += 5
+                return score
+            return -1
+        # Full mock or subject paper could contain the topic inside questions
+        score = 20
+        if entry["exam"] in exams:
+            score += 25
+        if years and entry["year"] in years:
+            score += 20
+        return score
+
+    # No topic filter: full/subject/chapter all valid, prefer full mocks for multi-subject mocks, else match subject
+    score = 50
+    if entry["exam"] in exams:
+        score += 30
+    if years and entry["year"] in years:
+        score += 20
+    if entry["kind"] == "full":
+        score += 10
+    return score
+
+
+def _question_matches_section(q: dict[str, Any], q_sec_name: str, sec: BlueprintSection, terms: list[str]) -> bool:
+    q_subj = _norm_subject(q.get("subject"), q_sec_name)
+    if sec.subject != "ALL":
+        if q_subj != sec.subject:
+            if not ({q_subj, sec.subject} <= {"Science", "General Awareness"}):
+                return False
+
+    if not terms:
+        return True
+
+    q_tp = str(q.get("topic") or "").lower()
+    if q_tp and any(t in q_tp or q_tp in t for t in terms):
+        return True
+    # Fallback text check in question stem for untagged questions
+    q_en = re.sub(r"<[^>]+>", " ", str((q.get("question") or {}).get("en") if isinstance(q.get("question"), dict) else (q.get("question") or ""))).lower()
+    return any(len(t) >= 5 and t in q_en for t in terms[:4])
+
+
+@router.post("/generate")
+async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_user)):
+    if not bp.sections:
+        raise HTTPException(status_code=400, detail="Add at least one section to generate a test.")
+
+    index = await _get_catalog_index()
+    if not index:
+        raise HTTPException(status_code=503, detail="Catalog index is temporarily empty.")
+
+    exams_set = {e.lower() for e in bp.exams if e}
+    years_set = {y.lower() for y in bp.years if y}
+
+    # Optional personal history sets (only fetched if needed!)
+    attempted_quids: set[str] = set()
+    mistake_quids: set[str] = set()
+    if bp.excludeAttempted or bp.onlyMistakes:
+        attempted_quids, mistake_quids = await _get_user_question_sets(user)
+
+    # Track total locked stats across prompt
+    locked_test_ids: set[str] = set()
+    locked_qs_est = 0
+    locked_pkgs: set[str] = set()
+    sources_used: dict[str, dict[str, Any]] = {}
+
+    sections_out: dict[str, Any] = {}
+    section_order: list[str] = []
+    warnings: list[str] = []
+    global_seen_quids: set[str] = set()
+    global_seen_stems: set[str] = set()
+
+    total_requested = sum(s.count for s in bp.sections)
+    total_matched = 0
+
+    for s_idx, sec in enumerate(bp.sections):
+        sec_title = sec.name.strip() or f"Section {s_idx + 1}"
+        while sec_title in sections_out:
+            sec_title = f"{sec_title} ({s_idx + 1})"
+
+        terms = _expand_topic_terms(sec.topics)
+        scored_allowed: list[tuple[int, dict[str, Any]]] = []
+
+        for entry in index:
+            sc = _score_candidate_entry(entry, exams_set, years_set, sec, terms)
+            if sc < 0:
+                continue
+            if _user_has_entry_access(entry, user):
+                scored_allowed.append((sc, entry))
+            else:
+                if entry["test_id"] not in locked_test_ids:
+                    locked_test_ids.add(entry["test_id"])
+                    locked_qs_est += int(entry.get("qs") or 25)
+                    locked_pkgs.add(str(entry.get("pkg") or "ssc"))
+
+        # If broadenIfShort is enabled and allowed entries look sparse, relax year filter first
+        if bp.broadenIfShort and len(scored_allowed) < 3 and years_set:
+            existing_tids = {e["test_id"] for _, e in scored_allowed}
+            for entry in index:
+                if entry["test_id"] in existing_tids:
+                    continue
+                sc = _score_candidate_entry(entry, exams_set, set(), sec, terms)
+                if sc >= 0 and _user_has_entry_access(entry, user):
+                    scored_allowed.append((sc - 15, entry))
+
+        scored_allowed.sort(key=lambda x: (-x[0], -x[1]["qs"]))
+        chosen_entries = [e for _, e in scored_allowed[:22]]
+
+        if not chosen_entries:
+            sections_out[sec_title] = []
+            section_order.append(sec_title)
+            continue
+
+        # Load candidate manifests concurrently
+        man_results = await asyncio.gather(*[_load_manifest_for_quiz(e["test_id"]) for e in chosen_entries])
+        valid_mans: list[tuple[dict[str, Any], dict[str, Any], str | None]] = []
+        pack_keys: set[str] = set()
+        quiz_ids_for_stats: list[str] = []
+
+        for entry, (man, part_sec) in zip(chosen_entries, man_results):
+            if not man:
+                continue
+            valid_mans.append((entry, man, part_sec))
+            quiz_ids_for_stats.append(entry["test_id"])
+            for pk in man.get("pack_keys") or []:
+                pack_keys.add(pk)
+
+        # Load packs concurrently
+        pack_list = list(pack_keys)[:45]
+        loaded_packs = await asyncio.gather(*[b2_storage.get_json("private", pk) for pk in pack_list])
+        qbank: dict[str, dict[str, Any]] = {}
+        for pd in loaded_packs:
+            if isinstance(pd, dict):
+                qbank.update(pd)
+
+        # Fetch question_stats if difficulty filter requested
+        stats_by_quiz_lid: dict[tuple[str, str], float] = {}
+        if bp.difficulty in ("easy", "medium", "hard") and quiz_ids_for_stats:
+            try:
+                in_qids = ",".join(quiz_ids_for_stats[:40])
+                q_rows, _ = await db.select(
+                    "question_stats",
+                    select="quiz_id,local_id,correct_count,wrong_count,skip_count",
+                    filters={"quiz_id": f"in.({in_qids})"},
+                    limit=3000,
+                )
+                for qr in q_rows:
+                    tot = int(qr.get("correct_count") or 0) + int(qr.get("wrong_count") or 0) + int(qr.get("skip_count") or 0)
+                    if tot >= 2:
+                        acc_pct = (int(qr.get("correct_count") or 0) / tot) * 100.0
+                        stats_by_quiz_lid[(str(qr["quiz_id"]), str(qr["local_id"]))] = acc_pct
+            except Exception:
+                pass
+
+        # Extract matching candidate questions
+        candidates: list[tuple[float, dict[str, Any], str, str]] = []
+        for entry, man, part_sec in valid_mans:
+            tid = entry["test_id"]
+            raw_secs = man.get("sections") or {}
+            for s_name, s_val in raw_secs.items():
+                if part_sec and s_name.lower() != part_sec.lower():
+                    continue
+                items = s_val if isinstance(s_val, list) else s_val.get("questions", [])
+                for pair in items:
+                    if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+                        continue
+                    lid, quid = str(pair[0]), str(pair[1])
+                    if quid in global_seen_quids:
+                        continue
+                    if bp.excludeAttempted and quid in attempted_quids:
+                        continue
+                    if bp.onlyMistakes and quid not in mistake_quids:
+                        continue
+
+                    body = qbank.get(quid)
+                    if not isinstance(body, dict):
+                        continue
+                    if not _question_matches_section(body, s_name, sec, terms):
+                        continue
+
+                    # Difficulty match / priority
+                    peer_acc = stats_by_quiz_lid.get((tid, lid))
+                    priority = 1.0
+                    if bp.difficulty == "hard":
+                        if peer_acc is not None and peer_acc >= 50.0:
+                            continue
+                        priority = 2.0 if peer_acc is not None else 0.5
+                    elif bp.difficulty == "medium":
+                        if peer_acc is not None and (peer_acc < 45.0 or peer_acc > 78.0):
+                            continue
+                        priority = 2.0 if peer_acc is not None else 0.5
+                    elif bp.difficulty == "easy":
+                        if peer_acc is not None and peer_acc < 70.0:
+                            continue
+                        priority = 2.0 if peer_acc is not None else 0.5
+
+                    q_en = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str((body.get("question") or {}).get("en") if isinstance(body.get("question"), dict) else (body.get("question") or "")))).strip().lower()
+                    stem_fp = q_en[:120]
+                    if stem_fp and stem_fp in global_seen_stems:
+                        continue
+
+                    q_out = {
+                        "id": f"ab-{s_idx + 1}-{len(candidates) + 1}",
+                        "quid": quid,
+                        "quiz_id": tid,
+                        "subject": body.get("subject") or sec_title,
+                        "topic": body.get("topic") or sec_title,
+                        "answer": str(body.get("answer") or "1"),
+                        "correct_score": bp.correctScore,
+                        "negative_score": bp.negativeScore,
+                        **{f: _fill_lang(body.get(f)) for f in LANG_FIELDS},
+                        **{f: body.get(f, "") for f in STR_FIELDS},
+                    }
+                    candidates.append((priority, q_out, tid, entry["title"]))
+                    global_seen_quids.add(quid)
+                    if stem_fp:
+                        global_seen_stems.add(stem_fp)
+
+        if bp.shuffle:
+            # Shuffle within priority tiers (peer-matched difficulty stays ahead if applicable)
+            random.shuffle(candidates)
+            candidates.sort(key=lambda x: -x[0])
+
+        picked = candidates[: sec.count]
+        sec_qs: list[dict[str, Any]] = []
+        for idx_q, (_, q_obj, tid, ttitle) in enumerate(picked):
+            q_obj["id"] = f"ab-{s_idx + 1}-{idx_q + 1}"
+            sec_qs.append(q_obj)
+            src_rec = sources_used.setdefault(tid, {"testId": tid, "title": ttitle, "picked": 0})
+            src_rec["picked"] += 1
+
+        sections_out[sec_title] = sec_qs
+        section_order.append(sec_title)
+        total_matched += len(sec_qs)
+        if len(sec_qs) < sec.count:
+            warnings.append(f"{sec_title}: found {len(sec_qs)} of {sec.count} requested PYQs.")
+
+    if bp.durationMinutes > 0:
+        duration_sec = bp.durationMinutes * 60
+    else:
+        duration_sec = max(300, total_matched * 45)
+
+    status = "ready"
+    if total_matched == 0 and locked_test_ids:
+        status = "locked"
+    elif total_matched == 0:
+        status = "empty"
+    elif total_matched < total_requested:
+        status = "partial"
+
+    quiz_payload = {
+        "meta": {
+            "id": "saved-custom",
+            "title": bp.title or "Custom AI Mock",
+            "attemptsKey": "ai-builder",
+            "type": "free",
+            "duration_seconds": duration_sec,
+            "total_questions": total_matched,
+            "correct_score": bp.correctScore,
+            "negative_score": bp.negativeScore,
+            "section_order": section_order,
+        },
+        "sections": sections_out,
+    }
+
+    return {
+        "status": status,
+        "quiz": quiz_payload,
+        "report": {
+            "totalRequested": total_requested,
+            "totalMatched": total_matched,
+            "lockedTestsCount": len(locked_test_ids),
+            "lockedQsEstimate": locked_qs_est,
+            "lockedPkgs": sorted(locked_pkgs),
+            "sourcesUsed": sorted(sources_used.values(), key=lambda x: -x["picked"])[:16],
+            "warnings": warnings,
+        },
+    }
