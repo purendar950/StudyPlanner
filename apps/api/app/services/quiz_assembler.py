@@ -28,8 +28,9 @@ def assemble_question_bank_v4(
     question_bank: dict[str, dict[str, Any]],
     section_filter: str | None = None,
     allow_missing: bool = False,
+    include_answers: bool = True,
 ) -> dict[str, Any]:
-    """Hydrate Question Bank v4 manifest + packs into full {meta, sections} payload (answers upfront)."""
+    """Hydrate Question Bank v4 manifest + packs into full {meta, sections} payload (optionally withholding keys)."""
     meta = deepcopy(manifest.get("meta") or {})
     raw_sections: dict[str, Any] = manifest.get("sections") or {}
 
@@ -75,6 +76,12 @@ def assemble_question_bank_v4(
                 q[f] = _fill_lang(q.get(f))
             for f in STR_FIELDS:
                 q.setdefault(f, "")
+
+            if not include_answers:
+                q["answer"] = ""
+                q["solution_text"] = {"en": "", "hi": ""}
+                q["solution_image"] = ""
+                q["solution_video"] = ""
 
             hydrated.append(q)
 

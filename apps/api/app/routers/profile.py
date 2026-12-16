@@ -48,21 +48,18 @@ def _clean_email(raw: str | None) -> str | None:
     if raw is None:
         return None
     e = raw.strip().lower()
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", e):
+    if not e or "%" in e or len(e) > 254:
+        raise HTTPException(status_code=400, detail="Enter a valid email address.")
+    if not re.fullmatch(r"[a-z0-9.!#$&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+", e):
         raise HTTPException(status_code=400, detail="Enter a valid email address.")
     return e
 
 
-async def _update_auth_user(user_id: str, email: str | None = None, metadata: dict[str, Any] | None = None) -> None:
+async def _update_auth_user(user_id: str, metadata: dict[str, Any] | None = None) -> None:
     settings = get_settings()
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not settings.supabase_url or not settings.supabase_service_role_key or not metadata:
         return
-    body: dict[str, Any] = {}
-    if email:
-        body["email"] = email
-        body["email_confirm"] = True
-    if metadata:
-        body["user_metadata"] = metadata
+    body: dict[str, Any] = {"user_metadata": metadata}
     if not body:
         return
     client = await db.get_client()
@@ -201,10 +198,11 @@ async def update_my_profile(body: UpdateProfileReq, user: AuthUser = Depends(req
 
     if body.username is not None:
         clean_u = _clean_username(body.username)
+        escaped_u = clean_u.replace("_", "\\_")
         dup_u, _ = await db.select(
             "profiles",
             select="id",
-            filters={"username": f"ilike.{clean_u}", "id": f"neq.{user.id}"},
+            filters={"username": f"ilike.{escaped_u}", "id": f"neq.{user.id}"},
             limit=1,
         )
         if dup_u:
@@ -233,24 +231,18 @@ async def update_my_profile(body: UpdateProfileReq, user: AuthUser = Depends(req
         updates["mobile"] = clean_m or None
         auth_meta["mobile"] = clean_m or ""
 
-    new_email = None
     if body.email is not None:
-        new_email = _clean_email(body.email)
-        dup_e, _ = await db.select(
-            "profiles",
-            select="id",
-            filters={"email": f"ilike.{new_email}", "id": f"neq.{user.id}"},
-            limit=1,
+        _ = _clean_email(body.email)
+        raise HTTPException(
+            status_code=400,
+            detail="Email changes require inbox confirmation via your Profile page.",
         )
-        if dup_e:
-            raise HTTPException(status_code=409, detail="That email address is already linked to another account.")
-        updates["email"] = new_email
 
     if not updates:
         raise HTTPException(status_code=400, detail="No profile fields provided.")
 
-    if new_email or auth_meta:
-        await _update_auth_user(user.id, email=new_email, metadata=auth_meta or None)
+    if auth_meta:
+        await _update_auth_user(user.id, metadata=auth_meta)
 
     updates["updated_at"] = datetime.now(timezone.utc).isoformat()
     rows = await db.update("profiles", {"id": f"eq.{user.id}"}, updates)

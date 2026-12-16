@@ -6,6 +6,8 @@ import type { LangText } from "@/lib/types";
 declare global {
   interface Window {
     MathJax?: {
+      tex?: { inlineMath?: string[][]; displayMath?: string[][] };
+      options?: { skipHtmlTags?: string[] };
       startup?: { promise?: Promise<void> };
       typesetClear?: (els?: HTMLElement[]) => void;
       typesetPromise?: (els?: HTMLElement[]) => Promise<void>;
@@ -13,8 +15,33 @@ declare global {
   }
 }
 
-const MATHJAX_CDN_PRIMARY = "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js";
+const MATHJAX_CDN_PRIMARY = "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js";
 const MATHJAX_CDN_FALLBACK = "https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js";
+const MATHJAX_SRI = "sha384-Wuix6BuhrWbjDBs24bXrjf4ZQ5aFeFWBuKkFekO2t8xFU0iNaLQfp2K6/1Nxveei";
+
+function ensureMathJaxConfig() {
+  if (typeof window === "undefined" || window.MathJax) return;
+  window.MathJax = {
+    tex: {
+      inlineMath: [["\\(", "\\)"], ["$", "$"]],
+      displayMath: [["\\[", "\\]"], ["$$", "$$"]],
+    },
+    options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre"] },
+  };
+}
+
+function injectPinnedMathJaxScript(src: string) {
+  if (typeof document === "undefined") return;
+  ensureMathJaxConfig();
+  const exists = Array.from(document.scripts).some((s) => s.src === src);
+  if (exists) return;
+  const sc = document.createElement("script");
+  sc.src = src;
+  sc.integrity = MATHJAX_SRI;
+  sc.crossOrigin = "anonymous";
+  sc.async = true;
+  document.head.appendChild(sc);
+}
 
 const readyCallbacks = new Set<() => void>();
 let pollTimer: number | null = null;
@@ -49,16 +76,10 @@ function ensureMathJaxReady(cb: () => void): () => void {
         return;
       }
       const elapsed = Date.now() - startedAt;
-      // If primary CDN failed or stalled > 2.5s, inject backup MathJax CDN once
+      // If primary CDN failed or stalled > 2.5s, inject backup MathJax CDN once (pinned + SRI)
       if (elapsed > 2500 && !fallbackInjected) {
         fallbackInjected = true;
-        const hasFallback = Array.from(document.scripts).some((s) => s.src === MATHJAX_CDN_FALLBACK);
-        if (!hasFallback) {
-          const sc = document.createElement("script");
-          sc.src = MATHJAX_CDN_FALLBACK;
-          sc.async = true;
-          document.head.appendChild(sc);
-        }
+        injectPinnedMathJaxScript(MATHJAX_CDN_FALLBACK);
       }
       if (elapsed > 20000 && pollTimer !== null) {
         window.clearInterval(pollTimer);
@@ -306,15 +327,16 @@ export function MathText({ html, className }: { html: string; className?: string
     let cancelled = false;
     const rawHtml = normalizeMathDelimiters(html);
 
-    // Ensure MathJax primary script exists if layout script hasn't loaded
+    const needsMath = hasMathDelimiters(rawHtml);
+
+    if (!needsMath) {
+      el.innerHTML = rawHtml;
+      return;
+    }
+
+    // Inject pinned + SRI MathJax lazily only when math content renders
     if (typeof window !== "undefined" && !window.MathJax?.typesetPromise) {
-      const hasPrimary = Array.from(document.scripts).some((s) => s.src === MATHJAX_CDN_PRIMARY);
-      if (!hasPrimary) {
-        const sc = document.createElement("script");
-        sc.src = MATHJAX_CDN_PRIMARY;
-        sc.async = true;
-        document.head.appendChild(sc);
-      }
+      injectPinnedMathJaxScript(MATHJAX_CDN_PRIMARY);
     }
 
     if (window.MathJax?.typesetPromise) {
@@ -324,7 +346,7 @@ export function MathText({ html, className }: { html: string; className?: string
     }
 
     // Show clean formatted fallback immediately (no raw \( \frac{...} \) text), then upgrade when MathJax finishes loading
-    el.innerHTML = hasMathDelimiters(rawHtml) ? renderFallbackMathHtml(rawHtml) : rawHtml;
+    el.innerHTML = renderFallbackMathHtml(rawHtml);
 
     const cancelWait = ensureMathJaxReady(() => {
       if (cancelled || !el.isConnected) return;

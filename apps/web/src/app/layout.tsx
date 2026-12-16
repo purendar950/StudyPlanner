@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -38,21 +37,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `(function(){try{var t=localStorage.getItem('sp_theme');if(t!=='light'){t='dark';}if(t==='dark')document.documentElement.classList.add('dark-mode');}catch(e){document.documentElement.classList.add('dark-mode');}})();`,
           }}
         />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `window.MathJax={tex:{inlineMath:[['\\\\(','\\\\)'],['$','$']],displayMath:[['\\\\[','\\\\]'],['$$','$$']]},options:{skipHtmlTags:['script','noscript','style','textarea','pre']}};`,
-          }}
-        />
       </head>
       <body style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
         <PwaClient />
         <Navbar />
         <main style={{ flex: 1 }}>{children}</main>
         <Footer />
-        <Script
-          src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
-          strategy="afterInteractive"
-        />
       </body>
     </html>
   );

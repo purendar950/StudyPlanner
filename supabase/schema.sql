@@ -308,3 +308,24 @@ create index if not exists idx_custom_mocks_user_created
   on public.custom_mocks (user_id, created_at desc);
 
 alter table public.custom_mocks enable row level security;
+
+create unique index if not exists idx_profiles_username_lower
+  on public.profiles (lower(username))
+  where username is not null;
+
+create unique index if not exists idx_profiles_email_lower
+  on public.profiles (lower(email))
+  where email is not null;
+
+-- 9. Atomic Per-Question Overrides (replaces single-file B2 overwrite race)
+create table if not exists public.question_overrides (
+  quid text primary key,
+  patch jsonb not null default '{}'::jsonb,
+  pack_key text not null default '',
+  reason text not null default '',
+  updated_by text not null default '',
+  updated_by_id uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.question_overrides enable row level security;

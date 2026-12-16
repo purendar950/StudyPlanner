@@ -17,6 +17,7 @@ import {
 import { getLocalProfile } from "@/lib/supabase";
 import type {
   AssembledQuiz,
+  LangText,
   QuestionStatEntry,
   QuizQuestion,
   RankSummary,
@@ -41,6 +42,35 @@ function normalizeSections(quiz: AssembledQuiz): { names: string[]; map: Record<
     map[name] = Array.isArray(val) ? val : val.questions || [];
   }
   return { names, map };
+}
+
+interface QuestionSolutionPatch {
+  answer: string;
+  solution_text: LangText;
+  solution_image?: string | LangText;
+  solution_video?: string;
+}
+
+function applySolutionsMap(
+  secMap: Record<string, QuizQuestion[]>,
+  sols: Record<string, QuestionSolutionPatch> | undefined | null
+): Record<string, QuizQuestion[]> {
+  if (!sols || Object.keys(sols).length === 0) return secMap;
+  const out: Record<string, QuizQuestion[]> = {};
+  for (const [secName, list] of Object.entries(secMap)) {
+    out[secName] = list.map((q) => {
+      const s = sols[q.id];
+      if (!s) return q;
+      return {
+        ...q,
+        answer: s.answer ?? q.answer,
+        solution_text: s.solution_text ?? q.solution_text,
+        solution_image: s.solution_image ?? q.solution_image,
+        solution_video: s.solution_video ?? q.solution_video,
+      };
+    });
+  }
+  return out;
 }
 
 function toRankSummary(r: RankSummary): RankSummary {
@@ -122,6 +152,7 @@ function TestEngineInner() {
   const [resultRecord, setResultRecord] = useState<StoredResultRecord | null>(null);
   const [attemptList, setAttemptList] = useState<AttemptListEntry[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [checkingQId, setCheckingQId] = useState<string | null>(null);
 
   const [savedQuids, setSavedQuids] = useState<Set<string>>(new Set());
   const [reportOpen, setReportOpen] = useState(false);
@@ -274,11 +305,46 @@ function TestEngineInner() {
         }
         if (!active) return;
 
-        const { names, map } = normalizeSections(loaded);
+        let { names, map } = normalizeSections(loaded);
         const groups = parseOptionalGroups(loaded.meta, names);
         let initOptSel = getDefaultOptionalSelection(groups);
         let effNames = getEffectiveSections(names, groups, initOptSel);
         const initSecTimers = buildSectionTimers(loaded, names);
+
+        const fetchFullSolutions = async (curMap: Record<string, QuizQuestion[]>) => {
+          if (quizId === "saved-custom") return curMap;
+          const sqs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
+          const solRes = await apiJson<{ ok: boolean; solutions: Record<string, QuestionSolutionPatch> }>(
+            `/quizzes/${encodeURIComponent(quizId)}/solutions${sqs}`
+          ).catch(() => null);
+          return solRes?.solutions ? applySolutionsMap(curMap, solRes.solutions) : curMap;
+        };
+
+        const hydrateCheckedSubset = async (curMap: Record<string, QuizQuestion[]>, checkedIds: string[]) => {
+          if (quizId === "saved-custom" || checkedIds.length === 0) return curMap;
+          const sqs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
+          const wanted = new Set(checkedIds);
+          const targets: QuizQuestion[] = [];
+          for (const list of Object.values(curMap)) {
+            for (const q of list) {
+              if (wanted.has(q.id) && !q.answer) targets.push(q);
+            }
+          }
+          if (targets.length === 0) return curMap;
+          const entries = await Promise.all(
+            targets.slice(0, 100).map((q) =>
+              apiJson<QuestionSolutionPatch & { lid: string }>(
+                `/quizzes/${encodeURIComponent(quizId)}/check${sqs}`,
+                { method: "POST", body: JSON.stringify({ lid: q.id, quid: q.quid }) }
+              ).catch(() => null)
+            )
+          );
+          const patchMap: Record<string, QuestionSolutionPatch> = {};
+          for (const res of entries) {
+            if (res?.lid) patchMap[res.lid] = res;
+          }
+          return applySolutionsMap(curMap, patchMap);
+        };
 
         setQuiz(loaded);
         setAllSectionNames(names);
@@ -373,6 +439,11 @@ function TestEngineInner() {
                   const cMap: Record<string, boolean> = {};
                   for (const qid of rs.checked) cMap[qid] = true;
                   setChecked(cMap);
+                  if (rs.checked.length > 0) {
+                    map = await hydrateCheckedSubset(map, rs.checked);
+                    if (!active) return;
+                    setSections(map);
+                  }
                 }
                 if (rs.secTimersLeft) setSecTimersLeft({ ...initSecTimers, ...rs.secTimersLeft });
                 if (rs.lockedSections) setLockedSections(rs.lockedSections);
@@ -393,6 +464,9 @@ function TestEngineInner() {
                 resumedFromCloud = true;
               }
             } else if (cloud.found && cloud.responseStream && !localStateParsed && !isPractice) {
+              map = await fetchFullSolutions(map);
+              if (!active) return;
+              setSections(map);
               if (cloud.sections && groups.length > 0) {
                 initOptSel = deriveOptionalSelectionFromNames(groups, Object.keys(cloud.sections));
                 setOptionalSelection(initOptSel);
@@ -434,6 +508,9 @@ function TestEngineInner() {
         if (resumedFromCloud) {
           // Already initialized directly into quiz view from cloud in-progress state
         } else if (savedRaw && !isPractice) {
+          map = await fetchFullSolutions(map);
+          if (!active) return;
+          setSections(map);
           const parsed = JSON.parse(savedRaw) as StoredResultRecord;
           if (parsed.payload.sections && groups.length > 0) {
             initOptSel = deriveOptionalSelectionFromNames(groups, Object.keys(parsed.payload.sections));
@@ -513,6 +590,11 @@ function TestEngineInner() {
           setMarked(st.marked || {});
           setVisited(st.visited || {});
           setChecked(st.checked || {});
+          if (st.checked && Object.keys(st.checked).length > 0) {
+            map = await hydrateCheckedSubset(map, Object.keys(st.checked).filter((k) => st.checked[k]));
+            if (!active) return;
+            setSections(map);
+          }
           setQTime(st.qTime || {});
           setSecTime(st.secTime || {});
           if (st.optionalSelection) setOptionalSelection(st.optionalSelection);
@@ -657,6 +739,7 @@ function TestEngineInner() {
             toppers: TopperEntry[];
             scorePool?: number[];
             questionStats?: Record<string, QuestionStatEntry>;
+            solutions?: Record<string, QuestionSolutionPatch>;
           }>("/attempts/save", {
             method: "POST",
             body: JSON.stringify({
@@ -673,6 +756,10 @@ function TestEngineInner() {
               qDetails,
             }),
           });
+
+      if ("solutions" in saved && saved.solutions) {
+        setSections((prev) => applySolutionsMap(prev, saved.solutions));
+      }
 
       const finalScore = saved.score ?? scores.totalMarks;
       const finalTotal = saved.totalMarks ?? scores.maxTotalMarks;
@@ -1001,7 +1088,18 @@ function TestEngineInner() {
       }>(`/attempts/by-no?quiz_id=${encodeURIComponent(effectiveQuizId)}&at_no=${atNo}`);
       if (!res.found) return;
       const dec = decodeResponseStream(res.responseStream, sectionNames, sections);
-      const computed = computeQuizScores(sectionNames, sections, dec.answers, {}, quiz.meta.qualifying_sections || []);
+      let hydratedSections = sections;
+      if (quizId !== "saved-custom" && Object.values(sections).some((list) => list.some((q) => !q.answer))) {
+        const sqs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
+        const solRes = await apiJson<{ ok: boolean; solutions: Record<string, QuestionSolutionPatch> }>(
+          `/quizzes/${encodeURIComponent(quizId)}/solutions${sqs}`
+        ).catch(() => null);
+        if (solRes?.solutions) {
+          hydratedSections = applySolutionsMap(sections, solRes.solutions);
+          setSections(hydratedSections);
+        }
+      }
+      const computed = computeQuizScores(sectionNames, hydratedSections, dec.answers, {}, quiz.meta.qualifying_sections || []);
       const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
         `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${res.timeTaken}&total_marks=${computed.maxTotalMarks}`
       );
@@ -1702,10 +1800,24 @@ function TestEngineInner() {
                     <button
                       key={opt}
                       type="button"
-                      disabled={(viewMode === "solution" && (!reattemptToggle || !!solRevealed[currentQ.id])) || answerLocked}
-                      onClick={() => {
+                      disabled={(viewMode === "solution" && (!reattemptToggle || !!solRevealed[currentQ.id])) || answerLocked || checkingQId === currentQ.id}
+                      onClick={async () => {
                         answersRef.current = { ...answersRef.current, [currentQ.id]: opt };
                         setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }));
+                        if ((isPractice || reattemptToggle) && !currentQ.answer && quizId !== "saved-custom") {
+                          setCheckingQId(currentQ.id);
+                          try {
+                            const sqs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
+                            const checkedSol = await apiJson<QuestionSolutionPatch>(
+                              `/quizzes/${encodeURIComponent(quizId)}/check${sqs}`,
+                              { method: "POST", body: JSON.stringify({ lid: currentQ.id, quid: currentQ.quid }) }
+                            );
+                            setSections((prev) => applySolutionsMap(prev, { [currentQ.id]: checkedSol }));
+                          } catch {
+                          } finally {
+                            setCheckingQId((cur) => (cur === currentQ.id ? null : cur));
+                          }
+                        }
                         if (isPractice) setChecked((prev) => ({ ...prev, [currentQ.id]: true }));
                         if (reattemptToggle) setSolRevealed((prev) => ({ ...prev, [currentQ.id]: true }));
                       }}

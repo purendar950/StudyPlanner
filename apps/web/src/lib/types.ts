@@ -23,6 +23,7 @@ export interface QuizQuestion {
   answer: string;
   solution_text: LangText;
   solution_image?: string | LangText;
+  solution_video?: string;
   correct_score: number;
   negative_score: number;
 }

@@ -9,10 +9,10 @@ from pydantic import BaseModel
 from app.core.b2 import b2_storage
 from app.core.security import AuthUser, invalidate_user_cache, require_admin, require_owner
 from app.core.supabase_db import db
+from app.services.overrides import delete_override, load_overrides, upsert_override
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
-OVERRIDES_KEY = "overrides/question-overrides.json"
 FLAGS_KEY = "catalog/app-flags.json"
 DEFAULT_FLAGS = {
     "maintenance": {"enabled": False, "message": "Scheduled maintenance in progress. Please check back shortly."},
@@ -39,19 +39,7 @@ async def _log_audit(actor: AuthUser, action: str, target_type: str = "", target
 
 
 async def _load_overrides() -> dict[str, Any]:
-    try:
-        doc = await b2_storage.get_json("private", OVERRIDES_KEY, ttl=30)
-        return doc if isinstance(doc, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except Exception:
-        return {}
-
-
-async def _save_overrides(doc: dict[str, Any]) -> None:
-    raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    await b2_storage.upload_bytes("private", OVERRIDES_KEY, raw, "application/json")
-    b2_storage.purge_cache(OVERRIDES_KEY)
+    return await load_overrides(fresh=True)
 
 
 async def _find_question_pack(quid: str) -> tuple[str | None, dict[str, Any] | None]:
@@ -474,16 +462,15 @@ async def admin_save_question(body: SaveQuestionOverrideReq, user: AuthUser = De
     await b2_storage.upload_bytes("private", pack_key, raw_pack, "application/json")
     b2_storage.purge_cache(pack_key)
 
-    # 2. Save sync-safe persistent override
-    overrides = await _load_overrides()
-    overrides[target_quid] = {
+    # 2. Save sync-safe persistent override (Postgres atomic row + strict B2 backup)
+    record = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "updated_by": user.username or user.email,
         "reason": body.reason.strip() or "Admin edit",
         "pack_key": pack_key,
         "patch": patch,
     }
-    await _save_overrides(overrides)
+    await upsert_override(target_quid, record, actor_id=user.id)
 
     await _log_audit(
         user,
@@ -505,11 +492,7 @@ async def admin_list_overrides(user: AuthUser = Depends(require_admin)):
 
 @router.delete("/overrides/{quid}")
 async def admin_delete_override(quid: str, user: AuthUser = Depends(require_admin)):
-    doc = await _load_overrides()
-    if quid not in doc:
-        raise HTTPException(status_code=404, detail="Override not found")
-    del doc[quid]
-    await _save_overrides(doc)
+    await delete_override(quid)
     await _log_audit(user, "override.remove", "question", quid, {})
     return {"ok": True}
 

@@ -25,7 +25,7 @@ export function AuthModal({
   onClose: () => void;
 }) {
   const [stage, setStage] = useState<"welcome" | "form">(initialStage);
-  const [mode, setMode] = useState<"signin" | "signup">(initialMode);
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
 
   const [fullName, setFullName] = useState("");
   const [identifier, setIdentifier] = useState("");
@@ -86,6 +86,36 @@ export function AuthModal({
       return;
     }
     const rawId = identifier.trim();
+    if (mode === "forgot") {
+      if (!rawId) {
+        setMsg({ text: "Enter your email address, mobile, or username." });
+        return;
+      }
+      setBusy(true);
+      setMsg(null);
+      try {
+        let targetEmail = rawId;
+        if (!targetEmail.includes("@")) {
+          const { data: resolved, error: rpcErr } = await sb.rpc("get_login_email", { p_identifier: targetEmail });
+          if (rpcErr || !resolved) throw new Error("No account found for that username or mobile.");
+          targetEmail = String(resolved);
+        }
+        const { error } = await sb.auth.resetPasswordForEmail(targetEmail, {
+          redirectTo: window.location.origin + "/reset-password",
+        });
+        if (error) throw error;
+        setMsg({
+          text: `Password reset link sent to ${targetEmail}. Check your inbox (and spam folder).`,
+          ok: true,
+        });
+      } catch (err: unknown) {
+        setMsg({ text: err instanceof Error ? err.message : String(err) });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     if (!rawId || !password) {
       setMsg({ text: "Enter your email and password." });
       return;
@@ -268,10 +298,18 @@ export function AuthModal({
                 </button>
               </div>
 
-              <h2>{mode === "signin" ? "Welcome back" : "Create your account"}</h2>
+              <h2>
+                {mode === "signin"
+                  ? "Welcome back"
+                  : mode === "forgot"
+                  ? "Reset your password"
+                  : "Create your account"}
+              </h2>
               <p className="au-sub">
                 {mode === "signin"
                   ? "Sign in to sync your attempts across devices."
+                  : mode === "forgot"
+                  ? "Enter your email, username, or mobile to get a reset link."
                   : "One account for all your practice progress."}
               </p>
 
@@ -289,56 +327,102 @@ export function AuthModal({
               )}
 
               <label className="au-fld">
-                {mode === "signin" ? "Email, Mobile or Username" : "Email address"}
+                {mode === "signup" ? "Email address" : "Email, Mobile or Username"}
                 <input
                   type={mode === "signup" ? "email" : "text"}
                   autoComplete={mode === "signup" ? "email" : "username"}
                   required
-                  placeholder={mode === "signin" ? "you@example.com or username" : "you@example.com"}
+                  placeholder={mode === "signup" ? "you@example.com" : "you@example.com or username"}
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                 />
               </label>
 
-              <label className="au-fld">
-                Password
-                <div className="au-pw">
-                  <input
-                    type={showPw ? "text" : "password"}
-                    autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                    required
-                    minLength={6}
-                    placeholder="At least 6 characters"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="au-eye"
-                    aria-label="Show password"
-                    onClick={() => setShowPw((s) => !s)}
-                  >
-                    {showPw ? "🙈" : "👁"}
-                  </button>
-                </div>
-              </label>
+              {mode !== "forgot" && (
+                <>
+                  <label className="au-fld">
+                    Password
+                    <div className="au-pw">
+                      <input
+                        type={showPw ? "text" : "password"}
+                        autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                        required
+                        minLength={6}
+                        placeholder="At least 6 characters"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="au-eye"
+                        aria-label="Show password"
+                        onClick={() => setShowPw((s) => !s)}
+                      >
+                        {showPw ? "🙈" : "👁"}
+                      </button>
+                    </div>
+                  </label>
 
-              <div className="au-strength">
-                {[0, 1, 2].map((i) => (
-                  <i key={i} className={i < strength ? (strength < 2 ? "mid" : "on") : ""} />
-                ))}
-              </div>
+                  <div className="au-strength">
+                    {[0, 1, 2].map((i) => (
+                      <i key={i} className={i < strength ? (strength < 2 ? "mid" : "on") : ""} />
+                    ))}
+                  </div>
 
-              <label className="au-remember">
-                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-                Keep me signed in on this device
-              </label>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <label className="au-remember" style={{ margin: 0 }}>
+                      <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                      Keep me signed in
+                    </label>
+                    {mode === "signin" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode("forgot");
+                          setMsg(null);
+                        }}
+                        style={{
+                          border: 0,
+                          background: "transparent",
+                          color: "var(--primary)",
+                          font: "inherit",
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          padding: 0,
+                        }}
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
 
               <div className={`au-err ${msg?.ok ? "ok" : ""}`}>{msg?.text || ""}</div>
 
               <button type="submit" className="au-btn" disabled={busy}>
-                {busy ? "Please wait…" : mode === "signin" ? "Sign in →" : "Create account →"}
+                {busy
+                  ? "Please wait…"
+                  : mode === "signin"
+                  ? "Sign in →"
+                  : mode === "forgot"
+                  ? "Send reset link →"
+                  : "Create account →"}
               </button>
+
+              {mode === "forgot" && (
+                <button
+                  type="button"
+                  className="au-skip"
+                  onClick={() => {
+                    setMode("signin");
+                    setMsg(null);
+                  }}
+                >
+                  ← Back to Sign in
+                </button>
+              )}
 
               <button type="button" className="au-skip" onClick={markSeenAndClose}>
                 Continue without signing in

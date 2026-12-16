@@ -138,9 +138,27 @@ export default function ProfilePage() {
     if (!editField || savingField) return;
     setSavingField(true);
     try {
+      const trimmed = editVal.trim();
+      if (editField === "email") {
+        const cleanEmail = trimmed.toLowerCase();
+        if (!cleanEmail || cleanEmail.includes("%") || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          throw new Error("Enter a valid email address.");
+        }
+        const sb = getSupabase();
+        if (!sb) throw new Error("Authentication client is not configured.");
+        const { error } = await sb.auth.updateUser(
+          { email: cleanEmail },
+          { emailRedirectTo: window.location.origin + "/profile" }
+        );
+        if (error) throw error;
+        setEditField(null);
+        notify(`Verification link sent to ${cleanEmail}. Check your inbox to confirm.`);
+        return;
+      }
+
       await apiJson<{ ok: boolean }>("/profile/me", {
         method: "PATCH",
-        body: JSON.stringify({ [editField]: editVal.trim() }),
+        body: JSON.stringify({ [editField]: trimmed }),
       });
       setEditField(null);
       await loadFromServer(true);

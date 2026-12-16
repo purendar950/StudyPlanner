@@ -1,14 +1,22 @@
 import asyncio
 from datetime import datetime, timezone
 import json
+from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
-from app.services.quiz_assembler import assemble_question_bank_v4
+from app.services.overrides import load_overrides
+from app.services.quiz_assembler import _fill_lang, assemble_question_bank_v4
 
 router = APIRouter(prefix="/api/quizzes", tags=["quizzes"])
+
+
+class CheckQuestionReq(BaseModel):
+    lid: str = Field(..., min_length=1, max_length=64)
+    quid: str = Field(default="", max_length=64)
 
 
 def _parse_iso(val: str | None) -> datetime | None:
@@ -20,13 +28,37 @@ def _parse_iso(val: str | None) -> datetime | None:
         return None
 
 
-@router.get("/{quiz_id}")
-async def get_quiz(
-    quiz_id: str,
-    response: Response,
-    section: str | None = Query(default=None),
-    user: AuthUser = Depends(require_user),
-):
+def _check_quiz_access(manifest: dict[str, Any], user: AuthUser) -> None:
+    meta = manifest.get("meta") or {}
+    live_from = _parse_iso(meta.get("live_from"))
+    if live_from and datetime.now(timezone.utc) < live_from:
+        raise HTTPException(status_code=403, detail="This test is not live yet")
+
+    required_pkgs_raw = meta.get("pkg")
+    required_pkgs = (
+        [required_pkgs_raw] if isinstance(required_pkgs_raw, str) and required_pkgs_raw
+        else list(required_pkgs_raw or [])
+    )
+    if meta.get("type") == "paid":
+        active = {str(p).lower() for p in user.active_pkgs}
+        if "rrb" in active:
+            active.add("railway")
+        if "railway" in active:
+            active.add("rrb")
+        allowed = user.is_paid and (
+            not required_pkgs
+            or "all" in active
+            or any(str(p).lower() in active for p in required_pkgs)
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=402,
+                detail="Premium pass required",
+                headers={"X-SP-Pkg": ",".join(required_pkgs)},
+            )
+
+
+async def _load_manifest_checked(quiz_id: str, user: AuthUser) -> tuple[str, bool, dict[str, Any]]:
     clean_id = "".join(c for c in quiz_id if c.isalnum() or c in ("-", "_"))
     is_custom_mock = clean_id.startswith("CUSTOM-")
     if is_custom_mock:
@@ -44,44 +76,25 @@ async def get_quiz(
             manifest = await b2_storage.get_json("private", f"tests/{clean_id}.json")
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail="Quiz content is not ready yet.") from exc
+    _check_quiz_access(manifest, user)
+    return clean_id, is_custom_mock, manifest
 
-    meta = manifest.get("meta") or {}
 
-    # 1. Live window check (for scheduled live mocks)
-    live_from = _parse_iso(meta.get("live_from"))
-    if live_from and datetime.now(timezone.utc) < live_from:
-        raise HTTPException(status_code=403, detail="This test is not live yet")
-
-    # 2. Pass entitlement check for paid tests
-    required_pkgs_raw = meta.get("pkg")
-    required_pkgs = (
-        [required_pkgs_raw] if isinstance(required_pkgs_raw, str) and required_pkgs_raw
-        else list(required_pkgs_raw or [])
-    )
-    if meta.get("type") == "paid":
-        allowed = user.is_paid and (not required_pkgs or any(p in user.active_pkgs for p in required_pkgs))
-        if not allowed:
-            raise HTTPException(
-                status_code=402,
-                detail="Premium pass required",
-                headers={"X-SP-Pkg": ",".join(required_pkgs)},
-            )
-
-    # 3. Load referenced Question Bank packs from Backblaze B2 concurrently (cached)
+async def _load_question_bank(manifest: dict[str, Any], allow_missing: bool = False) -> dict[str, dict[str, Any]]:
     pack_keys = list(manifest.get("pack_keys") or [])
-    question_bank: dict = {}
+    question_bank: dict[str, dict[str, Any]] = {}
     if pack_keys:
         packs = await asyncio.gather(
-            *[b2_storage.get_json("private", pk) for pk in pack_keys]
+            *[b2_storage.get_json("private", pk) for pk in pack_keys],
+            return_exceptions=allow_missing,
         )
         for pack_data in packs:
             if isinstance(pack_data, dict):
                 question_bank.update(pack_data)
 
-    # Apply sync-safe manual question overrides if present
     try:
-        ov_doc = await b2_storage.get_json("private", "overrides/question-overrides.json", ttl=60)
-        if isinstance(ov_doc, dict):
+        ov_doc = await load_overrides(fresh=False)
+        if isinstance(ov_doc, dict) and ov_doc:
             for sec_val in (manifest.get("sections") or {}).values():
                 pairs = sec_val.get("questions", []) if isinstance(sec_val, dict) else (sec_val or [])
                 for pair in pairs:
@@ -91,10 +104,49 @@ async def get_quiz(
                             base_q = dict(question_bank.get(qid) or {})
                             base_q.update(ov_doc[qid]["patch"])
                             question_bank[qid] = base_q
-    except FileNotFoundError:
-        pass
+    except HTTPException:
+        raise
     except Exception:
         pass
+    return question_bank
+
+
+def _extract_solution_entry(
+    manifest: dict[str, Any],
+    question_bank: dict[str, dict[str, Any]],
+    entry: list[Any] | tuple[Any, ...],
+) -> dict[str, Any] | None:
+    if len(entry) < 2:
+        return None
+    quid = str(entry[1])
+    raw_q = question_bank.get(quid)
+    if not raw_q:
+        return None
+    q = dict(raw_q)
+    if len(entry) >= 5 and isinstance(entry[4], dict):
+        for k, v in entry[4].items():
+            if v is None:
+                q.pop(k, None)
+            else:
+                q[k] = v
+    return {
+        "answer": str(q.get("answer") or "").strip(),
+        "solution_text": _fill_lang(q.get("solution_text")),
+        "solution_image": q.get("solution_image") or "",
+        "solution_video": q.get("solution_video") or "",
+    }
+
+
+@router.get("/{quiz_id}")
+async def get_quiz(
+    quiz_id: str,
+    response: Response,
+    section: str | None = Query(default=None),
+    user: AuthUser = Depends(require_user),
+):
+    clean_id, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user)
+    meta = manifest.get("meta") or {}
+    question_bank = await _load_question_bank(manifest, allow_missing=is_custom_mock)
 
     try:
         assembled = assemble_question_bank_v4(
@@ -102,11 +154,11 @@ async def get_quiz(
             question_bank,
             section_filter=section,
             allow_missing=is_custom_mock,
+            include_answers=False,
         )
     except KeyError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    # 4. Parallel attempt pre-check header (mirrors X-MMH-Attempt)
     effective_quiz_id = f"{clean_id}-{section.replace(' ', '').lower()}" if section else clean_id
     attempt_rows, _ = await db.select(
         "attempts",
@@ -125,3 +177,86 @@ async def get_quiz(
     response.headers["X-SP-Attempt-Status"] = latest_status
     response.headers["X-SP-AK"] = str(meta.get("attemptsKey") or "default").lower()
     return assembled
+
+
+@router.get("/{quiz_id}/solutions")
+async def get_quiz_solutions(
+    quiz_id: str,
+    section: str | None = Query(default=None),
+    user: AuthUser = Depends(require_user),
+):
+    clean_id, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user)
+    effective_quiz_id = f"{clean_id}-{section.replace(' ', '').lower()}" if section else clean_id
+
+    if user.role not in ("admin", "owner"):
+        completed_rows, _ = await db.select(
+            "attempts",
+            select="id",
+            filters={
+                "user_id": f"eq.{user.id}",
+                "status": "eq.completed",
+                "or": f"(quiz_id.eq.{effective_quiz_id},quiz_id.eq.{clean_id})",
+            },
+            limit=1,
+        )
+        if not completed_rows:
+            raise HTTPException(status_code=403, detail="Submit the test first to unlock answer keys and solutions.")
+
+    question_bank = await _load_question_bank(manifest, allow_missing=is_custom_mock)
+    raw_sections = manifest.get("sections") or {}
+    target_names = (
+        [n for n in raw_sections if section and n.lower() == section.lower()]
+        if section
+        else list(raw_sections.keys())
+    )
+
+    solutions: dict[str, dict[str, Any]] = {}
+    for sn in target_names:
+        sec_val = raw_sections.get(sn)
+        items = sec_val if isinstance(sec_val, list) else (sec_val or {}).get("questions", [])
+        for entry in items:
+            if not isinstance(entry, (list, tuple)) or len(entry) < 2:
+                continue
+            sol = _extract_solution_entry(manifest, question_bank, entry)
+            if sol is not None:
+                solutions[str(entry[0])] = sol
+
+    return {"ok": True, "solutions": solutions}
+
+
+@router.post("/{quiz_id}/check")
+async def check_single_question(
+    quiz_id: str,
+    body: CheckQuestionReq,
+    section: str | None = Query(default=None),
+    user: AuthUser = Depends(require_user),
+):
+    """Reveal the answer & explanation for a single question (used by Practice / No-Timer mode)."""
+    _, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user)
+    raw_sections = manifest.get("sections") or {}
+    target_names = (
+        [n for n in raw_sections if section and n.lower() == section.lower()]
+        if section
+        else list(raw_sections.keys())
+    )
+
+    matched_entry: list[Any] | tuple[Any, ...] | None = None
+    for sn in target_names:
+        sec_val = raw_sections.get(sn)
+        items = sec_val if isinstance(sec_val, list) else (sec_val or {}).get("questions", [])
+        for entry in items:
+            if isinstance(entry, (list, tuple)) and len(entry) >= 2:
+                if str(entry[0]) == body.lid and (not body.quid or str(entry[1]) == body.quid):
+                    matched_entry = entry
+                    break
+        if matched_entry is not None:
+            break
+
+    if matched_entry is None:
+        raise HTTPException(status_code=404, detail="Question not found in quiz")
+
+    question_bank = await _load_question_bank(manifest, allow_missing=is_custom_mock)
+    sol = _extract_solution_entry(manifest, question_bank, matched_entry)
+    if sol is None:
+        raise HTTPException(status_code=404, detail="Question data not found")
+    return {"ok": True, "lid": body.lid, **sol}

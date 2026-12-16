@@ -1,58 +1,99 @@
 import asyncio
 from datetime import datetime, timezone
+import json
 import re
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from app.core.b2 import b2_storage
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.routers.mistakes import _load_manifest_for_quiz
-from app.services.quiz_assembler import parse_response_stream
+from app.services.overrides import load_overrides
+from app.services.quiz_assembler import _fill_lang, parse_response_stream
 
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
 
 
+def _check_json_limit(val: dict[str, Any], max_keys: int, max_bytes: int, field_name: str) -> dict[str, Any]:
+    if len(val) > max_keys:
+        raise ValueError(f"{field_name} exceeds maximum entry count ({max_keys})")
+    encoded = json.dumps(val, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(encoded) > max_bytes:
+        raise ValueError(f"{field_name} exceeds maximum size ({max_bytes} bytes)")
+    return val
+
+
 class AttemptStatusReq(BaseModel):
-    attempts_key: str
+    attempts_key: str = Field(..., min_length=1, max_length=64)
 
 
 class SaveAttemptReq(BaseModel):
-    quizId: str
-    attemptsKey: str = "default"
-    score: float = 0
-    totalMarks: float = 0
-    correct: int = 0
-    wrong: int = 0
-    timeTaken: int = 0
-    responseStream: str
-    sections: dict[str, Any] = {}
-    qOutcomes: dict[str, str] = {}
-    qDetails: dict[str, dict[str, Any]] = {}
+    quizId: str = Field(..., min_length=1, max_length=128)
+    attemptsKey: str = Field(default="default", max_length=64)
+    score: float = Field(default=0, ge=-10000, le=10000)
+    totalMarks: float = Field(default=0, ge=0, le=10000)
+    correct: int = Field(default=0, ge=0, le=2000)
+    wrong: int = Field(default=0, ge=0, le=2000)
+    timeTaken: int = Field(default=0, ge=0, le=86400)
+    responseStream: str = Field(..., max_length=32768)
+    sections: dict[str, Any] = Field(default_factory=dict)
+    qOutcomes: dict[str, str] = Field(default_factory=dict)
+    qDetails: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+    @field_validator("sections")
+    @classmethod
+    def _v_sections(cls, v: dict[str, Any]) -> dict[str, Any]:
+        return _check_json_limit(v, 50, 32768, "sections")
+
+    @field_validator("qOutcomes")
+    @classmethod
+    def _v_outcomes(cls, v: dict[str, str]) -> dict[str, str]:
+        return _check_json_limit(v, 500, 16384, "qOutcomes")
+
+    @field_validator("qDetails")
+    @classmethod
+    def _v_details(cls, v: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        return _check_json_limit(v, 500, 65536, "qDetails")
 
 
 class SaveProgressReq(BaseModel):
-    quizId: str
-    attemptsKey: str = "default"
-    score: float = 0
-    totalMarks: float = 0
-    correct: int = 0
-    wrong: int = 0
-    timeTaken: int = 0
-    responseStream: str = ""
-    sections: dict[str, Any] = {}
-    resumeState: dict[str, Any] = {}
+    quizId: str = Field(..., min_length=1, max_length=128)
+    attemptsKey: str = Field(default="default", max_length=64)
+    score: float = Field(default=0, ge=-10000, le=10000)
+    totalMarks: float = Field(default=0, ge=0, le=10000)
+    correct: int = Field(default=0, ge=0, le=2000)
+    wrong: int = Field(default=0, ge=0, le=2000)
+    timeTaken: int = Field(default=0, ge=0, le=86400)
+    responseStream: str = Field(default="", max_length=32768)
+    sections: dict[str, Any] = Field(default_factory=dict)
+    resumeState: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("sections")
+    @classmethod
+    def _v_sections(cls, v: dict[str, Any]) -> dict[str, Any]:
+        return _check_json_limit(v, 50, 32768, "sections")
+
+    @field_validator("resumeState")
+    @classmethod
+    def _v_resume(cls, v: dict[str, Any]) -> dict[str, Any]:
+        return _check_json_limit(v, 40, 32768, "resumeState")
 
 
 class UpdateAttemptReq(BaseModel):
-    quizId: str
-    atNo: int
-    score: float = 0
-    totalMarks: float = 0
-    correct: int = 0
-    wrong: int = 0
-    sections: dict[str, Any] = {}
+    quizId: str = Field(..., min_length=1, max_length=128)
+    atNo: int = Field(..., ge=1, le=10000)
+    score: float = Field(default=0, ge=-10000, le=10000)
+    totalMarks: float = Field(default=0, ge=0, le=10000)
+    correct: int = Field(default=0, ge=0, le=2000)
+    wrong: int = Field(default=0, ge=0, le=2000)
+    sections: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("sections")
+    @classmethod
+    def _v_sections(cls, v: dict[str, Any]) -> dict[str, Any]:
+        return _check_json_limit(v, 50, 32768, "sections")
 
 
 def _num_out(val: float) -> int | float:
@@ -158,8 +199,8 @@ async def _load_question_bank_for_manifest(man: dict[str, Any], allow_missing: b
                 question_bank.update(pack_data)
 
     try:
-        ov_doc = await b2_storage.get_json("private", "overrides/question-overrides.json", ttl=60)
-        if isinstance(ov_doc, dict):
+        ov_doc = await load_overrides(fresh=False)
+        if isinstance(ov_doc, dict) and ov_doc:
             for sec_val in (man.get("sections") or {}).values():
                 pairs = sec_val.get("questions", []) if isinstance(sec_val, dict) else (sec_val or [])
                 for pair in pairs:
@@ -169,8 +210,8 @@ async def _load_question_bank_for_manifest(man: dict[str, Any], allow_missing: b
                             base_q = dict(question_bank.get(qid) or {})
                             base_q.update(ov_doc[qid]["patch"])
                             question_bank[qid] = base_q
-    except FileNotFoundError:
-        pass
+    except HTTPException:
+        raise
     except Exception:
         pass
 
@@ -201,6 +242,7 @@ async def _score_attempt_from_manifest(
     sum_token_time = 0
     sectional_data: dict[str, dict[str, Any]] = {}
     q_details: dict[str, dict[str, Any]] = {}
+    solutions: dict[str, dict[str, Any]] = {}
 
     tok_idx = 0
     for s_name in ordered_names:
@@ -263,6 +305,12 @@ async def _score_attempt_from_manifest(
                 outcome = "skip"
 
             q_details[lid] = {"outcome": outcome, "ans": ans, "time": q_sec}
+            solutions[lid] = {
+                "answer": ans_key,
+                "solution_text": _fill_lang(q_body.get("solution_text")),
+                "solution_image": q_body.get("solution_image") or "",
+                "solution_video": q_body.get("solution_video") or "",
+            }
 
         cli_sec = cli_sec_by_lower.get(s_name.lower())
         sec_time = s_tok_time
@@ -302,6 +350,7 @@ async def _score_attempt_from_manifest(
         "timeTaken": time_taken,
         "sections": sectional_data,
         "qDetails": q_details,
+        "solutions": solutions,
     }
 
 
@@ -699,6 +748,7 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         "wrong": scored["wrong"],
         "timeTaken": scored["timeTaken"],
         "sections": scored["sections"],
+        "solutions": scored["solutions"],
         **analytics,
     }
 
@@ -756,6 +806,7 @@ async def update_attempt(body: UpdateAttemptReq, user: AuthUser = Depends(requir
         "wrong": scored["wrong"],
         "timeTaken": scored["timeTaken"],
         "sections": scored["sections"],
+        "solutions": scored["solutions"],
         **analytics,
     }
 
