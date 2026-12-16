@@ -768,7 +768,9 @@ function TestEngineInner() {
           return prev - 1;
         });
       }
-      setQTime((prev) => ({ ...prev, [currentQ.id]: (prev[currentQ.id] || 0) + 1 }));
+      if (!isNoTimer || answersRef.current[currentQ.id] == null) {
+        setQTime((prev) => ({ ...prev, [currentQ.id]: (prev[currentQ.id] || 0) + 1 }));
+      }
       setSecTime((prev) => ({ ...prev, [activeSection]: (prev[activeSection] || 0) + 1 }));
     }, 1000);
     return () => clearInterval(timer);
@@ -1231,6 +1233,9 @@ function TestEngineInner() {
 
   const handleClearCurrentResponse = () => {
     if (!currentQ || answerLocked) return;
+    const nextAns = { ...answersRef.current };
+    delete nextAns[currentQ.id];
+    answersRef.current = nextAns;
     setAnswers((prev) => {
       const n = { ...prev };
       delete n[currentQ.id];
@@ -1689,6 +1694,7 @@ function TestEngineInner() {
                       type="button"
                       disabled={(viewMode === "solution" && (!reattemptToggle || !!solRevealed[currentQ.id])) || answerLocked}
                       onClick={() => {
+                        answersRef.current = { ...answersRef.current, [currentQ.id]: opt };
                         setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }));
                         if (isPractice) setChecked((prev) => ({ ...prev, [currentQ.id]: true }));
                         if (reattemptToggle) setSolRevealed((prev) => ({ ...prev, [currentQ.id]: true }));
