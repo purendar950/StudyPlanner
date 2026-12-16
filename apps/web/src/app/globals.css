@@ -6346,3 +6346,36 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   border: 1px solid var(--border);
 }
 
+/* ==================== MATH FALLBACK FRACTIONS & INLINE FORMULAS ==================== */
+.sp-math-in {
+  font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+  font-size: 1.03em;
+}
+
+.sp-math-blk {
+  display: block;
+  text-align: center;
+  margin: 8px 0;
+  font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+  font-size: 1.08em;
+}
+
+.sp-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 3px;
+  font-size: 0.88em;
+  line-height: 1.15;
+}
+
+.sp-fn {
+  padding: 0 3px 1px;
+  border-bottom: 1.25px solid currentColor;
+}
+
+.sp-fd {
+  padding: 1px 3px 0;
+}
+
