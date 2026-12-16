@@ -150,16 +150,42 @@ class HybridStore {
   enforceMaxAttempts(username: string): void {
     if (!username) return;
     const prefix = `result_${username}_`;
-    const ids = this.keys()
+    const entries = this.keys()
       .filter((k) => k.startsWith(prefix))
-      .map((k) => k.slice(prefix.length));
-    if (ids.length <= MAX_STORED_ATTEMPTS) return;
-    const excess = ids.slice(0, ids.length - MAX_STORED_ATTEMPTS);
-    for (const id of excess) {
-      this.remove(`result_${username}_${id}`);
-      this.remove(`state_${username}_${id}`);
+      .map((resKey) => {
+        const id = resKey.slice(prefix.length);
+        let ts = 0;
+        try {
+          const parsed = JSON.parse(this.get(resKey) || "null") as {
+            payload?: { submittedAt?: number; createdAt?: string };
+          } | null;
+          const subAt = Number(parsed?.payload?.submittedAt || 0);
+          const crtAt = parsed?.payload?.createdAt ? Date.parse(parsed.payload.createdAt) : 0;
+          ts = subAt || (Number.isFinite(crtAt) ? crtAt : 0);
+        } catch {}
+        return { id, resKey, ts };
+      })
+      .sort((a, b) => a.ts - b.ts);
+
+    if (entries.length <= MAX_STORED_ATTEMPTS) return;
+    const excess = entries.slice(0, entries.length - MAX_STORED_ATTEMPTS);
+    for (const { id, resKey, ts } of excess) {
+      this.remove(resKey);
+      this.remove(`qsum_${username}_${id}`);
       this.remove(`qstats_${username}_${id}`);
       this.remove(`stream_${username}_${id}`);
+      // Preserve unfinished in-progress test states; only clean stale state older than the evicted result
+      const stKey = `state_${username}_${id}`;
+      try {
+        const stRaw = this.get(stKey);
+        if (stRaw) {
+          const stParsed = JSON.parse(stRaw) as { updatedAt?: number } | null;
+          const stTs = Number(stParsed?.updatedAt || 0);
+          if (ts > 0 && stTs > 0 && stTs <= ts) {
+            this.remove(stKey);
+          }
+        }
+      } catch {}
     }
   }
 }

@@ -1,7 +1,9 @@
 import asyncio
+from collections import OrderedDict
 from datetime import datetime, timezone
 import json
 import re
+import time
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
@@ -14,6 +16,31 @@ from app.services.overrides import load_overrides
 from app.services.quiz_assembler import _fill_lang, parse_response_stream
 
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
+
+_COMPLETED_SESSIONS: OrderedDict[str, float] = OrderedDict()
+
+
+def _mark_session_completed(user_id: str, quiz_id: str, session_id: str) -> None:
+    if not session_id:
+        return
+    key = f"{user_id}:{quiz_id}:{session_id}"
+    _COMPLETED_SESSIONS[key] = time.monotonic()
+    _COMPLETED_SESSIONS.move_to_end(key)
+    while len(_COMPLETED_SESSIONS) > 5000:
+        _COMPLETED_SESSIONS.popitem(last=False)
+
+
+def _is_session_completed(user_id: str, quiz_id: str, session_id: str) -> bool:
+    if not session_id:
+        return False
+    key = f"{user_id}:{quiz_id}:{session_id}"
+    ts = _COMPLETED_SESSIONS.get(key)
+    if ts is None:
+        return False
+    if time.monotonic() - ts > 600.0:
+        _COMPLETED_SESSIONS.pop(key, None)
+        return False
+    return True
 
 
 def _check_json_limit(val: dict[str, Any], max_keys: int, max_bytes: int, field_name: str) -> dict[str, Any]:
@@ -32,6 +59,7 @@ class AttemptStatusReq(BaseModel):
 class SaveAttemptReq(BaseModel):
     quizId: str = Field(..., min_length=1, max_length=128)
     attemptsKey: str = Field(default="default", max_length=64)
+    sessionId: str = Field(default="", max_length=64)
     score: float = Field(default=0, ge=-10000, le=10000)
     totalMarks: float = Field(default=0, ge=0, le=10000)
     correct: int = Field(default=0, ge=0, le=2000)
@@ -572,6 +600,10 @@ async def get_attempted_status(body: AttemptStatusReq, user: AuthUser = Depends(
 
 @router.post("/progress")
 async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_user)):
+    req_sid = str((body.resumeState or {}).get("sessionId") or "").strip()
+    if _is_session_completed(user.id, body.quizId, req_sid):
+        raise HTTPException(status_code=409, detail="Attempt already submitted")
+
     man, _ = await _load_manifest_for_quiz(body.quizId, user.id)
     if not man:
         raise HTTPException(status_code=404, detail="Quiz not found")
@@ -585,7 +617,30 @@ async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_
         order="at_no.desc",
         limit=1,
     )
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_dt = datetime.now(timezone.utc)
+    now_iso = now_dt.isoformat()
+    if not existing_paused:
+        latest_rows, _ = await db.select(
+            "attempts",
+            select="at_no,status,time_taken,resume_state,created_at",
+            filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}"},
+            order="at_no.desc",
+            limit=1,
+        )
+        if latest_rows and str(latest_rows[0].get("status") or "completed") == "completed":
+            last_rs = latest_rows[0].get("resume_state") or {}
+            last_sid = str(last_rs.get("sessionId") or "").strip() if isinstance(last_rs, dict) else ""
+            if req_sid and last_sid and req_sid == last_sid:
+                raise HTTPException(status_code=409, detail="Attempt already submitted")
+            if not req_sid and latest_rows[0].get("created_at"):
+                try:
+                    c_dt = datetime.fromisoformat(str(latest_rows[0]["created_at"]).replace("Z", "+00:00"))
+                    if (now_dt - c_dt).total_seconds() < 10 and int(body.timeTaken or 0) <= int(latest_rows[0].get("time_taken") or 0) + 5:
+                        raise HTTPException(status_code=409, detail="Late progress sync ignored after submission")
+                except HTTPException:
+                    raise
+                except Exception:
+                    pass
     payload = {
         "username": _safe_display_name(user.username),
         "attempts_key": meta_ak,
@@ -645,6 +700,7 @@ async def discard_progress(quiz_id: str = Query(...), user: AuthUser = Depends(r
 
 @router.post("/save")
 async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_user)):
+    _mark_session_completed(user.id, body.quizId, body.sessionId.strip())
     man, sec_filter = await _load_manifest_for_quiz(body.quizId, user.id)
     if not man:
         raise HTTPException(status_code=404, detail="Quiz not found")
@@ -662,11 +718,18 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
 
     existing_paused, _ = await db.select(
         "attempts",
-        select="id,at_no",
+        select="id,at_no,resume_state",
         filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}", "status": "eq.in_progress"},
         order="at_no.desc",
         limit=1,
     )
+    paused_sid = ""
+    if existing_paused and isinstance(existing_paused[0].get("resume_state"), dict):
+        paused_sid = str(existing_paused[0]["resume_state"].get("sessionId") or "").strip()
+        if paused_sid:
+            _mark_session_completed(user.id, body.quizId, paused_sid)
+    sid_to_store = body.sessionId.strip() or paused_sid
+
     now_iso = datetime.now(timezone.utc).isoformat()
     payload = {
         "username": _safe_display_name(user.username),
@@ -679,7 +742,7 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         "time_taken": scored["timeTaken"],
         "response_stream": body.responseStream,
         "sections": scored["sections"],
-        "resume_state": {},
+        "resume_state": {"sessionId": sid_to_store} if sid_to_store else {},
         "created_at": now_iso,
     }
     if existing_paused:

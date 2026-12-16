@@ -90,6 +90,13 @@ function toRankSummary(r: RankSummary): RankSummary {
   };
 }
 
+function makeAttemptSessionId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `s_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 function fmtTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
   const h = Math.floor(s / 3600);
@@ -155,6 +162,7 @@ function TestEngineInner() {
   const [resultRecord, setResultRecord] = useState<StoredResultRecord | null>(null);
   const [attemptList, setAttemptList] = useState<AttemptListEntry[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [checkingQId, setCheckingQId] = useState<string | null>(null);
 
   const [savedQuids, setSavedQuids] = useState<Set<string>>(new Set());
@@ -189,6 +197,12 @@ function TestEngineInner() {
   const quizRef = useRef(quiz);
   const sectionsRef = useRef(sections);
   const lastCloudSyncRef = useRef(0);
+  const currentQRef = useRef<QuizQuestion | null>(null);
+  const submittingRef = useRef(false);
+  const submittedRef = useRef(false);
+  const autoSubmittedRef = useRef(false);
+  const reattemptResetDoneRef = useRef(false);
+  const attemptSessionRef = useRef<string>(makeAttemptSessionId());
   answersRef.current = answers;
   markedRef.current = marked;
   visitedRef.current = visited;
@@ -362,13 +376,26 @@ function TestEngineInner() {
         setSecTimersLeft(initSecTimers);
         const totalSec = customMins > 0 ? customMins * 60 : Number(loaded.meta.duration_seconds || 900);
 
-        if (isReattempt && !isResume) {
+        if (isReattempt && !isResume && !reattemptResetDoneRef.current) {
+          reattemptResetDoneRef.current = true;
+          attemptSessionRef.current = makeAttemptSessionId();
+          submittedRef.current = false;
+          autoSubmittedRef.current = false;
           spStore.remove(resultKey);
           spStore.remove(stateKey);
           if (resHeaders?.get("X-SP-Attempt-Status") === "in_progress") {
             apiFetch(`/attempts/progress?quiz_id=${encodeURIComponent(effectiveQuizId)}`, {
               method: "DELETE",
             }).catch(() => {});
+          }
+          if (typeof window !== "undefined") {
+            try {
+              const cleanUrl = new URL(window.location.href);
+              if (cleanUrl.searchParams.has("mode")) {
+                cleanUrl.searchParams.delete("mode");
+                window.history.replaceState(window.history.state, "", cleanUrl.toString());
+              }
+            } catch {}
           }
         }
 
@@ -384,6 +411,7 @@ function TestEngineInner() {
           const shouldFetchCloud = xAttempt !== "0" && (!localStateParsed || xStatus === "in_progress" || isResume);
           if (shouldFetchCloud) {
             interface CloudResumeState {
+              sessionId?: string;
               iface?: TestInterfaceMode;
               runMode?: TestRunMode;
               activeSection?: string;
@@ -418,6 +446,7 @@ function TestEngineInner() {
               const localMs = Number(localStateParsed?.updatedAt || 0);
               if (!localStateParsed || isResume || cloudMs >= localMs) {
                 const rs = cloud.resumeState || {};
+                if (rs.sessionId) attemptSessionRef.current = String(rs.sessionId);
                 if (rs.iface === "tcs" || rs.iface === "ediquity") setIface(rs.iface);
                 if (rs.runMode === "cbt" || rs.runMode === "practice" || rs.runMode === "practice_notimer") {
                   setRunMode(rs.runMode);
@@ -595,6 +624,7 @@ function TestEngineInner() {
           }
         } else if (localStateParsed) {
           const st = localStateParsed;
+          if (st.sessionId) attemptSessionRef.current = String(st.sessionId);
           setAnswers(st.answers || {});
           setMarked(st.marked || {});
           setVisited(st.visited || {});
@@ -645,6 +675,7 @@ function TestEngineInner() {
 
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
+  currentQRef.current = currentQ;
 
   const scopedSequence = useMemo(() => {
     if (!paletteScope) return [];
@@ -689,8 +720,10 @@ function TestEngineInner() {
   }, [currentQ, viewMode]);
 
   const submitQuiz = useCallback(async () => {
-    if (!quiz || submitting) return;
+    if (!quiz || submittingRef.current || submittedRef.current) return;
     setSubmitOpen(false);
+    setSubmitError("");
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const totalSec = customMins > 0 ? customMins * 60 : Number(quiz.meta.duration_seconds || 900);
@@ -758,6 +791,7 @@ function TestEngineInner() {
             body: JSON.stringify({
               quizId: effectiveQuizId,
               attemptsKey: quiz.meta.attemptsKey || "default",
+              sessionId: attemptSessionRef.current,
               score: scores.totalMarks,
               totalMarks: scores.maxTotalMarks,
               correct: scores.totalCorrect,
@@ -803,6 +837,8 @@ function TestEngineInner() {
         questionStats: saved.questionStats,
       };
 
+      submittedRef.current = true;
+      autoSubmittedRef.current = false;
       spStore.set(resultKey, JSON.stringify(record));
       spStore.set(qsumKey, JSON.stringify({ score: finalScore, submittedAt: Date.now() }));
       spStore.remove(stateKey);
@@ -824,11 +860,16 @@ function TestEngineInner() {
       }
       loadAttemptList();
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : "Failed to submit test");
+      setSubmitError(
+        e instanceof Error
+          ? e.message
+          : "Failed to submit test. Check your internet connection and tap Retry."
+      );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [quiz, submitting, customMins, isNoTimer, sectionNames, sections, effectiveQuizId, username, resultKey, qsumKey, stateKey, loadAttemptList]);
+  }, [quiz, customMins, isNoTimer, sectionNames, sections, effectiveQuizId, username, resultKey, qsumKey, stateKey, loadAttemptList]);
 
   const lockAndAdvanceSection = useCallback(() => {
     setLockedSections((prev) => ({ ...prev, [activeSection]: true }));
@@ -838,59 +879,112 @@ function TestEngineInner() {
       setActiveSection(nextSec);
       setQIdx(0);
       showToast(`Section "${activeSection}" locked — moved to "${nextSec}"`);
-    } else {
-      submitQuiz();
+    } else if (!autoSubmittedRef.current) {
+      autoSubmittedRef.current = true;
+      void submitQuiz();
     }
   }, [activeSection, sectionNames, submitQuiz]);
 
+  const lockAndAdvanceRef = useRef(lockAndAdvanceSection);
+  const submitQuizRef = useRef(submitQuiz);
+  lockAndAdvanceRef.current = lockAndAdvanceSection;
+  submitQuizRef.current = submitQuiz;
+
   useEffect(() => {
-    if (viewMode !== "quiz" || !quiz || !currentQ || paused) return;
-    const timer = setInterval(() => {
+    if (viewMode !== "quiz" || !quiz || paused || submittedRef.current) return;
+
+    const baseNow = Date.now();
+    const endAtMs = baseNow + Math.max(0, secondsLeftRef.current) * 1000;
+    const startElapsedMs = baseNow - Math.max(0, elapsedRef.current) * 1000;
+    let trackedSec = activeSectionRef.current;
+    const curSecInit = secTimersLeftRef.current[trackedSec] ?? sectionTimers[trackedSec] ?? 60;
+    let secEndAtMs = baseNow + Math.max(0, curSecInit) * 1000;
+    let prevClockMs = baseNow;
+    let qFracMs = 0;
+    let secFracMs = 0;
+
+    const timer = window.setInterval(() => {
+      if (submittedRef.current) {
+        window.clearInterval(timer);
+        return;
+      }
+      const now = Date.now();
+      const dtMs = Math.max(0, now - prevClockMs);
+      prevClockMs = now;
+
       if (isNoTimer) {
-        setElapsed((prev) => prev + 1);
+        const nextElapsed = Math.max(0, Math.floor((now - startElapsedMs) / 1000));
+        if (nextElapsed !== elapsedRef.current) {
+          elapsedRef.current = nextElapsed;
+          setElapsed(nextElapsed);
+        }
       } else if (hasSectionTimers) {
-        setSecTimersLeft((prev) => {
-          const cur = prev[activeSection] ?? sectionTimers[activeSection] ?? 60;
-          if (cur <= 1) {
-            clearInterval(timer);
-            lockAndAdvanceSection();
-            return { ...prev, [activeSection]: 0 };
-          }
-          return { ...prev, [activeSection]: cur - 1 };
-        });
+        const curSec = activeSectionRef.current;
+        if (curSec !== trackedSec) {
+          trackedSec = curSec;
+          const left = secTimersLeftRef.current[curSec] ?? sectionTimers[curSec] ?? 60;
+          secEndAtMs = now + Math.max(0, left) * 1000;
+        }
+        const nextLeft = Math.max(0, Math.ceil((secEndAtMs - now) / 1000));
+        if (nextLeft !== (secTimersLeftRef.current[curSec] ?? nextLeft)) {
+          secTimersLeftRef.current = { ...secTimersLeftRef.current, [curSec]: nextLeft };
+          setSecTimersLeft((prev) => ({ ...prev, [curSec]: nextLeft }));
+        }
+        if (nextLeft <= 0 && !autoSubmittedRef.current) {
+          lockAndAdvanceRef.current();
+          secEndAtMs = now + 1000;
+        }
       } else {
-        setSecondsLeft((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            submitQuiz();
-            return 0;
+        const nextLeft = Math.max(0, Math.ceil((endAtMs - now) / 1000));
+        if (nextLeft !== secondsLeftRef.current) {
+          secondsLeftRef.current = nextLeft;
+          setSecondsLeft(nextLeft);
+        }
+        if (nextLeft <= 0) {
+          window.clearInterval(timer);
+          if (!autoSubmittedRef.current) {
+            autoSubmittedRef.current = true;
+            void submitQuizRef.current();
           }
-          return prev - 1;
-        });
+          return;
+        }
       }
-      if (!isNoTimer || answersRef.current[currentQ.id] == null) {
-        setQTime((prev) => ({ ...prev, [currentQ.id]: (prev[currentQ.id] || 0) + 1 }));
+
+      const curQ = currentQRef.current;
+      const curSec = activeSectionRef.current;
+      if (curQ && (!isNoTimer || answersRef.current[curQ.id] == null)) {
+        qFracMs += dtMs;
+        if (qFracMs >= 1000) {
+          const whole = Math.floor(qFracMs / 1000);
+          qFracMs -= whole * 1000;
+          setQTime((prev) => ({ ...prev, [curQ.id]: (prev[curQ.id] || 0) + whole }));
+        }
       }
-      setSecTime((prev) => ({ ...prev, [activeSection]: (prev[activeSection] || 0) + 1 }));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [
-    viewMode,
-    quiz,
-    currentQ,
-    activeSection,
-    paused,
-    isNoTimer,
-    hasSectionTimers,
-    sectionTimers,
-    lockAndAdvanceSection,
-    submitQuiz,
-  ]);
+      if (curSec) {
+        secFracMs += dtMs;
+        if (secFracMs >= 1000) {
+          const whole = Math.floor(secFracMs / 1000);
+          secFracMs -= whole * 1000;
+          setSecTime((prev) => ({ ...prev, [curSec]: (prev[curSec] || 0) + whole }));
+        }
+      }
+    }, 250);
+
+    return () => window.clearInterval(timer);
+  }, [viewMode, quiz, paused, isNoTimer, hasSectionTimers, sectionTimers]);
 
   const syncProgressToCloud = useCallback(
     async (explicit = false) => {
       const qz = quizRef.current;
-      if (!qz || quizId === "saved-custom" || viewModeRef.current !== "quiz") return;
+      if (
+        !qz ||
+        quizId === "saved-custom" ||
+        viewModeRef.current !== "quiz" ||
+        submittingRef.current ||
+        submittedRef.current
+      ) {
+        return;
+      }
       const ansCount = Object.keys(answersRef.current).length;
       const mkCount = Object.keys(markedRef.current).length;
       const chkCount = Object.keys(checkedRef.current).length;
@@ -933,6 +1027,7 @@ function TestEngineInner() {
           responseStream: stream,
           sections: scores.sectionalData,
           resumeState: {
+            sessionId: attemptSessionRef.current,
             iface: ifaceRef.current,
             runMode: runModeRef.current,
             activeSection: activeSectionRef.current,
@@ -955,10 +1050,11 @@ function TestEngineInner() {
   );
 
   useEffect(() => {
-    if (viewMode !== "quiz" || !quiz) return;
+    if (viewMode !== "quiz" || !quiz || submitting || submittedRef.current) return;
     spStore.set(
       stateKey,
       JSON.stringify({
+        sessionId: attemptSessionRef.current,
         answers,
         marked,
         visited,
@@ -991,11 +1087,12 @@ function TestEngineInner() {
     lockedSections,
     activeSection,
     qIdx,
+    submitting,
     stateKey,
   ]);
 
   useEffect(() => {
-    if (viewMode !== "quiz" || !quiz || paused) return;
+    if (viewMode !== "quiz" || !quiz || paused || submitting || submittedRef.current) return;
     if (Date.now() - lastCloudSyncRef.current >= 15000) {
       void syncProgressToCloud(false);
     }
@@ -1145,6 +1242,10 @@ function TestEngineInner() {
 
   const handleReattemptFresh = () => {
     if (!quiz) return;
+    attemptSessionRef.current = makeAttemptSessionId();
+    submittedRef.current = false;
+    autoSubmittedRef.current = false;
+    setSubmitError("");
     spStore.remove(resultKey);
     spStore.remove(stateKey);
     setAnswers({});
@@ -2550,6 +2651,32 @@ function TestEngineInner() {
           showToast(`Saved to ${sub} • ${top}`);
         }}
       />
+
+      {submitError && viewMode === "quiz" && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 118, background: "rgba(15,23,42,0.72)", backdropFilter: "blur(5px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div className="sp-card" style={{ maxWidth: 420, width: "100%", display: "grid", gap: 12 }}>
+            <h3 style={{ margin: 0, color: "var(--rose)" }}>Submission Failed</h3>
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)", lineHeight: 1.5 }}>
+              {submitError}
+            </p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+              {secondsLeft > 0 || isNoTimer ? (
+                <button type="button" className="sp-btn" onClick={() => setSubmitError("")}>
+                  Back to Test
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="sp-btn sp-btn-primary"
+                disabled={submitting}
+                onClick={() => void submitQuiz()}
+              >
+                {submitting ? "Submitting..." : "Retry Submit"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div style={{ position: "fixed", bottom: 72, left: "50%", transform: "translateX(-50%)", background: "#0f172a", color: "#fff", padding: "10px 18px", borderRadius: 999, fontWeight: 600, fontSize: 13, zIndex: 120 }}>
