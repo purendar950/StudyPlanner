@@ -113,7 +113,7 @@ function TestEngineInner() {
   const [palCollapsed, setPalCollapsed] = useState(false);
   const [edFilterOpen, setEdFilterOpen] = useState(false);
   const [mobPalOpen, setMobPalOpen] = useState(false);
-  const [palFilter, setPalFilter] = useState<"all" | "answered" | "unanswered" | "marked" | "saved">("all");
+  const [palFilter, setPalFilter] = useState<"all" | "ans" | "na" | "nv" | "mr" | "amr">("all");
   const [solFilter, setSolFilter] = useState<"all" | "right" | "wrong" | "skip">("all");
   const [paletteScope, setPaletteScope] = useState<SolutionPaletteScope | null>(null);
   const [swipeNav, setSwipeNav] = useState(false);
@@ -1305,6 +1305,16 @@ function TestEngineInner() {
 
           <button
             type="button"
+            className={`cbt-hdr-btn ${swipeNav ? "is-on" : ""}`}
+            onClick={() => setSwipeNav((s) => !s)}
+            title="Toggle Swipe to Navigate"
+            aria-pressed={swipeNav}
+          >
+            Swipe to navigate
+          </button>
+
+          <button
+            type="button"
             className="cbt-hdr-btn"
             onClick={() => {
               if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -1804,20 +1814,84 @@ function TestEngineInner() {
               </div>
             )}
 
-            <div className="pal-legend">
+            <div className={`pal-legend ${iface === "ediquity" && edFilterOpen && viewMode === "quiz" ? "ed-open" : ""}`}>
               {viewMode === "solution" ? (
                 <>
-                  <div className="lg"><span className="tcs-ico s-ans" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.right}</span><span>Correct</span></div>
-                  <div className="lg"><span className="tcs-ico s-na" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.wrong}</span><span>Incorrect</span></div>
-                  <div className="lg full"><span className="tcs-ico s-nv" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.skip}</span><span>Not Attempted</span></div>
+                  <button
+                    type="button"
+                    className={`lg ${solFilter === "right" ? "on" : ""}`}
+                    onClick={() => setSolFilter((prev) => (prev === "right" ? "all" : "right"))}
+                    title="Filter Correct (click again to show all)"
+                  >
+                    <span className="tcs-ico s-ans" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.right}</span>
+                    <span>Correct</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`lg ${solFilter === "wrong" ? "on" : ""}`}
+                    onClick={() => setSolFilter((prev) => (prev === "wrong" ? "all" : "wrong"))}
+                    title="Filter Incorrect (click again to show all)"
+                  >
+                    <span className="tcs-ico s-na" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.wrong}</span>
+                    <span>Incorrect</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`lg full ${solFilter === "skip" ? "on" : ""}`}
+                    onClick={() => setSolFilter((prev) => (prev === "skip" ? "all" : "skip"))}
+                    title="Filter Not Attempted (click again to show all)"
+                  >
+                    <span className="tcs-ico s-nv" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.skip}</span>
+                    <span>Not Attempted</span>
+                  </button>
                 </>
               ) : (
                 <>
-                  <div className="lg"><span className="tcs-ico s-ans" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.ans + counts.right}</span><span>Answered</span></div>
-                  <div className="lg"><span className="tcs-ico s-na" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.na + counts.wrong}</span><span>Not Answered</span></div>
-                  <div className="lg"><span className="tcs-ico s-nv" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.nv}</span><span>Not Visited</span></div>
-                  <div className="lg"><span className="tcs-ico s-mr" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.mr}</span><span>Marked for Review</span></div>
-                  <div className="lg full"><span className="tcs-ico s-amr" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.amr}</span><span>Answered &amp; Marked for Review (will also be evaluated)</span></div>
+                  <button
+                    type="button"
+                    className={`lg ${palFilter === "ans" ? "on" : ""}`}
+                    onClick={() => setPalFilter((prev) => (prev === "ans" ? "all" : "ans"))}
+                    title="Filter Answered (click again to show all)"
+                  >
+                    <span className="tcs-ico s-ans" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.ans + counts.right}</span>
+                    <span>Answered</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`lg ${palFilter === "na" ? "on" : ""}`}
+                    onClick={() => setPalFilter((prev) => (prev === "na" ? "all" : "na"))}
+                    title="Filter Not Answered (click again to show all)"
+                  >
+                    <span className="tcs-ico s-na" style={{ width: 34, height: 29, fontSize: 12 }}>{counts.na + counts.wrong}</span>
+                    <span>Not Answered</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`lg ${palFilter === "nv" ? "on" : ""}`}
+                    onClick={() => setPalFilter((prev) => (prev === "nv" ? "all" : "nv"))}
+                    title="Filter Not Visited (click again to show all)"
+                  >
+                    <span className="tcs-ico s-nv" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.nv}</span>
+                    <span>Not Visited</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`lg ${palFilter === "mr" ? "on" : ""}`}
+                    onClick={() => setPalFilter((prev) => (prev === "mr" ? "all" : "mr"))}
+                    title="Filter Marked for Review (click again to show all)"
+                  >
+                    <span className="tcs-ico s-mr" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.mr}</span>
+                    <span>Marked for Review</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`lg full ${palFilter === "amr" ? "on" : ""}`}
+                    onClick={() => setPalFilter((prev) => (prev === "amr" ? "all" : "amr"))}
+                    title="Filter Answered & Marked for Review (click again to show all)"
+                  >
+                    <span className="tcs-ico s-amr" style={{ width: 30, height: 29, fontSize: 12 }}>{counts.amr}</span>
+                    <span>Answered &amp; Marked for Review (will also be evaluated)</span>
+                  </button>
                 </>
               )}
             </div>
@@ -1871,25 +1945,6 @@ function TestEngineInner() {
                   </button>
                 ))}
               </div>
-            )}
-
-            {viewMode === "quiz" && (iface === "tcs" || edFilterOpen) && (
-              <>
-                <div className="pal-filters">
-                  {(["all", "answered", "unanswered", "marked", "saved"] as const).map((f) => (
-                    <button key={f} type="button" className={palFilter === f ? "on" : ""} onClick={() => setPalFilter(f)}>
-                      {f[0].toUpperCase() + f.slice(1)}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ padding: "7px 12px", borderBottom: "1px solid var(--border)" }}>
-                  <label className="reattempt-sw">
-                    <span>Swipe to navigate</span>
-                    <input type="checkbox" checked={swipeNav} onChange={(e) => setSwipeNav(e.target.checked)} />
-                    <span className="reattempt-track"><span className="reattempt-thumb" /></span>
-                  </label>
-                </div>
-              </>
             )}
 
             <div className="tcs-choose">Choose a Question</div>
@@ -1951,10 +2006,11 @@ function TestEngineInner() {
               activeQuestions.map((q, idx) => {
                 const st = getQuestionState(q);
                 if (viewMode === "quiz" && palFilter !== "all") {
-                  if (palFilter === "answered" && !answers[q.id]) return null;
-                  if (palFilter === "unanswered" && !!answers[q.id]) return null;
-                  if (palFilter === "marked" && !marked[q.id]) return null;
-                  if (palFilter === "saved" && !savedQuids.has(q.quid)) return null;
+                  if (palFilter === "ans" && st !== "ans" && st !== "right") return null;
+                  if (palFilter === "na" && st !== "na" && st !== "wrong") return null;
+                  if (palFilter === "nv" && st !== "nv") return null;
+                  if (palFilter === "mr" && st !== "mr") return null;
+                  if (palFilter === "amr" && st !== "amr") return null;
                 }
                 if (viewMode === "solution" && solFilter !== "all" && st !== solFilter) return null;
 
