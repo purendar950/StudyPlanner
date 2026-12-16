@@ -180,6 +180,10 @@ create index if not exists idx_attempts_rank
 create index if not exists idx_attempts_status_rank
   on public.attempts (quiz_id, status, score desc, time_taken asc);
 
+create index if not exists idx_attempts_first_rank
+  on public.attempts (quiz_id, status, at_no, score desc, time_taken asc)
+  where status = 'completed' and at_no = 1;
+
 create index if not exists idx_attempts_user_status
   on public.attempts (user_id, status);
 

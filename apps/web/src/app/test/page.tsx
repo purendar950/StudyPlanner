@@ -77,6 +77,9 @@ function toRankSummary(r: RankSummary): RankSummary {
   return {
     rank: r.rank,
     percentile: r.percentile,
+    isFirstAttempt: r.isFirstAttempt,
+    projectedRank: r.projectedRank,
+    projectedPercentile: r.projectedPercentile,
     total: r.total,
     avgScore: r.avgScore,
     avgTime: r.avgTime ?? null,
@@ -482,7 +485,7 @@ function TestEngineInner() {
               const dec = decodeResponseStream(cloud.responseStream, effNames, map);
               const computed = computeQuizScores(effNames, map, dec.answers, {}, loaded.meta.qualifying_sections || []);
               const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
-                `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${cloud.timeTaken || 0}&total_marks=${computed.maxTotalMarks}`
+                `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${cloud.timeTaken || 0}&total_marks=${computed.maxTotalMarks}&at_no=${cloud.atNo || 1}`
               );
               const rec: StoredResultRecord = {
                 submitted: true,
@@ -575,7 +578,7 @@ function TestEngineInner() {
           loadAttemptList();
           if (quizId !== "saved-custom") {
             apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
-              `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${parsed.payload.score}&time_taken=${parsed.payload.timeTaken}&total_marks=${parsed.payload.total}`
+              `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${parsed.payload.score}&time_taken=${parsed.payload.timeTaken}&total_marks=${parsed.payload.total}&at_no=${parsed.payload.atNo || 1}`
             )
               .then((fresh) => {
                 if (!active) return;
@@ -1111,7 +1114,7 @@ function TestEngineInner() {
       }
       const computed = computeQuizScores(sectionNames, hydratedSections, dec.answers, {}, quiz.meta.qualifying_sections || []);
       const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
-        `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${res.timeTaken}&total_marks=${computed.maxTotalMarks}`
+        `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${res.timeTaken}&total_marks=${computed.maxTotalMarks}&at_no=${res.atNo}`
       );
       setAnswers(dec.answers);
       setMarked(dec.marked);

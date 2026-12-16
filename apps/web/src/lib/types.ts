@@ -68,6 +68,9 @@ export interface SectionScore {
 export interface RankSummary {
   rank: number;
   percentile: string;
+  isFirstAttempt?: boolean;
+  projectedRank?: number;
+  projectedPercentile?: string;
   total: number;
   avgScore: number | null;
   avgTime?: number | null;

@@ -782,9 +782,15 @@ export function ResultDashboard({
           <div className="res-title-sub">
             <span>Attempt #{payload.atNo || 1}</span>
             <span>·</span>
-            <span>Rank {rankData.rank}/{rankData.total}</span>
-            <span>·</span>
-            <span>Percentile {rankData.percentile}%</span>
+            {rankData.isFirstAttempt === false ? (
+              <span>Unranked (Reattempt · 1st-Attempt Pool: #{rankData.projectedRank || 1}/{Math.max(1, rankData.total)})</span>
+            ) : (
+              <>
+                <span>Rank {rankData.rank}/{rankData.total}</span>
+                <span>·</span>
+                <span>Percentile {rankData.percentile}%</span>
+              </>
+            )}
             {rankData.avgScore !== null && (
               <>
                 <span>·</span>
@@ -808,17 +814,37 @@ export function ResultDashboard({
       {/* All-India Rank, Percentile & Topper Gap Strip */}
       <div className="att-stats-grid" style={{ marginBottom: 14 }}>
         <div className="att-stat">
-          <b style={{ color: "var(--primary)" }}>
-            #{rankData.rank || 1}{" "}
-            <small style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>
-              / {Math.max(1, rankData.total)}
-            </small>
-          </b>
-          <span>All-India Rank</span>
+          {rankData.isFirstAttempt === false ? (
+            <>
+              <b style={{ color: "var(--muted)", fontSize: 15 }}>Unranked</b>
+              <span>
+                Reattempt (Practice #{rankData.projectedRank || 1}/{Math.max(1, rankData.total)})
+              </span>
+            </>
+          ) : (
+            <>
+              <b style={{ color: "var(--primary)" }}>
+                #{rankData.rank || 1}{" "}
+                <small style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>
+                  / {Math.max(1, rankData.total)}
+                </small>
+              </b>
+              <span>All-India Rank</span>
+            </>
+          )}
         </div>
         <div className="att-stat">
-          <b style={{ color: "var(--emerald)" }}>{rankData.percentile}%</b>
-          <span>Percentile</span>
+          {rankData.isFirstAttempt === false ? (
+            <>
+              <b style={{ color: "var(--muted)" }}>—</b>
+              <span>Percentile (Practice {rankData.projectedPercentile ?? "0.00"}%)</span>
+            </>
+          ) : (
+            <>
+              <b style={{ color: "var(--emerald)" }}>{rankData.percentile}%</b>
+              <span>Percentile</span>
+            </>
+          )}
         </div>
         <div className="att-stat">
           <b style={{ color: "var(--amber)" }}>
@@ -835,6 +861,8 @@ export function ResultDashboard({
           <b style={{ color: topperOne && topperOne.score > payload.score ? "var(--rose)" : "var(--emerald)" }}>
             {topperOne && topperOne.score > payload.score
               ? `-${+(topperOne.score - payload.score).toFixed(2)}`
+              : rankData.isFirstAttempt === false
+              ? "Reattempt ≥ Top #1"
               : "Rank #1 🏆"}
           </b>
           <span>Gap to Topper</span>
@@ -1355,10 +1383,12 @@ export function ResultDashboard({
       <section className="res-panel">
         <div className="res-sec-head">
           <h3 style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <Trophy size={16} color="var(--amber)" /> Toppers Leaderboard (Top 10)
+            <Trophy size={16} color="var(--amber)" /> Toppers Leaderboard (Top 10 · 1st Attempts)
           </h3>
           <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>
-            Your Rank: #{rankData.rank || 1} of {Math.max(1, rankData.total)}
+            {rankData.isFirstAttempt === false
+              ? `Reattempt Unranked (Practice: #${rankData.projectedRank || 1} of ${Math.max(1, rankData.total)})`
+              : `Your Rank: #${rankData.rank || 1} of ${Math.max(1, rankData.total)}`}
           </span>
         </div>
         {toppersList.length === 0 ? (

@@ -385,7 +385,14 @@ def _calc_percentile(rank: int, total: int) -> str:
     return f"{(max(0, total - rank) / (total - 1) * 100):.2f}"
 
 
-async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int, full_marks: float = 0) -> dict[str, Any]:
+async def _compute_rank_and_toppers(
+    quiz_id: str,
+    score: float,
+    time_taken: int,
+    full_marks: float = 0,
+    at_no: int = 1,
+) -> dict[str, Any]:
+    first_only_filter = {"quiz_id": f"eq.{quiz_id}", "status": "eq.completed", "at_no": "eq.1"}
     (
         (_, total_count),
         (_, higher_score_count),
@@ -397,35 +404,35 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
         db.select(
             "attempts",
             select="id",
-            filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
+            filters=first_only_filter,
             limit=1,
             count_exact=True,
         ),
         db.select(
             "attempts",
             select="id",
-            filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed", "score": f"gt.{score}"},
+            filters={**first_only_filter, "score": f"gt.{score}"},
             limit=1,
             count_exact=True,
         ),
         db.select(
             "attempts",
             select="id",
-            filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed", "score": f"eq.{score}", "time_taken": f"lt.{time_taken}"},
+            filters={**first_only_filter, "score": f"eq.{score}", "time_taken": f"lt.{time_taken}"},
             limit=1,
             count_exact=True,
         ),
         db.select(
             "attempts",
             select="username,score,time_taken,correct,wrong,sections",
-            filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
+            filters=first_only_filter,
             order="score.desc,time_taken.asc",
             limit=10,
         ),
         db.select(
             "attempts",
             select="score,time_taken,correct,wrong",
-            filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
+            filters=first_only_filter,
             limit=2000,
         ),
         db.select(
@@ -436,8 +443,11 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
     )
 
     total = total_count or 0
-    rank = (higher_score_count or 0) + (tie_faster_count or 0) + 1 if total > 0 else 0
-    percentile = _calc_percentile(rank, total)
+    is_first_attempt = int(at_no or 1) == 1
+    standing_rank = (higher_score_count or 0) + (tie_faster_count or 0) + 1 if total > 0 else 0
+    standing_pct = _calc_percentile(standing_rank, total)
+    rank = standing_rank if is_first_attempt else 0
+    percentile = standing_pct if is_first_attempt else "0.00"
 
     toppers = [
         {
@@ -504,6 +514,9 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
     return {
         "rank": rank,
         "percentile": percentile,
+        "isFirstAttempt": is_first_attempt,
+        "projectedRank": standing_rank,
+        "projectedPercentile": standing_pct,
         "total": total,
         "avgScore": avg_score,
         "avgTime": avg_time,
@@ -696,7 +709,7 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         )
         row = inserted[0]
 
-    detail_source: dict[str, dict[str, Any]] = scored["qDetails"]
+    detail_source: dict[str, dict[str, Any]] = scored["qDetails"] if int(row["at_no"] or 1) == 1 else {}
     if detail_source:
         try:
             existing_qs, _ = await db.select(
@@ -744,7 +757,11 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
             pass
 
     analytics = await _compute_rank_and_toppers(
-        body.quizId, scored["score"], scored["timeTaken"], float(scored["totalMarks"])
+        body.quizId,
+        scored["score"],
+        scored["timeTaken"],
+        float(scored["totalMarks"]),
+        at_no=int(row["at_no"] or 1),
     )
     return {
         "atNo": row["at_no"],
@@ -804,7 +821,11 @@ async def update_attempt(body: UpdateAttemptReq, user: AuthUser = Depends(requir
     if not rows:
         raise HTTPException(status_code=404, detail="Attempt not found")
     analytics = await _compute_rank_and_toppers(
-        body.quizId, scored["score"], scored["timeTaken"], float(scored["totalMarks"])
+        body.quizId,
+        scored["score"],
+        scored["timeTaken"],
+        float(scored["totalMarks"]),
+        at_no=int(prev["at_no"] or 1),
     )
     return {
         "score": scored["score"],
@@ -892,8 +913,9 @@ async def rank_and_toppers(
     score: float = Query(...),
     time_taken: int = Query(0),
     total_marks: float = Query(0),
+    at_no: int = Query(1, ge=1, le=10000),
 ):
-    return await _compute_rank_and_toppers(quiz_id, score, time_taken, total_marks)
+    return await _compute_rank_and_toppers(quiz_id, score, time_taken, total_marks, at_no=at_no)
 
 
 @router.get("/all")
@@ -918,7 +940,7 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
         else:
             completed_by_quiz.setdefault(qid, []).append(r)
 
-    # Batch compute real rank, percentile & topper score across all completed attempts
+    # Batch compute real rank, percentile & topper score across first completed attempts only
     rank_pool: dict[str, list[tuple[float, int]]] = {}
     qids = list(completed_by_quiz.keys())[:100]
     if qids:
@@ -927,7 +949,7 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
             pool_rows, _ = await db.select(
                 "attempts",
                 select="quiz_id,score,time_taken",
-                filters={"quiz_id": f"in.({in_expr})", "status": "eq.completed"},
+                filters={"quiz_id": f"in.({in_expr})", "status": "eq.completed", "at_no": "eq.1"},
                 limit=5000,
             )
             for pr in pool_rows:
@@ -984,8 +1006,11 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
     for qid, q_rows in completed_by_quiz.items():
         latest = q_rows[0]
         prev = q_rows[1] if len(q_rows) > 1 else None
+        first_att = next((r for r in q_rows if int(r.get("at_no") or 1) == 1), q_rows[-1])
         my_score = float(latest.get("score") or 0)
         my_time = int(latest.get("time_taken") or 0)
+        rank_score = float(first_att.get("score") or 0)
+        rank_time = int(first_att.get("time_taken") or 0)
 
         pool = rank_pool.get(qid, [])
         tot_n = len(pool)
@@ -993,9 +1018,10 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
         percentile = "0.00"
         top_score: float | None = None
         if tot_n > 0:
-            higher = sum(1 for s, t in pool if s > my_score or (s == my_score and t < my_time))
-            rank = higher + 1
-            percentile = _calc_percentile(rank, tot_n)
+            if int(first_att.get("at_no") or 1) == 1:
+                higher = sum(1 for s, t in pool if s > rank_score or (s == rank_score and t < rank_time))
+                rank = higher + 1
+                percentile = _calc_percentile(rank, tot_n)
             top_score = max(s for s, _ in pool)
 
         items.append(
