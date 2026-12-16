@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  BarChart3,
   Calendar,
   CheckCircle2,
   ChevronLeft,
@@ -571,27 +572,51 @@ export function MocksHubClient({
           </div>
 
           {isPaused ? (
-            <button
-              type="button"
-              className="mmh-start-btn"
-              style={{ background: "linear-gradient(135deg, #d97706, #b45309)", borderColor: "#f59e0b", display: "inline-flex", alignItems: "center", gap: 5 }}
-              onClick={() =>
-                launchTest(
-                  m,
-                  {
-                    iface: att?.resumeState?.iface === "tcs" ? "tcs" : "ediquity",
-                    runMode: att?.resumeState?.runMode || "cbt",
-                  },
-                  false,
-                  true
-                )
-              }
-            >
-              <Play size={12} fill="currentColor" /> CONTINUE
-            </button>
+            <div className="mmh-mc-acts">
+              {typeof att?.completedScore === "number" && (
+                <button
+                  type="button"
+                  className="mmh-analysis-btn"
+                  onClick={() => launchTest(m, { iface: "ediquity", runMode: "cbt" }, false, false)}
+                >
+                  <BarChart3 size={13} /> ANALYSIS
+                </button>
+              )}
+              <button
+                type="button"
+                className="mmh-start-btn"
+                style={{ background: "linear-gradient(135deg, #d97706, #b45309)", borderColor: "#f59e0b", display: "inline-flex", alignItems: "center", gap: 5 }}
+                onClick={() =>
+                  launchTest(
+                    m,
+                    {
+                      iface: att?.resumeState?.iface === "tcs" ? "tcs" : "ediquity",
+                      runMode: att?.resumeState?.runMode || "cbt",
+                    },
+                    false,
+                    true
+                  )
+                }
+              >
+                <Play size={12} fill="currentColor" /> CONTINUE
+              </button>
+            </div>
+          ) : att ? (
+            <div className="mmh-mc-acts">
+              <button
+                type="button"
+                className="mmh-analysis-btn"
+                onClick={() => launchTest(m, { iface: "ediquity", runMode: "cbt" }, false, false)}
+              >
+                <BarChart3 size={13} /> ANALYSIS
+              </button>
+              <button type="button" className="mmh-reattempt-btn" onClick={() => setPickerItem(m)}>
+                <RotateCw size={12} /> REATTEMPT
+              </button>
+            </div>
           ) : (
             <button type="button" className="mmh-start-btn" onClick={() => setPickerItem(m)}>
-              {att ? "OPEN / REATTEMPT" : "START TEST"}
+              START TEST
             </button>
           )}
         </div>
