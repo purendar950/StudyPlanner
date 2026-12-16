@@ -1,17 +1,27 @@
+from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
-from app.core.security import AuthUser, require_user
+from app.core.security import AuthUser, require_admin
+from app.core.supabase_db import db
 from app.routers import admin, ai, attempts, builder, catalog, mistakes, profile, quizzes, reports, saved
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    await db.aclose()
+
 
 app = FastAPI(
     title="StudyPlanner API",
     version="1.0.0",
     description="FastAPI + Backblaze B2 + Supabase backend for StudyPlanner CBT & Study Platform",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -42,8 +52,6 @@ async def health():
 
 
 @app.post("/api/admin/cache-purge")
-async def purge_b2_cache(prefix: str | None = None, user: AuthUser = Depends(require_user)):
-    if user.role not in ("admin", "owner"):
-        raise HTTPException(status_code=403, detail="Admin role required")
+async def purge_b2_cache(prefix: str | None = None, user: AuthUser = Depends(require_admin)):
     cleared = b2_storage.purge_cache(prefix)
     return {"ok": True, "cleared": cleared}

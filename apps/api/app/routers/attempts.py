@@ -330,39 +330,59 @@ def _calc_percentile(rank: int, total: int) -> str:
 
 
 async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int, full_marks: float = 0) -> dict[str, Any]:
-    _, total_count = await db.select(
-        "attempts",
-        select="id",
-        filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
-        limit=1,
-        count_exact=True,
+    (
+        (_, total_count),
+        (_, higher_score_count),
+        (_, tie_faster_count),
+        (top_rows, _),
+        (all_rows, _),
+        (q_stats_rows, _),
+    ) = await asyncio.gather(
+        db.select(
+            "attempts",
+            select="id",
+            filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
+            limit=1,
+            count_exact=True,
+        ),
+        db.select(
+            "attempts",
+            select="id",
+            filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed", "score": f"gt.{score}"},
+            limit=1,
+            count_exact=True,
+        ),
+        db.select(
+            "attempts",
+            select="id",
+            filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed", "score": f"eq.{score}", "time_taken": f"lt.{time_taken}"},
+            limit=1,
+            count_exact=True,
+        ),
+        db.select(
+            "attempts",
+            select="username,score,time_taken,correct,wrong,sections",
+            filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
+            order="score.desc,time_taken.asc",
+            limit=10,
+        ),
+        db.select(
+            "attempts",
+            select="score,time_taken,correct,wrong",
+            filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
+            limit=2000,
+        ),
+        db.select(
+            "question_stats",
+            select="local_id,correct_count,wrong_count,skip_count,opt1_count,opt2_count,opt3_count,opt4_count,total_time_sec,timed_count",
+            filters={"quiz_id": f"eq.{quiz_id}"},
+        ),
     )
-    total = total_count or 0
 
-    _, higher_score_count = await db.select(
-        "attempts",
-        select="id",
-        filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed", "score": f"gt.{score}"},
-        limit=1,
-        count_exact=True,
-    )
-    _, tie_faster_count = await db.select(
-        "attempts",
-        select="id",
-        filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed", "score": f"eq.{score}", "time_taken": f"lt.{time_taken}"},
-        limit=1,
-        count_exact=True,
-    )
+    total = total_count or 0
     rank = (higher_score_count or 0) + (tie_faster_count or 0) + 1 if total > 0 else 0
     percentile = _calc_percentile(rank, total)
 
-    top_rows, _ = await db.select(
-        "attempts",
-        select="username,score,time_taken,correct,wrong,sections",
-        filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
-        order="score.desc,time_taken.asc",
-        limit=10,
-    )
     toppers = [
         {
             "name": r.get("username") or "Aspirant",
@@ -374,13 +394,6 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
         }
         for r in top_rows
     ]
-
-    all_rows, _ = await db.select(
-        "attempts",
-        select="score,time_taken,correct,wrong",
-        filters={"quiz_id": f"eq.{quiz_id}", "status": "eq.completed"},
-        limit=2000,
-    )
 
     threshold = full_marks * 0.25 if full_marks > 0 else float("-inf")
     serious_scores = [float(r["score"]) for r in all_rows if r.get("score") is not None and float(r["score"]) > threshold]
@@ -409,11 +422,6 @@ async def _compute_rank_and_toppers(quiz_id: str, score: float, time_taken: int,
             counts[b_idx] += 1
         buckets = [{"label": lbl, "count": cnt} for lbl, cnt in zip(labels, counts)]
 
-    q_stats_rows, _ = await db.select(
-        "question_stats",
-        select="local_id,correct_count,wrong_count,skip_count,opt1_count,opt2_count,opt3_count,opt4_count,total_time_sec,timed_count",
-        filters={"quiz_id": f"eq.{quiz_id}"},
-    )
     question_stats = {
         r["local_id"]: {
             "correct": int(r.get("correct_count") or 0),

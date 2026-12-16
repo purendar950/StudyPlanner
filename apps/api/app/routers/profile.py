@@ -1,13 +1,13 @@
+import asyncio
 from datetime import datetime, timezone
 import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-import httpx
 from pydantic import BaseModel
 
 from app.core.config import get_settings
-from app.core.security import AuthUser, require_user
+from app.core.security import AuthUser, invalidate_user_cache, require_fresh_user, require_user
 from app.core.supabase_db import db
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
@@ -65,32 +65,53 @@ async def _update_auth_user(user_id: str, email: str | None = None, metadata: di
         body["user_metadata"] = metadata
     if not body:
         return
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        res = await client.put(
-            f"{settings.supabase_url.rstrip('/')}/auth/v1/admin/users/{user_id}",
-            headers={
-                "apikey": settings.supabase_service_role_key,
-                "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                "Content-Type": "application/json",
-            },
-            json=body,
-        )
-        if res.status_code >= 400:
-            detail = res.text[:180]
-            try:
-                detail = res.json().get("msg") or res.json().get("message") or detail
-            except Exception:
-                pass
-            raise HTTPException(status_code=400, detail=f"Auth update rejected: {detail}")
+    client = await db.get_client()
+    res = await client.put(
+        f"{settings.supabase_url.rstrip('/')}/auth/v1/admin/users/{user_id}",
+        headers={
+            "apikey": settings.supabase_service_role_key,
+            "Authorization": f"Bearer {settings.supabase_service_role_key}",
+            "Content-Type": "application/json",
+        },
+        json=body,
+        timeout=15.0,
+    )
+    if res.status_code >= 400:
+        detail = res.text[:180]
+        try:
+            detail = res.json().get("msg") or res.json().get("message") or detail
+        except Exception:
+            pass
+        raise HTTPException(status_code=400, detail=f"Auth update rejected: {detail}")
 
 
 @router.get("/me")
-async def get_my_profile(user: AuthUser = Depends(require_user)):
-    prof_rows, _ = await db.select(
-        "profiles",
-        select="id,email,username,full_name,mobile,role,is_paid,expires_at,created_at",
-        filters={"id": f"eq.{user.id}"},
-        limit=1,
+async def get_my_profile(user: AuthUser = Depends(require_fresh_user)):
+    (prof_rows, _), (passes_rows, _), (pkg_rows, _), (pay_rows, _) = await asyncio.gather(
+        db.select(
+            "profiles",
+            select="id,email,username,full_name,mobile,role,is_paid,expires_at,created_at",
+            filters={"id": f"eq.{user.id}"},
+            limit=1,
+        ),
+        db.select(
+            "user_passes",
+            select="id,package_id,exp,packages(id,name,package_items(pkg))",
+            filters={"user_id": f"eq.{user.id}"},
+            order="exp.desc",
+        ),
+        db.select(
+            "packages",
+            select="id,name,package_items(pkg),package_plans(id,plan_name,duration_days,price_inr,sale_price,sale_till,is_active)",
+            order="created_at.asc",
+        ),
+        db.select(
+            "payments",
+            select="id,plan_id,order_id,amount_paid,status,created_at,package_plans(plan_name,duration_days,package_id)",
+            filters={"user_id": f"eq.{user.id}"},
+            order="created_at.desc",
+            limit=50,
+        ),
     )
     prof = prof_rows[0] if prof_rows else {
         "id": user.id,
@@ -104,15 +125,10 @@ async def get_my_profile(user: AuthUser = Depends(require_user)):
         "created_at": None,
     }
 
-    passes_rows, _ = await db.select(
-        "user_passes",
-        select="id,package_id,exp,packages(id,name,package_items(pkg))",
-        filters={"user_id": f"eq.{user.id}"},
-        order="exp.desc",
-    )
+    passes_rows_iter = passes_rows
     now_s = int(datetime.now(timezone.utc).timestamp())
     passes: list[dict[str, Any]] = []
-    for up in passes_rows:
+    for up in passes_rows_iter:
         pkg_info = up.get("packages") or {}
         items = [
             str(x.get("pkg") or "").strip()
@@ -137,11 +153,6 @@ async def get_my_profile(user: AuthUser = Depends(require_user)):
             }
         )
 
-    pkg_rows, _ = await db.select(
-        "packages",
-        select="id,name,package_items(pkg),package_plans(id,plan_name,duration_days,price_inr,sale_price,sale_till,is_active)",
-        order="created_at.asc",
-    )
     catalog_packages: list[dict[str, Any]] = []
     for pk in pkg_rows:
         catalog_packages.append(
@@ -159,13 +170,6 @@ async def get_my_profile(user: AuthUser = Depends(require_user)):
             }
         )
 
-    pay_rows, _ = await db.select(
-        "payments",
-        select="id,plan_id,order_id,amount_paid,status,created_at,package_plans(plan_name,duration_days,package_id)",
-        filters={"user_id": f"eq.{user.id}"},
-        order="created_at.desc",
-        limit=50,
-    )
     receipts: list[dict[str, Any]] = []
     for py in pay_rows:
         pl = py.get("package_plans") or {}
@@ -250,11 +254,12 @@ async def update_my_profile(body: UpdateProfileReq, user: AuthUser = Depends(req
 
     updates["updated_at"] = datetime.now(timezone.utc).isoformat()
     rows = await db.update("profiles", {"id": f"eq.{user.id}"}, updates)
+    invalidate_user_cache(user.id)
     return {"ok": True, "profile": rows[0] if rows else updates}
 
 
 @router.get("/payments")
-async def get_my_payments(user: AuthUser = Depends(require_user)):
+async def get_my_payments(user: AuthUser = Depends(require_fresh_user)):
     data = await get_my_profile(user)
     return {"ok": True, "payments": data["payments"]}
 
@@ -264,14 +269,16 @@ async def delete_my_account(user: AuthUser = Depends(require_user)):
     settings = get_settings()
     if not settings.supabase_url or not settings.supabase_service_role_key:
         raise HTTPException(status_code=503, detail="Account deletion service is not configured.")
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        res = await client.delete(
-            f"{settings.supabase_url.rstrip('/')}/auth/v1/admin/users/{user.id}",
-            headers={
-                "apikey": settings.supabase_service_role_key,
-                "Authorization": f"Bearer {settings.supabase_service_role_key}",
-            },
-        )
-        if res.status_code >= 400:
-            raise HTTPException(status_code=502, detail="Could not delete user account cleanly.")
+    client = await db.get_client()
+    res = await client.delete(
+        f"{settings.supabase_url.rstrip('/')}/auth/v1/admin/users/{user.id}",
+        headers={
+            "apikey": settings.supabase_service_role_key,
+            "Authorization": f"Bearer {settings.supabase_service_role_key}",
+        },
+        timeout=15.0,
+    )
+    if res.status_code >= 400:
+        raise HTTPException(status_code=502, detail="Could not delete user account cleanly.")
+    invalidate_user_cache(user.id)
     return {"ok": True}

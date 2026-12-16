@@ -1,10 +1,21 @@
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import time
 import jwt
 from fastapi import Depends, Header, HTTPException
 
 from app.core.config import get_settings
 from app.core.supabase_db import db
+
+ENTITLEMENT_CACHE_TTL_SECONDS = 30.0
+_MAX_CACHE_ENTRIES = 2000
+_user_cache: OrderedDict[str, tuple[float, "AuthUser"]] = OrderedDict()
+
+
+def invalidate_user_cache(user_id: str) -> None:
+    """Drop cached profile/entitlement entry for user_id after pass, role, or profile mutations."""
+    _user_cache.pop(str(user_id), None)
 
 
 @dataclass
@@ -51,14 +62,26 @@ async def _decode_supabase_jwt(token: str) -> str:
     return str(user_obj["id"])
 
 
-async def load_user_with_passes(user_id: str) -> AuthUser:
+async def load_user_with_passes(user_id: str, *, use_cache: bool = True) -> AuthUser:
+    uid = str(user_id)
+    now_mono = time.monotonic()
+    if use_cache:
+        cached = _user_cache.get(uid)
+        if cached is not None:
+            ts, cached_user = cached
+            if (now_mono - ts) < ENTITLEMENT_CACHE_TTL_SECONDS:
+                _user_cache.move_to_end(uid)
+                return cached_user
+            _user_cache.pop(uid, None)
+
     rows, _ = await db.select(
         "profiles",
         select="id,email,username,full_name,role,is_paid,expires_at,user_passes(package_id,exp,packages(name,package_items(pkg)))",
-        filters={"id": f"eq.{user_id}"},
+        filters={"id": f"eq.{uid}"},
         limit=1,
     )
     if not rows:
+        _user_cache.pop(uid, None)
         raise HTTPException(status_code=401, detail="User profile not found")
 
     row = rows[0]
@@ -85,7 +108,7 @@ async def load_user_with_passes(user_id: str) -> AuthUser:
     legacy_paid = bool(row.get("is_paid")) and (legacy_exp == 0 or legacy_exp > now_s)
     is_paid = legacy_paid or any(p["exp"] > now_s for p in passes)
 
-    return AuthUser(
+    user_obj = AuthUser(
         id=str(row["id"]),
         email=row.get("email") or "",
         username=row.get("username") or row.get("email") or "User",
@@ -95,16 +118,30 @@ async def load_user_with_passes(user_id: str) -> AuthUser:
         passes=passes,
         active_pkgs=active_pkgs,
     )
+    _user_cache[uid] = (time.monotonic(), user_obj)
+    _user_cache.move_to_end(uid)
+    while len(_user_cache) > _MAX_CACHE_ENTRIES:
+        _user_cache.popitem(last=False)
+    return user_obj
 
 
-async def require_user(authorization: str | None = Header(default=None)) -> AuthUser:
+async def _resolve_user(authorization: str | None, *, use_cache: bool) -> AuthUser:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="Login required")
     token = authorization.split(" ", 1)[1].strip()
     if not token:
         raise HTTPException(status_code=401, detail="Login required")
     uid = await _decode_supabase_jwt(token)
-    return await load_user_with_passes(uid)
+    return await load_user_with_passes(uid, use_cache=use_cache)
+
+
+async def require_user(authorization: str | None = Header(default=None)) -> AuthUser:
+    return await _resolve_user(authorization, use_cache=True)
+
+
+async def require_fresh_user(authorization: str | None = Header(default=None)) -> AuthUser:
+    """Bypass entitlement/role cache for profile views and admin/owner mutations."""
+    return await _resolve_user(authorization, use_cache=False)
 
 
 async def optional_user(authorization: str | None = Header(default=None)) -> AuthUser | None:
@@ -116,13 +153,13 @@ async def optional_user(authorization: str | None = Header(default=None)) -> Aut
         return None
 
 
-async def require_admin(user: AuthUser = Depends(require_user)) -> AuthUser:
+async def require_admin(user: AuthUser = Depends(require_fresh_user)) -> AuthUser:
     if user.role not in ("admin", "owner"):
         raise HTTPException(status_code=403, detail="Admin access required")
     return user
 
 
-async def require_owner(user: AuthUser = Depends(require_user)) -> AuthUser:
+async def require_owner(user: AuthUser = Depends(require_fresh_user)) -> AuthUser:
     if user.role != "owner":
         raise HTTPException(status_code=403, detail="Owner access required")
     return user

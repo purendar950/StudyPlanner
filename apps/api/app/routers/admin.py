@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from app.core.b2 import b2_storage
-from app.core.security import AuthUser, require_admin, require_owner
+from app.core.security import AuthUser, invalidate_user_cache, require_admin, require_owner
 from app.core.supabase_db import db
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -537,6 +537,7 @@ async def admin_grant_pass(body: GrantPassReq, user: AuthUser = Depends(require_
     if body.revoke:
         await db.delete("user_passes", {"user_id": f"eq.{body.user_id}"})
         await db.update("profiles", {"id": f"eq.{body.user_id}"}, {"is_paid": False, "expires_at": None})
+        invalidate_user_cache(body.user_id)
         await _log_audit(user, "user.revoke_pass", "profile", body.user_id, {})
         return {"ok": True}
 
@@ -557,6 +558,7 @@ async def admin_grant_pass(body: GrantPassReq, user: AuthUser = Depends(require_
         upsert=True,
     )
     await db.update("profiles", {"id": f"eq.{body.user_id}"}, {"is_paid": True, "expires_at": exp_iso})
+    invalidate_user_cache(body.user_id)
     await _log_audit(user, "user.grant_pass", "profile", body.user_id, {"package_id": body.package_id, "days": body.days})
     return {"ok": True, "exp": exp_iso}
 
@@ -571,6 +573,7 @@ async def admin_set_role(body: SetRoleReq, user: AuthUser = Depends(require_owne
     rows = await db.update("profiles", {"id": f"eq.{body.user_id}"}, {"role": body.role})
     if not rows:
         raise HTTPException(status_code=404, detail="User not found")
+    invalidate_user_cache(body.user_id)
     await _log_audit(user, "user.role_change", "profile", body.user_id, {"role": body.role})
     return {"ok": True, "role": body.role}
 

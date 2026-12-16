@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.core.security import AuthUser, require_user
+from app.core.supabase_db import db
 from app.services.quiz_assembler import LANG_FIELDS, STR_FIELDS, _fill_lang
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
@@ -101,29 +102,29 @@ async def _call_ai_horde(req: AiChatRequest, api_key: str, model: str) -> dict:
     if model and model.lower() not in ("auto", "default"):
         payload["models"] = [model]
 
-    async with httpx.AsyncClient(timeout=20.0) as client:
-        sub = await client.post("https://aihorde.net/api/v2/generate/text/async", headers=horde_headers, json=payload)
-        if sub.status_code >= 400:
-            raise HTTPException(status_code=502, detail=f"AI Horde ({sub.status_code}): {sub.text[:200]}")
-        job_id = (sub.json() or {}).get("id")
-        if not job_id:
-            raise HTTPException(status_code=502, detail="AI Horde did not return a job ID.")
+    client = await db.get_client()
+    sub = await client.post("https://aihorde.net/api/v2/generate/text/async", headers=horde_headers, json=payload, timeout=20.0)
+    if sub.status_code >= 400:
+        raise HTTPException(status_code=502, detail=f"AI Horde ({sub.status_code}): {sub.text[:200]}")
+    job_id = (sub.json() or {}).get("id")
+    if not job_id:
+        raise HTTPException(status_code=502, detail="AI Horde did not return a job ID.")
 
-        for _ in range(30):
-            await asyncio.sleep(1.5)
-            st = await client.get(f"https://aihorde.net/api/v2/generate/text/status/{job_id}", headers={"Accept": "application/json"})
-            if st.status_code >= 400:
-                continue
-            body = st.json() or {}
-            if body.get("faulted"):
-                raise HTTPException(status_code=502, detail="AI Horde generation faulted — please retry.")
-            if body.get("done"):
-                gens = body.get("generations") or []
-                txt = (gens[0].get("text") or "").strip() if gens else ""
-                gen_model = gens[0].get("model") if gens else "community"
-                if not txt:
-                    raise HTTPException(status_code=502, detail="AI Horde returned an empty response.")
-                return {"reply": txt, "provider": "AI Horde Free", "model": str(gen_model or "community")}
+    for _ in range(30):
+        await asyncio.sleep(1.5)
+        st = await client.get(f"https://aihorde.net/api/v2/generate/text/status/{job_id}", headers={"Accept": "application/json"}, timeout=20.0)
+        if st.status_code >= 400:
+            continue
+        body = st.json() or {}
+        if body.get("faulted"):
+            raise HTTPException(status_code=502, detail="AI Horde generation faulted — please retry.")
+        if body.get("done"):
+            gens = body.get("generations") or []
+            txt = (gens[0].get("text") or "").strip() if gens else ""
+            gen_model = gens[0].get("model") if gens else "community"
+            if not txt:
+                raise HTTPException(status_code=502, detail="AI Horde returned an empty response.")
+            return {"reply": txt, "provider": "AI Horde Free", "model": str(gen_model or "community")}
 
     raise HTTPException(status_code=504, detail="AI Horde queue timed out (45s) — try Pollinations or retry.")
 
@@ -177,8 +178,8 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
     }
 
     try:
-        async with httpx.AsyncClient(timeout=45.0) as client:
-            res = await client.post(endpoint, headers=headers, json=payload)
+        client = await db.get_client()
+        res = await client.post(endpoint, headers=headers, json=payload, timeout=45.0)
     except httpx.TimeoutException as exc:
         raise HTTPException(status_code=504, detail="AI provider timed out — please retry or switch provider.") from exc
     except Exception as exc:
@@ -220,8 +221,8 @@ async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(re
         headers["Authorization"] = f"Bearer {req.apiKey.strip()}"
 
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            res = await client.get(endpoint, headers=headers)
+        client = await db.get_client()
+        res = await client.get(endpoint, headers=headers, timeout=15.0)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Failed to contact provider: {exc}") from exc
 
