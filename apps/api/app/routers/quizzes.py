@@ -22,6 +22,9 @@ class CheckQuestionReq(BaseModel):
     runMode: str = Field(..., min_length=1, max_length=24)
 
 
+QUIZ_STATIC_CACHE_TTL_SEC = 1800
+
+
 async def _load_manifest_checked(
     quiz_id: str,
     user: AuthUser,
@@ -44,13 +47,13 @@ async def _load_manifest_checked(
         manifest = None
         base_id = clean_id
         try:
-            manifest = await b2_storage.get_json("private", f"tests/{clean_id}.json")
+            manifest = await b2_storage.get_json("private", f"tests/{clean_id}.json", ttl=QUIZ_STATIC_CACHE_TTL_SEC)
         except FileNotFoundError:
             m_part = re.match(r"^(.*)-part-(\d+)$", clean_id, re.I)
             if m_part:
                 cand_base, part_num = m_part.group(1), m_part.group(2)
                 try:
-                    manifest = await b2_storage.get_json("private", f"tests/{cand_base}.json")
+                    manifest = await b2_storage.get_json("private", f"tests/{cand_base}.json", ttl=QUIZ_STATIC_CACHE_TTL_SEC)
                     if isinstance(manifest, dict):
                         base_id = cand_base
                         if not inferred_section:
@@ -61,7 +64,7 @@ async def _load_manifest_checked(
                 cand_base, sec_slug = clean_id.rsplit("-", 1)
                 sec_slug_norm = sec_slug.replace(" ", "").lower()
                 try:
-                    cand_man = await b2_storage.get_json("private", f"tests/{cand_base}.json")
+                    cand_man = await b2_storage.get_json("private", f"tests/{cand_base}.json", ttl=QUIZ_STATIC_CACHE_TTL_SEC)
                     if isinstance(cand_man, dict):
                         matched_sec = next(
                             (str(sn) for sn in (cand_man.get("sections") or {}) if str(sn).replace(" ", "").lower() == sec_slug_norm),
@@ -84,31 +87,36 @@ async def _load_manifest_checked(
 async def _load_question_bank(manifest: dict[str, Any], allow_missing: bool = False) -> dict[str, dict[str, Any]]:
     pack_keys = list(manifest.get("pack_keys") or [])
     question_bank: dict[str, dict[str, Any]] = {}
-    if pack_keys:
-        packs = await asyncio.gather(
-            *[b2_storage.get_json("private", pk) for pk in pack_keys],
-            return_exceptions=allow_missing,
-        )
-        for pack_data in packs:
-            if isinstance(pack_data, dict):
-                question_bank.update(pack_data)
 
-    try:
-        ov_doc = await load_overrides(fresh=False)
-        if isinstance(ov_doc, dict) and ov_doc:
-            for sec_val in (manifest.get("sections") or {}).values():
-                pairs = sec_val.get("questions", []) if isinstance(sec_val, dict) else (sec_val or [])
-                for pair in pairs:
-                    if isinstance(pair, (list, tuple)) and len(pair) >= 2:
-                        qid = str(pair[1])
-                        if qid in ov_doc and isinstance(ov_doc[qid], dict) and isinstance(ov_doc[qid].get("patch"), dict):
-                            base_q = dict(question_bank.get(qid) or {})
-                            base_q.update(ov_doc[qid]["patch"])
-                            question_bank[qid] = base_q
-    except HTTPException:
-        raise
-    except Exception:
-        pass
+    async def _safe_overrides():
+        return await load_overrides(fresh=False)
+
+    pack_coros = [b2_storage.get_json("private", pk, ttl=QUIZ_STATIC_CACHE_TTL_SEC) for pk in pack_keys]
+    results = await asyncio.gather(*pack_coros, _safe_overrides(), return_exceptions=True)
+    packs = results[:-1]
+    ov_res = results[-1]
+
+    for pack_data in packs:
+        if isinstance(pack_data, BaseException):
+            if allow_missing:
+                continue
+            raise pack_data
+        if isinstance(pack_data, dict):
+            question_bank.update(pack_data)
+
+    if isinstance(ov_res, HTTPException):
+        raise ov_res
+    ov_doc = ov_res if isinstance(ov_res, dict) else None
+    if ov_doc:
+        for sec_val in (manifest.get("sections") or {}).values():
+            pairs = sec_val.get("questions", []) if isinstance(sec_val, dict) else (sec_val or [])
+            for pair in pairs:
+                if isinstance(pair, (list, tuple)) and len(pair) >= 2:
+                    qid = str(pair[1])
+                    if qid in ov_doc and isinstance(ov_doc[qid], dict) and isinstance(ov_doc[qid].get("patch"), dict):
+                        base_q = dict(question_bank.get(qid) or {})
+                        base_q.update(ov_doc[qid]["patch"])
+                        question_bank[qid] = base_q
     return question_bank
 
 
@@ -147,7 +155,18 @@ async def get_quiz(
 ):
     clean_id, resolved_section, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user, section=section)
     meta = manifest.get("meta") or {}
-    question_bank = await _load_question_bank(manifest, allow_missing=is_custom_mock)
+    effective_quiz_id = f"{clean_id}-{resolved_section.replace(' ', '').lower()}" if resolved_section else clean_id
+
+    question_bank, (attempt_rows, _) = await asyncio.gather(
+        _load_question_bank(manifest, allow_missing=is_custom_mock),
+        db.select(
+            "attempts",
+            select="at_no,status",
+            filters={"user_id": db.eq_(user.id), "quiz_id": db.eq_(effective_quiz_id)},
+            order="at_no.desc",
+            limit=10,
+        ),
+    )
 
     try:
         assembled = assemble_question_bank_v4(
@@ -159,15 +178,6 @@ async def get_quiz(
         )
     except KeyError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-
-    effective_quiz_id = f"{clean_id}-{resolved_section.replace(' ', '').lower()}" if resolved_section else clean_id
-    attempt_rows, _ = await db.select(
-        "attempts",
-        select="at_no,status",
-        filters={"user_id": db.eq_(user.id), "quiz_id": db.eq_(effective_quiz_id)},
-        order="at_no.desc",
-        limit=10,
-    )
     paused_row = next((r for r in attempt_rows if str(r.get("status") or "completed") == "in_progress"), None)
     top_row = paused_row or (attempt_rows[0] if attempt_rows else None)
     latest_at_no = str(top_row["at_no"]) if top_row else "0"

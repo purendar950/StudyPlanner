@@ -3,6 +3,7 @@ import time
 import uuid
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.b2 import b2_storage
@@ -61,6 +62,7 @@ CORS_EXPOSE_HEADERS = [
     "X-Request-ID",
 ]
 
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -83,6 +85,12 @@ app.include_router(billing.router)
 app.include_router(billing.admin_router)
 app.include_router(mistakes.router)
 app.include_router(builder.router)
+
+
+@app.get("/ping")
+@app.get("/api/ping")
+async def ping():
+    return {"ok": True}
 
 
 @app.get("/health")

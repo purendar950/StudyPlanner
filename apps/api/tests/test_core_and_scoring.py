@@ -522,6 +522,27 @@ class BillingUpiTests(unittest.IsolatedAsyncioTestCase):
             # Exempt Vocab part 4 stays free
             await catalog_policy.enforce_effective_quiz_access("SSC-VOCAB-SYN-part-4", man_vocab, free_user, "PART-4")
 
+    async def test_overrides_ram_cache_and_invalidation(self):
+        overrides.invalidate_overrides_cache()
+        mock_pg = AsyncMock(return_value=([], 0))
+        mock_b2 = AsyncMock(return_value={"Q1": {"patch": {"answer": "2"}}})
+        with (
+            patch("app.services.overrides.db.select", mock_pg),
+            patch("app.services.overrides.b2_storage.get_json", mock_b2),
+        ):
+            first = await overrides.load_overrides(fresh=False)
+            second = await overrides.load_overrides(fresh=False)
+            self.assertEqual(first, second)
+            self.assertEqual(first["Q1"]["patch"]["answer"], "2")
+            self.assertEqual(mock_pg.call_count, 1)
+            self.assertEqual(mock_b2.call_count, 1)
+
+            overrides.invalidate_overrides_cache()
+            await overrides.load_overrides(fresh=False)
+            self.assertEqual(mock_pg.call_count, 2)
+            self.assertEqual(mock_b2.call_count, 2)
+        overrides.invalidate_overrides_cache()
+
 
 if __name__ == "__main__":
     unittest.main()

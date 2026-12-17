@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bookmark, CheckCircle2, Flag, Globe, Info, Maximize2, Moon, Pause, Play, Sparkles, Sun, User } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
+import { consumePrefetchedQuiz, fetchQuizPayload } from "@/lib/quiz-prefetch";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
 import {
@@ -269,23 +270,39 @@ function TestEngineInner() {
         return;
       }
 
-      await spStore.ready;
       try {
         let loaded: AssembledQuiz;
-        let resHeaders: Headers | null = null;
+        let xAttempt: string | null = null;
+        let xStatus = "";
+        let hasServerMeta = false;
         if (quizId === "saved-custom") {
+          await spStore.ready;
           const rawCustom = sessionStorage.getItem("sp_saved_custom_quiz");
           if (!rawCustom) throw new Error("Custom saved test session expired. Please launch from Saved Questions.");
           loaded = JSON.parse(rawCustom) as AssembledQuiz;
         } else {
-          const qs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
-          const res = await apiFetch(`/quizzes/${encodeURIComponent(quizId)}${qs}`);
-          if (!res.ok) {
-            const body = await res.json().catch(() => ({}));
-            throw new Error(body.detail || `HTTP ${res.status}`);
+          const quizFetchPromise =
+            consumePrefetchedQuiz(quizId, sectionParam) || fetchQuizPayload(quizId, sectionParam);
+          const [result] = await Promise.all([quizFetchPromise, spStore.ready]);
+          if (result && result.ok && result.quiz) {
+            xAttempt = result.attempt;
+            xStatus = result.attemptStatus || "";
+            hasServerMeta = true;
+            loaded = result.quiz;
+          } else if (result && !result.ok) {
+            throw new Error(result.detail || `HTTP ${result.status}`);
+          } else {
+            const qs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
+            const res = await apiFetch(`/quizzes/${encodeURIComponent(quizId)}${qs}`);
+            if (!res.ok) {
+              const body = await res.json().catch(() => ({}));
+              throw new Error(body.detail || `HTTP ${res.status}`);
+            }
+            xAttempt = res.headers.get("X-SP-Attempt");
+            xStatus = res.headers.get("X-SP-Attempt-Status") || "";
+            hasServerMeta = true;
+            loaded = (await res.json()) as AssembledQuiz;
           }
-          resHeaders = res.headers;
-          loaded = (await res.json()) as AssembledQuiz;
         }
         if (!active) return;
 
@@ -350,7 +367,7 @@ function TestEngineInner() {
           autoSubmittedRef.current = false;
           spStore.remove(resultKey);
           spStore.remove(stateKey);
-          if (resHeaders?.get("X-SP-Attempt-Status") === "in_progress") {
+          if (xStatus === "in_progress") {
             apiFetch(`/attempts/progress?quiz_id=${encodeURIComponent(effectiveQuizId)}`, {
               method: "DELETE",
             }).catch(() => {});
@@ -366,15 +383,13 @@ function TestEngineInner() {
           }
         }
 
-        const hasCloudInProgress = resHeaders?.get("X-SP-Attempt-Status") === "in_progress";
+        const hasCloudInProgress = xStatus === "in_progress";
         let savedRaw = !isReattempt && !isResume && !hasCloudInProgress ? spStore.get(resultKey) : null;
         const localStateRaw = !isReattempt ? spStore.get(stateKey) : null;
         const localStateParsed = localStateRaw ? (() => { try { return JSON.parse(localStateRaw); } catch { return null; } })() : null;
         let resumedFromCloud = false;
 
-        if (!savedRaw && !(isReattempt && !isResume) && resHeaders) {
-          const xAttempt = resHeaders.get("X-SP-Attempt");
-          const xStatus = resHeaders.get("X-SP-Attempt-Status") || "";
+        if (!savedRaw && !(isReattempt && !isResume) && hasServerMeta) {
           const shouldFetchCloud = xAttempt !== "0" && (!localStateParsed || xStatus === "in_progress" || isResume);
           if (shouldFetchCloud) {
             interface CloudResumeState {

@@ -22,6 +22,7 @@ import {
   Zap,
 } from "lucide-react";
 import { apiJson } from "@/lib/api";
+import { prefetchQuiz } from "@/lib/quiz-prefetch";
 import type { ServerBoardExamItem } from "@/lib/catalog-server";
 import {
   autoNodeMeta,
@@ -618,6 +619,7 @@ export function MocksHubClient({
       return;
     }
     const baseId = item.originalId || item.id;
+    prefetchQuiz(baseId, item.sectionParam || "");
     const previewMins = opts.mins && opts.mins > 0 ? opts.mins : parseInt(String(item.time || ""), 10) || 0;
     try {
       sessionStorage.setItem(
@@ -648,6 +650,11 @@ export function MocksHubClient({
     else if (resume) qs.set("resume", "1");
     else if (reattempt) qs.set("mode", "reattempt");
     router.push(`/test?${qs.toString()}`);
+  };
+
+  const openInterfacePicker = (item: NormalizedMockItem) => {
+    prefetchQuiz(item.originalId || item.id, item.sectionParam || "");
+    setPickerItem(item);
   };
 
   const copyShareUrl = (mockTitle: string) => {
@@ -822,12 +829,12 @@ export function MocksHubClient({
               >
                 <BarChart3 size={13} /> ANALYSIS
               </button>
-              <button type="button" className="mmh-reattempt-btn" onClick={() => setPickerItem(m)}>
+              <button type="button" className="mmh-reattempt-btn" onClick={() => openInterfacePicker(m)}>
                 <RotateCw size={12} /> REATTEMPT
               </button>
             </div>
           ) : (
-            <button type="button" className="mmh-start-btn" onClick={() => setPickerItem(m)}>
+            <button type="button" className="mmh-start-btn" onClick={() => openInterfacePicker(m)}>
               START TEST
             </button>
           )}

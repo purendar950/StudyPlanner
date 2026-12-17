@@ -1,4 +1,6 @@
+import asyncio
 import json
+import time
 from typing import Any
 
 from fastapi import HTTPException
@@ -8,6 +10,15 @@ from app.core.b2 import b2_storage
 from app.core.supabase_db import db
 
 OVERRIDES_KEY = "overrides/question-overrides.json"
+OVERRIDES_CACHE_TTL_SEC = 60.0
+_overrides_lock = asyncio.Lock()
+_overrides_cache: tuple[float, dict[str, dict[str, Any]]] | None = None
+
+
+def invalidate_overrides_cache() -> None:
+    """Clear the merged in-process question overrides cache after admin writes."""
+    global _overrides_cache
+    _overrides_cache = None
 
 
 def _is_missing_table_error(exc: httpx.HTTPStatusError) -> bool:
@@ -66,14 +77,35 @@ async def _load_pg_overrides() -> tuple[bool, dict[str, dict[str, Any]]]:
 
 async def load_overrides(fresh: bool = False) -> dict[str, dict[str, Any]]:
     """Load merged question overrides from Postgres (when provisioned) + strict B2 JSON."""
-    has_pg, pg_doc = await _load_pg_overrides()
-    try:
-        b2_doc = await _load_b2_overrides(fresh=fresh)
-    except HTTPException:
-        if has_pg and not fresh:
-            return pg_doc
-        raise
-    return {**b2_doc, **pg_doc}
+    global _overrides_cache
+    if not fresh and _overrides_cache is not None:
+        ts, cached_doc = _overrides_cache
+        if (time.monotonic() - ts) < OVERRIDES_CACHE_TTL_SEC:
+            return cached_doc
+
+    async with _overrides_lock:
+        if not fresh and _overrides_cache is not None:
+            ts, cached_doc = _overrides_cache
+            if (time.monotonic() - ts) < OVERRIDES_CACHE_TTL_SEC:
+                return cached_doc
+
+        pg_res, b2_res = await asyncio.gather(
+            _load_pg_overrides(),
+            _load_b2_overrides(fresh=fresh),
+            return_exceptions=True,
+        )
+        if isinstance(pg_res, BaseException):
+            raise pg_res
+        has_pg, pg_doc = pg_res
+        if isinstance(b2_res, BaseException):
+            if isinstance(b2_res, HTTPException) and has_pg and not fresh:
+                _overrides_cache = (time.monotonic(), pg_doc)
+                return pg_doc
+            raise b2_res
+
+        merged = {**b2_res, **pg_doc}
+        _overrides_cache = (time.monotonic(), merged)
+        return merged
 
 
 async def upsert_override(quid: str, record: dict[str, Any], actor_id: str | None = None) -> None:
@@ -98,12 +130,15 @@ async def upsert_override(quid: str, record: dict[str, Any], actor_id: str | Non
         if not _is_missing_table_error(exc):
             raise
 
+    if pg_ok:
+        invalidate_overrides_cache()
     try:
         b2_doc = await _load_b2_overrides(fresh=True)
         b2_doc[quid] = record
         raw = json.dumps(b2_doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         await b2_storage.upload_bytes("private", OVERRIDES_KEY, raw, "application/json")
         b2_storage.purge_cache(OVERRIDES_KEY)
+        invalidate_overrides_cache()
     except HTTPException:
         if not pg_ok:
             raise
@@ -134,6 +169,9 @@ async def delete_override(quid: str) -> None:
         await b2_storage.upload_bytes("private", OVERRIDES_KEY, raw, "application/json")
         b2_storage.purge_cache(OVERRIDES_KEY)
         removed_b2 = True
+
+    if removed_pg or removed_b2:
+        invalidate_overrides_cache()
 
     if not removed_pg and not removed_b2:
         raise HTTPException(status_code=404, detail="Override not found")

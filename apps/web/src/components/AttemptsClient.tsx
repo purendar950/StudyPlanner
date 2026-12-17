@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
+import { prefetchQuizFromUrl } from "@/lib/quiz-prefetch";
 import type { QuizIndexEntry } from "@/lib/catalog-server";
 import { spStore } from "@/lib/sp-store";
 import { getLocalProfile } from "@/lib/supabase";
@@ -447,6 +448,7 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
   };
 
   const handleReattemptClick = (r: DerivedRow) => {
+    prefetchQuizFromUrl(r.testUrl);
     const body = r.isPaused
       ? `Start "${r.title}" fresh? Your paused progress will be reset.`
       : `Reattempt "${r.title}"? Your previous cached attempt on this device will be reset while history stays saved.`;
@@ -836,7 +838,12 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
                           </div>
 
                           <div className="att-card-acts">
-                            <Link href={r.resumeUrl} className="sp-btn att-btn-continue" style={{ padding: "7px 14px", fontSize: 12.5 }}>
+                            <Link
+                              href={r.resumeUrl}
+                              className="sp-btn att-btn-continue"
+                              style={{ padding: "7px 14px", fontSize: 12.5 }}
+                              onClick={() => prefetchQuizFromUrl(r.testUrl)}
+                            >
                               <Play size={13} fill="currentColor" /> CONTINUE
                             </Link>
                             <button
@@ -929,7 +936,12 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
                           </div>
 
                           <div className="att-card-acts">
-                            <Link href={`${r.testUrl}${r.testUrl.includes("?") ? "&" : "?"}view=analysis`} className="sp-btn sp-btn-primary" style={{ padding: "7px 12px", fontSize: 12.5 }}>
+                            <Link
+                              href={`${r.testUrl}${r.testUrl.includes("?") ? "&" : "?"}view=analysis`}
+                              className="sp-btn sp-btn-primary"
+                              style={{ padding: "7px 12px", fontSize: 12.5 }}
+                              onClick={() => prefetchQuizFromUrl(r.testUrl)}
+                            >
                               ANALYSIS
                             </Link>
                             <button
@@ -1229,6 +1241,7 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
             } catch {
               // ignore storage errors
             }
+            prefetchQuizFromUrl(pickerRow.testUrl);
             const target = pickerRow.testUrl
               .replace(/&run=[^&]*/i, "")
               .concat(`&run=${runMode}&interface=${iface}&mode=reattempt`)

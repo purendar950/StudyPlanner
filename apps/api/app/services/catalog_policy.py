@@ -25,7 +25,7 @@ EXEMPT_SLUGS = {
 
 _INDEX_LOCK = asyncio.Lock()
 _INDEX_CACHE: tuple[float, dict[str, tuple[str, list[str]]]] | None = None
-_INDEX_TTL_SEC = 180.0
+_INDEX_TTL_SEC = 600.0
 
 
 def infer_pkg_for_filename(filename: str) -> str:
