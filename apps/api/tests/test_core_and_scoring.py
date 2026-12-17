@@ -1,4 +1,5 @@
 import asyncio
+from copy import deepcopy
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -394,18 +395,20 @@ class BillingUpiTests(unittest.IsolatedAsyncioTestCase):
         orders_state: dict[str, dict] = {}
 
         async def fake_save_cfg(new_cfg: dict) -> dict:
+            snap = deepcopy(new_cfg)
             cfg_state.clear()
-            cfg_state.update(new_cfg)
-            return cfg_state
+            cfg_state.update(snap)
+            return deepcopy(cfg_state)
 
         async def fake_save_orders(new_orders: dict) -> None:
+            snap = deepcopy(new_orders)
             orders_state.clear()
-            orders_state.update(new_orders)
+            orders_state.update(snap)
 
         with (
-            patch("app.routers.billing.load_billing_config", AsyncMock(side_effect=lambda fresh=False: cfg_state)),
+            patch("app.routers.billing.load_billing_config", AsyncMock(side_effect=lambda fresh=False: deepcopy(cfg_state))),
             patch("app.routers.billing.save_billing_config", AsyncMock(side_effect=fake_save_cfg)),
-            patch("app.routers.billing.load_orders_index", AsyncMock(side_effect=lambda fresh=True: dict(orders_state))),
+            patch("app.routers.billing.load_orders_index", AsyncMock(side_effect=lambda fresh=True: deepcopy(orders_state))),
             patch("app.routers.billing.save_orders_index", AsyncMock(side_effect=fake_save_orders)),
             patch("app.routers.billing.ensure_plan_in_supabase", AsyncMock()),
             patch("app.routers.billing.db.insert", AsyncMock(return_value=[{"id": "pay-uuid-1"}])),
@@ -452,6 +455,21 @@ class BillingUpiTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(HTTPException) as ctx_reverify:
                 await admin_verify_upi_order(order_id, VerifyOrderReq(action="approve", note=""), user=admin)
             self.assertEqual(ctx_reverify.exception.status_code, 400)
+
+            # Reject path test on a fresh pending order
+            res2 = await submit_upi_payment(
+                planId="all-1y",
+                utr="998877665544",
+                couponCode="",
+                note="",
+                file=None,
+                user=student,
+            )
+            order_id_2 = res2["order"]["order_id"]
+            res_rej = await admin_verify_upi_order(order_id_2, VerifyOrderReq(action="reject", note="Invalid UTR"), user=admin)
+            self.assertTrue(res_rej["ok"])
+            self.assertEqual(orders_state[order_id_2]["status"], "rejected")
+            self.assertEqual(orders_state[order_id_2]["admin_note"], "Invalid UTR")
 
 
 if __name__ == "__main__":
