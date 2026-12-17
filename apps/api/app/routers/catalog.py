@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from app.core.b2 import b2_storage
+from app.services.catalog_policy import apply_paid_series_policy
 
 router = APIRouter(prefix="/api/catalog", tags=["catalog"])
 
@@ -92,7 +93,8 @@ async def get_v2_node(node_path: str):
     if not rel.endswith(".json"):
         rel = f"{rel}.json"
     try:
-        return await b2_storage.get_json("public", f"catalog/v2/{rel}", ttl=15)
+        doc = await b2_storage.get_json("public", f"catalog/v2/{rel}", ttl=15)
+        return apply_paid_series_policy(doc, rel)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=f"Catalog node '{rel}' not found") from exc
 
@@ -115,9 +117,11 @@ async def get_exam_catalog(exam_file: str):
     if not clean.endswith(".json"):
         clean = f"{clean}-data.json"
     try:
-        return await b2_storage.get_json("public", f"catalog/v2/{clean}")
+        doc = await b2_storage.get_json("public", f"catalog/v2/{clean}")
+        return apply_paid_series_policy(doc, clean)
     except FileNotFoundError:
         try:
-            return await b2_storage.get_json("public", f"catalog/exams/{clean}")
+            doc = await b2_storage.get_json("public", f"catalog/exams/{clean}")
+            return apply_paid_series_policy(doc, clean)
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=f"Exam catalog '{clean}' not found") from exc

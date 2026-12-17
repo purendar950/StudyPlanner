@@ -8,6 +8,7 @@ import {
   parseOptionalGroups,
 } from "../test-helpers";
 import { hasPassFor } from "../supabase";
+import { buildNode, isExemptFreeExam } from "../hub-engine";
 import {
   applySolutionsMap,
   fmtTime,
@@ -239,5 +240,37 @@ describe("spStore.enforceMaxAttempts", () => {
         m3: { status: "completed", score: 75 },
       })
     ).toBe(0);
+  });
+
+  it("enforces 2 free demos per paid series while keeping Vocab & Current Affairs free", () => {
+    const cglNode = buildNode({
+      id: "cgl",
+      title: "SSC CGL",
+      lists: {
+        full_mocks: {
+          label: "Full Mocks",
+          kind: "full",
+          items: [
+            { id: "M1", title: "Mock 1", qs: 100, marks: 200, type: "free" },
+            { id: "M2", title: "Mock 2", qs: 100, marks: 200, type: "paid" },
+            { id: "M3", title: "Mock 3", qs: 100, marks: 200, type: "free" },
+            { id: "M4", title: "Mock 4", qs: 100, marks: 200, type: "paid" },
+          ],
+        },
+      },
+    });
+    const listItems = cglNode.lists[0].items;
+    expect(listItems.map((m) => m.type)).toEqual(["free", "free", "paid", "paid"]);
+    expect(listItems.map((m) => Boolean(m.isDemo))).toEqual([true, true, false, false]);
+
+    const vocabNode = buildNode({
+      id: "vocab",
+      title: "SSC Vocab",
+      items: { id: "SSC-VOCAB-SYN", title: "Synonyms", parts: [25, 25, 25, 25], type: "free" },
+    });
+    expect(vocabNode.lists[0].items.every((m) => m.type === "free")).toBe(true);
+    expect(isExemptFreeExam("vocab")).toBe(true);
+    expect(isExemptFreeExam("current-affairs-data.json")).toBe(true);
+    expect(isExemptFreeExam("cgl")).toBe(false);
   });
 });

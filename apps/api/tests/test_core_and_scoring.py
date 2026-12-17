@@ -16,7 +16,7 @@ from app.routers.auth import ForgotPasswordReq, LoginReq, _safe_redirect_url, fo
 from app.routers.billing import ApplyCouponReq, VerifyOrderReq, admin_verify_upi_order, apply_coupon, submit_upi_payment
 from app.routers.builder import SaveCustomMockReq, _sign_builder_manifest, save_custom_mock
 from app.routers.quizzes import CheckQuestionReq, check_single_question, get_quiz, get_quiz_solutions
-from app.services import billing_store, overrides
+from app.services import billing_store, catalog_policy, overrides
 from app.services.attempt_scoring import (
     calc_percentile,
     compute_rank_and_toppers,
@@ -470,6 +470,57 @@ class BillingUpiTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(res_rej["ok"])
             self.assertEqual(orders_state[order_id_2]["status"], "rejected")
             self.assertEqual(orders_state[order_id_2]["admin_note"], "Invalid UTR")
+
+    async def test_paid_series_two_free_demos_policy_and_exemptions(self):
+        # Compact series: 2 free demos + rest paid; Vocab remains exempt (all free)
+        raw_maths = {
+            "id": "rrb-gc-maths",
+            "pkg": "rrb",
+            "items": {"id": "RRB-GC-PERCENTAGE", "title": "Percentage", "parts": [25, 25, 25, 25], "type": "free"},
+        }
+        pol_maths = catalog_policy.apply_paid_series_policy(raw_maths, "rrb-gc-maths-data.json")
+        self.assertEqual(pol_maths["items"]["freeParts"], 2)
+
+        raw_vocab = {
+            "id": "vocab",
+            "items": {"id": "SSC-VOCAB-SYN", "title": "Synonyms", "parts": [25, 25, 25, 25], "type": "free"},
+        }
+        pol_vocab = catalog_policy.apply_paid_series_policy(raw_vocab, "vocab-data.json")
+        self.assertNotIn("freeParts", pol_vocab["items"])
+
+        free_user = _make_user(uid="u-free", is_paid=False, active_pkgs=[])
+        ssc_paid_user = _make_user(uid="u-ssc", is_paid=True, active_pkgs=["ssc"])
+        cop_paid_user = _make_user(uid="u-cop", is_paid=True, active_pkgs=["cop"])
+
+        man_part = {"meta": {"id": "RRB-GC-PERCENTAGE", "type": "paid", "pkg": "rrb"}}
+        man_vocab = {"meta": {"id": "SSC-VOCAB-SYN", "type": "free"}}
+        man_cop = {"meta": {"id": "COP-SEC-1", "type": "free", "pkg": "cop"}}
+        fake_index = {
+            "rrb-gc-percentage-part-1": ("free", ["rrb"]),
+            "rrb-gc-percentage-part-2": ("free", ["rrb"]),
+            "rrb-gc-percentage-part-3": ("paid", ["rrb"]),
+            "cop-sec-1": ("paid", ["cop"]),
+            "ssc-vocab-syn-part-4": ("free", []),
+        }
+        with patch("app.services.catalog_policy.get_catalog_access_index", AsyncMock(return_value=fake_index)):
+            # Parts 1 and 2 allowed for free user even if base manifest says paid
+            await catalog_policy.enforce_effective_quiz_access("RRB-GC-PERCENTAGE-part-1", man_part, free_user, "PART-1")
+            await catalog_policy.enforce_effective_quiz_access("RRB-GC-PERCENTAGE-part-2", man_part, free_user, "PART-2")
+
+            # Part 3 locked for free user & ssc-only user -> 402
+            with self.assertRaises(HTTPException) as ctx_p3:
+                await catalog_policy.enforce_effective_quiz_access("RRB-GC-PERCENTAGE-part-3", man_part, free_user, "PART-3")
+            self.assertEqual(ctx_p3.exception.status_code, 402)
+
+            with self.assertRaises(HTTPException) as ctx_wrong_pkg:
+                await catalog_policy.enforce_effective_quiz_access("COP-SEC-1", man_cop, ssc_paid_user)
+            self.assertEqual(ctx_wrong_pkg.exception.status_code, 402)
+
+            # Matching pass unlocks paid item
+            await catalog_policy.enforce_effective_quiz_access("COP-SEC-1", man_cop, cop_paid_user)
+
+            # Exempt Vocab part 4 stays free
+            await catalog_policy.enforce_effective_quiz_access("SSC-VOCAB-SYN-part-4", man_vocab, free_user, "PART-4")
 
 
 if __name__ == "__main__":

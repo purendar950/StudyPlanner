@@ -31,6 +31,8 @@ export interface RawMockItem {
   title?: string;
   linkStr?: string;
   type?: "free" | "paid";
+  isDemo?: boolean;
+  manualType?: boolean;
   releaseDate?: string;
   qs?: number;
   time?: string;
@@ -72,6 +74,7 @@ export interface NormalizedMockItem {
   sectionParam: string;
   title: string;
   type: "free" | "paid";
+  isDemo?: boolean;
   qs: number;
   time: string;
   marks: number;
@@ -158,6 +161,33 @@ const NODE_CACHE_PREFIX = "sp_hub_v2:";
 const NODE_TTL_MS = 15 * 60 * 1000;
 const nodeMemoryCache = new Map<string, RawHubNode>();
 
+export const FREE_DEMO_LIMIT = 2;
+
+export function isExemptFreeExam(idOrSrc?: string): boolean {
+  const clean = String(idOrSrc || "")
+    .toLowerCase()
+    .replace(/^v2\//, "")
+    .replace(/\.json$/, "");
+  return (
+    clean === "vocab" ||
+    clean === "vocab-data" ||
+    clean === "vocab-matrix" ||
+    clean === "current-affairs" ||
+    clean === "current-affairs-data" ||
+    clean.startsWith("ssc-vocab") ||
+    clean.startsWith("current-affairs")
+  );
+}
+
+function isNodeExempt(node: HubNode): boolean {
+  let cur: HubNode | null = node;
+  while (cur) {
+    if (isExemptFreeExam(cur.id) || isExemptFreeExam(cur.src)) return true;
+    cur = cur.parent;
+  }
+  return false;
+}
+
 const ACRO = new Set([
   "SSC", "CGL", "CHSL", "MTS", "CPO", "GD", "PYQ", "PYQS", "RRB", "NTPC", "ALP", "UG", "JE",
   "CBT", "RPF", "SI", "IB", "ACIO", "DSSSB", "ASO", "JJA", "TGT", "PGT", "PRT", "II", "III",
@@ -189,7 +219,17 @@ function isCompact(v: unknown): v is RawMockItem {
   return o.commonId != null || o.baseId != null || o.totalQs != null || o.parts != null;
 }
 
-export function expandCompact(compact: RawMockItem, cfg: HubConfig): NormalizedMockItem[] {
+function inferPkgFromExamId(idOrSrc?: string): string {
+  const low = String(idOrSrc || "").toLowerCase();
+  if (isExemptFreeExam(low)) return "";
+  if (low.includes("cop") || low.includes("computer")) return "cop";
+  if (low.includes("rrb") || low.includes("ntpc") || low.includes("alp") || low.includes("group-d") || low.includes("railway")) return "rrb";
+  if (low.includes("dsssb")) return "dsssb";
+  if (/(^|[-_])ib($|[-_])/.test(low)) return "ib";
+  return "ssc";
+}
+
+export function expandCompact(compact: RawMockItem, cfg: HubConfig, exemptParent = false): NormalizedMockItem[] {
   const baseId = String(compact.id || compact.commonId || compact.baseId || "");
   const baseTitle = String(compact.title || baseId);
   const marksPerQ = Number(cfg.marksPerQ ?? 2) || 2;
@@ -218,6 +258,15 @@ export function expandCompact(compact: RawMockItem, cfg: HubConfig): NormalizedM
     }
   }
 
+  const exempt =
+    exemptParent ||
+    (compact.id ? isExemptFreeExam(compact.id) || compact.id.toUpperCase().startsWith("SSC-VOCAB") : false);
+  const effectiveFreeParts = exempt
+    ? partCounts.length
+    : compact.freeParts != null
+      ? Number(compact.freeParts)
+      : FREE_DEMO_LIMIT;
+
   return partCounts.map((spec, idx) => {
     const isO = typeof spec === "object" && spec !== null;
     const qs = isO ? Number(spec.qs || partQs) : Number(spec || 0);
@@ -229,12 +278,13 @@ export function expandCompact(compact: RawMockItem, cfg: HubConfig): NormalizedM
         : compact.timePerPart && qs === partQs
           ? compact.timePerPart
           : `${Math.max(1, Math.round(qs * timePerQ))} Min`;
-    const pType: "free" | "paid" =
-      isO && spec.type
-        ? spec.type
-        : compact.freeParts != null && partNum > Number(compact.freeParts)
-          ? "paid"
-          : defaultType;
+    const pType: "free" | "paid" = exempt
+      ? "free"
+      : compact.manualType
+        ? (isO && spec.type ? spec.type : partNum > effectiveFreeParts ? "paid" : defaultType)
+        : partNum <= effectiveFreeParts
+          ? "free"
+          : "paid";
     const marks = isO && spec.marks != null ? Number(spec.marks) : qs * marksPerQ;
 
     return {
@@ -243,6 +293,7 @@ export function expandCompact(compact: RawMockItem, cfg: HubConfig): NormalizedM
       sectionParam: partName,
       title: `${baseTitle}${suffixTitle}${partNum}`,
       type: pType,
+      isDemo: !exempt && partCounts.length > effectiveFreeParts && pType === "free",
       qs,
       time,
       marks,
@@ -286,6 +337,7 @@ function normalizePlainItem(it: RawMockItem, kind: "full" | "sectional" | "subje
     sectionParam: "",
     title: String(it.title || id),
     type: it.type === "paid" ? "paid" : "free",
+    isDemo: Boolean(it.isDemo),
     qs: Number(it.qs || 0),
     time: String(it.time || "15 Min"),
     marks: Number(it.marks || 0),
@@ -306,13 +358,23 @@ function addList(node: HubNode, key: string, rawList: RawListEntry, cfg: HubConf
 
   const items: NormalizedMockItem[] = [];
   const src = rawList.items;
+  const exempt = isNodeExempt(node);
   if (Array.isArray(src)) {
-    for (const it of src) {
-      if (isCompact(it)) items.push(...expandCompact(it, cfg));
-      else items.push(normalizePlainItem(it, kind));
-    }
+    const hasCompact = src.some((x) => isCompact(x));
+    src.forEach((it, idx) => {
+      if (isCompact(it)) {
+        items.push(...expandCompact(it, cfg, exempt));
+      } else {
+        const norm = normalizePlainItem(it, kind);
+        if (!exempt && !hasCompact && !it.manualType) {
+          norm.type = idx < FREE_DEMO_LIMIT ? "free" : "paid";
+          norm.isDemo = src.length > FREE_DEMO_LIMIT && idx < FREE_DEMO_LIMIT;
+        }
+        items.push(norm);
+      }
+    });
   } else if (src && typeof src === "object") {
-    items.push(...expandCompact(src, cfg));
+    items.push(...expandCompact(src, cfg, exempt));
   }
 
   const label =
@@ -385,7 +447,7 @@ export function buildNode(raw: RawHubNode, parent: HubNode | null = null): HubNo
     introSub: raw.introSub,
     pageTitle: raw.pageTitle,
     attemptsKey: raw.attemptsKey,
-    pkg: raw.pkg,
+    pkg: raw.pkg ?? (parent ? undefined : inferPkgFromExamId(raw.src || id)),
     comingSoon: Boolean(raw.comingSoon),
     hidden: Boolean(raw.hidden),
     src: raw.src,
@@ -559,6 +621,7 @@ export function buildTabs(node: HubNode): HubTab[] {
             sectionParam: sd.backendName || sd.id,
             title: `${mock.title} - ${sd.name}`,
             type: mock.type,
+            isDemo: mock.isDemo,
             qs: sd.qs || 25,
             time: sd.time || "15 Min",
             marks: sd.marks || (sd.qs || 25) * 2,
@@ -605,6 +668,44 @@ export function countNodeMocks(node: HubNode): { n: number; partial: boolean } {
     if (sub.partial) partial = true;
   }
   return { n: node.count ?? total, partial };
+}
+
+export function countSeriesAccess(node: HubNode): {
+  total: number;
+  freeDemo: number;
+  paid: number;
+  partial: boolean;
+} {
+  if (node.src && !node.loaded) {
+    return { total: node.count ?? 0, freeDemo: 0, paid: 0, partial: true };
+  }
+  let freeDemo = 0;
+  let paid = 0;
+  let partial = false;
+  if (node.lists.length > 0) {
+    for (const t of buildTabs(node)) {
+      if (t.sections && t.sections.length > 0) {
+        for (const sg of t.sections) {
+          for (const it of sg.items) {
+            if (it.type === "paid") paid++;
+            else freeDemo++;
+          }
+        }
+      } else {
+        for (const it of t.items) {
+          if (it.type === "paid") paid++;
+          else freeDemo++;
+        }
+      }
+    }
+  }
+  for (const child of visibleChildren(node)) {
+    const sub = countSeriesAccess(child);
+    freeDemo += sub.freeDemo;
+    paid += sub.paid;
+    if (sub.partial) partial = true;
+  }
+  return { total: freeDemo + paid, freeDemo, paid, partial };
 }
 
 export function singularUnit(u: string): string {

@@ -13,10 +13,10 @@ from app.routers.mistakes import _load_manifest_for_quiz
 from app.services.attempt_scoring import (
     calc_percentile as _calc_percentile,
     compute_rank_and_toppers as _compute_rank_and_toppers,
-    enforce_quiz_access as _enforce_quiz_access,
     safe_display_name as _safe_display_name,
     score_attempt_from_manifest as _score_attempt_from_manifest,
 )
+from app.services.catalog_policy import enforce_effective_quiz_access as _enforce_effective_quiz_access
 
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
 logger = get_logger("attempts")
@@ -178,10 +178,10 @@ async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_
     if await _is_session_completed(user.id, body.quizId, req_sid):
         raise HTTPException(status_code=409, detail="Attempt already submitted")
 
-    man, _ = await _load_manifest_for_quiz(body.quizId, user.id)
+    man, sec_filter = await _load_manifest_for_quiz(body.quizId, user.id)
     if not man:
         raise HTTPException(status_code=404, detail="Quiz not found")
-    _enforce_quiz_access(man, user)
+    await _enforce_effective_quiz_access(body.quizId, man, user, resolved_section=sec_filter)
     meta_ak = str((man.get("meta") or {}).get("attemptsKey") or body.attemptsKey or "default").lower()
 
     existing_paused, _ = await db.select(
@@ -278,7 +278,7 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
     man, sec_filter = await _load_manifest_for_quiz(body.quizId, user.id)
     if not man:
         raise HTTPException(status_code=404, detail="Quiz not found")
-    _enforce_quiz_access(man, user)
+    await _enforce_effective_quiz_access(body.quizId, man, user, resolved_section=sec_filter)
 
     scored = await _score_attempt_from_manifest(
         man,
@@ -431,7 +431,7 @@ async def update_attempt(body: UpdateAttemptReq, user: AuthUser = Depends(requir
     man, sec_filter = await _load_manifest_for_quiz(body.quizId, user.id)
     if not man:
         raise HTTPException(status_code=404, detail="Quiz not found")
-    _enforce_quiz_access(man, user)
+    await _enforce_effective_quiz_access(body.quizId, man, user, resolved_section=sec_filter)
 
     saved_sections = prev.get("sections") if isinstance(prev.get("sections"), dict) and prev.get("sections") else body.sections
     scored = await _score_attempt_from_manifest(

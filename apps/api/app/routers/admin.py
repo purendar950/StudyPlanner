@@ -10,6 +10,7 @@ from app.core.b2 import b2_storage
 from app.core.security import AuthUser, invalidate_user_cache, require_admin, require_owner
 from app.core.supabase_db import db
 from app.services.billing_store import load_orders_index
+from app.services.catalog_policy import invalidate_catalog_access_cache
 from app.services.overrides import delete_override, load_overrides, upsert_override
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -605,6 +606,7 @@ def _patch_catalog_node_type(node: Any, quiz_id: str, make_type: str, pkg: str) 
         return False
     if str(node.get("id") or node.get("commonId") or node.get("baseId") or "") == quiz_id:
         node["type"] = make_type
+        node["manualType"] = True
         if make_type == "paid" and pkg:
             node["pkg"] = pkg
         changed = True
@@ -670,6 +672,7 @@ async def admin_toggle_quiz_paid(body: CatalogToggleReq, user: AuthUser = Depend
     raw = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     await b2_storage.upload_bytes("private", key, raw, "application/json")
     b2_storage.purge_cache(key)
+    invalidate_catalog_access_cache()
 
     # Also update matching public v2 catalog JSON in B2 if src_file supplied
     if body.src_file.strip():
@@ -795,6 +798,7 @@ async def _upload_public_json(key: str, doc: Any) -> None:
     raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     await b2_storage.upload_bytes("public", key, raw, "application/json")
     b2_storage.purge_cache(key)
+    invalidate_catalog_access_cache()
 
 
 async def _get_boards_doc() -> dict[str, Any]:
@@ -1149,6 +1153,7 @@ async def admin_attach_quiz_to_card(body: AttachQuizToCardReq, user: AuthUser = 
         "id": clean_qid,
         "title": body.title.strip() or str(meta.get("title") or clean_qid),
         "type": quiz_type,
+        "manualType": True,
         "releaseDate": "",
         "qs": total_qs,
         "time": f"{dur_mins} Min",
@@ -1162,6 +1167,7 @@ async def admin_attach_quiz_to_card(body: AttachQuizToCardReq, user: AuthUser = 
         list_key=body.list_key,
         kind="subject" if body.kind == "subject" else "full",
     )
+    invalidate_catalog_access_cache()
     await _log_audit(user, "card.attach_quiz", f"{body.board_id}:{body.exam_id}", clean_qid, attached_to)
     return {"ok": True, "attached_to": attached_to, "quiz": quiz_entry}
 
@@ -1169,6 +1175,7 @@ async def admin_attach_quiz_to_card(body: AttachQuizToCardReq, user: AuthUser = 
 @router.post("/cache/purge")
 async def admin_purge_cache(prefix: str | None = Query(default=None), user: AuthUser = Depends(require_admin)):
     cleared = b2_storage.purge_cache(prefix)
+    invalidate_catalog_access_cache()
     await _log_audit(user, "cache.purge", "b2_cache", prefix or "ALL", {"cleared": cleared})
     return {"ok": True, "cleared": cleared}
 

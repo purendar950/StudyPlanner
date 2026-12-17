@@ -29,11 +29,13 @@ import {
   buildTabs,
   childById,
   countNodeMocks,
+  countSeriesAccess,
   ensureNodeLoaded,
   ensureNodeLoadedSync,
   fetchV2NodeJson,
   getV2NodeSync,
   HubNode,
+  isExemptFreeExam,
   nearestField,
   NormalizedMockItem,
   RawHubNode,
@@ -60,6 +62,16 @@ interface AttemptInfo {
     runMode?: TestRunMode;
   };
   createdAt?: string;
+}
+
+function prettyPkgName(pkg: string): string {
+  const k = String(pkg || "").trim().toLowerCase();
+  if (k === "ssc") return "SSC";
+  if (k === "rrb" || k === "railway") return "Railway (RRB)";
+  if (k === "cop") return "Computer Operator";
+  if (k === "ib") return "IB";
+  if (k === "dsssb") return "DSSSB";
+  return k.toUpperCase() || "Complete";
 }
 
 function parseExamToken(search: string): { exam: string; board: string; pIds: string[]; tab: string; sec: string } {
@@ -207,6 +219,7 @@ export function MocksHubClient({
   const [syncing, setSyncing] = useState(false);
   const [pickerItem, setPickerItem] = useState<NormalizedMockItem | null>(null);
   const [toast, setToast] = useState("");
+  const [paidBarDismissed, setPaidBarDismissed] = useState(false);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -502,6 +515,48 @@ export function MocksHubClient({
     return idx >= 0 ? displayedMocks[idx] : null;
   }, [displayedMocks, attempted, query]);
 
+  const lockedPaidSummary = useMemo(() => {
+    if (!isChipsOrLeaf) return { count: 0, pkgs: [] as string[], dismissKey: "" };
+    const seen = new Set<string>();
+    const pkgCounts: Record<string, number> = {};
+    const curNode = chipChain[chipChain.length - 1] || screenAnchor || root;
+    const fallbackPkg = curNode ? nearestField(curNode, "pkg") : undefined;
+    const allVisible = recommendedMock ? [recommendedMock, ...displayedMocks] : displayedMocks;
+
+    for (const m of allVisible) {
+      if (m.type !== "paid") continue;
+      if (seen.has(m.id)) continue;
+      const effectivePkg = m.pkg ?? fallbackPkg;
+      const pkgArr = Array.isArray(effectivePkg)
+        ? effectivePkg.map(String)
+        : effectivePkg
+          ? [String(effectivePkg)]
+          : [board === "railway" ? "rrb" : board];
+      if (hasPassFor(pkgArr, profile)) continue;
+      seen.add(m.id);
+      for (const pk of pkgArr) {
+        const cleanPk = pk.trim().toLowerCase();
+        if (!cleanPk) continue;
+        pkgCounts[cleanPk] = (pkgCounts[cleanPk] || 0) + 1;
+      }
+    }
+    const pkgs = Object.keys(pkgCounts).sort((a, b) => (pkgCounts[b] || 0) - (pkgCounts[a] || 0));
+    const dismissKey = `sp_paidbar_x:${pkgs.join(",") || "all"}`;
+    return { count: seen.size, pkgs, dismissKey };
+  }, [isChipsOrLeaf, chipChain, screenAnchor, root, recommendedMock, displayedMocks, profile, board]);
+
+  useEffect(() => {
+    if (!lockedPaidSummary.dismissKey) {
+      setPaidBarDismissed(false);
+      return;
+    }
+    try {
+      setPaidBarDismissed(Boolean(sessionStorage.getItem(lockedPaidSummary.dismissKey)));
+    } catch {
+      setPaidBarDismissed(false);
+    }
+  }, [lockedPaidSummary.dismissKey]);
+
   const chipRows = useMemo(() => {
     if (!screenAnchor || !isChipsOrLeaf) return [];
     const rows: Array<{ parent: HubNode; selectedId: string; options: HubNode[] }> = [];
@@ -632,7 +687,7 @@ export function MocksHubClient({
     const effectivePkg = m.pkg ?? (curNode ? nearestField(curNode, "pkg") : undefined);
     const pkgArr = Array.isArray(effectivePkg) ? effectivePkg : effectivePkg ? [String(effectivePkg)] : [];
     const accessDenied = isPaid && !hasPassFor(pkgArr, profile);
-    const unlockHref = pkgArr.length ? `/my-passes?pkg=${encodeURIComponent(pkgArr[0])}#explore` : "/my-passes#explore";
+    const unlockHref = pkgArr.length ? `/my-passes?pkg=${encodeURIComponent(pkgArr[0])}#upi-checkout` : "/my-passes#upi-checkout";
 
     const scoreVal = typeof att?.score === "number" ? att.score : null;
     const cutoffVal = typeof m.cutoff === "number" ? m.cutoff : m.marks > 0 ? m.marks * 0.7 : 0;
@@ -652,9 +707,19 @@ export function MocksHubClient({
           <div className="mmh-mc-info">
             <div className="mmh-mc-title-row">
               <span className="mmh-mc-title">{m.title}</span>
-              <span className={`mmh-type-pill ${isPaid ? "paid" : "free"}`}>
-                {isPaid ? "PAID" : "FREE"}
-              </span>
+              {isPaid ? (
+                accessDenied ? (
+                  <span className="mmh-type-pill paid" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                    <Lock size={9} /> PAID
+                  </span>
+                ) : (
+                  <span className="mmh-type-pill free">UNLOCKED</span>
+                )
+              ) : m.isDemo || lockedPaidSummary.count > 0 ? (
+                <span className="mmh-type-pill demo">FREE DEMO</span>
+              ) : (
+                <span className="mmh-type-pill free">FREE</span>
+              )}
               {isPaused && (
                 <span
                   className="mmh-type-pill"
@@ -872,6 +937,26 @@ export function MocksHubClient({
               const isSoon = Boolean(child.comingSoon);
               const badgeTxt = child.badge || (isSoon ? "COMING SOON" : "");
               const isSoonBadge = /soon/i.test(badgeTxt) || isSoon;
+              const childPkgRaw = nearestField(child, "pkg");
+              const childPkgArr = Array.isArray(childPkgRaw)
+                ? childPkgRaw.map(String)
+                : childPkgRaw
+                  ? [String(childPkgRaw)]
+                  : [board === "railway" ? "rrb" : board];
+              const hasSeriesPass = hasPassFor(childPkgArr, profile);
+              const seriesSummary = countSeriesAccess(child);
+              const showDemoPill =
+                !isSoon &&
+                !isExemptFreeExam(exam) &&
+                !isExemptFreeExam(child.id) &&
+                !isExemptFreeExam(child.src) &&
+                !hasSeriesPass &&
+                (seriesSummary.paid > 0 || Boolean(child.src) || child.children.length > 0);
+              const metaBase = autoNodeMeta(child);
+              const metaLine =
+                showDemoPill && !seriesSummary.partial && seriesSummary.paid > 0
+                  ? `${metaBase} · ${Math.min(2, seriesSummary.freeDemo)} Free Demo`
+                  : metaBase;
 
               return (
                 <button
@@ -893,8 +978,11 @@ export function MocksHubClient({
                       {badgeTxt && (
                         <span className={`mmh-nc-badge ${isSoonBadge ? "soon" : "new"}`}>{badgeTxt}</span>
                       )}
+                      {showDemoPill && (
+                        <span className="mmh-nc-badge demo">2 FREE DEMO</span>
+                      )}
                     </span>
-                    <span className="mmh-nc-meta">{autoNodeMeta(child)}</span>
+                    <span className="mmh-nc-meta">{metaLine}</span>
                   </span>
                   {!isSoon && (
                     <span className="mmh-nc-chev">
@@ -997,6 +1085,22 @@ export function MocksHubClient({
             </div>
           )}
 
+          {lockedPaidSummary.count > 0 && (
+            <div className="sp-demo-strip">
+              <div>
+                <strong>2 Free Demos unlocked</strong> · {lockedPaidSummary.count} PAID{" "}
+                {lockedPaidSummary.count === 1 ? "test" : "tests"} locked in this series.
+                <span> Pay ₹99 (code <b>SP2026</b>) for 1-Year All-Exams access.</span>
+              </div>
+              <Link
+                href={`/my-passes${lockedPaidSummary.pkgs.length ? `?pkg=${encodeURIComponent(lockedPaidSummary.pkgs[0])}` : ""}#upi-checkout`}
+                className="sp-demo-strip-cta"
+              >
+                <Lock size={12} /> Unlock ₹99
+              </Link>
+            </div>
+          )}
+
           {recommendedMock && (
             <>
               <div className="mmh-rec-heading">
@@ -1010,11 +1114,62 @@ export function MocksHubClient({
           )}
 
           <div className="mmh-divider">ALL MOCKS · {displayedMocks.length}</div>
-          <div className="mmh-mock-list">{displayedMocks.map((m) => renderMockRow(m, false))}</div>
+          <div className="mmh-mock-list" style={lockedPaidSummary.count > 0 && !paidBarDismissed ? { paddingBottom: 92 } : undefined}>
+            {displayedMocks.map((m) => renderMockRow(m, false))}
+          </div>
 
           {displayedMocks.length === 0 && (
             <div className="sp-card" style={{ textAlign: "center", color: "var(--muted)", marginTop: 12 }}>
               No mocks matched your filter.
+            </div>
+          )}
+
+          {/* Floating MockMatrixHub-style Unlock Paid Tests Bar */}
+          {lockedPaidSummary.count > 0 && !paidBarDismissed && (
+            <div className="sp-paid-bar no-print" role="region" aria-label="Unlock paid tests">
+              <div className="sp-pb-top">
+                <span className="sp-pb-ic">
+                  <Lock size={16} />
+                </span>
+                <div className="sp-pb-tx">
+                  <div className="sp-pb-t">
+                    {lockedPaidSummary.count === 1
+                      ? "This PAID test is"
+                      : `These ${lockedPaidSummary.count} PAID tests are`}{" "}
+                    in the{" "}
+                    <b>
+                      {lockedPaidSummary.pkgs.length > 0
+                        ? lockedPaidSummary.pkgs.map(prettyPkgName).join(" / ")
+                        : "Complete"}
+                    </b>{" "}
+                    package
+                  </div>
+                  <div className="sp-pb-s">
+                    2 Free Demos included · Unlock 1 Year All Exams for ₹99 with <b>SP2026</b>
+                  </div>
+                </div>
+              </div>
+              <Link
+                href={`/my-passes${lockedPaidSummary.pkgs.length ? `?pkg=${encodeURIComponent(lockedPaidSummary.pkgs.join(","))}` : ""}#upi-checkout`}
+                className="sp-pb-go"
+              >
+                EXPLORE &amp; BUY NOW
+              </Link>
+              <button
+                type="button"
+                className="sp-pb-x"
+                aria-label="Close"
+                onClick={() => {
+                  try {
+                    if (lockedPaidSummary.dismissKey) {
+                      sessionStorage.setItem(lockedPaidSummary.dismissKey, "1");
+                    }
+                  } catch {}
+                  setPaidBarDismissed(true);
+                }}
+              >
+                <X size={14} />
+              </button>
             </div>
           )}
         </>

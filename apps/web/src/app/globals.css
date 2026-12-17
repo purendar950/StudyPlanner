@@ -3111,9 +3111,132 @@ html:not(.dark-mode) .mmh-mock-card.is-recommended {
   background: var(--emerald-soft);
   color: var(--emerald);
 }
+.mmh-type-pill.demo {
+  background: rgba(16, 185, 129, 0.16);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
 .mmh-type-pill.paid {
   background: var(--amber-soft);
   color: var(--amber);
+}
+.mmh-nc-badge.demo {
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.32);
+}
+
+/* Paid Series 2-Demo Callout & Floating Bottom Unlock Bar (MMHPaidBar parity) */
+.sp-demo-strip {
+  margin: 6px 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(245, 158, 11, 0.11));
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.sp-demo-strip-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.sp-paid-bar {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 90;
+  background: var(--surface);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 16px;
+  padding: 13px 40px 13px 14px;
+  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+@media (min-width: 900px) {
+  .sp-paid-bar {
+    left: 280px;
+    right: 28px;
+    max-width: 720px;
+    margin: 0 auto;
+    bottom: 20px;
+  }
+}
+.sp-pb-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+.sp-pb-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.32));
+  color: #f59e0b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sp-pb-tx {
+  min-width: 0;
+}
+.sp-pb-t {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.sp-pb-t b {
+  color: #f59e0b;
+}
+.sp-pb-s {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.sp-pb-go {
+  padding: 9px 15px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.sp-pb-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 .mmh-mc-meta {
   display: flex;

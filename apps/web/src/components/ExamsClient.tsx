@@ -6,6 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { apiJson } from "@/lib/api";
 import type { ServerBoardCatalog } from "@/lib/catalog-server";
+import { isExemptFreeExam } from "@/lib/hub-engine";
+import { getLocalProfile, hasPassFor } from "@/lib/supabase";
+import type { UserProfile } from "@/lib/types";
 import { BoardIcon } from "@/components/BoardIcon";
 
 export function ExamsClient({
@@ -25,6 +28,14 @@ export function ExamsClient({
   const [query, setQuery] = useState("");
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    setProfile(getLocalProfile());
+    const onProf = () => setProfile(getLocalProfile());
+    window.addEventListener("spProfileUpdated", onProf);
+    return () => window.removeEventListener("spProfileUpdated", onProf);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -122,6 +133,10 @@ export function ExamsClient({
       <div className="mmh-nav-list">
         {items.map((item, idx) => {
           const isSoon = Boolean(item.comingSoon);
+          const isExempt = isExemptFreeExam(item.id) || isExemptFreeExam(item.src);
+          const pkgKey = board === "railway" ? "rrb" : board;
+          const hasBoardPass = hasPassFor([pkgKey, board], profile);
+          const showDemoBadge = !isSoon && !isExempt && !hasBoardPass;
           const badgeTxt = item.badge || (isSoon ? "COMING SOON" : "");
           const isSoonBadge = /soon/i.test(badgeTxt) || isSoon;
 
@@ -158,6 +173,7 @@ export function ExamsClient({
                   {badgeTxt && (
                     <span className={`mmh-nc-badge ${isSoonBadge ? "soon" : "new"}`}>{badgeTxt}</span>
                   )}
+                  {showDemoBadge && <span className="mmh-nc-badge demo">2 FREE DEMO</span>}
                 </span>
                 <span className="mmh-nc-meta">{item.subtitle}</span>
               </span>

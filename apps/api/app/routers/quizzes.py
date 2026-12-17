@@ -1,5 +1,4 @@
 import asyncio
-from datetime import datetime, timezone
 import json
 import re
 from typing import Any
@@ -10,6 +9,7 @@ from app.core.b2 import b2_storage
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
+from app.services.catalog_policy import enforce_effective_quiz_access
 from app.services.overrides import load_overrides
 from app.services.quiz_assembler import _fill_lang, assemble_question_bank_v4
 
@@ -20,45 +20,6 @@ class CheckQuestionReq(BaseModel):
     lid: str = Field(..., min_length=1, max_length=64)
     quid: str = Field(default="", max_length=64)
     runMode: str = Field(..., min_length=1, max_length=24)
-
-
-def _parse_iso(val: str | None) -> datetime | None:
-    if not val:
-        return None
-    try:
-        return datetime.fromisoformat(val.replace("Z", "+00:00"))
-    except Exception:
-        return None
-
-
-def _check_quiz_access(manifest: dict[str, Any], user: AuthUser) -> None:
-    meta = manifest.get("meta") or {}
-    live_from = _parse_iso(meta.get("live_from"))
-    if live_from and datetime.now(timezone.utc) < live_from:
-        raise HTTPException(status_code=403, detail="This test is not live yet")
-
-    required_pkgs_raw = meta.get("pkg")
-    required_pkgs = (
-        [required_pkgs_raw] if isinstance(required_pkgs_raw, str) and required_pkgs_raw
-        else list(required_pkgs_raw or [])
-    )
-    if meta.get("type") == "paid":
-        active = {str(p).lower() for p in user.active_pkgs}
-        if "rrb" in active:
-            active.add("railway")
-        if "railway" in active:
-            active.add("rrb")
-        allowed = user.is_paid and (
-            not required_pkgs
-            or "all" in active
-            or any(str(p).lower() in active for p in required_pkgs)
-        )
-        if not allowed:
-            raise HTTPException(
-                status_code=402,
-                detail="Premium pass required",
-                headers={"X-SP-Pkg": ",".join(required_pkgs)},
-            )
 
 
 async def _load_manifest_checked(
@@ -116,7 +77,7 @@ async def _load_manifest_checked(
         if not isinstance(manifest, dict):
             raise HTTPException(status_code=404, detail="Quiz content is not ready yet.")
         clean_id = base_id
-    _check_quiz_access(manifest, user)
+    await enforce_effective_quiz_access(quiz_id, manifest, user, resolved_section=inferred_section)
     return clean_id, inferred_section, is_custom_mock, manifest
 
 
