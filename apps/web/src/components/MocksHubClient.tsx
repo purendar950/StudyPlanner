@@ -609,16 +609,34 @@ export function MocksHubClient({
     item: NormalizedMockItem,
     opts: { iface: TestInterfaceMode; runMode: TestRunMode; mins?: number },
     reattempt = false,
-    resume = false
+    resume = false,
+    analysis = false
   ) => {
     const profile = getLocalProfile();
     if (!profile) {
       window.dispatchEvent(new Event("spOpenAuth"));
       return;
     }
+    const baseId = item.originalId || item.id;
+    const previewMins = opts.mins && opts.mins > 0 ? opts.mins : parseInt(String(item.time || ""), 10) || 0;
+    try {
+      sessionStorage.setItem(
+        "sp_test_preview",
+        JSON.stringify({
+          id: baseId,
+          section: item.sectionParam || "",
+          title: item.title,
+          qs: Number(item.qs) || 0,
+          marks: Number(item.marks) || 0,
+          mins: previewMins,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
     const ak = String(nearestField(terminalNode || root!, "attemptsKey") || exam).toLowerCase();
     const qs = new URLSearchParams({
-      id: item.originalId || item.id,
+      id: baseId,
       ak,
       b: board,
       run: opts.runMode,
@@ -626,7 +644,8 @@ export function MocksHubClient({
     if (item.sectionParam) qs.set("section", item.sectionParam);
     if (opts.iface === "tcs") qs.set("interface", "tcs");
     if (opts.mins && opts.mins > 0) qs.set("mins", String(opts.mins));
-    if (resume) qs.set("resume", "1");
+    if (analysis) qs.set("view", "analysis");
+    else if (resume) qs.set("resume", "1");
     else if (reattempt) qs.set("mode", "reattempt");
     router.push(`/test?${qs.toString()}`);
   };
@@ -770,7 +789,7 @@ export function MocksHubClient({
                 <button
                   type="button"
                   className="mmh-analysis-btn"
-                  onClick={() => launchTest(m, { iface: "ediquity", runMode: "cbt" }, false, false)}
+                  onClick={() => launchTest(m, { iface: "ediquity", runMode: "cbt" }, false, false, true)}
                 >
                   <BarChart3 size={13} /> ANALYSIS
                 </button>
@@ -799,7 +818,7 @@ export function MocksHubClient({
               <button
                 type="button"
                 className="mmh-analysis-btn"
-                onClick={() => launchTest(m, { iface: "ediquity", runMode: "cbt" }, false, false)}
+                onClick={() => launchTest(m, { iface: "ediquity", runMode: "cbt" }, false, false, true)}
               >
                 <BarChart3 size={13} /> ANALYSIS
               </button>

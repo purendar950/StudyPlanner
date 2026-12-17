@@ -929,7 +929,7 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
                           </div>
 
                           <div className="att-card-acts">
-                            <Link href={r.testUrl} className="sp-btn sp-btn-primary" style={{ padding: "7px 12px", fontSize: 12.5 }}>
+                            <Link href={`${r.testUrl}${r.testUrl.includes("?") ? "&" : "?"}view=analysis`} className="sp-btn sp-btn-primary" style={{ padding: "7px 12px", fontSize: 12.5 }}>
                               ANALYSIS
                             </Link>
                             <button
@@ -1102,7 +1102,7 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
                   <div className="att-panel-h"><span>Best Scores</span></div>
                   <div style={{ display: "grid", gap: 8 }}>
                     {progressStats.best.map((r) => (
-                      <Link key={r.id} href={r.testUrl} className="att-rank-li">
+                      <Link key={r.id} href={`${r.testUrl}${r.testUrl.includes("?") ? "&" : "?"}view=analysis`} className="att-rank-li">
                         <div>
                           <b>{r.title}</b>
                           <span>{r.examName} · {fmtDate(r.ms)}</span>
@@ -1117,7 +1117,7 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
                   <div className="att-panel-h"><span>Needs Work</span></div>
                   <div style={{ display: "grid", gap: 8 }}>
                     {progressStats.needsWork.map((r) => (
-                      <Link key={r.id} href={r.testUrl} className="att-rank-li">
+                      <Link key={r.id} href={`${r.testUrl}${r.testUrl.includes("?") ? "&" : "?"}view=analysis`} className="att-rank-li">
                         <div>
                           <b>{r.title}</b>
                           <span>{r.examName} · {fmtDate(r.ms)}</span>
@@ -1213,6 +1213,22 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
           title={pickerRow.title}
           onClose={() => setPickerRow(null)}
           onConfirm={({ iface, runMode, mins }) => {
+            try {
+              const pSp = new URLSearchParams(pickerRow.testUrl.split("?")[1] || "");
+              sessionStorage.setItem(
+                "sp_test_preview",
+                JSON.stringify({
+                  id: pSp.get("id") || pickerRow.id,
+                  section: pSp.get("section") || "",
+                  title: pickerRow.title,
+                  qs: Number(pickerRow.qs) || 0,
+                  marks: Number(pickerRow.marks) || 0,
+                  mins: mins > 0 ? mins : parseInt(String(pickerRow.time || ""), 10) || 0,
+                })
+              );
+            } catch {
+              // ignore storage errors
+            }
             const target = pickerRow.testUrl
               .replace(/&run=[^&]*/i, "")
               .concat(`&run=${runMode}&interface=${iface}&mode=reattempt`)

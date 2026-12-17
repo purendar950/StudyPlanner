@@ -50,6 +50,7 @@ function TestEngineInner() {
   const quizId = sp.get("id") || "";
   const sectionParam = sp.get("section") || "";
   const boardParam = sp.get("b") || "";
+  const akParam = sp.get("ak") || "";
   const initialIface: TestInterfaceMode = (sp.get("interface") || "").toLowerCase() === "tcs" ? "tcs" : "ediquity";
   const rawRun = sp.get("run");
   const initialRunMode: TestRunMode =
@@ -57,7 +58,9 @@ function TestEngineInner() {
   const customMins = Number(sp.get("mins") || 0);
   const isReattempt = sp.get("mode") === "reattempt";
   const isResume = sp.get("resume") === "1";
+  const isAnalysisView = sp.get("view") === "analysis";
   const effectiveQuizId = sectionParam ? `${quizId}-${sectionParam.replace(/\s+/g, "").toLowerCase()}` : quizId;
+  const wantsInstantWelcome = initialRunMode === "cbt" && !isResume && !isAnalysisView && Boolean(quizId);
 
   const [iface, setIface] = useState<TestInterfaceMode>(initialIface);
   const [runMode, setRunMode] = useState<TestRunMode>(initialRunMode);
@@ -82,8 +85,32 @@ function TestEngineInner() {
   const [lockedSections, setLockedSections] = useState<Record<string, boolean>>({});
   const [elapsed, setElapsed] = useState(0);
 
-  const [viewMode, setViewMode] = useState<"welcome" | "quiz" | "result" | "solution">("quiz");
+  const [viewMode, setViewMode] = useState<"welcome" | "quiz" | "result" | "solution">(
+    wantsInstantWelcome ? "welcome" : "quiz"
+  );
   const [paused, setPaused] = useState(false);
+  const [bootNonce, setBootNonce] = useState(0);
+  const [waitingBegin, setWaitingBegin] = useState(false);
+  const waitingBeginRef = useRef(false);
+  const [previewMeta, setPreviewMeta] = useState<{
+    title?: string;
+    qs?: number;
+    marks?: number;
+    mins?: number;
+  } | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("sp_test_preview");
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.id === quizId && String(parsed.section || "") === sectionParam) {
+        setPreviewMeta(parsed);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [quizId, sectionParam]);
   const [exitOpen, setExitOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [submitSectionOpen, setSubmitSectionOpen] = useState(false);
@@ -600,7 +627,13 @@ function TestEngineInner() {
         } else {
           setSecondsLeft(totalSec);
           setElapsed(0);
-          setViewMode(initialRunMode === "cbt" ? "welcome" : "quiz");
+          if (waitingBeginRef.current) {
+            waitingBeginRef.current = false;
+            setWaitingBegin(false);
+            setViewMode("quiz");
+          } else {
+            setViewMode(initialRunMode === "cbt" ? "welcome" : "quiz");
+          }
         }
 
         const allQuids = names.flatMap((n) => (map[n] || []).map((q) => q.quid)).filter(Boolean);
@@ -611,16 +644,22 @@ function TestEngineInner() {
           .then((r) => setSavedQuids(new Set(Object.keys(r.saved || {}))))
           .catch(() => {});
       } catch (e: unknown) {
+        waitingBeginRef.current = false;
+        setWaitingBegin(false);
         if (active) setError(e instanceof Error ? e.message : "Failed to load quiz");
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          waitingBeginRef.current = false;
+          setWaitingBegin(false);
+        }
       }
     }
     boot();
     return () => {
       active = false;
     };
-  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isResume, isPractice, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList]);
+  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isResume, isPractice, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
 
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
@@ -1281,23 +1320,27 @@ function TestEngineInner() {
     }
   };
 
-  if (loading) return <div className="sp-container">Loading test engine...</div>;
-  if (error) return <div className="sp-container"><div className="sp-card" style={{ color: "var(--rose)" }}>{error}</div></div>;
-  if (!quiz) return null;
-
-  const totalDurSec = customMins > 0 ? customMins * 60 : Number(quiz.meta.duration_seconds || 900);
+  const totalDurSec = customMins > 0 ? customMins * 60 : Number(quiz?.meta.duration_seconds || 900);
 
   if (viewMode === "welcome") {
+    const fallbackTitle =
+      previewMeta?.title ||
+      (sectionParam ? `${quizId} · ${sectionParam}` : quizId.replace(/-/g, " "));
+    const welcomeDurMins = quiz
+      ? Math.max(1, Math.round(totalDurSec / 60))
+      : customMins > 0
+      ? customMins
+      : Number(previewMeta?.mins || 0);
     return (
       <WelcomeInstructions
-        title={quiz.meta.title}
+        title={quiz?.meta.title || fallbackTitle}
         iface={iface}
-        sections={sections}
-        sectionNames={sectionNames}
-        durationMinutes={Math.max(1, Math.round(totalDurSec / 60))}
-        sectionTimers={sectionTimers}
-        qualifyingSections={quiz.meta.qualifying_sections || []}
-        optionalGroups={optionalGroups}
+        sections={quiz ? sections : {}}
+        sectionNames={quiz ? sectionNames : []}
+        durationMinutes={welcomeDurMins}
+        sectionTimers={quiz ? sectionTimers : {}}
+        qualifyingSections={quiz?.meta.qualifying_sections || []}
+        optionalGroups={quiz ? optionalGroups : []}
         optionalSelection={optionalSelection}
         onOptionalSelect={(gIdx, chosen) => {
           const nextSel = { ...optionalSelection, [gIdx]: chosen };
@@ -1310,20 +1353,38 @@ function TestEngineInner() {
         isDark={isDark}
         onToggleTheme={toggleThemeMode}
         candidateName={profile?.full_name || profile?.username || ""}
+        previewMeta={previewMeta || undefined}
+        bgStatus={error ? "error" : loading || !quiz ? "loading" : "ready"}
+        bgError={error}
+        waitingBegin={waitingBegin}
+        onRetryLoad={() => {
+          setError("");
+          setLoading(true);
+          setBootNonce((n) => n + 1);
+        }}
         onBack={() =>
           quizId === "saved-custom"
             ? router.push("/saved")
-            : quizId.startsWith("CUSTOM-") || quiz.meta.attemptsKey === "ai-builder"
+            : quizId.startsWith("CUSTOM-") || (quiz?.meta.attemptsKey || akParam) === "ai-builder"
             ? router.push("/builder")
-            : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=${encodeURIComponent(resolveExamBoard(quiz.meta, boardParam))}`)
+            : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz?.meta.attemptsKey || akParam || "cgl")}&b=${encodeURIComponent(quiz ? resolveExamBoard(quiz.meta, boardParam) : boardParam || "ssc")}`)
         }
         onBegin={() => {
+          if (!quiz) {
+            waitingBeginRef.current = true;
+            setWaitingBegin(true);
+            return;
+          }
           if (!sectionNames.includes(activeSection)) setActiveSection(sectionNames[0] || "");
           setViewMode("quiz");
         }}
       />
     );
   }
+
+  if (loading) return <div className="sp-container">Loading test engine...</div>;
+  if (error) return <div className="sp-container"><div className="sp-card" style={{ color: "var(--rose)" }}>{error}</div></div>;
+  if (!quiz) return null;
 
   if (viewMode === "result" && resultRecord) {
     return (
