@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.core.config import get_settings
 from app.core.security import AuthUser, invalidate_user_cache, require_fresh_user, require_user
 from app.core.supabase_db import db
+from app.services.billing_store import load_billing_config, load_orders_index
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
@@ -150,8 +151,28 @@ async def get_my_profile(user: AuthUser = Depends(require_fresh_user)):
             }
         )
 
+    billing_cfg = await load_billing_config(fresh=False)
+    try:
+        all_orders = await load_orders_index(fresh=False)
+    except Exception:
+        all_orders = {}
+    billing_plans_by_id = {str(p.get("id")): p for p in (billing_cfg.get("plans") or []) if p.get("id")}
+
     catalog_packages: list[dict[str, Any]] = []
     for pk in pkg_rows:
+        enriched_plans: list[dict[str, Any]] = []
+        for pl in (pk.get("package_plans") or []):
+            if not pl.get("is_active", True):
+                continue
+            bp = billing_plans_by_id.get(str(pl.get("id") or ""))
+            enriched_plans.append(
+                {
+                    **pl,
+                    "mrp_inr": bp.get("mrp_inr") if bp else None,
+                    "description": bp.get("description") if bp else "",
+                    "badge": bp.get("badge") if bp else "",
+                }
+            )
         catalog_packages.append(
             {
                 "id": pk.get("id"),
@@ -163,22 +184,59 @@ async def get_my_profile(user: AuthUser = Depends(require_fresh_user)):
                         if isinstance(x, dict) and x.get("pkg")
                     }
                 ),
-                "plans": [pl for pl in (pk.get("package_plans") or []) if pl.get("is_active", True)],
+                "plans": enriched_plans,
             }
         )
+
+    # Ensure configured billing plans are always visible even if Supabase packages table is empty
+    by_pkg_id = {str(c.get("id")): c for c in catalog_packages}
+    for bp in billing_cfg.get("plans") or []:
+        if not bp.get("is_active", True):
+            continue
+        pkg_id = str(bp.get("package_id") or "all-access")
+        plan_entry = {
+            "id": bp.get("id"),
+            "plan_name": bp.get("plan_name"),
+            "duration_days": bp.get("duration_days"),
+            "price_inr": bp.get("price_inr"),
+            "mrp_inr": bp.get("mrp_inr"),
+            "description": bp.get("description") or "",
+            "badge": bp.get("badge") or "",
+            "is_active": True,
+        }
+        if pkg_id not in by_pkg_id:
+            pkg_obj = {
+                "id": pkg_id,
+                "name": bp.get("package_name") or "Complete All-Exams Pass",
+                "includes": list(bp.get("includes") or ["all"]),
+                "plans": [plan_entry],
+            }
+            catalog_packages.append(pkg_obj)
+            by_pkg_id[pkg_id] = pkg_obj
+        else:
+            existing_ids = {str(p.get("id")) for p in by_pkg_id[pkg_id].get("plans") or []}
+            if str(bp.get("id")) not in existing_ids:
+                by_pkg_id[pkg_id]["plans"].append(plan_entry)
 
     receipts: list[dict[str, Any]] = []
     for py in pay_rows:
         pl = py.get("package_plans") or {}
+        oid = str(py.get("order_id") or str(py.get("id") or "")[:12].upper())
+        ord_meta = all_orders.get(oid) or {}
         receipts.append(
             {
                 "id": py.get("id"),
-                "orderId": py.get("order_id") or str(py.get("id") or "")[:12].upper(),
+                "orderId": oid,
                 "planId": py.get("plan_id"),
-                "planName": pl.get("plan_name") or py.get("plan_id") or "StudyPlanner Pass",
-                "durationDays": pl.get("duration_days"),
+                "planName": ord_meta.get("plan_name") or pl.get("plan_name") or py.get("plan_id") or "StudyPlanner Pass",
+                "durationDays": ord_meta.get("duration_days") or pl.get("duration_days"),
                 "amount": float(py.get("amount_paid") or 0),
-                "status": py.get("status") or "paid",
+                "status": ord_meta.get("status") or py.get("status") or "paid",
+                "utr": ord_meta.get("utr") or "",
+                "couponCode": ord_meta.get("coupon_code") or "",
+                "originalAmount": ord_meta.get("original_amount"),
+                "discountAmount": ord_meta.get("discount_amount"),
+                "adminNote": ord_meta.get("admin_note") or "",
                 "createdAt": py.get("created_at"),
             }
         )

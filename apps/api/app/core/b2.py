@@ -79,6 +79,43 @@ class BackblazeStorage:
     async def get_json(self, scope: str, key: str, ttl: int | None = None) -> Any:
         return await run_in_threadpool(self._get_json_sync, scope, key, ttl)
 
+    def _get_bytes_sync(self, scope: str, key: str, ttl: int | None = None) -> bytes:
+        settings = get_settings()
+        clean_key = key.lstrip("/")
+        cache_key = f"bytes:{scope}:{clean_key}"
+        now = time.time()
+        max_age = settings.cache_ttl_seconds if ttl is None else ttl
+
+        with self._lock:
+            entry = self._cache.get(cache_key)
+            if entry and (now - entry[0]) < max_age:
+                return entry[1]
+
+        client = self._get_client()
+        data: bytes
+        if client is not None:
+            bucket = settings.b2_private_bucket if scope == "private" else settings.b2_public_bucket
+            try:
+                obj = client.get_object(Bucket=bucket, Key=clean_key)
+                data = obj["Body"].read()
+            except ClientError as exc:
+                code = exc.response.get("Error", {}).get("Code", "")
+                if code in ("NoSuchKey", "404"):
+                    raise FileNotFoundError(f"B2 key not found: {scope}/{clean_key}") from exc
+                raise
+        else:
+            candidate: Path = settings.fallback_root / scope / clean_key
+            if not candidate.is_file():
+                raise FileNotFoundError(f"Local B2 fallback bytes key not found: {scope}/{clean_key}")
+            data = candidate.read_bytes()
+
+        with self._lock:
+            self._cache[cache_key] = (now, data)
+        return data
+
+    async def get_bytes(self, scope: str, key: str, ttl: int | None = None) -> bytes:
+        return await run_in_threadpool(self._get_bytes_sync, scope, key, ttl)
+
     def _upload_bytes_sync(self, scope: str, key: str, payload: bytes, content_type: str) -> str:
         settings = get_settings()
         client = self._get_client()

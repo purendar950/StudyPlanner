@@ -108,29 +108,59 @@ export function PaymentReceiptsModal({
           </div>
         ) : (
           <div style={{ display: "grid", gap: 10, maxHeight: "55vh", overflowY: "auto" }}>
-            {receipts.map((rc) => (
-              <div key={rc.id} className="sp-card" style={{ padding: 13, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 14 }}>{rc.planName}</div>
-                  <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 3 }}>
-                    Order #{rc.orderId} · {fmtDate(rc.createdAt)} ·{" "}
-                    <span style={{ color: "var(--emerald)", fontWeight: 700 }}>{rc.status.toUpperCase()}</span>
+            {receipts.map((rc) => {
+              const st = String(rc.status || "").toLowerCase();
+              const statusColor =
+                st === "pending_verification"
+                  ? "#f59e0b"
+                  : st === "rejected" || st === "cancelled"
+                    ? "#f43f5e"
+                    : "var(--emerald)";
+              const statusLabel =
+                st === "pending_verification"
+                  ? "PENDING VERIFICATION"
+                  : st === "completed" || st === "paid"
+                    ? "VERIFIED & ACTIVE"
+                    : st.toUpperCase();
+              return (
+                <div key={rc.id || rc.orderId} className="sp-card" style={{ padding: 13, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: 14 }}>
+                      {rc.planName}
+                      {rc.couponCode ? (
+                        <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: "rgba(34,197,94,0.14)", color: "#22c55e" }}>
+                          {rc.couponCode}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 3 }}>
+                      Order #{rc.orderId} · {fmtDate(rc.createdAt)} ·{" "}
+                      <span style={{ color: statusColor, fontWeight: 700 }}>{statusLabel}</span>
+                    </div>
+                    {rc.utr ? (
+                      <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>
+                        UTR: <code style={{ fontWeight: 700 }}>{rc.utr}</code>
+                      </div>
+                    ) : null}
+                    {rc.adminNote ? (
+                      <div style={{ fontSize: 11.5, color: statusColor, marginTop: 2 }}>{rc.adminNote}</div>
+                    ) : null}
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <strong style={{ fontSize: 15 }}>₹{rc.amount.toFixed(0)}</strong>
+                    <button
+                      type="button"
+                      className="sp-btn"
+                      style={{ padding: "6px 10px", fontSize: 12 }}
+                      onClick={() => downloadReceiptImage(rc, userName, userEmail)}
+                      title="Download receipt image"
+                    >
+                      <Download size={14} /> PNG
+                    </button>
                   </div>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <strong style={{ fontSize: 15 }}>₹{rc.amount.toFixed(0)}</strong>
-                  <button
-                    type="button"
-                    className="sp-btn"
-                    style={{ padding: "6px 10px", fontSize: 12 }}
-                    onClick={() => downloadReceiptImage(rc, userName, userEmail)}
-                    title="Download receipt image"
-                  >
-                    <Download size={14} /> PNG
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

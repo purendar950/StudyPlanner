@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.core.b2 import b2_storage
 from app.core.security import AuthUser, invalidate_user_cache, require_admin, require_owner
 from app.core.supabase_db import db
+from app.services.billing_store import load_orders_index
 from app.services.overrides import delete_override, load_overrides, upsert_override
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -235,6 +236,11 @@ async def admin_overview(user: AuthUser = Depends(require_admin)):
     ][:12]
 
     overrides = await _load_overrides()
+    try:
+        orders = await load_orders_index(fresh=False)
+        pending_payments = sum(1 for o in orders.values() if o.get("status") == "pending_verification")
+    except Exception:
+        pending_payments = 0
     return {
         "ok": True,
         "kpis": {
@@ -243,6 +249,7 @@ async def admin_overview(user: AuthUser = Depends(require_admin)):
             "total_attempts": attempts_total or 0,
             "attempts_24h": attempts_24h or 0,
             "open_reports": open_reports or 0,
+            "pending_payments": pending_payments,
             "overrides_count": len(overrides),
         },
         "suspect_wrong_keys": suspects,

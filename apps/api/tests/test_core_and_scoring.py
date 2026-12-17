@@ -12,9 +12,10 @@ from app.core.security import AuthUser
 from app.core.supabase_db import db
 from app.routers.attempts import SaveAttemptReq, SaveProgressReq, save_progress
 from app.routers.auth import ForgotPasswordReq, LoginReq, _safe_redirect_url, forgot_password, login_with_identifier
+from app.routers.billing import ApplyCouponReq, VerifyOrderReq, admin_verify_upi_order, apply_coupon, submit_upi_payment
 from app.routers.builder import SaveCustomMockReq, _sign_builder_manifest, save_custom_mock
 from app.routers.quizzes import CheckQuestionReq, check_single_question, get_quiz, get_quiz_solutions
-from app.services import overrides
+from app.services import billing_store, overrides
 from app.services.attempt_scoring import (
     calc_percentile,
     compute_rank_and_toppers,
@@ -346,6 +347,111 @@ class SecurityAndOverridesTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException) as ctx2:
             await save_custom_mock(req_forged, user=free_user)
         self.assertEqual(ctx2.exception.status_code, 403)
+
+
+class BillingUpiTests(unittest.IsolatedAsyncioTestCase):
+    def test_sp2026_coupon_and_utr_validation(self):
+        cfg = billing_store.default_billing_config()
+        plan = cfg["plans"][0]
+        coupon = cfg["coupons"][0]
+
+        quote = billing_store.evaluate_plan_coupon(plan, coupon)
+        self.assertEqual(quote["originalAmount"], 149.0)
+        self.assertEqual(quote["discountAmount"], 50.0)
+        self.assertEqual(quote["finalAmount"], 99.0)
+        self.assertEqual(quote["couponCode"], "SP2026")
+
+        # Expired / max-uses coupon rejection
+        expired = {**coupon, "expires_at": "2020-01-01T00:00:00+00:00"}
+        with self.assertRaises(HTTPException) as ctx_exp:
+            billing_store.evaluate_plan_coupon(plan, expired)
+        self.assertEqual(ctx_exp.exception.status_code, 400)
+
+        capped = {**coupon, "max_uses": 5, "used_count": 5}
+        with self.assertRaises(HTTPException) as ctx_cap:
+            billing_store.evaluate_plan_coupon(plan, capped)
+        self.assertEqual(ctx_cap.exception.status_code, 400)
+
+        # UTR sanitization & validation
+        self.assertEqual(billing_store.normalize_utr(" 4351-8902 3412 "), "435189023412")
+        with self.assertRaises(HTTPException) as ctx_utr:
+            billing_store.normalize_utr("1234")
+        self.assertEqual(ctx_utr.exception.status_code, 400)
+
+    async def test_upi_submit_duplicate_utr_and_admin_verify_flow(self):
+        student = _make_user(uid="u-pay-1", username="Priya", is_paid=False)
+        admin = AuthUser(
+            id="adm-1",
+            email="admin@studyplanner.in",
+            username="admin",
+            full_name="Admin",
+            role="admin",
+            is_paid=True,
+            passes=[],
+            active_pkgs={"all"},
+        )
+        cfg_state = billing_store.default_billing_config()
+        orders_state: dict[str, dict] = {}
+
+        async def fake_save_cfg(new_cfg: dict) -> dict:
+            cfg_state.clear()
+            cfg_state.update(new_cfg)
+            return cfg_state
+
+        async def fake_save_orders(new_orders: dict) -> None:
+            orders_state.clear()
+            orders_state.update(new_orders)
+
+        with (
+            patch("app.routers.billing.load_billing_config", AsyncMock(side_effect=lambda fresh=False: cfg_state)),
+            patch("app.routers.billing.save_billing_config", AsyncMock(side_effect=fake_save_cfg)),
+            patch("app.routers.billing.load_orders_index", AsyncMock(side_effect=lambda fresh=True: dict(orders_state))),
+            patch("app.routers.billing.save_orders_index", AsyncMock(side_effect=fake_save_orders)),
+            patch("app.routers.billing.ensure_plan_in_supabase", AsyncMock()),
+            patch("app.routers.billing.db.insert", AsyncMock(return_value=[{"id": "pay-uuid-1"}])),
+            patch("app.routers.billing.db.update", AsyncMock(return_value=[{"id": "pay-uuid-1"}])),
+            patch("app.routers.billing.grant_or_extend_user_pass", AsyncMock(return_value="2027-12-17T00:00:00+00:00")) as mock_grant,
+            patch("app.routers.billing.invalidate_user_cache") as mock_inv,
+        ):
+            quote = await apply_coupon(ApplyCouponReq(planId="all-1y", couponCode="sp2026"), user=student)
+            self.assertEqual(quote["finalAmount"], 99.0)
+
+            res1 = await submit_upi_payment(
+                planId="all-1y",
+                utr="435189023412",
+                couponCode="SP2026",
+                note="Paid via PhonePe",
+                file=None,
+                user=student,
+            )
+            order_id = res1["order"]["order_id"]
+            self.assertEqual(res1["order"]["final_amount"], 99.0)
+            self.assertEqual(res1["order"]["status"], "pending_verification")
+
+            # Duplicate UTR blocked with 409
+            with self.assertRaises(HTTPException) as ctx_dup:
+                await submit_upi_payment(
+                    planId="all-1y",
+                    utr="435189023412",
+                    couponCode="SP2026",
+                    note="",
+                    file=None,
+                    user=student,
+                )
+            self.assertEqual(ctx_dup.exception.status_code, 409)
+
+            # Admin approves order -> activates pass & increments coupon usage
+            res_ok = await admin_verify_upi_order(order_id, VerifyOrderReq(action="approve", note="Verified in PhonePe"), user=admin)
+            self.assertTrue(res_ok["ok"])
+            self.assertEqual(orders_state[order_id]["status"], "completed")
+            self.assertEqual(cfg_state["coupons"][0]["used_count"], 1)
+            mock_grant.assert_awaited_once()
+            mock_inv.assert_called_once_with("u-pay-1")
+
+            # Re-verifying already completed order fails with 400 idempotency guard
+            with self.assertRaises(HTTPException) as ctx_reverify:
+                await admin_verify_upi_order(order_id, VerifyOrderReq(action="approve", note=""), user=admin)
+            self.assertEqual(ctx_reverify.exception.status_code, 400)
 
 
 if __name__ == "__main__":

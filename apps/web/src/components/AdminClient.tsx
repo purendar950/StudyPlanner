@@ -11,6 +11,7 @@ import {
   ExternalLink,
   FilePlus2,
   Flag,
+  IndianRupee,
   LayoutGrid,
   Link2,
   Megaphone,
@@ -24,9 +25,10 @@ import {
 import { apiJson } from "@/lib/api";
 import type { AdminCatalogTestRow, ServerBoardSummary } from "@/lib/catalog-server";
 import { AdminCardsTab, type AdminCardsPayload } from "@/components/AdminCardsTab";
+import { AdminBillingTab } from "@/components/AdminBillingTab";
 import { getLocalProfile } from "@/lib/supabase";
 
-type AdminTab = "overview" | "cards" | "reports" | "questions" | "users" | "catalog" | "flags";
+type AdminTab = "overview" | "cards" | "payments" | "reports" | "questions" | "users" | "catalog" | "flags";
 
 interface OverviewData {
   kpis: {
@@ -35,6 +37,7 @@ interface OverviewData {
     total_attempts: number;
     attempts_24h: number;
     open_reports: number;
+    pending_payments?: number;
     overrides_count: number;
   };
   suspect_wrong_keys: Array<{
@@ -551,6 +554,12 @@ export function AdminClient({
         </button>
         <button type="button" className={`att-chip ${tab === "questions" ? "is-on" : ""}`} onClick={() => setTab("questions")}><Edit3 size={13} /> Question Editor</button>
         <button type="button" className={`att-chip ${tab === "users" ? "is-on" : ""}`} onClick={() => setTab("users")}><Users size={13} /> Users & Passes</button>
+        <button type="button" className={`att-chip ${tab === "payments" ? "is-on" : ""}`} onClick={() => setTab("payments")}>
+          <IndianRupee size={13} /> Payments &amp; Coupons{" "}
+          {overview?.kpis.pending_payments ? (
+            <span style={{ background: "#f59e0b", color: "#000" }}>{overview.kpis.pending_payments}</span>
+          ) : null}
+        </button>
         <button type="button" className={`att-chip ${tab === "flags" ? "is-on" : ""}`} onClick={() => setTab("flags")}><Megaphone size={13} /> Flags & Audit</button>
       </div>
 
@@ -564,6 +573,17 @@ export function AdminClient({
         />
       )}
 
+      {/* PAYMENTS, UPI VERIFICATION & COUPONS */}
+      {tab === "payments" && (
+        <AdminBillingTab
+          onToast={showToast}
+          onVerified={() => {
+            loadOverview();
+            loadUsers(userSearch);
+          }}
+        />
+      )}
+
       {/* OVERVIEW */}
       {tab === "overview" && overview && (
         <div style={{ display: "grid", gap: 14 }}>
@@ -573,6 +593,15 @@ export function AdminClient({
             <div className="att-stat"><b>{overview.kpis.total_attempts}</b><span>Total Attempts</span></div>
             <div className="att-stat"><b style={{ color: "var(--primary)" }}>{overview.kpis.attempts_24h}</b><span>Attempts (24h)</span></div>
             <div className="att-stat"><b style={{ color: "var(--rose)" }}>{overview.kpis.open_reports}</b><span>Open Reports</span></div>
+            <button
+              type="button"
+              className="att-stat"
+              style={{ textAlign: "left", cursor: "pointer", border: overview.kpis.pending_payments ? "1px solid rgba(245,158,11,0.45)" : undefined }}
+              onClick={() => setTab("payments")}
+            >
+              <b style={{ color: "#f59e0b" }}>{overview.kpis.pending_payments ?? 0}</b>
+              <span>Pending UPI</span>
+            </button>
             <div className="att-stat"><b>{catalogTests.length.toLocaleString()}</b><span>Catalog Tests</span></div>
           </div>
 

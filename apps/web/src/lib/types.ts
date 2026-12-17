@@ -171,6 +171,11 @@ export interface PaymentReceipt {
   durationDays?: number;
   amount: number;
   status: string;
+  utr?: string;
+  couponCode?: string;
+  originalAmount?: number | null;
+  discountAmount?: number | null;
+  adminNote?: string;
   createdAt?: string | null;
 }
 
@@ -179,9 +184,68 @@ export interface CatalogPackagePlan {
   plan_name: string;
   duration_days: number;
   price_inr: number;
+  mrp_inr?: number | null;
+  description?: string;
+  badge?: string;
   sale_price?: number | null;
   sale_till?: string | null;
   is_active: boolean;
+}
+
+export interface BillingUpiInfo {
+  upiId: string;
+  payeeName: string;
+  qrUrl: string;
+  promoText: string;
+}
+
+export interface BillingPlan {
+  id: string;
+  package_id: string;
+  package_name: string;
+  plan_name: string;
+  description?: string;
+  duration_days: number;
+  price_inr: number;
+  mrp_inr?: number | null;
+  includes: string[];
+  badge?: string;
+  is_active: boolean;
+}
+
+export interface BillingCouponHighlight {
+  code: string;
+  title: string;
+  discount_type: "fixed_price" | "flat" | "percent";
+  discount_value: number;
+  min_amount: number;
+  plan_ids: string[];
+}
+
+export interface BillingOrder {
+  order_id: string;
+  payment_id?: string;
+  user_id: string;
+  user_email?: string;
+  username?: string;
+  plan_id: string;
+  plan_name: string;
+  package_id: string;
+  duration_days: number;
+  original_amount: number;
+  discount_amount: number;
+  final_amount: number;
+  coupon_code: string;
+  upi_id: string;
+  utr: string;
+  payer_note?: string;
+  proof_key?: string;
+  status: "pending_verification" | "completed" | "rejected" | "cancelled" | string;
+  admin_note?: string;
+  verified_by?: string;
+  verified_at?: string;
+  pass_exp?: string;
+  created_at: string;
 }
 
 export interface CatalogPackage {

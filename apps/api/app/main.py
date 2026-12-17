@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.core.logging_utils import get_logger, setup_logging
 from app.core.security import AuthUser, require_admin
 from app.core.supabase_db import db
-from app.routers import admin, ai, attempts, auth, builder, catalog, mistakes, profile, quizzes, reports, saved
+from app.routers import admin, ai, attempts, auth, billing, builder, catalog, mistakes, profile, quizzes, reports, saved
 
 settings = get_settings()
 setup_logging()
@@ -79,6 +79,8 @@ app.include_router(reports.router)
 app.include_router(ai.router)
 app.include_router(admin.router)
 app.include_router(profile.router)
+app.include_router(billing.router)
+app.include_router(billing.admin_router)
 app.include_router(mistakes.router)
 app.include_router(builder.router)
 
