@@ -136,10 +136,12 @@ export function CalculationsClient() {
     setUsername(uname);
     setProg(loadSpeedProgress(uname));
     recordRecentVisit({
-      id: "calculations",
-      title: "CALCULATIONS PRACTICE",
+      id: "calculations-practice",
+      title: "CALCULATIONS PRACTICE (SPEED MATH)",
       subtitle: "Speed Math",
       href: "/calculations",
+      kind: "tool",
+      icon: "calculator",
     });
   }, []);
 
