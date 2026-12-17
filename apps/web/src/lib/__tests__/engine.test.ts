@@ -190,26 +190,26 @@ describe("spStore.enforceMaxAttempts", () => {
 
   it("matches passes case-insensitively with rrb/railway alias and all wildcard", () => {
     const future = Math.floor(Date.now() / 1000) + 3600;
-    const baseProf = { id: "u1", email: "", username: "Ravi", role: "user", is_paid: true };
+    const baseProf = { id: "u1", email: "", username: "Ravi", full_name: "Ravi", role: "user", is_paid: true };
 
     expect(
       hasPassFor(["railway"], {
         ...baseProf,
-        passes: [{ package_id: "p1", exp: future, name: "RRB Pass", includes: ["RRB"] }],
+        passes: [{ id: "p1", exp: future, name: "RRB Pass", includes: ["RRB"] }],
       })
     ).toBe(true);
 
     expect(
       hasPassFor(["cop"], {
         ...baseProf,
-        passes: [{ package_id: "p2", exp: future, name: "All Pass", includes: ["ALL"] }],
+        passes: [{ id: "p2", exp: future, name: "All Pass", includes: ["ALL"] }],
       })
     ).toBe(true);
 
     expect(
       hasPassFor(["ssc"], {
         ...baseProf,
-        passes: [{ package_id: "p1", exp: future, name: "RRB Pass", includes: ["rrb"] }],
+        passes: [{ id: "p1", exp: future, name: "RRB Pass", includes: ["rrb"] }],
       })
     ).toBe(false);
   });
