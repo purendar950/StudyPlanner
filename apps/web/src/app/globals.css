@@ -41,6 +41,8 @@ html.dark-mode {
 html, body {
   margin: 0;
   padding: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -49,12 +51,16 @@ html, body {
 a { color: inherit; text-decoration: none; }
 
 .sp-container {
+  width: 100%;
+  min-width: 0;
   max-width: 1120px;
   margin: 0 auto;
   padding: 18px 16px 64px;
 }
 
 .sp-card {
+  min-width: 0;
+  max-width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -3915,8 +3921,11 @@ html:not(.dark-mode) .mmh-mock-card.is-recommended {
   display: flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
-  padding-bottom: 2px;
+  overscroll-behavior-x: contain;
+  padding-bottom: 4px;
 }
 .att-chip {
   display: inline-flex;
@@ -6717,6 +6726,8 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
 .sp-main-area {
   flex: 1;
   min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -6735,6 +6746,9 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   gap: 10px;
   transition: width 0.18s ease;
   z-index: 45;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
   overscroll-behavior: contain;
 }
 
@@ -6760,8 +6774,8 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   .sp-main-area {
     height: 100%;
     overflow-y: auto;
-    overscroll-behavior-y: contain;
-    -webkit-overflow-scrolling: touch;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
   }
 }
 
@@ -6850,7 +6864,8 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
+  contain: layout paint;
+  background: var(--surface);
   touch-action: pan-y;
   display: flex;
   flex-direction: column;
@@ -7284,6 +7299,13 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
 .calc-page {
   display: grid;
   gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.calc-page > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .calc-topbar {
@@ -7351,6 +7373,8 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -7358,8 +7382,8 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
 }
 
 .calc-tab {
-  flex: 1;
-  min-width: 120px;
+  flex: 1 1 140px;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7372,6 +7396,7 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
+  white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -8013,8 +8038,13 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
 .calc-table-cols {
   display: flex;
   gap: 10px;
+  width: 0;
+  min-width: 100%;
+  max-width: 100%;
   overflow-x: auto;
-  padding-bottom: 8px;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  padding-bottom: 10px;
 }
 
 .calc-table-col {
