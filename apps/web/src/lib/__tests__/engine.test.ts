@@ -10,6 +10,12 @@ import {
 import { hasPassFor } from "../supabase";
 import { buildNode, isExemptFreeExam } from "../hub-engine";
 import {
+  ALL_SPEED_TOPICS,
+  buildReferenceRows,
+  generateSpeedQuestion,
+  SPEED_SECTIONS,
+} from "../speed-math";
+import {
   applySolutionsMap,
   fmtTime,
   normalizeSections,
@@ -272,5 +278,37 @@ describe("spStore.enforceMaxAttempts", () => {
     expect(isExemptFreeExam("vocab")).toBe(true);
     expect(isExemptFreeExam("current-affairs-data.json")).toBe(true);
     expect(isExemptFreeExam("cgl")).toBe(false);
+  });
+});
+
+describe("speed-math calculations engine", () => {
+  it("generates valid questions across all 25 topics and respects custom multiplication bounds", () => {
+    expect(ALL_SPEED_TOPICS).toHaveLength(25);
+    expect(SPEED_SECTIONS.length).toBe(5);
+
+    for (const topic of ALL_SPEED_TOPICS) {
+      const q = generateSpeedQuestion(topic.key);
+      expect(q.q.length).toBeGreaterThan(2);
+      expect(q.ans.length).toBeGreaterThan(0);
+      expect(q.hint.length).toBeGreaterThan(0);
+      if (q.type === "mcq") {
+        expect(q.choices?.length).toBe(4);
+        expect(q.choices).toContain(q.ans);
+      }
+    }
+
+    for (let i = 0; i < 15; i++) {
+      const mq = generateSpeedQuestion("multiplication", {
+        cfg: { from1: 12, from2: 14, to1: 6, to2: 8 },
+        tableType: 1,
+      });
+      const prod = Number(mq.ans);
+      expect(prod).toBeGreaterThanOrEqual(72);
+      expect(prod).toBeLessThanOrEqual(112);
+    }
+
+    const alphaRows = buildReferenceRows("alpha", {});
+    expect(alphaRows).toHaveLength(26);
+    expect(alphaRows[0]).toContain("A = 1");
   });
 });

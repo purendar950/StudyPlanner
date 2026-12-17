@@ -25,7 +25,18 @@ DEFAULT_FEATURED_CARDS = {
             "tone": "violet",
             "comingSoon": False,
             "hidden": False,
-        }
+        },
+        {
+            "id": "calculations-practice",
+            "title": "CALCULATIONS PRACTICE (SPEED MATH)",
+            "subtitle": "25 Speed Drills · Tables, Squares, Roots, Trig, BODMAS & Charts",
+            "icon": "calculator",
+            "badge": "NEW",
+            "href": "/calculations",
+            "tone": "blue",
+            "comingSoon": False,
+            "hidden": False,
+        },
     ]
 }
 
@@ -54,7 +65,12 @@ async def get_v2_featured():
     try:
         data = await b2_storage.get_json("public", "catalog/v2/featured-cards.json", ttl=15)
         if isinstance(data, dict) and isinstance(data.get("cards"), list):
-            return data
+            cards = list(data["cards"])
+            seen_ids = {str(c.get("id") or "") for c in cards if isinstance(c, dict)}
+            for d in DEFAULT_FEATURED_CARDS["cards"]:
+                if d["id"] not in seen_ids:
+                    cards.append(d)
+            return {**data, "cards": cards}
     except Exception:
         pass
     return DEFAULT_FEATURED_CARDS

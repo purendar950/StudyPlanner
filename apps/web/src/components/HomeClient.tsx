@@ -24,7 +24,22 @@ const DEFAULT_FEATURED: FeaturedCardItem[] = [
     href: "/vocab",
     tone: "violet",
   },
+  {
+    id: "calculations-practice",
+    title: "CALCULATIONS PRACTICE (SPEED MATH)",
+    subtitle: "25 Speed Drills · Tables, Squares, Roots, Trig, BODMAS & Charts",
+    icon: "calculator",
+    badge: "NEW",
+    href: "/calculations",
+    tone: "blue",
+  },
 ];
+
+function mergeFeaturedCards(apiCards: FeaturedCardItem[]): FeaturedCardItem[] {
+  const byId = new Set(apiCards.map((c) => c.id));
+  const missingDefaults = DEFAULT_FEATURED.filter((d) => !byId.has(d.id));
+  return [...apiCards, ...missingDefaults];
+}
 
 export function HomeClient({
   initialBoards,
@@ -58,7 +73,9 @@ export function HomeClient({
       const cachedF = localStorage.getItem("sp_v2_featured");
       if (cachedF) {
         const parsedF = JSON.parse(cachedF);
-        if (Array.isArray(parsedF?.cards) && parsedF.cards.length) setFeaturedCards(parsedF.cards);
+        if (Array.isArray(parsedF?.cards) && parsedF.cards.length) {
+          setFeaturedCards(mergeFeaturedCards(parsedF.cards));
+        }
       }
     } catch {}
   }, []);
@@ -88,9 +105,10 @@ export function HomeClient({
     apiJson<{ cards?: FeaturedCardItem[] }>("/catalog/v2/featured")
       .then((res) => {
         if (!active || !Array.isArray(res?.cards)) return;
-        setFeaturedCards(res.cards);
+        const merged = mergeFeaturedCards(res.cards);
+        setFeaturedCards(merged);
         try {
-          localStorage.setItem("sp_v2_featured", JSON.stringify(res));
+          localStorage.setItem("sp_v2_featured", JSON.stringify({ cards: merged }));
         } catch {}
       })
       .catch(() => {});

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bookmark,
   BookOpen,
+  Calculator,
   ChevronsLeft,
   ChevronsRight,
   ChevronsUpDown,
@@ -201,6 +202,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       { id: "home", label: "Home", href: "/", matchPrefix: ["/"], icon: Home, group: "STUDY", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.15)" },
       { id: "exams", label: "Exams", href: "/exams?b=ssc", matchPrefix: ["/exams"], icon: Layers, group: "STUDY", color: "#6366f1", bg: "rgba(99, 102, 241, 0.15)" },
       { id: "vocab", label: "Vocab", href: "/vocab", matchPrefix: ["/vocab"], icon: BookOpen, group: "STUDY", color: "#10b981", bg: "rgba(16, 185, 129, 0.15)" },
+      { id: "calculations", label: "Calculations", href: "/calculations", matchPrefix: ["/calculations"], icon: Calculator, group: "STUDY", color: "#0ea5e9", bg: "rgba(14, 165, 233, 0.15)" },
       { id: "attempts", label: "My Attempts", href: "/attempts", matchPrefix: ["/attempts"], icon: ClipboardCheck, group: "WORKSPACE", color: "#06b6d4", bg: "rgba(6, 182, 212, 0.15)" },
       { id: "saved", label: "Saved", href: "/saved", matchPrefix: ["/saved"], icon: Bookmark, group: "WORKSPACE", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.16)" },
       { id: "mistakes", label: "Mistakes", href: "/mistakes", matchPrefix: ["/mistakes"], icon: Flame, group: "WORKSPACE", color: "#f97316", bg: "rgba(249, 115, 22, 0.16)" },
