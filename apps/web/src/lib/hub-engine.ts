@@ -213,7 +213,7 @@ function titleFromId(id: string): string {
   return prettyTitle(id.replace(/[-_]+/g, " ")) || id;
 }
 
-function isCompact(v: unknown): v is RawMockItem {
+function isCompact(v: unknown): boolean {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
   const o = v as Record<string, unknown>;
   return o.commonId != null || o.baseId != null || o.totalQs != null || o.parts != null;
