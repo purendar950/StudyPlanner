@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
-from app.core.rate_limit import enforce_rate_limit
+from app.core.rate_limit import enforce_rate_limit, mark_key_ttl
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.services.catalog_policy import enforce_effective_quiz_access
@@ -306,4 +306,27 @@ async def check_single_question(
     sol = _extract_solution_entry(manifest, question_bank, matched_entry)
     if sol is None:
         raise HTTPException(status_code=404, detail="Question data not found")
+
+    # Anti-farming (#4): if user checks answers before completing an attempt, lock out ranked at_no=1
+    if user.role not in ("admin", "owner"):
+        try:
+            comp_rows, _ = await db.select(
+                "attempts",
+                select="id",
+                filters={"user_id": db.eq_(user.id), "quiz_id": db.eq_(effective_quiz_id), "status": "eq.completed"},
+                limit=1,
+            )
+            if not comp_rows:
+                await mark_key_ttl(f"pchk:{user.id}:{effective_quiz_id}", ttl_sec=86400.0)
+                try:
+                    await db.insert(
+                        "quiz_practice_locks",
+                        {"user_id": user.id, "quiz_id": effective_quiz_id},
+                        upsert=True,
+                    )
+                except Exception:
+                    pass
+        except Exception:
+            await mark_key_ttl(f"pchk:{user.id}:{effective_quiz_id}", ttl_sec=86400.0)
+
     return {"ok": True, "lid": body.lid, **sol}

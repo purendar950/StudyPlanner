@@ -27,9 +27,15 @@ class ForgotPasswordReq(BaseModel):
 
 
 def _client_ip(request: Request) -> str:
-    xff = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if xff:
-        return xff[:64]
+    for hdr in ("x-vercel-forwarded-for", "cf-connecting-ip", "x-real-ip"):
+        val = (request.headers.get(hdr) or "").strip()
+        if val:
+            return val.split(",")[-1].strip()[:64]
+    xff_raw = (request.headers.get("x-forwarded-for") or "").strip()
+    if xff_raw:
+        parts = [p.strip() for p in xff_raw.split(",") if p.strip()]
+        if parts:
+            return parts[-1][:64]
     if request.client and request.client.host:
         return request.client.host[:64]
     return "unknown"

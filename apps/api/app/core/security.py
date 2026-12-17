@@ -42,7 +42,13 @@ def _parse_ts(val: str | None) -> int:
 
 async def _decode_supabase_jwt(token: str) -> str:
     settings = get_settings()
-    if settings.supabase_jwt_secret:
+    try:
+        header = jwt.get_unverified_header(token)
+        alg = str(header.get("alg") or "").upper()
+    except jwt.PyJWTError as exc:
+        raise HTTPException(status_code=401, detail="Invalid or expired session") from exc
+
+    if settings.supabase_jwt_secret and alg == "HS256":
         try:
             payload = jwt.decode(
                 token,

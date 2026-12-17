@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
+from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.services.quiz_assembler import LANG_FIELDS, STR_FIELDS, _fill_lang
@@ -49,6 +50,14 @@ def _validate_public_https(raw_url: str) -> str:
     host = parsed.hostname.lower()
     if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local"):
         raise HTTPException(status_code=400, detail="Localhost/private URLs are not allowed.")
+    try:
+        ip_literal = ipaddress.ip_address(host)
+        if ip_literal:
+            raise HTTPException(status_code=400, detail="Direct IP URLs are not allowed.")
+    except HTTPException:
+        raise
+    except ValueError:
+        pass
     try:
         for res in socket.getaddrinfo(host, None):
             ip_str = res[4][0]
@@ -131,6 +140,13 @@ async def _call_ai_horde(req: AiChatRequest, api_key: str, model: str) -> dict:
 
 @router.post("/chat")
 async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
+    await enforce_rate_limit(
+        "ai_chat",
+        user.id,
+        limit=20,
+        window_sec=60.0,
+        detail="Too many AI requests. Please wait a moment and try again.",
+    )
     try:
         flags = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=60)
         if isinstance(flags, dict) and flags.get("ai", {}).get("enabled") is False:
@@ -151,6 +167,7 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
         api_key = custom.apiKey.strip()
         model = custom.model.strip() or "gpt-4o-mini"
         prov_label = urlparse(base_url).hostname or "Custom"
+        _validate_public_https(base_url)
     elif settings.ai_api_key:
         base_url = settings.ai_base_url.strip()
         api_key = settings.ai_api_key.strip()
@@ -179,7 +196,13 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
 
     try:
         client = await db.get_client()
-        res = await client.post(endpoint, headers=headers, json=payload, timeout=45.0)
+        res = await client.post(
+            endpoint,
+            headers=headers,
+            json=payload,
+            timeout=45.0,
+            follow_redirects=False,
+        )
     except httpx.TimeoutException as exc:
         raise HTTPException(status_code=504, detail="AI provider timed out — please retry or switch provider.") from exc
     except Exception as exc:
@@ -214,6 +237,13 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
 
 @router.post("/models")
 async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(require_user)):
+    await enforce_rate_limit(
+        "ai_models",
+        user.id,
+        limit=20,
+        window_sec=60.0,
+        detail="Too many model lookup requests. Please wait a moment.",
+    )
     base_url = _validate_public_https(req.baseUrl)
     endpoint = f"{base_url}/models"
     headers = {"Accept": "application/json"}
@@ -222,7 +252,7 @@ async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(re
 
     try:
         client = await db.get_client()
-        res = await client.get(endpoint, headers=headers, timeout=15.0)
+        res = await client.get(endpoint, headers=headers, timeout=15.0, follow_redirects=False)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Failed to contact provider: {exc}") from exc
 

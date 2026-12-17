@@ -1,8 +1,10 @@
 import asyncio
 from datetime import datetime, timezone
 import json
-from typing import Any
+import re
+from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
+import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.logging_utils import get_logger
@@ -47,10 +49,131 @@ class AttemptStatusReq(BaseModel):
     attempts_key: str = Field(..., min_length=1, max_length=64)
 
 
+_SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _clean_session_id(raw: str) -> str:
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    if not _SESSION_ID_RE.fullmatch(s):
+        raise ValueError("Invalid sessionId format")
+    return s
+
+
+async def _find_completed_attempt_by_session(
+    user_id: str, quiz_id: str, session_id: str
+) -> dict[str, Any] | None:
+    """DB-backed idempotency check: has this client session already been saved?"""
+    if not session_id:
+        return None
+    rows, _ = await db.select(
+        "attempts",
+        select="at_no,score,total_marks,correct,wrong,time_taken,sections,response_stream,created_at,status",
+        filters={
+            "user_id": db.eq_(user_id),
+            "quiz_id": db.eq_(quiz_id),
+            "status": "eq.completed",
+            "resume_state->>sessionId": db.eq_(session_id),
+        },
+        order="at_no.asc",
+        limit=1,
+    )
+    return rows[0] if rows else None
+
+
+async def _has_practice_lock(user_id: str, quiz_id: str, run_mode: str = "cbt") -> bool:
+    if run_mode != "cbt":
+        return True
+    if await is_key_marked(f"pchk:{user_id}:{quiz_id}"):
+        return True
+    try:
+        rows, _ = await db.select(
+            "quiz_practice_locks",
+            select="quiz_id",
+            filters={"user_id": db.eq_(user_id), "quiz_id": db.eq_(quiz_id)},
+            limit=1,
+        )
+        return bool(rows)
+    except Exception:
+        return False
+
+
+async def _record_question_stats(quiz_id: str, detail_source: dict[str, dict[str, Any]]) -> None:
+    if not detail_source:
+        return
+    delta_rows: list[dict[str, Any]] = []
+    for lid, info in detail_source.items():
+        outcome = str(info.get("outcome") or "")
+        if outcome not in ("right", "wrong", "skip"):
+            continue
+        ans_opt = str(info.get("ans") or "")
+        q_sec = max(0, min(1800, int(info.get("time") or 0)))
+        delta_rows.append(
+            {
+                "quiz_id": quiz_id,
+                "local_id": str(lid),
+                "correct_count": 1 if outcome == "right" else 0,
+                "wrong_count": 1 if outcome == "wrong" else 0,
+                "skip_count": 1 if outcome == "skip" else 0,
+                "opt1_count": 1 if ans_opt == "1" else 0,
+                "opt2_count": 1 if ans_opt == "2" else 0,
+                "opt3_count": 1 if ans_opt == "3" else 0,
+                "opt4_count": 1 if ans_opt == "4" else 0,
+                "total_time_sec": q_sec if q_sec > 0 else 0,
+                "timed_count": 1 if q_sec > 0 else 0,
+            }
+        )
+    if not delta_rows:
+        return
+
+    try:
+        await db.rpc("increment_question_stats", {"p_rows": delta_rows})
+        return
+    except httpx.HTTPStatusError as exc:
+        if exc.response is None or exc.response.status_code not in (404, 400):
+            logger.warning("Failed RPC increment_question_stats for quiz=%s: %s", quiz_id, exc)
+            return
+    except Exception as exc:
+        logger.warning("RPC increment_question_stats unavailable for quiz=%s: %s", quiz_id, exc)
+
+    # Graceful fallback for environments where SQL RPC isn't provisioned yet
+    try:
+        existing_qs, _ = await db.select(
+            "question_stats",
+            select="local_id,correct_count,wrong_count,skip_count,opt1_count,opt2_count,opt3_count,opt4_count,total_time_sec,timed_count",
+            filters={"quiz_id": db.eq_(quiz_id)},
+            limit=500,
+        )
+        cur_map = {str(r["local_id"]): r for r in existing_qs}
+        upsert_rows = []
+        for d in delta_rows:
+            prev_row = cur_map.get(d["local_id"]) or {}
+            upsert_rows.append(
+                {
+                    "quiz_id": quiz_id,
+                    "local_id": d["local_id"],
+                    "correct_count": int(prev_row.get("correct_count") or 0) + d["correct_count"],
+                    "wrong_count": int(prev_row.get("wrong_count") or 0) + d["wrong_count"],
+                    "skip_count": int(prev_row.get("skip_count") or 0) + d["skip_count"],
+                    "opt1_count": int(prev_row.get("opt1_count") or 0) + d["opt1_count"],
+                    "opt2_count": int(prev_row.get("opt2_count") or 0) + d["opt2_count"],
+                    "opt3_count": int(prev_row.get("opt3_count") or 0) + d["opt3_count"],
+                    "opt4_count": int(prev_row.get("opt4_count") or 0) + d["opt4_count"],
+                    "total_time_sec": int(prev_row.get("total_time_sec") or 0) + d["total_time_sec"],
+                    "timed_count": int(prev_row.get("timed_count") or 0) + d["timed_count"],
+                }
+            )
+        await db.insert("question_stats", upsert_rows, upsert=True)
+    except Exception as exc:
+        logger.warning("Failed fallback question_stats update for quiz=%s: %s", quiz_id, exc)
+
+
 class SaveAttemptReq(BaseModel):
     quizId: str = Field(..., min_length=1, max_length=128)
     attemptsKey: str = Field(default="default", max_length=64)
     sessionId: str = Field(default="", max_length=64)
+    runMode: Literal["cbt", "practice", "practice_notimer"] = "cbt"
     score: float = Field(default=0, ge=-10000, le=10000)
     totalMarks: float = Field(default=0, ge=0, le=10000)
     correct: int = Field(default=0, ge=0, le=2000)
@@ -60,6 +183,11 @@ class SaveAttemptReq(BaseModel):
     sections: dict[str, Any] = Field(default_factory=dict)
     qOutcomes: dict[str, str] = Field(default_factory=dict)
     qDetails: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+    @field_validator("sessionId")
+    @classmethod
+    def _v_session_id(cls, v: str) -> str:
+        return _clean_session_id(v)
 
     @field_validator("sections")
     @classmethod
@@ -244,7 +372,9 @@ async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_
             order="at_no.desc",
             limit=1,
         )
-        next_at_no = (int(max_rows[0]["at_no"]) + 1) if max_rows else 1
+        run_mode = str((body.resumeState or {}).get("runMode") or "cbt")
+        practice_locked = await _has_practice_lock(user.id, body.quizId, run_mode)
+        next_at_no = (int(max_rows[0]["at_no"]) + 1) if max_rows else (2 if practice_locked else 1)
         inserted = await db.insert(
             "attempts",
             {
@@ -274,7 +404,46 @@ async def discard_progress(quiz_id: str = Query(...), user: AuthUser = Depends(r
 
 @router.post("/save")
 async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_user)):
-    await _mark_session_completed(user.id, body.quizId, body.sessionId.strip())
+    sid = body.sessionId
+    prior = await _find_completed_attempt_by_session(user.id, body.quizId, sid)
+    if prior is not None:
+        man, sec_filter = await _load_manifest_for_quiz(body.quizId, user.id)
+        if not man:
+            raise HTTPException(status_code=404, detail="Quiz not found")
+        replay_solutions: dict[str, Any] = {}
+        try:
+            hydrated = await _score_attempt_from_manifest(
+                man,
+                sec_filter,
+                prior.get("sections") if isinstance(prior.get("sections"), dict) else body.sections,
+                str(prior.get("response_stream") or body.responseStream),
+                int(prior.get("time_taken") or body.timeTaken),
+                is_custom=body.quizId.startswith("CUSTOM-"),
+            )
+            replay_solutions = hydrated.get("solutions") or {}
+        except Exception as exc:
+            logger.warning("Failed hydrating solutions during idempotent replay for %s: %s", body.quizId, exc)
+        analytics = await _compute_rank_and_toppers(
+            body.quizId,
+            float(prior.get("score") or 0),
+            int(prior.get("time_taken") or 0),
+            float(prior.get("total_marks") or 0),
+            at_no=int(prior.get("at_no") or 1),
+        )
+        await _mark_session_completed(user.id, body.quizId, sid)
+        return {
+            "atNo": prior["at_no"],
+            "createdAt": prior.get("created_at"),
+            "score": float(prior.get("score") or 0),
+            "totalMarks": float(prior.get("total_marks") or 0),
+            "correct": int(prior.get("correct") or 0),
+            "wrong": int(prior.get("wrong") or 0),
+            "timeTaken": int(prior.get("time_taken") or 0),
+            "sections": prior.get("sections") or {},
+            "solutions": replay_solutions,
+            **analytics,
+        }
+
     man, sec_filter = await _load_manifest_for_quiz(body.quizId, user.id)
     if not man:
         raise HTTPException(status_code=404, detail="Quiz not found")
@@ -300,9 +469,8 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
     paused_sid = ""
     if existing_paused and isinstance(existing_paused[0].get("resume_state"), dict):
         paused_sid = str(existing_paused[0]["resume_state"].get("sessionId") or "").strip()
-        if paused_sid:
-            await _mark_session_completed(user.id, body.quizId, paused_sid)
-    sid_to_store = body.sessionId.strip() or paused_sid
+    sid_to_store = sid or paused_sid
+    practice_locked = await _has_practice_lock(user.id, body.quizId, body.runMode)
 
     now_iso = datetime.now(timezone.utc).isoformat()
     payload = {
@@ -319,7 +487,7 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         "resume_state": {"sessionId": sid_to_store} if sid_to_store else {},
         "created_at": now_iso,
     }
-    if existing_paused:
+    if existing_paused and not (practice_locked and int(existing_paused[0]["at_no"] or 1) == 1):
         rows = await db.update(
             "attempts",
             filters={"id": f"eq.{existing_paused[0]['id']}", "user_id": f"eq.{user.id}"},
@@ -327,6 +495,11 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         )
         row = rows[0]
     else:
+        if existing_paused:
+            await db.delete(
+                "attempts",
+                filters={"id": f"eq.{existing_paused[0]['id']}", "user_id": f"eq.{user.id}"},
+            )
         existing, _ = await db.select(
             "attempts",
             select="at_no",
@@ -334,7 +507,7 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
             order="at_no.desc",
             limit=1,
         )
-        next_at_no = (int(existing[0]["at_no"]) + 1) if existing else 1
+        next_at_no = (int(existing[0]["at_no"]) + 1) if existing else (2 if practice_locked else 1)
         inserted = await db.insert(
             "attempts",
             {
@@ -346,52 +519,14 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         )
         row = inserted[0]
 
-    detail_source: dict[str, dict[str, Any]] = scored["qDetails"] if int(row["at_no"] or 1) == 1 else {}
-    if detail_source:
-        try:
-            existing_qs, _ = await db.select(
-                "question_stats",
-                select="local_id,correct_count,wrong_count,skip_count,opt1_count,opt2_count,opt3_count,opt4_count,total_time_sec,timed_count",
-                filters={"quiz_id": f"eq.{body.quizId}"},
-                limit=500,
-            )
-            cur_map = {str(r["local_id"]): r for r in existing_qs}
-            upsert_rows = []
-            for lid, info in detail_source.items():
-                outcome = str(info.get("outcome") or "")
-                if outcome not in ("right", "wrong", "skip"):
-                    continue
-                ans_opt = str(info.get("ans") or "")
-                q_sec = max(0, min(1800, int(info.get("time") or 0)))
-                prev_row = cur_map.get(lid) or {}
-                c = int(prev_row.get("correct_count") or 0) + (1 if outcome == "right" else 0)
-                w = int(prev_row.get("wrong_count") or 0) + (1 if outcome == "wrong" else 0)
-                s = int(prev_row.get("skip_count") or 0) + (1 if outcome == "skip" else 0)
-                o1 = int(prev_row.get("opt1_count") or 0) + (1 if ans_opt == "1" else 0)
-                o2 = int(prev_row.get("opt2_count") or 0) + (1 if ans_opt == "2" else 0)
-                o3 = int(prev_row.get("opt3_count") or 0) + (1 if ans_opt == "3" else 0)
-                o4 = int(prev_row.get("opt4_count") or 0) + (1 if ans_opt == "4" else 0)
-                t_sum = int(prev_row.get("total_time_sec") or 0) + (q_sec if q_sec > 0 else 0)
-                t_cnt = int(prev_row.get("timed_count") or 0) + (1 if q_sec > 0 else 0)
-                upsert_rows.append(
-                    {
-                        "quiz_id": body.quizId,
-                        "local_id": str(lid),
-                        "correct_count": c,
-                        "wrong_count": w,
-                        "skip_count": s,
-                        "opt1_count": o1,
-                        "opt2_count": o2,
-                        "opt3_count": o3,
-                        "opt4_count": o4,
-                        "total_time_sec": t_sum,
-                        "timed_count": t_cnt,
-                    }
-                )
-            if upsert_rows:
-                await db.insert("question_stats", upsert_rows, upsert=True)
-        except Exception as exc:
-            logger.warning("Failed updating question_stats for quiz=%s: %s", body.quizId, exc)
+    # Mark sessions completed only AFTER DB write succeeds (#11)
+    if sid:
+        await _mark_session_completed(user.id, body.quizId, sid)
+    if paused_sid and paused_sid != sid:
+        await _mark_session_completed(user.id, body.quizId, paused_sid)
+
+    if int(row["at_no"] or 1) == 1 and not practice_locked:
+        await _record_question_stats(body.quizId, scored["qDetails"])
 
     analytics = await _compute_rank_and_toppers(
         body.quizId,
@@ -410,6 +545,7 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         "timeTaken": scored["timeTaken"],
         "sections": scored["sections"],
         "solutions": scored["solutions"],
+        "isRanked": int(row["at_no"] or 1) == 1 and not practice_locked,
         **analytics,
     }
 

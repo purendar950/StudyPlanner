@@ -6,6 +6,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+import httpx
 from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
@@ -14,12 +15,16 @@ from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, invalidate_user_cache, require_admin, require_user
 from app.core.supabase_db import db
 from app.services.billing_store import (
+    config_lock,
     ensure_plan_in_supabase,
     evaluate_plan_coupon,
     grant_or_extend_user_pass,
+    is_pg_unique_violation,
     load_billing_config,
     load_orders_index,
     normalize_utr,
+    orders_lock,
+    pg_find_active_utr,
     save_billing_config,
     save_orders_index,
 )
@@ -148,76 +153,111 @@ async def submit_upi_payment(
 
     quote = evaluate_plan_coupon(plan, coupon)
 
-    orders = await load_orders_index(fresh=True)
-    for existing in orders.values():
-        if str(existing.get("utr") or "").upper() == clean_utr and existing.get("status") in ("pending_verification", "completed"):
-            raise HTTPException(status_code=409, detail="This UTR / Transaction Reference ID has already been submitted.")
-
-    user_pending = [
-        o for o in orders.values()
-        if o.get("user_id") == user.id and o.get("status") == "pending_verification"
-    ]
-    if len(user_pending) >= 3:
-        raise HTTPException(
-            status_code=400,
-            detail="You already have 3 payments awaiting admin verification. Cancel an old pending request first if needed.",
-        )
-
     now_dt = datetime.now(timezone.utc)
     now_iso = now_dt.isoformat()
     order_id = f"SP-{now_dt.strftime('%Y%m%d')}-{uuid4().hex[:6].upper()}"
 
+    proof_raw: bytes | None = None
+    proof_ct = ""
     proof_key = ""
     if file is not None and file.filename:
         if file.content_type not in ("image/jpeg", "image/png", "image/webp"):
             raise HTTPException(status_code=400, detail="Payment screenshot must be JPG, PNG, or WebP.")
-        raw = await file.read()
-        if len(raw) > MAX_PROOF_BYTES:
+        proof_raw = await file.read()
+        if len(proof_raw) > MAX_PROOF_BYTES:
             raise HTTPException(status_code=400, detail="Screenshot image must be <= 5 MB.")
-        ext = "png" if file.content_type == "image/png" else ("webp" if file.content_type == "image/webp" else "jpg")
+        proof_ct = str(file.content_type)
+        ext = "png" if proof_ct == "image/png" else ("webp" if proof_ct == "image/webp" else "jpg")
         proof_key = f"billing/proofs/{user.id}/{order_id}.{ext}"
-        await b2_storage.upload_bytes("private", proof_key, raw, file.content_type)
 
-    await ensure_plan_in_supabase(plan)
-    inserted = await db.insert(
-        "payments",
-        {
-            "user_id": user.id,
-            "plan_id": plan["id"],
+    async with orders_lock:
+        if await pg_find_active_utr(clean_utr):
+            raise HTTPException(status_code=409, detail="This UTR / Transaction Reference ID has already been submitted.")
+
+        orders = await load_orders_index(fresh=True)
+        for existing in orders.values():
+            if str(existing.get("utr") or "").upper() == clean_utr and existing.get("status") in ("pending_verification", "completed"):
+                raise HTTPException(status_code=409, detail="This UTR / Transaction Reference ID has already been submitted.")
+
+        user_pending = [
+            o for o in orders.values()
+            if o.get("user_id") == user.id and o.get("status") == "pending_verification"
+        ]
+        if len(user_pending) >= 3:
+            raise HTTPException(
+                status_code=400,
+                detail="You already have 3 payments awaiting admin verification. Cancel an old pending request first if needed.",
+            )
+
+        await ensure_plan_in_supabase(plan)
+
+        order_meta = {
             "order_id": order_id,
-            "amount_paid": quote["finalAmount"],
+            "user_id": user.id,
+            "user_email": user.email,
+            "username": user.username or user.full_name or user.email,
+            "plan_id": plan["id"],
+            "plan_name": plan["plan_name"],
+            "package_id": plan["package_id"],
+            "duration_days": int(plan["duration_days"]),
+            "original_amount": quote["originalAmount"],
+            "discount_amount": quote["discountAmount"],
+            "final_amount": quote["finalAmount"],
+            "coupon_code": quote["couponCode"],
+            "upi_id": str((cfg.get("upi") or {}).get("upi_id") or ""),
+            "utr": clean_utr,
+            "payer_note": note.strip()[:240],
+            "proof_key": proof_key,
             "status": "pending_verification",
             "created_at": now_iso,
-        },
-    )
-    pay_row = inserted[0] if inserted else {}
+        }
 
-    order_rec: dict[str, Any] = {
-        "order_id": order_id,
-        "payment_id": str(pay_row.get("id") or ""),
-        "user_id": user.id,
-        "user_email": user.email,
-        "username": user.username or user.full_name or user.email,
-        "plan_id": plan["id"],
-        "plan_name": plan["plan_name"],
-        "package_id": plan["package_id"],
-        "duration_days": int(plan["duration_days"]),
-        "original_amount": quote["originalAmount"],
-        "discount_amount": quote["discountAmount"],
-        "final_amount": quote["finalAmount"],
-        "coupon_code": quote["couponCode"],
-        "upi_id": str((cfg.get("upi") or {}).get("upi_id") or ""),
-        "utr": clean_utr,
-        "payer_note": note.strip()[:240],
-        "proof_key": proof_key,
-        "status": "pending_verification",
-        "admin_note": "",
-        "verified_by": "",
-        "verified_at": "",
-        "created_at": now_iso,
-    }
-    orders[order_id] = order_rec
-    await save_orders_index(orders)
+        try:
+            inserted = await db.insert(
+                "payments",
+                {
+                    "user_id": user.id,
+                    "plan_id": plan["id"],
+                    "order_id": order_id,
+                    "amount_paid": quote["finalAmount"],
+                    "status": "pending_verification",
+                    "created_at": now_iso,
+                    "utr": clean_utr,
+                    "coupon_code": quote["couponCode"],
+                    "proof_key": proof_key,
+                    "payer_note": note.strip()[:240],
+                    "metadata": order_meta,
+                },
+            )
+        except httpx.HTTPStatusError as exc:
+            if is_pg_unique_violation(exc):
+                raise HTTPException(status_code=409, detail="This UTR / Transaction Reference ID has already been submitted.") from exc
+            # Graceful fallback if extended payments columns haven't been migrated yet
+            inserted = await db.insert(
+                "payments",
+                {
+                    "user_id": user.id,
+                    "plan_id": plan["id"],
+                    "order_id": order_id,
+                    "amount_paid": quote["finalAmount"],
+                    "status": "pending_verification",
+                    "created_at": now_iso,
+                },
+            )
+
+        if proof_raw is not None and proof_key:
+            await b2_storage.upload_bytes("private", proof_key, proof_raw, proof_ct)
+
+        pay_row = inserted[0] if inserted else {}
+        order_rec: dict[str, Any] = {
+            **order_meta,
+            "payment_id": str(pay_row.get("id") or ""),
+            "admin_note": "",
+            "verified_by": "",
+            "verified_at": "",
+        }
+        orders[order_id] = order_rec
+        await save_orders_index(orders)
 
     return {"ok": True, "order": order_rec}
 
@@ -232,25 +272,31 @@ async def list_my_upi_orders(user: AuthUser = Depends(require_user)):
 
 @router.delete("/my-orders/{order_id}")
 async def cancel_my_pending_order(order_id: str, user: AuthUser = Depends(require_user)):
-    orders = await load_orders_index(fresh=True)
-    rec = orders.get(order_id)
-    if not rec or rec.get("user_id") != user.id:
-        raise HTTPException(status_code=404, detail="Order not found.")
-    if rec.get("status") != "pending_verification":
-        raise HTTPException(status_code=400, detail="Only pending verification orders can be cancelled.")
+    async with orders_lock:
+        orders = await load_orders_index(fresh=True)
+        rec = orders.get(order_id)
+        if not rec or rec.get("user_id") != user.id:
+            raise HTTPException(status_code=404, detail="Order not found.")
+        if rec.get("status") != "pending_verification":
+            raise HTTPException(status_code=400, detail="Only pending verification orders can be cancelled.")
 
-    rec["status"] = "cancelled"
-    rec["admin_note"] = "Cancelled by user"
-    orders[order_id] = rec
-    await save_orders_index(orders)
-    try:
-        await db.update(
-            "payments",
-            filters={"order_id": db.eq_(order_id), "user_id": db.eq_(user.id)},
-            payload={"status": "cancelled"},
-        )
-    except Exception as exc:
-        logger.warning("Failed updating cancelled payment row %s: %s", order_id, exc)
+        try:
+            upd = await db.update(
+                "payments",
+                filters={"order_id": db.eq_(order_id), "user_id": db.eq_(user.id), "status": "eq.pending_verification"},
+                payload={"status": "cancelled"},
+            )
+            if rec.get("payment_id") and not upd:
+                raise HTTPException(status_code=409, detail="Order is no longer pending.")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.warning("Failed updating cancelled payment row %s: %s", order_id, exc)
+
+        rec["status"] = "cancelled"
+        rec["admin_note"] = "Cancelled by user"
+        orders[order_id] = rec
+        await save_orders_index(orders)
     return {"ok": True}
 
 
@@ -323,6 +369,8 @@ class CouponSaveReq(BaseModel):
 @admin_router.get("/orders")
 async def admin_list_billing_orders(
     status: str = Query("all"),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0, le=50000),
     user: AuthUser = Depends(require_admin),
 ):
     orders = await load_orders_index(fresh=True)
@@ -341,7 +389,14 @@ async def admin_list_billing_orders(
         filtered = all_rows
 
     filtered.sort(key=lambda x: str(x.get("created_at") or ""), reverse=True)
-    return {"ok": True, "counts": counts, "orders": filtered[:250]}
+    page = filtered[offset : offset + limit]
+    return {
+        "ok": True,
+        "counts": counts,
+        "total": len(filtered),
+        "hasMore": (offset + len(page)) < len(filtered),
+        "orders": page,
+    }
 
 
 @admin_router.get("/proof")
@@ -373,124 +428,152 @@ async def admin_verify_upi_order(
     body: VerifyOrderReq,
     user: AuthUser = Depends(require_admin),
 ):
-    orders = await load_orders_index(fresh=True)
-    rec = orders.get(order_id)
-    if not rec:
-        raise HTTPException(status_code=404, detail="Order not found.")
+    async with orders_lock:
+        orders = await load_orders_index(fresh=True)
+        rec = orders.get(order_id)
+        if not rec:
+            raise HTTPException(status_code=404, detail="Order not found.")
 
-    if rec.get("status") != "pending_verification":
-        raise HTTPException(
-            status_code=400,
-            detail=f"Order {order_id} is already '{rec.get('status')}' and cannot be re-verified.",
-        )
+        if rec.get("status") != "pending_verification":
+            raise HTTPException(
+                status_code=400,
+                detail=f"Order {order_id} is already '{rec.get('status')}' and cannot be re-verified.",
+            )
 
-    now_iso = datetime.now(timezone.utc).isoformat()
-    note_clean = body.note.strip()[:240]
+        now_iso = datetime.now(timezone.utc).isoformat()
+        note_clean = body.note.strip()[:240]
 
-    if body.action == "approve":
-        cfg = await load_billing_config(fresh=True)
-        plan = next((p for p in cfg["plans"] if p.get("id") == rec.get("plan_id")), None)
-        if not plan:
-            plan = {
-                "id": str(rec.get("plan_id") or "all-1y"),
-                "package_id": str(rec.get("package_id") or "all-access"),
-                "package_name": str(rec.get("plan_name") or "Complete All-Exams Pass"),
-                "plan_name": str(rec.get("plan_name") or "1 Year All Exams Pass"),
-                "duration_days": int(rec.get("duration_days") or 365),
-                "price_inr": float(rec.get("original_amount") or rec.get("final_amount") or 149),
-                "includes": ["all", "ssc", "railway", "rrb", "cop", "ib", "dsssb"],
-                "is_active": True,
-            }
+        if body.action == "approve":
+            cfg = await load_billing_config(fresh=True)
+            plan = next((p for p in cfg["plans"] if p.get("id") == rec.get("plan_id")), None)
+            if not plan:
+                plan = {
+                    "id": str(rec.get("plan_id") or "all-1y"),
+                    "package_id": str(rec.get("package_id") or "all-access"),
+                    "package_name": str(rec.get("plan_name") or "Complete All-Exams Pass"),
+                    "plan_name": str(rec.get("plan_name") or "1 Year All Exams Pass"),
+                    "duration_days": int(rec.get("duration_days") or 365),
+                    "price_inr": float(rec.get("original_amount") or rec.get("final_amount") or 149),
+                    "includes": ["all", "ssc", "railway", "rrb", "cop", "ib", "dsssb"],
+                    "is_active": True,
+                }
 
-        await ensure_plan_in_supabase(plan)
+            await ensure_plan_in_supabase(plan)
 
-        payment_id = str(rec.get("payment_id") or "")
-        updated_pay = await db.update(
-            "payments",
-            filters={"order_id": db.eq_(order_id), "user_id": db.eq_(rec["user_id"])},
-            payload={"status": "completed"},
-        )
-        if updated_pay and not payment_id:
-            payment_id = str(updated_pay[0].get("id") or "")
-        elif not updated_pay:
-            ins = await db.insert(
+            payment_id = str(rec.get("payment_id") or "")
+            # Atomic conditional state transition in Postgres before pass grant (#3)
+            updated_pay = await db.update(
                 "payments",
+                filters={
+                    "order_id": db.eq_(order_id),
+                    "user_id": db.eq_(rec["user_id"]),
+                    "status": "eq.pending_verification",
+                },
+                payload={"status": "completed"},
+            )
+            if updated_pay:
+                if not payment_id:
+                    payment_id = str(updated_pay[0].get("id") or "")
+            elif payment_id:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Order {order_id} was already processed concurrently.",
+                )
+            else:
+                ins = await db.insert(
+                    "payments",
+                    {
+                        "user_id": rec["user_id"],
+                        "plan_id": plan["id"],
+                        "order_id": order_id,
+                        "amount_paid": float(rec.get("final_amount") or plan.get("price_inr") or 149),
+                        "status": "completed",
+                        "created_at": rec.get("created_at") or now_iso,
+                    },
+                )
+                if ins:
+                    payment_id = str(ins[0].get("id") or "")
+
+            new_exp_iso = await grant_or_extend_user_pass(
+                user_id=str(rec["user_id"]),
+                package_id=str(plan.get("package_id") or "all-access"),
+                duration_days=int(rec.get("duration_days") or plan.get("duration_days") or 365),
+                payment_id=payment_id or None,
+            )
+            invalidate_user_cache(str(rec["user_id"]))
+
+            coupon_code = str(rec.get("coupon_code") or "").strip().upper()
+            if coupon_code:
+                async with config_lock:
+                    fresh_cfg = await load_billing_config(fresh=True)
+                    changed = False
+                    for c in fresh_cfg["coupons"]:
+                        if str(c.get("code") or "").strip().upper() == coupon_code:
+                            c["used_count"] = int(c.get("used_count") or 0) + 1
+                            changed = True
+                            break
+                    if changed:
+                        await save_billing_config(fresh_cfg)
+
+            rec["status"] = "completed"
+            rec["payment_id"] = payment_id
+            rec["pass_exp"] = new_exp_iso
+            rec["verified_by"] = user.email or user.username or user.id
+            rec["verified_at"] = now_iso
+            rec["admin_note"] = note_clean or "Payment verified & pass activated"
+            orders[order_id] = rec
+            await save_orders_index(orders)
+            await _log_billing_audit(
+                user,
+                "verify_upi_approve",
+                order_id,
                 {
-                    "user_id": rec["user_id"],
-                    "plan_id": plan["id"],
-                    "order_id": order_id,
-                    "amount_paid": float(rec.get("final_amount") or plan.get("price_inr") or 149),
-                    "status": "completed",
-                    "created_at": rec.get("created_at") or now_iso,
+                    "target_user": rec.get("user_id"),
+                    "amount": rec.get("final_amount"),
+                    "utr": rec.get("utr"),
+                    "coupon": coupon_code,
                 },
             )
-            if ins:
-                payment_id = str(ins[0].get("id") or "")
+            return {"ok": True, "order": rec, "passExp": new_exp_iso}
 
-        new_exp_iso = await grant_or_extend_user_pass(
-            user_id=str(rec["user_id"]),
-            package_id=str(plan.get("package_id") or "all-access"),
-            duration_days=int(rec.get("duration_days") or plan.get("duration_days") or 365),
-            payment_id=payment_id or None,
-        )
-        invalidate_user_cache(str(rec["user_id"]))
+        # Reject path (also atomic claim on pending_verification)
+        try:
+            upd_rej = await db.update(
+                "payments",
+                filters={
+                    "order_id": db.eq_(order_id),
+                    "user_id": db.eq_(rec["user_id"]),
+                    "status": "eq.pending_verification",
+                },
+                payload={"status": "rejected"},
+            )
+            if rec.get("payment_id") and not upd_rej:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Order {order_id} was already processed concurrently.",
+                )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.warning("Failed updating rejected payment row %s: %s", order_id, exc)
 
-        coupon_code = str(rec.get("coupon_code") or "").strip().upper()
-        if coupon_code:
-            for c in cfg["coupons"]:
-                if str(c.get("code") or "").strip().upper() == coupon_code:
-                    c["used_count"] = int(c.get("used_count") or 0) + 1
-                    break
-            await save_billing_config(cfg)
-
-        rec["status"] = "completed"
-        rec["payment_id"] = payment_id
-        rec["pass_exp"] = new_exp_iso
+        rec["status"] = "rejected"
         rec["verified_by"] = user.email or user.username or user.id
         rec["verified_at"] = now_iso
-        rec["admin_note"] = note_clean or "Payment verified & pass activated"
+        rec["admin_note"] = note_clean or "UTR could not be matched with our UPI statement."
         orders[order_id] = rec
         await save_orders_index(orders)
         await _log_billing_audit(
             user,
-            "verify_upi_approve",
+            "verify_upi_reject",
             order_id,
             {
                 "target_user": rec.get("user_id"),
-                "amount": rec.get("final_amount"),
                 "utr": rec.get("utr"),
-                "coupon": coupon_code,
+                "note": rec["admin_note"],
             },
         )
-        return {"ok": True, "order": rec, "passExp": new_exp_iso}
-
-    # Reject path
-    try:
-        await db.update(
-            "payments",
-            filters={"order_id": db.eq_(order_id), "user_id": db.eq_(rec["user_id"])},
-            payload={"status": "rejected"},
-        )
-    except Exception as exc:
-        logger.warning("Failed updating rejected payment row %s: %s", order_id, exc)
-
-    rec["status"] = "rejected"
-    rec["verified_by"] = user.email or user.username or user.id
-    rec["verified_at"] = now_iso
-    rec["admin_note"] = note_clean or "UTR could not be matched with our UPI statement."
-    orders[order_id] = rec
-    await save_orders_index(orders)
-    await _log_billing_audit(
-        user,
-        "verify_upi_reject",
-        order_id,
-        {
-            "target_user": rec.get("user_id"),
-            "utr": rec.get("utr"),
-            "note": rec["admin_note"],
-        },
-    )
-    return {"ok": True, "order": rec}
+        return {"ok": True, "order": rec}
 
 
 @admin_router.get("/config")
@@ -505,16 +588,17 @@ async def admin_save_upi_settings(body: UpiSettingsReq, user: AuthUser = Depends
     if "@" not in upi_clean or " " in upi_clean:
         raise HTTPException(status_code=400, detail="Enter a valid UPI ID (e.g. name@ybl).")
 
-    cfg = await load_billing_config(fresh=True)
-    upi = dict(cfg.get("upi") or {})
-    upi["upi_id"] = upi_clean
-    upi["payee_name"] = body.payee_name.strip()
-    upi["promo_text"] = body.promo_text.strip()
-    if body.reset_custom_qr:
-        upi["custom_qr_key"] = ""
-        upi["qr_url"] = "/upi-qr.png"
-    cfg["upi"] = upi
-    saved = await save_billing_config(cfg)
+    async with config_lock:
+        cfg = await load_billing_config(fresh=True)
+        upi = dict(cfg.get("upi") or {})
+        upi["upi_id"] = upi_clean
+        upi["payee_name"] = body.payee_name.strip()
+        upi["promo_text"] = body.promo_text.strip()
+        if body.reset_custom_qr:
+            upi["custom_qr_key"] = ""
+            upi["qr_url"] = "/upi-qr.png"
+        cfg["upi"] = upi
+        saved = await save_billing_config(cfg)
     await _log_billing_audit(user, "update_upi_settings", "upi", {"upi_id": upi_clean})
     return {"ok": True, "upi": saved["upi"]}
 
@@ -535,10 +619,11 @@ async def admin_upload_upi_qr(
     await b2_storage.upload_bytes("private", qr_key, raw, file.content_type)
     b2_storage.purge_cache(qr_key)
 
-    cfg = await load_billing_config(fresh=True)
-    cfg["upi"]["custom_qr_key"] = qr_key
-    cfg["upi"]["qr_url"] = "/api/billing/qr-image"
-    saved = await save_billing_config(cfg)
+    async with config_lock:
+        cfg = await load_billing_config(fresh=True)
+        cfg["upi"]["custom_qr_key"] = qr_key
+        cfg["upi"]["qr_url"] = "/api/billing/qr-image"
+        saved = await save_billing_config(cfg)
     await _log_billing_audit(user, "upload_upi_qr", qr_key)
     return {"ok": True, "upi": saved["upi"]}
 
@@ -567,27 +652,29 @@ async def admin_save_plan(body: PlanSaveReq, user: AuthUser = Depends(require_ad
         "is_active": bool(body.is_active),
     }
 
-    cfg = await load_billing_config(fresh=True)
-    plans = [p for p in cfg["plans"] if p.get("id") != plan_id]
-    plans.append(plan_doc)
-    cfg["plans"] = plans
-    await ensure_plan_in_supabase(plan_doc)
-    saved = await save_billing_config(cfg)
+    async with config_lock:
+        cfg = await load_billing_config(fresh=True)
+        plans = [p for p in cfg["plans"] if p.get("id") != plan_id]
+        plans.append(plan_doc)
+        cfg["plans"] = plans
+        await ensure_plan_in_supabase(plan_doc)
+        saved = await save_billing_config(cfg)
     await _log_billing_audit(user, "save_plan", plan_id, {"price_inr": plan_doc["price_inr"]})
     return {"ok": True, "plans": saved["plans"]}
 
 
 @admin_router.delete("/plans/{plan_id}")
 async def admin_delete_plan(plan_id: str, user: AuthUser = Depends(require_admin)):
-    cfg = await load_billing_config(fresh=True)
-    remaining = [p for p in cfg["plans"] if p.get("id") != plan_id]
-    if len(remaining) == len(cfg["plans"]):
-        raise HTTPException(status_code=404, detail="Plan not found.")
-    if not any(p.get("is_active", True) for p in remaining):
-        raise HTTPException(status_code=400, detail="At least one active pass plan must remain.")
+    async with config_lock:
+        cfg = await load_billing_config(fresh=True)
+        remaining = [p for p in cfg["plans"] if p.get("id") != plan_id]
+        if len(remaining) == len(cfg["plans"]):
+            raise HTTPException(status_code=404, detail="Plan not found.")
+        if not any(p.get("is_active", True) for p in remaining):
+            raise HTTPException(status_code=400, detail="At least one active pass plan must remain.")
 
-    cfg["plans"] = remaining
-    saved = await save_billing_config(cfg)
+        cfg["plans"] = remaining
+        saved = await save_billing_config(cfg)
     try:
         await db.update("package_plans", filters={"id": db.eq_(plan_id)}, payload={"is_active": False})
     except Exception as exc:
@@ -604,28 +691,29 @@ async def admin_save_coupon(body: CouponSaveReq, user: AuthUser = Depends(requir
     if body.discount_type == "percent" and body.discount_value > 95:
         raise HTTPException(status_code=400, detail="Percent discount cannot exceed 95%.")
 
-    cfg = await load_billing_config(fresh=True)
-    existing = next((c for c in cfg["coupons"] if str(c.get("code") or "").strip().upper() == code), None)
-    used_count = int(existing.get("used_count") or 0) if existing else 0
+    async with config_lock:
+        cfg = await load_billing_config(fresh=True)
+        existing = next((c for c in cfg["coupons"] if str(c.get("code") or "").strip().upper() == code), None)
+        used_count = int(existing.get("used_count") or 0) if existing else 0
 
-    coupon_doc = {
-        "code": code,
-        "title": body.title.strip() or f"Offer Code {code}",
-        "discount_type": body.discount_type,
-        "discount_value": round(float(body.discount_value), 2),
-        "min_amount": round(float(body.min_amount), 2),
-        "plan_ids": [str(x).strip() for x in body.plan_ids if str(x).strip()],
-        "max_uses": int(body.max_uses),
-        "used_count": used_count,
-        "expires_at": body.expires_at.strip(),
-        "partner_name": body.partner_name.strip(),
-        "is_active": bool(body.is_active),
-    }
+        coupon_doc = {
+            "code": code,
+            "title": body.title.strip() or f"Offer Code {code}",
+            "discount_type": body.discount_type,
+            "discount_value": round(float(body.discount_value), 2),
+            "min_amount": round(float(body.min_amount), 2),
+            "plan_ids": [str(x).strip() for x in body.plan_ids if str(x).strip()],
+            "max_uses": int(body.max_uses),
+            "used_count": used_count,
+            "expires_at": body.expires_at.strip(),
+            "partner_name": body.partner_name.strip(),
+            "is_active": bool(body.is_active),
+        }
 
-    coupons = [c for c in cfg["coupons"] if str(c.get("code") or "").strip().upper() != code]
-    coupons.insert(0, coupon_doc)
-    cfg["coupons"] = coupons
-    saved = await save_billing_config(cfg)
+        coupons = [c for c in cfg["coupons"] if str(c.get("code") or "").strip().upper() != code]
+        coupons.insert(0, coupon_doc)
+        cfg["coupons"] = coupons
+        saved = await save_billing_config(cfg)
     await _log_billing_audit(
         user,
         "save_coupon",
@@ -638,11 +726,12 @@ async def admin_save_coupon(body: CouponSaveReq, user: AuthUser = Depends(requir
 @admin_router.delete("/coupons/{code}")
 async def admin_delete_coupon(code: str, user: AuthUser = Depends(require_admin)):
     code_upper = code.strip().upper()
-    cfg = await load_billing_config(fresh=True)
-    remaining = [c for c in cfg["coupons"] if str(c.get("code") or "").strip().upper() != code_upper]
-    if len(remaining) == len(cfg["coupons"]):
-        raise HTTPException(status_code=404, detail="Coupon not found.")
-    cfg["coupons"] = remaining
-    saved = await save_billing_config(cfg)
+    async with config_lock:
+        cfg = await load_billing_config(fresh=True)
+        remaining = [c for c in cfg["coupons"] if str(c.get("code") or "").strip().upper() != code_upper]
+        if len(remaining) == len(cfg["coupons"]):
+            raise HTTPException(status_code=404, detail="Coupon not found.")
+        cfg["coupons"] = remaining
+        saved = await save_billing_config(cfg)
     await _log_billing_audit(user, "delete_coupon", code_upper)
     return {"ok": True, "coupons": saved["coupons"]}

@@ -795,6 +795,7 @@ function TestEngineInner() {
               quizId: effectiveQuizId,
               attemptsKey: quiz.meta.attemptsKey || "default",
               sessionId: attemptSessionRef.current,
+              runMode,
               score: scores.totalMarks,
               totalMarks: scores.maxTotalMarks,
               correct: scores.totalCorrect,

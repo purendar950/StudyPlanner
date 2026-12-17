@@ -1,5 +1,7 @@
 import asyncio
+import base64
 from copy import deepcopy
+import json as _json
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -9,10 +11,11 @@ import httpx
 from pydantic import ValidationError
 
 from app.core.rate_limit import enforce_rate_limit, is_key_marked, mark_key_ttl
-from app.core.security import AuthUser
+from app.core.security import AuthUser, _decode_supabase_jwt
 from app.core.supabase_db import db
-from app.routers.attempts import SaveAttemptReq, SaveProgressReq, save_progress
-from app.routers.auth import ForgotPasswordReq, LoginReq, _safe_redirect_url, forgot_password, login_with_identifier
+from app.routers.ai import AiChatRequest, ChatMessage, ai_chat
+from app.routers.attempts import SaveAttemptReq, SaveProgressReq, _has_practice_lock, save_attempt, save_progress
+from app.routers.auth import ForgotPasswordReq, LoginReq, _client_ip, _safe_redirect_url, forgot_password, login_with_identifier
 from app.routers.billing import ApplyCouponReq, VerifyOrderReq, admin_verify_upi_order, apply_coupon, submit_upi_payment
 from app.routers.builder import SaveCustomMockReq, _sign_builder_manifest, save_custom_mock
 from app.routers.quizzes import CheckQuestionReq, check_single_question, get_quiz, get_quiz_solutions
@@ -410,6 +413,7 @@ class BillingUpiTests(unittest.IsolatedAsyncioTestCase):
             patch("app.routers.billing.save_billing_config", AsyncMock(side_effect=fake_save_cfg)),
             patch("app.routers.billing.load_orders_index", AsyncMock(side_effect=lambda fresh=True: deepcopy(orders_state))),
             patch("app.routers.billing.save_orders_index", AsyncMock(side_effect=fake_save_orders)),
+            patch("app.routers.billing.pg_find_active_utr", AsyncMock(return_value=False)),
             patch("app.routers.billing.ensure_plan_in_supabase", AsyncMock()),
             patch("app.routers.billing.db.insert", AsyncMock(return_value=[{"id": "pay-uuid-1"}])),
             patch("app.routers.billing.db.update", AsyncMock(return_value=[{"id": "pay-uuid-1"}])),
@@ -542,6 +546,129 @@ class BillingUpiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(mock_pg.call_count, 2)
             self.assertEqual(mock_b2.call_count, 2)
         overrides.invalidate_overrides_cache()
+
+    async def test_save_attempt_idempotent_replay_and_post_write_mark(self):
+        user = _make_user(uid="u-idem-1", is_paid=True, active_pkgs=["all"])
+        man = {
+            "meta": {"id": "cgl-idem", "attemptsKey": "cgl", "correct_score": 2, "negative_score": 0.5},
+            "sections": {"GK": [["L1", "Q1"]]},
+        }
+        prior_row = {
+            "at_no": 1,
+            "score": 2.0,
+            "total_marks": 2.0,
+            "correct": 1,
+            "wrong": 0,
+            "time_taken": 12,
+            "sections": {"GK": {"score": 2.0, "total": 2, "correct": 1, "wrong": 0, "unattempted": 0, "timeTaken": 12}},
+            "response_stream": "1:12",
+            "created_at": "2026-12-18T00:00:00+00:00",
+            "status": "completed",
+        }
+        scored_fake = {
+            "score": 2.0,
+            "totalMarks": 2.0,
+            "correct": 1,
+            "wrong": 0,
+            "timeTaken": 12,
+            "sections": prior_row["sections"],
+            "qDetails": {"L1": {"outcome": "right", "ans": "1", "time": 12}},
+            "solutions": {"L1": {"answer": "1", "solution_text": {"en": "Ok", "hi": ""}, "solution_image": "", "solution_video": ""}},
+        }
+        mock_insert = AsyncMock()
+        with (
+            patch("app.routers.attempts._find_completed_attempt_by_session", AsyncMock(return_value=prior_row)),
+            patch("app.routers.attempts._load_manifest_for_quiz", AsyncMock(return_value=(man, None))),
+            patch("app.routers.attempts._score_attempt_from_manifest", AsyncMock(return_value=scored_fake)),
+            patch("app.routers.attempts._compute_rank_and_toppers", AsyncMock(return_value={"rank": 1, "percentile": "100.00"})),
+            patch("app.routers.attempts.db.insert", mock_insert),
+        ):
+            res = await save_attempt(
+                SaveAttemptReq(
+                    quizId="cgl-idem",
+                    sessionId="sess_replay_1",
+                    responseStream="1:12",
+                ),
+                user=user,
+            )
+        mock_insert.assert_not_awaited()
+        self.assertEqual(res["atNo"], 1)
+        self.assertIn("L1", res["solutions"])
+
+        # Bug #11: failure during scoring must NOT lock session in done mark
+        fail_sid = "sess_fail_1"
+        with (
+            patch("app.routers.attempts._find_completed_attempt_by_session", AsyncMock(return_value=None)),
+            patch("app.routers.attempts._load_manifest_for_quiz", AsyncMock(return_value=(man, None))),
+            patch("app.routers.attempts._enforce_effective_quiz_access", AsyncMock()),
+            patch(
+                "app.routers.attempts._score_attempt_from_manifest",
+                AsyncMock(side_effect=HTTPException(status_code=503, detail="B2 down")),
+            ),
+        ):
+            with self.assertRaises(HTTPException) as ctx_fail:
+                await save_attempt(
+                    SaveAttemptReq(quizId="cgl-idem", sessionId=fail_sid, responseStream="1:12"),
+                    user=user,
+                )
+            self.assertEqual(ctx_fail.exception.status_code, 503)
+        self.assertFalse(await is_key_marked(f"done:{user.id}:cgl-idem:{fail_sid}"))
+
+    async def test_ai_chat_rate_limit(self):
+        user = _make_user(uid="u-ai-limit")
+        req = AiChatRequest(messages=[ChatMessage(role="user", content="Explain Q1")])
+        with patch(
+            "app.routers.ai.enforce_rate_limit",
+            AsyncMock(side_effect=HTTPException(status_code=429, detail="Too many AI requests.")),
+        ) as mock_rl:
+            with self.assertRaises(HTTPException) as ctx:
+                await ai_chat(req, user=user)
+            self.assertEqual(ctx.exception.status_code, 429)
+            mock_rl.assert_awaited_once()
+
+    async def test_billing_config_fail_closed_and_lkg(self):
+        billing_store._last_good_config = {"upi": {"upi_id": "saved@ybl"}, "plans": [{"id": "all-1y"}], "coupons": [], "updated_at": "now"}
+        with patch("app.services.billing_store.b2_storage.get_json", AsyncMock(side_effect=RuntimeError("B2 offline"))):
+            lkg = await billing_store.load_billing_config(fresh=False)
+            self.assertEqual(lkg["upi"]["upi_id"], "saved@ybl")
+            with self.assertRaises(HTTPException) as ctx_fresh:
+                await billing_store.load_billing_config(fresh=True)
+            self.assertEqual(ctx_fresh.exception.status_code, 503)
+        billing_store._last_good_config = None
+
+    async def test_client_ip_and_asymmetric_jwt_fallback(self):
+        req = SimpleNamespace(
+            headers={"x-forwarded-for": "1.2.3.4, 5.6.7.8", "x-vercel-forwarded-for": "9.9.9.9"},
+            client=SimpleNamespace(host="127.0.0.1"),
+        )
+        self.assertEqual(_client_ip(req), "9.9.9.9")
+        req2 = SimpleNamespace(headers={"x-forwarded-for": "1.2.3.4, 5.6.7.8"}, client=SimpleNamespace(host="127.0.0.1"))
+        self.assertEqual(_client_ip(req2), "5.6.7.8")
+
+        hdr = base64.urlsafe_b64encode(_json.dumps({"alg": "ES256", "typ": "JWT"}).encode()).rstrip(b"=").decode()
+        pay = base64.urlsafe_b64encode(_json.dumps({"sub": "u-es"}).encode()).rstrip(b"=").decode()
+        fake_es_token = f"{hdr}.{pay}.sig"
+        with (
+            patch("app.core.security.get_settings", return_value=SimpleNamespace(supabase_jwt_secret="hs-secret")),
+            patch("app.core.security.db.verify_token_remote", AsyncMock(return_value={"id": "u-es-remote"})),
+        ):
+            uid = await _decode_supabase_jwt(fake_es_token)
+            self.assertEqual(uid, "u-es-remote")
+
+    async def test_practice_check_locks_first_ranked_slot(self):
+        user = _make_user(uid="u-farm-1", is_paid=True, active_pkgs=["all"])
+        man = {"meta": {"id": "cgl-farm", "type": "free"}, "sections": {"GK": [["L1", "Q1"]]}}
+        bank = {"Q1": {"answer": "2", "solution_text": {"en": "Two", "hi": ""}}}
+        with (
+            patch("app.routers.quizzes._load_manifest_checked", AsyncMock(return_value=("cgl-farm", None, False, man))),
+            patch("app.routers.quizzes.db.select", AsyncMock(return_value=([], None))),
+            patch("app.routers.quizzes.db.insert", AsyncMock(return_value=[])),
+            patch("app.routers.quizzes.enforce_rate_limit", AsyncMock()),
+            patch("app.routers.quizzes._load_question_bank", AsyncMock(return_value=bank)),
+        ):
+            out = await check_single_question("cgl-farm", CheckQuestionReq(lid="L1", runMode="practice"), section=None, user=user)
+            self.assertEqual(out["answer"], "2")
+        self.assertTrue(await _has_practice_lock(user.id, "cgl-farm", "cbt"))
 
 
 if __name__ == "__main__":

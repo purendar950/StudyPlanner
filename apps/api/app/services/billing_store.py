@@ -1,3 +1,4 @@
+import asyncio
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import json
@@ -5,6 +6,7 @@ import re
 from typing import Any
 
 from fastapi import HTTPException
+import httpx
 
 from app.core.b2 import b2_storage
 from app.core.logging_utils import get_logger
@@ -14,6 +16,9 @@ logger = get_logger("billing")
 
 BILLING_CONFIG_KEY = "billing/config.json"
 ORDERS_INDEX_KEY = "billing/orders.json"
+orders_lock = asyncio.Lock()
+config_lock = asyncio.Lock()
+_last_good_config: dict[str, Any] | None = None
 
 DEFAULT_UPI_SETTINGS: dict[str, str] = {
     "upi_id": "9454084629-2@ybl",
@@ -83,23 +88,78 @@ def _merge_config_defaults(raw: dict[str, Any] | None) -> dict[str, Any]:
 
 
 async def load_billing_config(fresh: bool = False) -> dict[str, Any]:
+    global _last_good_config
     try:
         doc = await b2_storage.get_json("private", BILLING_CONFIG_KEY, ttl=(0 if fresh else 15))
-        return _merge_config_defaults(doc if isinstance(doc, dict) else None)
+        merged = _merge_config_defaults(doc if isinstance(doc, dict) else None)
+        _last_good_config = deepcopy(merged)
+        return merged
     except FileNotFoundError:
         return default_billing_config()
     except Exception as exc:
-        logger.warning("Falling back to default billing config after B2 error: %s", exc)
-        return default_billing_config()
+        if not fresh and _last_good_config is not None:
+            logger.warning("Serving last-known-good billing config after B2 error: %s", exc)
+            return deepcopy(_last_good_config)
+        raise HTTPException(
+            status_code=503,
+            detail="Billing configuration is temporarily unavailable. Please retry in a moment.",
+        ) from exc
 
 
 async def save_billing_config(cfg: dict[str, Any]) -> dict[str, Any]:
+    global _last_good_config
     merged = _merge_config_defaults(cfg)
     merged["updated_at"] = datetime.now(timezone.utc).isoformat()
     raw = json.dumps(merged, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     await b2_storage.upload_bytes("private", BILLING_CONFIG_KEY, raw, "application/json")
     b2_storage.purge_cache(BILLING_CONFIG_KEY)
+    _last_good_config = deepcopy(merged)
     return merged
+
+
+async def increment_coupon_usage(code: str) -> None:
+    clean = str(code or "").strip().upper()
+    if not clean:
+        return
+    async with config_lock:
+        cfg = await load_billing_config(fresh=True)
+        changed = False
+        for c in cfg["coupons"]:
+            if str(c.get("code") or "").strip().upper() == clean:
+                c["used_count"] = int(c.get("used_count") or 0) + 1
+                changed = True
+                break
+        if changed:
+            await save_billing_config(cfg)
+
+
+async def pg_find_active_utr(clean_utr: str) -> bool:
+    try:
+        rows, _ = await db.select(
+            "payments",
+            select="id,status",
+            filters={
+                "utr": db.eq_(clean_utr),
+                "status": "in.(pending_verification,completed)",
+            },
+            limit=1,
+        )
+        return bool(rows)
+    except httpx.HTTPStatusError as exc:
+        if exc.response is not None and exc.response.status_code == 400:
+            return False
+        return False
+    except Exception:
+        return False
+
+
+def is_pg_unique_violation(exc: BaseException) -> bool:
+    if isinstance(exc, httpx.HTTPStatusError) and exc.response is not None:
+        if exc.response.status_code == 409:
+            return True
+        txt = exc.response.text or ""
+        return "23505" in txt or "duplicate key" in txt.lower()
+    return False
 
 
 async def load_orders_index(fresh: bool = True) -> dict[str, dict[str, Any]]:
