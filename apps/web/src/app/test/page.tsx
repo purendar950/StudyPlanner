@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, CheckCircle2, Flag, Globe, Maximize2, Moon, Pause, Play, Sparkles, Sun, User } from "lucide-react";
+import { Bookmark, CheckCircle2, Flag, Globe, Info, Maximize2, Moon, Pause, Play, Sparkles, Sun, User } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
@@ -114,6 +114,7 @@ function TestEngineInner() {
   const [saveTarget, setSaveTarget] = useState<QuizQuestion | null>(null);
   const [toast, setToast] = useState("");
   const [isDark, setIsDark] = useState(true);
+  const [instrOpen, setInstrOpen] = useState(false);
 
   const palGridRef = useRef<HTMLDivElement>(null);
   const touchRef = useRef<{ x: number; y: number; t: number }>({ x: 0, y: 0, t: 0 });
@@ -563,7 +564,14 @@ function TestEngineInner() {
               })
               .catch(() => {});
           }
-        } else if (localStateParsed) {
+        } else if (
+          localStateParsed &&
+          (isResume ||
+            Object.keys(localStateParsed.answers || {}).length > 0 ||
+            Object.keys(localStateParsed.marked || {}).length > 0 ||
+            Object.keys(localStateParsed.checked || {}).length > 0 ||
+            Number(localStateParsed.elapsed || 0) > 10)
+        ) {
           const st = localStateParsed;
           if (st.sessionId) attemptSessionRef.current = String(st.sessionId);
           setAnswers(st.answers || {});
@@ -1299,6 +1307,9 @@ function TestEngineInner() {
         }}
         lang={lang}
         onLangChange={setLang}
+        isDark={isDark}
+        onToggleTheme={toggleThemeMode}
+        candidateName={profile?.full_name || profile?.username || ""}
         onBack={() =>
           quizId === "saved-custom"
             ? router.push("/saved")
@@ -1492,6 +1503,16 @@ function TestEngineInner() {
                 : `${activeSection} · ${runMode === "practice" ? "Practice Mode" : runMode === "practice_notimer" ? "No-Timer Practice" : "Timed CBT"}`}
             </span>
           </div>
+
+          <button
+            type="button"
+            className="cbt-hdr-btn"
+            onClick={() => setInstrOpen(true)}
+            title="View Exam Instructions & Symbols"
+            aria-label="Instructions"
+          >
+            <Info size={14} /> <span className="sp-hide-xs">Instructions</span>
+          </button>
 
           <button type="button" className="cbt-hdr-btn" onClick={toggleThemeMode} aria-label="Toggle theme" title="Toggle theme">
             {isDark ? <Sun size={14} /> : <Moon size={14} />}
@@ -2142,6 +2163,33 @@ function TestEngineInner() {
           showToast(`Saved to ${sub} • ${top}`);
         }}
       />
+
+      {instrOpen && (
+        <div
+          className="ws-modal-ov"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInstrOpen(false);
+          }}
+        >
+          <WelcomeInstructions
+            title={quiz.meta.title}
+            iface={iface}
+            sections={sections}
+            sectionNames={sectionNames}
+            durationMinutes={Math.max(1, Math.round(totalDurSec / 60))}
+            sectionTimers={sectionTimers}
+            qualifyingSections={quiz.meta.qualifying_sections || []}
+            lang={lang}
+            onLangChange={setLang}
+            isDark={isDark}
+            onToggleTheme={toggleThemeMode}
+            candidateName={profile?.full_name || profile?.username || ""}
+            readOnly
+            onBack={() => setInstrOpen(false)}
+            onBegin={() => setInstrOpen(false)}
+          />
+        </div>
+      )}
 
       {toast && (
         <div style={{ position: "fixed", bottom: 72, left: "50%", transform: "translateX(-50%)", background: "#0f172a", color: "#fff", padding: "10px 18px", borderRadius: 999, fontWeight: 600, fontSize: 13, zIndex: 120 }}>

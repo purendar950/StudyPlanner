@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Moon, Sun, X } from "lucide-react";
 import type { QuizQuestion, TestInterfaceMode } from "@/lib/types";
 
 export function WelcomeInstructions({
@@ -16,6 +17,10 @@ export function WelcomeInstructions({
   onOptionalSelect,
   lang,
   onLangChange,
+  isDark = true,
+  onToggleTheme,
+  candidateName = "",
+  readOnly = false,
   onBack,
   onBegin,
 }: {
@@ -31,6 +36,10 @@ export function WelcomeInstructions({
   onOptionalSelect?: (groupIdx: number, chosenSection: string) => void;
   lang: "en" | "hi" | "bilingual";
   onLangChange: (l: "en" | "hi" | "bilingual") => void;
+  isDark?: boolean;
+  onToggleTheme?: () => void;
+  candidateName?: string;
+  readOnly?: boolean;
   onBack: () => void;
   onBegin: () => void;
 }) {
@@ -53,24 +62,58 @@ export function WelcomeInstructions({
   ).toFixed(2);
 
   return (
-    <div className="ws-wrap">
+    <div className={`ws-wrap ${readOnly ? "is-modal" : ""}`}>
       <div className="ws-bar">
         <button
           type="button"
           className="sp-btn"
           style={{ padding: "6px 11px" }}
-          onClick={() => (page === 2 ? setPage(1) : onBack())}
-          aria-label="Back"
+          onClick={() => (!readOnly && page === 2 ? setPage(1) : onBack())}
+          aria-label={readOnly ? "Close" : "Back"}
         >
-          ‹
+          {readOnly ? <X size={15} /> : "‹"}
         </button>
         <div className="cbt-sp-brand">
           <div className="cbt-sp-logo">SP</div>
-          <span>STUDYPLANNER</span>
+          <span className="cbt-sp-word">
+            <span className="sp-study">STUDY</span>
+            <span className="sp-planner">PLANNER</span>
+          </span>
         </div>
         <div className="ws-title">
           {title} · {page === 1 ? "Instructions" : "Symbols"}
         </div>
+        {readOnly && (
+          <div style={{ display: "inline-flex", gap: 4 }}>
+            <button
+              type="button"
+              className={`sp-btn ${page === 1 ? "sp-btn-primary" : ""}`}
+              style={{ padding: "4px 9px", fontSize: 12 }}
+              onClick={() => setPage(1)}
+            >
+              Instructions
+            </button>
+            <button
+              type="button"
+              className={`sp-btn ${page === 2 ? "sp-btn-primary" : ""}`}
+              style={{ padding: "4px 9px", fontSize: 12 }}
+              onClick={() => setPage(2)}
+            >
+              Symbols
+            </button>
+          </div>
+        )}
+        {onToggleTheme && (
+          <button
+            type="button"
+            className="cbt-hdr-btn"
+            onClick={onToggleTheme}
+            aria-label="Toggle light and dark theme"
+            title="Toggle theme"
+          >
+            {isDark ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+        )}
         <select
           value={lang}
           onChange={(e) => onLangChange(e.target.value as "en" | "hi" | "bilingual")}
@@ -192,8 +235,12 @@ export function WelcomeInstructions({
 
             <aside className="ws-photo-col">
               <div className="ws-photo-box">
-                <div className="ws-photo-sil">👤</div>
-                <div className="ws-photo-cap">YOUR PHOTO WILL APPEAR HERE</div>
+                <div className="ws-photo-sil">
+                  {candidateName ? candidateName.trim().slice(0, 2).toUpperCase() : "👤"}
+                </div>
+                <div className="ws-photo-cap">
+                  {candidateName ? candidateName.toUpperCase() : "YOUR PHOTO WILL APPEAR HERE"}
+                </div>
               </div>
               <div className="ws-photo-box">
                 <div className="ws-photo-sil">👤</div>
@@ -205,10 +252,10 @@ export function WelcomeInstructions({
           <div className="ws-footer">
             <div className="ws-footer-row">
               <button type="button" className="btn-amber" onClick={onBack}>
-                Go to Tests
+                {readOnly ? "Back to Test" : "Go to Tests"}
               </button>
               <button type="button" className="btn-blue" onClick={() => setPage(2)}>
-                Next
+                Next (Symbols)
               </button>
             </div>
           </div>
@@ -283,12 +330,28 @@ export function WelcomeInstructions({
                   <span className="ic-center"><span className="ed-btn amr" style={{ width: 30, height: 26 }}>15</span></span>
                   <span>You have answered the question, but marked it for review later (treated as answered and evaluated).</span>
                 </div>
+                <div className="sym-row-ed">
+                  <span className="ic-center"><span style={{ background: "#1d4ed8", color: "#fff", padding: "3px 10px", borderRadius: 5, fontSize: 11, fontWeight: 700 }}>Save &amp; Next</span></span>
+                  <span>Clicking on this will take you to the next question.</span>
+                </div>
+                <div className="sym-row-ed">
+                  <span className="ic-center"><span style={{ background: "#1d4ed8", color: "#fff", padding: "3px 12px", borderRadius: 5, fontSize: 11, fontWeight: 700 }}>Previous</span></span>
+                  <span>Clicking on this will take you to the previous question.</span>
+                </div>
+                <div className="sym-row-ed">
+                  <span className="ic-center"><span style={{ background: "#1d4ed8", color: "#fff", padding: "3px 7px", borderRadius: 5, fontSize: 11, fontWeight: 700 }}>Mark for Review</span></span>
+                  <span>Marks the question for review later (if answered, it is still evaluated).</span>
+                </div>
+                <div className="sym-row-ed">
+                  <span className="ic-center"><span style={{ background: "#e7e5e4", color: "#111827", border: "1px solid #a8a29e", padding: "3px 7px", borderRadius: 5, fontSize: 11, fontWeight: 700 }}>Unmark Review</span></span>
+                  <span>Clicking on this button will unmark the question for review.</span>
+                </div>
               </div>
             )}
           </div>
 
           <div className="ws-footer ws-p2-foot">
-            {optionalGroups.length > 0 && (
+            {!readOnly && optionalGroups.length > 0 && (
               <div style={{ display: "grid", gap: 8, width: "100%", maxWidth: 520, marginBottom: 4 }}>
                 {optionalGroups.map((grp, idx) => (
                   <div
@@ -339,19 +402,21 @@ export function WelcomeInstructions({
                 <option value="bilingual">Bilingual (EN+HI)</option>
               </select>
             </div>
-            <label className={`ws-agree ${agreeErr ? "err" : ""}`}>
-              <input
-                type="checkbox"
-                checked={agreed}
-                onChange={(e) => {
-                  setAgreed(e.target.checked);
-                  if (e.target.checked) setAgreeErr(false);
-                }}
-              />
-              <span>
-                I have read all the instructions carefully and have understood them. I agree not to cheat or use unfair means in this examination.
-              </span>
-            </label>
+            {!readOnly && (
+              <label className={`ws-agree ${agreeErr ? "err" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => {
+                    setAgreed(e.target.checked);
+                    if (e.target.checked) setAgreeErr(false);
+                  }}
+                />
+                <span>
+                  I have read all the instructions carefully and have understood them. I agree not to cheat or use unfair means in this examination.
+                </span>
+              </label>
+            )}
             <div className="ws-footer-row">
               <button type="button" className="btn-blue" onClick={() => setPage(1)}>
                 Back
@@ -360,6 +425,10 @@ export function WelcomeInstructions({
                 type="button"
                 className="btn-blue"
                 onClick={() => {
+                  if (readOnly) {
+                    onBack();
+                    return;
+                  }
                   if (!agreed) {
                     setAgreeErr(true);
                     return;
@@ -367,7 +436,7 @@ export function WelcomeInstructions({
                   onBegin();
                 }}
               >
-                I am ready to begin
+                {readOnly ? "Close & Return to Test" : "I am ready to begin"}
               </button>
             </div>
           </div>
