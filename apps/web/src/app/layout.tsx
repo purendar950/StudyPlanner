@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { Navbar } from "@/components/Navbar";
+import { AppShell } from "@/components/AppShell";
 import { Footer } from "@/components/Footer";
 import { PwaClient } from "@/components/PwaClient";
 
@@ -40,9 +40,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
         <PwaClient />
-        <Navbar />
-        <main style={{ flex: 1 }}>{children}</main>
-        <Footer />
+        <AppShell>
+          <main style={{ flex: 1 }}>{children}</main>
+          <Footer />
+        </AppShell>
       </body>
     </html>
   );

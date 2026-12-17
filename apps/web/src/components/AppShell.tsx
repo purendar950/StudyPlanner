@@ -1,0 +1,617 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Bookmark,
+  BookOpen,
+  ChevronsLeft,
+  ChevronsRight,
+  ChevronsUpDown,
+  ClipboardCheck,
+  Crown,
+  Flag,
+  Flame,
+  Home,
+  Layers,
+  LogIn,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  User,
+  Wand2,
+  X,
+} from "lucide-react";
+import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
+import type { UserProfile } from "@/lib/types";
+import { AuthModal } from "./AuthModal";
+import { AiSettingsModal } from "./ai/AiSettingsModal";
+import { useAiShortLabel } from "./ai/FreeAiProviderStrip";
+
+interface AppFlags {
+  maintenance?: { enabled?: boolean; message?: string };
+  announcement?: { enabled?: boolean; title?: string; body?: string; badge?: string; link?: string };
+}
+
+interface SidebarNavItem {
+  id: string;
+  label: string;
+  href?: string;
+  matchPrefix?: string[];
+  icon: typeof Home;
+  group: "STUDY" | "WORKSPACE" | "ADMIN";
+  badge?: string;
+  isAi?: boolean;
+}
+
+function getInitials(profile: UserProfile | null): string {
+  if (!profile) return "GU";
+  const raw = (profile.full_name || profile.username || profile.email || "SP").trim();
+  const parts = raw.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
+  }
+  return raw.slice(0, 2).toUpperCase();
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const hideShell = pathname?.startsWith("/test");
+
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [dark, setDark] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const aiShortLabel = useAiShortLabel();
+  const [flags, setFlags] = useState<AppFlags | null>(null);
+  const [annDismissed, setAnnDismissed] = useState(false);
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [navSearch, setNavSearch] = useState("");
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setDark(document.documentElement.classList.contains("dark-mode"));
+    try {
+      setCollapsed(localStorage.getItem("sp_sidebar_collapsed") === "1");
+    } catch {}
+
+    fetch("/api/catalog/flags")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setFlags(d);
+      })
+      .catch(() => {});
+
+    const sb = getSupabase();
+    const initial = getLocalProfile();
+    setProfile(initial);
+
+    fetchAndCacheProfile(true).then((p) => {
+      if (p) setProfile(p);
+      else if (typeof window !== "undefined" && !window.location.pathname.startsWith("/test")) {
+        try {
+          if (!localStorage.getItem("sp_auth_seen_v1")) {
+            setTimeout(() => {
+              if (!getLocalProfile()) setAuthOpen(true);
+            }, 700);
+          }
+        } catch {}
+      }
+    });
+
+    const authSub = sb?.auth.onAuthStateChange((_ev, session) => {
+      if (session?.user) {
+        fetchAndCacheProfile(true).then((p) => p && setProfile(p));
+      } else {
+        clearLocalProfile();
+        setProfile(null);
+      }
+    });
+
+    const onUpdate = () => setProfile(getLocalProfile());
+    const onOpenAuth = () => setAuthOpen(true);
+    window.addEventListener("spProfileUpdated", onUpdate);
+    window.addEventListener("spOpenAuth", onOpenAuth);
+    return () => {
+      authSub?.data.subscription.unsubscribe();
+      window.removeEventListener("spProfileUpdated", onUpdate);
+      window.removeEventListener("spOpenAuth", onOpenAuth);
+    };
+  }, []);
+
+  // Close mobile drawer and user popover on route change
+  useEffect(() => {
+    setMobileOpen(false);
+    setUserMenuOpen(false);
+  }, [pathname]);
+
+  // Close user menu popover on click outside or Escape key
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setUserMenuOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (userCardRef.current && !userCardRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [userMenuOpen]);
+
+  const toggleTheme = () => {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.classList.toggle("dark-mode", next);
+    try {
+      localStorage.setItem("sp_theme", next ? "dark" : "light");
+    } catch {}
+  };
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("sp_sidebar_collapsed", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleLogout = async () => {
+    setUserMenuOpen(false);
+    const sb = getSupabase();
+    clearLocalProfile();
+    setProfile(null);
+    if (sb) await sb.auth.signOut();
+  };
+
+  const isAdmin = profile?.role === "admin" || profile?.role === "owner";
+
+  const navItems: SidebarNavItem[] = useMemo(() => {
+    const base: SidebarNavItem[] = [
+      { id: "home", label: "Home", href: "/", matchPrefix: ["/"], icon: Home, group: "STUDY" },
+      { id: "exams", label: "Exams", href: "/exams?b=ssc", matchPrefix: ["/exams"], icon: Layers, group: "STUDY" },
+      { id: "vocab", label: "Vocab", href: "/vocab", matchPrefix: ["/vocab"], icon: BookOpen, group: "STUDY" },
+      { id: "attempts", label: "My Attempts", href: "/attempts", matchPrefix: ["/attempts"], icon: ClipboardCheck, group: "WORKSPACE" },
+      { id: "saved", label: "Saved", href: "/saved", matchPrefix: ["/saved"], icon: Bookmark, group: "WORKSPACE" },
+      { id: "mistakes", label: "Mistakes", href: "/mistakes", matchPrefix: ["/mistakes"], icon: Flame, group: "WORKSPACE" },
+      { id: "builder", label: "Builder", href: "/builder", matchPrefix: ["/builder"], icon: Wand2, group: "WORKSPACE" },
+      { id: "reports", label: "Reports", href: "/reported", matchPrefix: ["/reported"], icon: Flag, group: "WORKSPACE" },
+      { id: "ai", label: `AI · ${aiShortLabel}`, icon: Sparkles, group: "WORKSPACE", isAi: true },
+    ];
+    if (isAdmin) {
+      base.push({ id: "admin", label: "Admin Panel", href: "/admin", matchPrefix: ["/admin"], icon: ShieldCheck, group: "ADMIN" });
+    }
+    return base;
+  }, [aiShortLabel, isAdmin]);
+
+  const filteredItems = useMemo(() => {
+    const q = navSearch.trim().toLowerCase();
+    if (!q) return navItems;
+    return navItems.filter((it) => it.label.toLowerCase().includes(q) || it.group.toLowerCase().includes(q));
+  }, [navItems, navSearch]);
+
+  const groups: Array<"STUDY" | "WORKSPACE" | "ADMIN"> = isAdmin ? ["STUDY", "WORKSPACE", "ADMIN"] : ["STUDY", "WORKSPACE"];
+
+  const isRouteActive = (item: SidebarNavItem) => {
+    if (!item.matchPrefix || !pathname) return false;
+    return item.matchPrefix.some((p) => (p === "/" ? pathname === "/" : pathname === p || pathname.startsWith(`${p}/`)));
+  };
+
+  if (hideShell) {
+    return (
+      <>
+        <main style={{ flex: 1 }}>{children}</main>
+        <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+        <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
+      </>
+    );
+  }
+
+  const nowS = Math.floor(Date.now() / 1000);
+  const activePass = (profile?.passes || []).find((p) => p.exp > nowS);
+  const isPaid = Boolean(profile?.is_paid || activePass);
+  const initials = getInitials(profile);
+  const displayName = profile ? profile.full_name || profile.username || profile.email.split("@")[0] : "Guest Student";
+  const displaySub = profile ? profile.email : "Sign in to sync & unlock ₹99 pass";
+
+  return (
+    <>
+      {/* TOP BAR matching router.bynara.id/dashboard */}
+      <header className="no-print sp-topbar">
+        <div className="sp-topbar-left">
+          <button
+            type="button"
+            className="sp-btn sp-mobile-menu-btn"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation menu"
+          >
+            <Menu size={18} />
+          </button>
+
+          <Link href="/" className="sp-brand-link">
+            <span className="sp-brand-badge">
+              <span style={{ color: "#ffffff" }}>S</span>
+              <span style={{ color: "#22c55e" }}>P</span>
+            </span>
+            <span className="sp-brand-word">
+              <span className="sp-brand-study">Study</span>
+              <span className="sp-brand-planner">Planner</span>
+            </span>
+          </Link>
+        </div>
+
+        <div className="sp-topbar-right">
+          <button
+            type="button"
+            className="sp-btn sp-topbar-ai-btn"
+            onClick={() => setAiSettingsOpen(true)}
+            title={`AI Provider: ${aiShortLabel}`}
+          >
+            <Sparkles size={14} />
+            <span className="sp-hide-xs">AI · {aiShortLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            className="sp-btn sp-topbar-icon-btn"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            title={dark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+          >
+            {dark ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+
+          <Link
+            href="/my-passes"
+            className={`sp-btn sp-topbar-pass-btn ${isPaid ? "is-paid" : "sp-btn-primary"}`}
+            title={isPaid ? "Manage your active pass" : "Unlock 1-Year Pass ₹99 (SP2026)"}
+          >
+            <Crown size={14} />
+            <span>{isPaid ? "Pro Pass" : "Unlock ₹99"}</span>
+          </Link>
+
+          {!profile ? (
+            <button type="button" className="sp-btn sp-topbar-login-btn" onClick={() => setAuthOpen(true)}>
+              <LogIn size={14} />
+              <span className="sp-hide-xs">Login</span>
+            </button>
+          ) : (
+            <Link href="/profile" className="sp-topbar-avatar" title={`${displayName} · View Profile`}>
+              {initials}
+            </Link>
+          )}
+        </div>
+      </header>
+
+      {/* Maintenance / Announcement Banners */}
+      {flags?.maintenance?.enabled && !pathname?.startsWith("/admin") && (
+        <div
+          className="no-print"
+          style={{ background: "#b45309", color: "#fff", fontSize: 12.5, fontWeight: 700, padding: "8px 16px", textAlign: "center" }}
+        >
+          ⚠️ {flags.maintenance.message || "Scheduled maintenance in progress."}
+        </div>
+      )}
+      {flags?.announcement?.enabled && flags.announcement.title && !annDismissed && (
+        <div
+          className="no-print"
+          style={{
+            background: "color-mix(in srgb, var(--primary) 12%, var(--surface))",
+            borderBottom: "1px solid color-mix(in srgb, var(--primary) 30%, var(--border))",
+            padding: "7px 16px",
+            fontSize: 12.5,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
+          {flags.announcement.badge && <span className="sp-badge sp-badge-new">{flags.announcement.badge}</span>}
+          <b>{flags.announcement.title}</b>
+          {flags.announcement.body && <span style={{ color: "var(--muted)" }}>{flags.announcement.body}</span>}
+          {flags.announcement.link && (
+            <Link href={flags.announcement.link} style={{ color: "var(--primary)", fontWeight: 700, textDecoration: "underline" }}>
+              Open →
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setAnnDismissed(true)}
+            aria-label="Dismiss announcement"
+            style={{ border: 0, background: "transparent", cursor: "pointer", color: "var(--muted)" }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* BODY LAYOUT: Sticky Left Sidebar + Main Content */}
+      <div className="sp-shell-layout">
+        {mobileOpen && (
+          <div className="sp-sidebar-backdrop no-print" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+        )}
+
+        <aside
+          className={`no-print sp-sidebar ${collapsed ? "is-collapsed" : ""} ${mobileOpen ? "is-mobile-open" : ""}`}
+          aria-label="Primary Sidebar Navigation"
+        >
+          {/* Mobile Drawer Brand Header */}
+          <div className="sp-mobile-drawer-head sp-mobile-only">
+            <Link href="/" className="sp-brand-link" onClick={() => setMobileOpen(false)}>
+              <span className="sp-brand-badge">
+                <span style={{ color: "#ffffff" }}>S</span>
+                <span style={{ color: "#22c55e" }}>P</span>
+              </span>
+              <span className="sp-brand-word">
+                <span className="sp-brand-study">Study</span>
+                <span className="sp-brand-planner">Planner</span>
+              </span>
+            </Link>
+            <button
+              type="button"
+              className="sp-sidebar-toggle-btn"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close navigation menu"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          {/* Sidebar Header: Search + Collapse/Expand button */}
+          <div className="sp-sidebar-top">
+            {(!collapsed || mobileOpen) && (
+              <div className="sp-sidebar-search">
+                <Search size={14} className="sp-sidebar-search-ico" />
+                <input
+                  type="text"
+                  value={navSearch}
+                  onChange={(e) => setNavSearch(e.target.value)}
+                  placeholder="Search menu..."
+                  aria-label="Search sidebar menu"
+                />
+                {navSearch ? (
+                  <button
+                    type="button"
+                    onClick={() => setNavSearch("")}
+                    aria-label="Clear search"
+                    className="sp-sidebar-clear-btn"
+                  >
+                    <X size={12} />
+                  </button>
+                ) : null}
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="sp-sidebar-toggle-btn sp-desktop-only"
+              onClick={toggleCollapsed}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+            </button>
+          </div>
+
+          {/* Navigation Groups */}
+          <nav className="sp-sidebar-scroll">
+            {groups.map((grp, grpIdx) => {
+              const items = filteredItems.filter((it) => it.group === grp);
+              if (items.length === 0) return null;
+              return (
+                <div key={grp} className="sp-nav-group">
+                  {(!collapsed || mobileOpen) ? (
+                    <div className="sp-nav-group-label">{grp}</div>
+                  ) : grpIdx > 0 ? (
+                    <div className="sp-nav-rail-divider" />
+                  ) : null}
+
+                  <div className="sp-nav-group-list">
+                    {items.map((item) => {
+                      const Icon = item.icon;
+                      const active = item.isAi ? aiSettingsOpen : isRouteActive(item);
+                      const isMini = collapsed && !mobileOpen;
+
+                      if (item.isAi) {
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setMobileOpen(false);
+                              setAiSettingsOpen(true);
+                            }}
+                            className={`sp-nav-item sp-nav-ai ${active ? "is-active" : ""}`}
+                            title={item.label}
+                          >
+                            <Icon size={17} className="sp-nav-ico" />
+                            {!isMini && (
+                              <span className="sp-nav-label">
+                                {item.label}
+                              </span>
+                            )}
+                            {!isMini && <span className="sp-ai-dot" title="Active AI Provider" />}
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <Link
+                          key={item.id}
+                          href={item.href || "/"}
+                          className={`sp-nav-item ${active ? "is-active" : ""}`}
+                          title={item.label}
+                        >
+                          <Icon size={17} className="sp-nav-ico" />
+                          {!isMini && <span className="sp-nav-label">{item.label}</span>}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+
+            {filteredItems.length === 0 && (!collapsed || mobileOpen) && (
+              <div style={{ fontSize: 12.5, color: "var(--muted)", padding: "12px 10px", textAlign: "center" }}>
+                No menu item matches “{navSearch}”
+              </div>
+            )}
+          </nav>
+
+          {/* Bottom Pinned Footer: Pass Status Card + User Login/Account Card (like router.bynara.id/dashboard) */}
+          <div className="sp-sidebar-footer" ref={userCardRef}>
+            {/* User Account Popover */}
+            {userMenuOpen && (
+              <div className="sp-user-popover sp-card" role="menu">
+                <div className="sp-user-pop-head">
+                  <strong>{displayName}</strong>
+                  <span>{profile?.email || ""}</span>
+                </div>
+                <Link href="/profile" className="sp-user-pop-item" onClick={() => setUserMenuOpen(false)}>
+                  <User size={15} /> My Profile
+                </Link>
+                <Link href="/my-passes" className="sp-user-pop-item" onClick={() => setUserMenuOpen(false)}>
+                  <Crown size={15} /> My Passes &amp; UPI
+                </Link>
+                {isAdmin && (
+                  <Link href="/admin" className="sp-user-pop-item" onClick={() => setUserMenuOpen(false)}>
+                    <ShieldCheck size={15} /> Admin Panel
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  className="sp-user-pop-item"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setAiSettingsOpen(true);
+                  }}
+                >
+                  <Sparkles size={15} /> AI · {aiShortLabel}
+                </button>
+                <button type="button" className="sp-user-pop-item is-danger" onClick={handleLogout}>
+                  <LogOut size={15} /> Logout
+                </button>
+              </div>
+            )}
+
+            {/* Tier / Pass Summary Box (matches Tier 0 card in reference) */}
+            {collapsed && !mobileOpen ? (
+              <Link
+                href="/my-passes"
+                className={`sp-rail-footer-btn ${isPaid ? "is-paid" : ""}`}
+                title={isPaid ? "Pro Pass Active — View Validity" : "Free Plan — Upgrade to 1-Year Pass for ₹99 (SP2026)"}
+              >
+                <Crown size={17} />
+              </Link>
+            ) : (
+              <Link href="/my-passes" className={`sp-tier-card ${isPaid ? "is-paid" : ""}`}>
+                <div className="sp-tier-row">
+                  <span className="sp-tier-badge">
+                    <Crown size={14} />
+                    <span>{isPaid ? "Pro Pass Active" : "Free Plan"}</span>
+                  </span>
+                  <span className="sp-tier-right">{isPaid ? "ALL EXAMS" : "₹99 Offer"}</span>
+                </div>
+                <div className="sp-tier-sub">
+                  {isPaid ? (
+                    <>
+                      <span>All Mocks Unlocked</span>
+                      <span style={{ color: "var(--emerald)", fontWeight: 700 }}>Active</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Use SP2026 · 1 Year</span>
+                      <span style={{ color: "var(--primary)", fontWeight: 700 }}>Unlock →</span>
+                    </>
+                  )}
+                </div>
+                <div className="sp-tier-bar">
+                  <div className="sp-tier-bar-fill" style={{ width: isPaid ? "100%" : "28%" }} />
+                </div>
+              </Link>
+            )}
+
+            {/* User Profile / Login Card (matches bottom Purendar Chauhan card in reference) */}
+            {collapsed && !mobileOpen ? (
+              profile ? (
+                <button
+                  type="button"
+                  className="sp-rail-avatar-btn"
+                  onClick={() => setUserMenuOpen((s) => !s)}
+                  title={`${displayName} (${profile.email})`}
+                >
+                  {initials}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="sp-rail-footer-btn is-login"
+                  onClick={() => setAuthOpen(true)}
+                  title="Login / Sign Up"
+                >
+                  <LogIn size={17} />
+                </button>
+              )
+            ) : profile ? (
+              <button
+                type="button"
+                className="sp-user-card"
+                onClick={() => setUserMenuOpen((s) => !s)}
+                aria-expanded={userMenuOpen}
+              >
+                <span className="sp-user-avatar">{initials}</span>
+                <span className="sp-user-meta">
+                  <strong>{displayName}</strong>
+                  <small>{displaySub}</small>
+                </span>
+                <ChevronsUpDown size={15} className="sp-user-chev" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="sp-user-card is-guest"
+                onClick={() => setAuthOpen(true)}
+              >
+                <span className="sp-user-avatar is-guest">
+                  <LogIn size={16} />
+                </span>
+                <span className="sp-user-meta">
+                  <strong>Login / Sign Up</strong>
+                  <small>{displaySub}</small>
+                </span>
+                <ChevronsUpDown size={15} className="sp-user-chev" />
+              </button>
+            )}
+          </div>
+        </aside>
+
+        {/* Main Content Column */}
+        <div className="sp-main-area">{children}</div>
+      </div>
+
+      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+      <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
+    </>
+  );
+}
