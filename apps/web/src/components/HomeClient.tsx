@@ -221,75 +221,7 @@ export function HomeClient({
         )}
       </div>
 
-      {!q && (
-        <section className="mmh-rc-sec" style={{ marginTop: 6, marginBottom: 18 }}>
-          <div className="mmh-rc-hdr">YOUR RECENT EXAMS &amp; SERIES</div>
-          {recentList.length === 0 ? (
-            <Link href="/exams?b=ssc" className="mmh-rc-empty">
-              <span className="mmh-rc-empty-ico">
-                <Layers size={18} />
-              </span>
-              <span>
-                <b>Nothing here yet</b>
-                <small>Open any exam or series — it will show up here for quick access.</small>
-              </span>
-            </Link>
-          ) : (
-            <>
-              <div className="mmh-nav-list">
-                {displayedRecent.map((item, idx) => renderVisitCard(item, idx, "recent"))}
-              </div>
-              {recentList.length > 2 && (
-                <button
-                  type="button"
-                  className="mmh-rc-more"
-                  aria-expanded={recentExpanded}
-                  onClick={() => setRecentExpanded((v) => !v)}
-                >
-                  {recentExpanded ? (
-                    <>
-                      SHOW LESS <ChevronUp size={14} />
-                    </>
-                  ) : (
-                    <>
-                      SHOW MORE <ChevronDown size={14} />
-                    </>
-                  )}
-                </button>
-              )}
-            </>
-          )}
-        </section>
-      )}
-
-      {!q && mostList.length > 0 && (
-        <section className="mmh-rc-sec" style={{ marginTop: 0, marginBottom: 20 }}>
-          <div className="mmh-rc-hdr">MOST VISITED</div>
-          <div className="mmh-nav-list">
-            {displayedMost.map((item, idx) => renderVisitCard(item, idx, "most"))}
-          </div>
-          {mostList.length > 2 && (
-            <button
-              type="button"
-              className="mmh-rc-more"
-              aria-expanded={mostExpanded}
-              onClick={() => setMostExpanded((v) => !v)}
-            >
-              {mostExpanded ? (
-                <>
-                  SHOW LESS <ChevronUp size={14} />
-                </>
-              ) : (
-                <>
-                  SHOW MORE <ChevronDown size={14} />
-                </>
-              )}
-            </button>
-          )}
-        </section>
-      )}
-
-      {!q && <div className="mmh-rc-hdr" style={{ marginTop: 4 }}>EXAM BOARDS</div>}
+      {!q && <div className="mmh-rc-hdr" style={{ marginTop: 6 }}>EXAM BOARDS</div>}
       <div className="mmh-nav-list">
         {filteredBoards.map((board, idx) => {
           const isSoon = Boolean(board.comingSoon);
@@ -382,6 +314,74 @@ export function HomeClient({
             })}
           </div>
         </div>
+      )}
+
+      {!q && (
+        <section className="mmh-rc-sec" style={{ marginTop: 22, marginBottom: 18 }}>
+          <div className="mmh-rc-hdr">YOUR RECENT EXAMS &amp; SERIES</div>
+          {recentList.length === 0 ? (
+            <Link href="/exams?b=ssc" className="mmh-rc-empty">
+              <span className="mmh-rc-empty-ico">
+                <Layers size={18} />
+              </span>
+              <span>
+                <b>Nothing here yet</b>
+                <small>Open any exam or series — it will show up here for quick access.</small>
+              </span>
+            </Link>
+          ) : (
+            <>
+              <div className="mmh-nav-list">
+                {displayedRecent.map((item, idx) => renderVisitCard(item, idx, "recent"))}
+              </div>
+              {recentList.length > 2 && (
+                <button
+                  type="button"
+                  className="mmh-rc-more"
+                  aria-expanded={recentExpanded}
+                  onClick={() => setRecentExpanded((v) => !v)}
+                >
+                  {recentExpanded ? (
+                    <>
+                      SHOW LESS <ChevronUp size={14} />
+                    </>
+                  ) : (
+                    <>
+                      SHOW MORE <ChevronDown size={14} />
+                    </>
+                  )}
+                </button>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {!q && mostList.length > 0 && (
+        <section className="mmh-rc-sec" style={{ marginTop: 0, marginBottom: 20 }}>
+          <div className="mmh-rc-hdr">MOST VISITED</div>
+          <div className="mmh-nav-list">
+            {displayedMost.map((item, idx) => renderVisitCard(item, idx, "most"))}
+          </div>
+          {mostList.length > 2 && (
+            <button
+              type="button"
+              className="mmh-rc-more"
+              aria-expanded={mostExpanded}
+              onClick={() => setMostExpanded((v) => !v)}
+            >
+              {mostExpanded ? (
+                <>
+                  SHOW LESS <ChevronUp size={14} />
+                </>
+              ) : (
+                <>
+                  SHOW MORE <ChevronDown size={14} />
+                </>
+              )}
+            </button>
+          )}
+        </section>
       )}
 
       {matchingExams.length > 0 && (
