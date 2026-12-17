@@ -45,7 +45,8 @@ interface SidebarNavItem {
   matchPrefix?: string[];
   icon: typeof Home;
   group: "STUDY" | "WORKSPACE" | "ADMIN";
-  badge?: string;
+  color: string;
+  bg: string;
   isAi?: boolean;
 }
 
@@ -156,6 +157,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, [userMenuOpen]);
 
+  // Lock background page scroll while mobile drawer is open
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileOpen]);
+
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
@@ -187,18 +198,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const navItems: SidebarNavItem[] = useMemo(() => {
     const base: SidebarNavItem[] = [
-      { id: "home", label: "Home", href: "/", matchPrefix: ["/"], icon: Home, group: "STUDY" },
-      { id: "exams", label: "Exams", href: "/exams?b=ssc", matchPrefix: ["/exams"], icon: Layers, group: "STUDY" },
-      { id: "vocab", label: "Vocab", href: "/vocab", matchPrefix: ["/vocab"], icon: BookOpen, group: "STUDY" },
-      { id: "attempts", label: "My Attempts", href: "/attempts", matchPrefix: ["/attempts"], icon: ClipboardCheck, group: "WORKSPACE" },
-      { id: "saved", label: "Saved", href: "/saved", matchPrefix: ["/saved"], icon: Bookmark, group: "WORKSPACE" },
-      { id: "mistakes", label: "Mistakes", href: "/mistakes", matchPrefix: ["/mistakes"], icon: Flame, group: "WORKSPACE" },
-      { id: "builder", label: "Builder", href: "/builder", matchPrefix: ["/builder"], icon: Wand2, group: "WORKSPACE" },
-      { id: "reports", label: "Reports", href: "/reported", matchPrefix: ["/reported"], icon: Flag, group: "WORKSPACE" },
-      { id: "ai", label: `AI · ${aiShortLabel}`, icon: Sparkles, group: "WORKSPACE", isAi: true },
+      { id: "home", label: "Home", href: "/", matchPrefix: ["/"], icon: Home, group: "STUDY", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.15)" },
+      { id: "exams", label: "Exams", href: "/exams?b=ssc", matchPrefix: ["/exams"], icon: Layers, group: "STUDY", color: "#6366f1", bg: "rgba(99, 102, 241, 0.15)" },
+      { id: "vocab", label: "Vocab", href: "/vocab", matchPrefix: ["/vocab"], icon: BookOpen, group: "STUDY", color: "#10b981", bg: "rgba(16, 185, 129, 0.15)" },
+      { id: "attempts", label: "My Attempts", href: "/attempts", matchPrefix: ["/attempts"], icon: ClipboardCheck, group: "WORKSPACE", color: "#06b6d4", bg: "rgba(6, 182, 212, 0.15)" },
+      { id: "saved", label: "Saved", href: "/saved", matchPrefix: ["/saved"], icon: Bookmark, group: "WORKSPACE", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.16)" },
+      { id: "mistakes", label: "Mistakes", href: "/mistakes", matchPrefix: ["/mistakes"], icon: Flame, group: "WORKSPACE", color: "#f97316", bg: "rgba(249, 115, 22, 0.16)" },
+      { id: "builder", label: "Builder", href: "/builder", matchPrefix: ["/builder"], icon: Wand2, group: "WORKSPACE", color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.16)" },
+      { id: "reports", label: "Reports", href: "/reported", matchPrefix: ["/reported"], icon: Flag, group: "WORKSPACE", color: "#f43f5e", bg: "rgba(244, 63, 94, 0.15)" },
+      { id: "ai", label: `AI · ${aiShortLabel}`, icon: Sparkles, group: "WORKSPACE", color: "#d946ef", bg: "rgba(217, 70, 239, 0.16)", isAi: true },
     ];
     if (isAdmin) {
-      base.push({ id: "admin", label: "Admin Panel", href: "/admin", matchPrefix: ["/admin"], icon: ShieldCheck, group: "ADMIN" });
+      base.push({ id: "admin", label: "Admin Panel", href: "/admin", matchPrefix: ["/admin"], icon: ShieldCheck, group: "ADMIN", color: "#14b8a6", bg: "rgba(20, 184, 166, 0.16)" });
     }
     return base;
   }, [aiShortLabel, isAdmin]);
@@ -234,7 +245,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const displaySub = profile ? profile.email : "Sign in to sync & unlock ₹99 pass";
 
   return (
-    <>
+    <div className="sp-app-frame">
       {/* TOP BAR matching router.bynara.id/dashboard */}
       <header className="no-print sp-topbar">
         <div className="sp-topbar-left">
@@ -444,7 +455,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             className={`sp-nav-item sp-nav-ai ${active ? "is-active" : ""}`}
                             title={item.label}
                           >
-                            <Icon size={17} className="sp-nav-ico" />
+                            <span
+                              className="sp-nav-ico-wrap"
+                              style={{
+                                background: active ? item.color : item.bg,
+                                color: active ? "#ffffff" : item.color,
+                              }}
+                            >
+                              <Icon size={16} className="sp-nav-ico" />
+                            </span>
                             {!isMini && (
                               <span className="sp-nav-label">
                                 {item.label}
@@ -462,7 +481,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           className={`sp-nav-item ${active ? "is-active" : ""}`}
                           title={item.label}
                         >
-                          <Icon size={17} className="sp-nav-ico" />
+                          <span
+                            className="sp-nav-ico-wrap"
+                            style={{
+                              background: active ? item.color : item.bg,
+                              color: active ? "#ffffff" : item.color,
+                            }}
+                          >
+                            <Icon size={16} className="sp-nav-ico" />
+                          </span>
                           {!isMini && <span className="sp-nav-label">{item.label}</span>}
                         </Link>
                       );
@@ -612,6 +639,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
       <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
-    </>
+    </div>
   );
 }

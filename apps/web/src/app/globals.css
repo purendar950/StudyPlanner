@@ -6466,6 +6466,7 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   top: 0;
   z-index: 50;
   height: 56px;
+  flex-shrink: 0;
   padding: 0 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -6555,6 +6556,12 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   font-weight: 800;
 }
 
+.sp-app-frame {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
 .sp-shell-layout {
   display: flex;
   flex: 1;
@@ -6574,7 +6581,7 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   flex-shrink: 0;
   position: sticky;
   top: 56px;
-  height: calc(100vh - 56px);
+  height: calc(100dvh - 56px);
   background: var(--surface);
   border-right: 1px solid var(--border);
   display: flex;
@@ -6583,6 +6590,34 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   gap: 10px;
   transition: width 0.18s ease;
   z-index: 45;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 900px) {
+  .sp-app-frame {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sp-shell-layout {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sp-sidebar {
+    position: relative;
+    top: 0;
+    height: 100%;
+  }
+
+  .sp-main-area {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 .sp-sidebar.is-collapsed {
@@ -6669,6 +6704,9 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -6739,20 +6777,29 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
 }
 
 .sp-sidebar.is-collapsed .sp-nav-item {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   padding: 0;
   justify-content: center;
 }
 
-.sp-nav-ico {
+.sp-nav-ico-wrap {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   flex-shrink: 0;
-  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, background 0.15s ease;
 }
 
-.sp-nav-item:hover .sp-nav-ico,
-.sp-nav-item.is-active .sp-nav-ico {
-  color: var(--primary);
+.sp-nav-item:hover .sp-nav-ico-wrap {
+  transform: scale(1.06);
+}
+
+.sp-nav-ico {
+  flex-shrink: 0;
 }
 
 .sp-nav-label {
@@ -7065,12 +7112,14 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
     left: 0;
     bottom: 0;
     width: 268px;
-    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
     padding: 14px 12px;
     align-items: stretch;
     transform: translateX(-105%);
     transition: transform 0.2s ease;
     z-index: 70;
+    overscroll-behavior: contain;
     box-shadow: 12px 0 36px rgba(2, 6, 23, 0.35);
   }
 
