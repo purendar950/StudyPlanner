@@ -19,16 +19,9 @@ export function ExamsClient({
   const sp = useSearchParams();
   const board = (sp.get("b") || initialBoard || "ssc").toLowerCase();
 
-  const [data, setData] = useState<ServerBoardCatalog | null>(() => {
-    if (board === initialBoard && initialCatalog) return initialCatalog;
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem(`sp_v2_board:${board}`);
-        if (cached) return JSON.parse(cached);
-      } catch {}
-    }
-    return initialCatalog;
-  });
+  const [data, setData] = useState<ServerBoardCatalog | null>(() =>
+    board === initialBoard && initialCatalog ? initialCatalog : null
+  );
   const [query, setQuery] = useState("");
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
@@ -51,8 +44,11 @@ export function ExamsClient({
         } catch {}
       })
       .catch((e: unknown) => {
-        if (active && !data) {
-          setErr(e instanceof Error ? e.message : "Failed to load exams");
+        if (active) {
+          setData((cur) => {
+            if (!cur) setErr(e instanceof Error ? e.message : "Failed to load exams");
+            return cur;
+          });
         }
       });
     return () => {

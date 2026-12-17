@@ -29,42 +29,39 @@ const DEFAULT_FEATURED: FeaturedCardItem[] = [
 export function HomeClient({
   initialBoards,
   initialExams,
+  initialFeatured,
 }: {
   initialBoards: ServerBoardSummary[];
   initialExams: ServerBoardExamItem[];
+  initialFeatured?: FeaturedCardItem[] | null;
 }) {
   const router = useRouter();
-  const [boards, setBoards] = useState<ServerBoardSummary[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("sp_v2_boards");
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed?.boards) && parsed.boards.length) return parsed.boards;
-        }
-      } catch {}
-    }
-    return initialBoards;
-  });
+  const [boards, setBoards] = useState<ServerBoardSummary[]>(initialBoards);
   const [allExams, setAllExams] = useState<ServerBoardExamItem[]>(initialExams);
-  const [featuredCards, setFeaturedCards] = useState<FeaturedCardItem[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("sp_v2_featured");
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed?.cards) && parsed.cards.length) return parsed.cards;
-        }
-      } catch {}
-    }
-    return DEFAULT_FEATURED;
-  });
+  const [featuredCards, setFeaturedCards] = useState<FeaturedCardItem[]>(
+    initialFeatured && initialFeatured.length ? initialFeatured : DEFAULT_FEATURED
+  );
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
   const [recentList, setRecentList] = useState<RecentVisitEntry[]>([]);
   const [mostList, setMostList] = useState<RecentVisitEntry[]>([]);
   const [recentExpanded, setRecentExpanded] = useState(false);
   const [mostExpanded, setMostExpanded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const cachedB = localStorage.getItem("sp_v2_boards");
+      if (cachedB) {
+        const parsedB = JSON.parse(cachedB);
+        if (Array.isArray(parsedB?.boards) && parsedB.boards.length) setBoards(parsedB.boards);
+      }
+      const cachedF = localStorage.getItem("sp_v2_featured");
+      if (cachedF) {
+        const parsedF = JSON.parse(cachedF);
+        if (Array.isArray(parsedF?.cards) && parsedF.cards.length) setFeaturedCards(parsedF.cards);
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     const syncVisits = () => {

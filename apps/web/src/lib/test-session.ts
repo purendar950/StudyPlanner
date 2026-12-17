@@ -1,6 +1,7 @@
 import type {
   AssembledQuiz,
   LangText,
+  QuizMeta,
   QuizQuestion,
   RankSummary,
 } from "./types";
@@ -132,4 +133,93 @@ export function parseSolutionVideo(raw?: string | null): ParsedSolutionVideo | n
   } catch {
     return null;
   }
+}
+
+/** Resolve the catalog board id (`ssc`, `railway`, `ib`, `dsssb`, `cop`) for Back navigation. */
+export function resolveExamBoard(meta?: Partial<QuizMeta> | null, urlBoard?: string | null): string {
+  const cleanParam = String(urlBoard || "").trim().toLowerCase();
+  if (cleanParam) return cleanParam;
+
+  const pkgRaw = meta?.pkg;
+  const pkgs = (Array.isArray(pkgRaw) ? pkgRaw : pkgRaw ? [pkgRaw] : [])
+    .map((p) => String(p || "").trim().toLowerCase());
+  const ak = String(meta?.attemptsKey || "").trim().toLowerCase();
+  const id = String(meta?.id || "").trim().toLowerCase();
+
+  if (
+    pkgs.some((p) => p === "rrb" || p === "railway") ||
+    /^(rrb|ntpc|group-d|alp)/.test(ak) ||
+    /^(rrb|ntpc|group-d|alp)/.test(id)
+  ) {
+    return "railway";
+  }
+  if (pkgs.includes("cop") || ak.includes("cop") || id.startsWith("upp-cop")) return "cop";
+  if (pkgs.includes("ib") || ak.startsWith("ib")) return "ib";
+  if (pkgs.includes("dsssb") || ak.startsWith("dsssb")) return "dsssb";
+  return "ssc";
+}
+
+export interface ReleaseLockState {
+  manual: boolean;
+  byDate: boolean;
+  date: string;
+}
+
+/** Mirror MMH Hub.lockState: "locked" or future DD-MM-YYYY / YYYY-MM-DD releaseDate. */
+export function parseReleaseLock(releaseDate?: string | null, now = new Date()): ReleaseLockState {
+  const rd = releaseDate != null ? String(releaseDate).trim() : "";
+  if (!rd) return { manual: false, byDate: false, date: "" };
+  if (rd.toLowerCase() === "locked") return { manual: true, byDate: false, date: rd };
+
+  let target: Date | null = null;
+  if (/^\d{1,2}-\d{1,2}-\d{4}$/.test(rd)) {
+    const [d, m, y] = rd.split("-").map(Number);
+    target = new Date(y, m - 1, d);
+  } else if (/^\d{4}-\d{1,2}-\d{1,2}/.test(rd)) {
+    const [y, m, d] = rd.slice(0, 10).split("-").map(Number);
+    target = new Date(y, m - 1, d);
+  }
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const byDate = Boolean(target && !Number.isNaN(target.getTime()) && target > today);
+  return { manual: false, byDate, date: rd };
+}
+
+/** Mirror MMH pickRecommendedIndex: mock after latest completed -> first unattempted -> weakest score. */
+export function pickRecommendedIndex<T extends { id: string; marks: number }>(
+  items: T[],
+  attempted: Record<string, { status?: string; score?: number }>
+): number {
+  const n = items.length;
+  if (!n) return -1;
+  const isSubmitted = (id: string) => {
+    const a = attempted[id];
+    return Boolean(a && a.status !== "in_progress");
+  };
+  let lastDone = -1;
+  for (let i = n - 1; i >= 0; i--) {
+    if (isSubmitted(items[i].id)) {
+      lastDone = i;
+      break;
+    }
+  }
+  if (lastDone !== -1 && lastDone + 1 < n && !isSubmitted(items[lastDone + 1].id)) {
+    return lastDone + 1;
+  }
+  const firstUnattempted = items.findIndex((it) => !isSubmitted(it.id));
+  if (firstUnattempted !== -1) return firstUnattempted;
+
+  let weakestIdx = -1;
+  let weakestPct = Infinity;
+  for (let i = 0; i < n; i++) {
+    const rec = attempted[items[i].id];
+    const marks = Number(items[i].marks || 0);
+    if (rec && typeof rec.score === "number" && marks > 0) {
+      const pct = rec.score / marks;
+      if (pct < weakestPct) {
+        weakestPct = pct;
+        weakestIdx = i;
+      }
+    }
+  }
+  return weakestIdx !== -1 ? weakestIdx : 0;
 }

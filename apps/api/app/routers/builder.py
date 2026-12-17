@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import hmac
 import json
 import random
 import re
@@ -9,10 +11,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
+from app.core.config import get_settings
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.routers.ai import AiChatRequest, ChatMessage, CustomProviderConfig, ai_chat
 from app.routers.mistakes import TIME_SINK_SEC, _load_manifest_for_quiz, _ordered_slots
+from app.services.attempt_scoring import enforce_quiz_access
 from app.services.quiz_assembler import LANG_FIELDS, STR_FIELDS, _fill_lang
 from app.services.quiz_assembler import parse_response_stream
 
@@ -156,6 +160,48 @@ class QuizBlueprint(BaseModel):
     negativeScore: float = 0.5
     broadenIfShort: bool = False
     sections: list[BlueprintSection] = Field(default_factory=list)
+
+
+def _builder_hmac_key() -> bytes:
+    settings = get_settings()
+    raw = (
+        settings.supabase_jwt_secret
+        or settings.supabase_service_role_key
+        or settings.b2_application_key
+        or "studyplanner-builder-fallback-secret"
+    )
+    return hashlib.sha256(f"sp-builder:{raw}".encode("utf-8")).digest()
+
+
+def _builder_canonical_payload(user_id: str, manifest: dict[str, Any]) -> bytes:
+    meta = manifest.get("meta") or {}
+    pack_keys = sorted(str(pk) for pk in (manifest.get("pack_keys") or []))
+    sections = manifest.get("sections") or {}
+    sec_norm: dict[str, list[list[str]]] = {}
+    for sn, sv in sorted(sections.items()):
+        items = sv if isinstance(sv, list) else (sv or {}).get("questions", [])
+        sec_norm[str(sn)] = [[str(p[0]), str(p[1])] for p in items if isinstance(p, (list, tuple)) and len(p) >= 2]
+    body = {
+        "uid": str(user_id),
+        "type": str(meta.get("type") or "free").lower(),
+        "pkg": sorted(str(p).lower() for p in (meta.get("pkg") or [])) if isinstance(meta.get("pkg"), list) else str(meta.get("pkg") or "").lower(),
+        "packs": pack_keys,
+        "sections": sec_norm,
+    }
+    return json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def _sign_builder_manifest(user_id: str, manifest: dict[str, Any]) -> str:
+    return hmac.new(_builder_hmac_key(), _builder_canonical_payload(user_id, manifest), hashlib.sha256).hexdigest()
+
+
+def _verify_builder_manifest(user_id: str, manifest: dict[str, Any]) -> bool:
+    meta = manifest.get("meta") or {}
+    sig = str(meta.get("_builder_sig") or "").strip()
+    if not sig:
+        return False
+    expected = _sign_builder_manifest(user_id, manifest)
+    return hmac.compare_digest(sig, expected)
 
 
 class ParsePromptReq(BaseModel):
@@ -1123,7 +1169,7 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
     }
 
     # Lightweight pointer manifest (stores ONLY [lid, quid, c_score, n_score] + pack_keys — zero HTML duplication)
-    manifest_skeleton = {
+    manifest_skeleton: dict[str, Any] = {
         "meta": meta_obj,
         "pack_keys": sorted(used_pack_keys),
         "sections": {
@@ -1131,6 +1177,7 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
             for sec_name, sec_qs in sections_out.items()
         },
     }
+    manifest_skeleton["meta"]["_builder_sig"] = _sign_builder_manifest(user.id, manifest_skeleton)
 
     return {
         "status": status,
@@ -1239,17 +1286,26 @@ async def save_custom_mock(body: SaveCustomMockReq, user: AuthUser = Depends(req
 
     manifest = dict(body.manifest or {})
     sections = manifest.get("sections") or {}
-    pack_keys = manifest.get("pack_keys") or []
+    pack_keys = [str(pk) for pk in (manifest.get("pack_keys") or [])]
     if not sections:
         raise HTTPException(status_code=400, detail="Manifest sections cannot be empty.")
+    if not _verify_builder_manifest(user.id, manifest):
+        raise HTTPException(
+            status_code=403,
+            detail="Invalid or tampered custom mock manifest. Please regenerate the mock first.",
+        )
+    if any(not pk.startswith("qb/") or ".." in pk for pk in pack_keys):
+        raise HTTPException(status_code=400, detail="Invalid pack_keys in custom mock manifest.")
+    enforce_quiz_access(manifest, user)
 
     new_id = f"CUSTOM-{uuid4().hex[:10].upper()}"
     meta = dict(manifest.get("meta") or {})
+    meta.pop("_builder_sig", None)
     meta["id"] = new_id
     meta["title"] = (body.title or meta.get("title") or new_id)[:120]
     meta["attemptsKey"] = "ai-builder"
     manifest["meta"] = meta
-    manifest["pack_keys"] = list(pack_keys)
+    manifest["pack_keys"] = pack_keys
 
     q_total = body.totalQuestions or sum(len(v if isinstance(v, list) else v.get("questions", [])) for v in sections.values())
 

@@ -56,13 +56,13 @@ async def _get_or_create_folder(user_id: str, subject: str, topic: str) -> int:
 
 
 async def _prune_empty_folders(user_id: str) -> None:
-    folders, _ = await db.select("saved_folders", select="id", filters={"user_id": f"eq.{user_id}"})
-    items, _ = await db.select("saved_questions", select="folder_id", filters={"user_id": f"eq.{user_id}"})
+    folders, _ = await db.select("saved_folders", select="id", filters={"user_id": db.eq_(user_id)}, limit=1000)
+    items, _ = await db.select("saved_questions", select="folder_id", filters={"user_id": db.eq_(user_id)}, limit=5000)
     used_fids = {int(it["folder_id"]) for it in items}
     for f in folders:
         fid = int(f["id"])
         if fid not in used_fids:
-            await db.delete("saved_folders", {"user_id": f"eq.{user_id}", "id": f"eq.{fid}"})
+            await db.delete("saved_folders", {"user_id": db.eq_(user_id), "id": db.eq_(fid)})
 
 
 @router.get("/tree")
@@ -71,14 +71,16 @@ async def get_saved_tree(user: AuthUser = Depends(require_user)):
     folders, _ = await db.select(
         "saved_folders",
         select="id,subject,topic",
-        filters={"user_id": f"eq.{user.id}"},
+        filters={"user_id": db.eq_(user.id)},
         order="subject.asc,topic.asc",
+        limit=1000,
     )
     items, _ = await db.select(
         "saved_questions",
         select="folder_id,quid,saved_at",
-        filters={"user_id": f"eq.{user.id}"},
+        filters={"user_id": db.eq_(user.id)},
         order="saved_at.desc",
+        limit=5000,
     )
     limit = settings.paid_saved_limit if user.is_paid else settings.free_saved_limit
     visible_items = items if user.is_paid else items[:limit]
@@ -130,7 +132,12 @@ async def get_saved_status(body: QuidsReq, user: AuthUser = Depends(require_user
 async def save_question(body: SaveQuestionReq, user: AuthUser = Depends(require_user)):
     settings = get_settings()
     limit = settings.paid_saved_limit if user.is_paid else settings.free_saved_limit
-    existing, _ = await db.select("saved_questions", select="id,quid,folder_id", filters={"user_id": f"eq.{user.id}"})
+    existing, _ = await db.select(
+        "saved_questions",
+        select="id,quid,folder_id",
+        filters={"user_id": db.eq_(user.id)},
+        limit=5000,
+    )
     fid = await _get_or_create_folder(user.id, body.subject, body.topic)
 
     match = next((x for x in existing if x["quid"] == body.quid), None)
@@ -227,8 +234,9 @@ async def manage_saved_folder(body: FolderActionReq, user: AuthUser = Depends(re
 
 @router.post("/remove")
 async def remove_saved(body: QuidsReq, user: AuthUser = Depends(require_user)):
-    for quid in body.quids[:500]:
-        await db.delete("saved_questions", {"user_id": f"eq.{user.id}", "quid": f"eq.{quid}"})
+    quids = [str(q).strip() for q in body.quids if str(q).strip()][:500]
+    if quids:
+        await db.delete("saved_questions", {"user_id": db.eq_(user.id), "quid": db.in_(quids)})
     await _prune_empty_folders(user.id)
     return {"ok": True}
 

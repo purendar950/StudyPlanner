@@ -114,6 +114,12 @@ function SavedLibraryInner() {
 
   const [attemptModalOpen, setAttemptModalOpen] = useState(false);
   const [aiTarget, setAiTarget] = useState<{ q: QuizQuestion; num: number } | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    body: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null>(null);
   const [toast, setToast] = useState("");
   const aiShortLabel = useAiShortLabel();
 
@@ -534,11 +540,17 @@ function SavedLibraryInner() {
                         type="button"
                         className="sv-mini-btn is-danger"
                         title="Delete Subject"
-                        onClick={() => {
-                          if (confirm(`Delete subject "${sub.name}" and all ${sub.count} saved questions inside?`)) {
-                            handleFolderAction({ action: "delete_subject", subject: sub.name });
-                          }
-                        }}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Delete Subject?",
+                            body: `Delete subject "${sub.name}" and all ${sub.count} saved questions inside?`,
+                            confirmLabel: "Delete Subject",
+                            onConfirm: () => {
+                              setConfirmState(null);
+                              handleFolderAction({ action: "delete_subject", subject: sub.name });
+                            },
+                          })
+                        }
                       >
                         <Trash2 size={13} />
                       </button>
@@ -618,11 +630,17 @@ function SavedLibraryInner() {
                       type="button"
                       className="sv-mini-btn is-danger"
                       title="Delete Topic"
-                      onClick={() => {
-                        if (confirm(`Delete topic "${t.name}" and its ${t.count} saved questions?`)) {
-                          handleFolderAction({ action: "delete", subject: activeSubjectObj.name, topic: t.name });
-                        }
-                      }}
+                      onClick={() =>
+                        setConfirmState({
+                          title: "Delete Topic?",
+                          body: `Delete topic "${t.name}" and its ${t.count} saved questions?`,
+                          confirmLabel: "Delete Topic",
+                          onConfirm: () => {
+                            setConfirmState(null);
+                            handleFolderAction({ action: "delete", subject: activeSubjectObj.name, topic: t.name });
+                          },
+                        })
+                      }
                     >
                       <Trash2 size={13} />
                     </button>
@@ -709,11 +727,17 @@ function SavedLibraryInner() {
                   className="sp-btn"
                   style={{ color: "var(--rose)" }}
                   disabled={!selectedQuids.size}
-                  onClick={() => {
-                    if (confirm(`Delete ${selectedQuids.size} selected saved questions?`)) {
-                      unsaveBulk(Array.from(selectedQuids));
-                    }
-                  }}
+                  onClick={() =>
+                    setConfirmState({
+                      title: "Delete Saved Questions?",
+                      body: `Delete ${selectedQuids.size} selected saved questions?`,
+                      confirmLabel: "Delete",
+                      onConfirm: () => {
+                        setConfirmState(null);
+                        unsaveBulk(Array.from(selectedQuids));
+                      },
+                    })
+                  }
                 >
                   <Trash2 size={14} /> Delete
                 </button>
@@ -1020,6 +1044,40 @@ function SavedLibraryInner() {
         mode="practice"
         lang={lang}
       />
+
+      {confirmState && (
+        <div
+          className="no-print"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 155,
+            background: "rgba(15,23,42,0.62)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div className="sp-card" style={{ maxWidth: 400, width: "100%", display: "grid", gap: 12 }}>
+            <h3 style={{ margin: 0 }}>{confirmState.title}</h3>
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)", lineHeight: 1.5 }}>{confirmState.body}</p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" className="sp-btn" onClick={() => setConfirmState(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="sp-btn"
+                style={{ background: "var(--rose)", borderColor: "var(--rose)", color: "#fff" }}
+                onClick={confirmState.onConfirm}
+              >
+                {confirmState.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", background: "#0f172a", color: "#fff", padding: "10px 18px", borderRadius: 999, fontWeight: 600, fontSize: 13, zIndex: 150 }}>

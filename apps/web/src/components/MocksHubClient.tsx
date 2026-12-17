@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  BarChart3,
   Calendar,
+  BarChart3,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   ListChecks,
+  Lock,
   PauseCircle,
   Play,
   RotateCw,
@@ -42,8 +43,9 @@ import {
 } from "@/lib/hub-engine";
 import { spStore } from "@/lib/sp-store";
 import { recordRecentVisit } from "@/lib/recent-tracker";
-import { getLocalProfile } from "@/lib/supabase";
-import type { TestInterfaceMode, TestRunMode } from "@/lib/types";
+import { getLocalProfile, hasPassFor } from "@/lib/supabase";
+import { parseReleaseLock, pickRecommendedIndex } from "@/lib/test-session";
+import type { TestInterfaceMode, TestRunMode, UserProfile } from "@/lib/types";
 import { BoardIcon } from "@/components/BoardIcon";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
 
@@ -201,6 +203,7 @@ export function MocksHubClient({
   const [err, setErr] = useState("");
   const [query, setQuery] = useState("");
   const [attempted, setAttempted] = useState<Record<string, AttemptInfo>>({});
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [pickerItem, setPickerItem] = useState<NormalizedMockItem | null>(null);
   const [toast, setToast] = useState("");
@@ -247,14 +250,72 @@ export function MocksHubClient({
     []
   );
 
+  const mergeLocalAttemptStore = useCallback(
+    (username: string, base: Record<string, AttemptInfo>): Record<string, AttemptInfo> => {
+      const merged: Record<string, AttemptInfo> = { ...base };
+      const resPrefix = `result_${username}_`;
+      const statePrefix = `state_${username}_`;
+      for (const k of spStore.keys()) {
+        if (k.startsWith(resPrefix)) {
+          const qid = k.slice(resPrefix.length);
+          if (!qid) continue;
+          try {
+            const parsed = JSON.parse(spStore.get(k) || "null") as {
+              payload?: { score?: number; createdAt?: string; submittedAt?: number };
+            } | null;
+            const sc = parsed?.payload?.score;
+            const crt =
+              parsed?.payload?.createdAt ||
+              (parsed?.payload?.submittedAt ? new Date(parsed.payload.submittedAt).toISOString() : undefined);
+            const cur = merged[qid];
+            const incomingMs = crt ? Date.parse(crt) || 0 : 0;
+            const curMs = cur?.createdAt ? Date.parse(cur.createdAt) || 0 : 0;
+            if (!cur || (cur.status !== "in_progress" && typeof sc === "number" && incomingMs >= curMs)) {
+              merged[qid] = { status: "completed", score: Number(sc || 0), createdAt: crt || cur?.createdAt };
+            }
+          } catch {}
+        } else if (k.startsWith(statePrefix)) {
+          const qid = k.slice(statePrefix.length);
+          if (!qid) continue;
+          try {
+            const st = JSON.parse(spStore.get(k) || "null") as {
+              answers?: Record<string, string>;
+              updatedAt?: number;
+            } | null;
+            const ansCnt = Object.keys(st?.answers || {}).length;
+            const cur = merged[qid];
+            if (!cur || cur.status === "in_progress") {
+              merged[qid] = {
+                ...(cur || { score: 0 }),
+                status: "in_progress",
+                answered: Math.max(ansCnt, Number(cur?.answered || 0)),
+                completedScore: cur?.completedScore ?? (cur && cur.status !== "in_progress" ? cur.score : null),
+              };
+            }
+          } catch {}
+        }
+      }
+      return merged;
+    },
+    []
+  );
+
   const syncAttempts = useCallback(async (ak: string) => {
     await spStore.ready;
-    const profile = getLocalProfile();
-    if (!profile) return;
-    const cacheKey = `CLOUD_SYNC_${profile.username}_${ak}`;
+    const prof = getLocalProfile();
+    setProfile(prof);
+    if (!prof) {
+      setAttempted({});
+      return;
+    }
+    const cacheKey = `CLOUD_SYNC_${prof.username}_${ak}`;
     try {
       const cached = JSON.parse(spStore.get(cacheKey) || "null");
-      if (cached) setAttempted({ ...(cached.worker || {}), ...(cached.local || {}) });
+      if (cached) {
+        setAttempted(mergeLocalAttemptStore(prof.username, { ...(cached.worker || {}), ...(cached.local || {}) }));
+      } else {
+        setAttempted(mergeLocalAttemptStore(prof.username, {}));
+      }
     } catch {}
 
     try {
@@ -262,10 +323,31 @@ export function MocksHubClient({
         method: "POST",
         body: JSON.stringify({ attempts_key: ak }),
       });
-      setAttempted(res.results || {});
-      spStore.set(cacheKey, JSON.stringify({ workerSynced: true, worker: res.results || {}, local: {} }));
+      const workerMap = res.results || {};
+      setAttempted(mergeLocalAttemptStore(prof.username, workerMap));
+      spStore.set(cacheKey, JSON.stringify({ workerSynced: true, worker: workerMap, local: {} }));
     } catch {}
-  }, []);
+  }, [mergeLocalAttemptStore]);
+
+  useEffect(() => {
+    setProfile(getLocalProfile());
+    const onRefresh = () => {
+      const curNode = chipChain[chipChain.length - 1] || screenAnchor || root;
+      const ak = String((curNode ? nearestField(curNode, "attemptsKey") : "") || exam).toLowerCase();
+      void syncAttempts(ak);
+    };
+    const onVis = () => {
+      if (!document.hidden) onRefresh();
+    };
+    window.addEventListener("pageshow", onRefresh);
+    window.addEventListener("spProfileUpdated", onRefresh);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("pageshow", onRefresh);
+      window.removeEventListener("spProfileUpdated", onRefresh);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [root, screenAnchor, chipChain, exam, syncAttempts]);
 
   useEffect(() => {
     if (!root) return;
@@ -416,7 +498,8 @@ export function MocksHubClient({
 
   const recommendedMock = useMemo(() => {
     if (query.trim() || displayedMocks.length === 0) return null;
-    return displayedMocks.find((m) => !attempted[m.id]) || displayedMocks[0];
+    const idx = pickRecommendedIndex(displayedMocks, attempted);
+    return idx >= 0 ? displayedMocks[idx] : null;
   }, [displayedMocks, attempted, query]);
 
   const chipRows = useMemo(() => {
@@ -482,6 +565,7 @@ export function MocksHubClient({
     const qs = new URLSearchParams({
       id: item.originalId || item.id,
       ak,
+      b: board,
       run: opts.runMode,
     });
     if (item.sectionParam) qs.set("section", item.sectionParam);
@@ -531,10 +615,32 @@ export function MocksHubClient({
     return "StudyPlanner";
   }, [screenAnchor, isChipsOrLeaf]);
 
+  const formatAttemptedDate = (raw?: string): string => {
+    if (!raw) return "";
+    const d = new Date(String(raw).replace(" ", "T"));
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  };
+
   const renderMockRow = (m: NormalizedMockItem, isRec = false) => {
     const att = attempted[m.id];
     const isPaused = att?.status === "in_progress";
+    const isSubmitted = Boolean(att && !isPaused);
     const isPaid = m.type === "paid";
+    const lock = parseReleaseLock(m.releaseDate);
+    const curNode = chipChain[chipChain.length - 1] || screenAnchor || root;
+    const effectivePkg = m.pkg ?? (curNode ? nearestField(curNode, "pkg") : undefined);
+    const pkgArr = Array.isArray(effectivePkg) ? effectivePkg : effectivePkg ? [String(effectivePkg)] : [];
+    const accessDenied = isPaid && !hasPassFor(pkgArr, profile);
+    const unlockHref = pkgArr.length ? `/my-passes?pkg=${encodeURIComponent(pkgArr[0])}#explore` : "/my-passes#explore";
+
+    const scoreVal = typeof att?.score === "number" ? att.score : null;
+    const cutoffVal = typeof m.cutoff === "number" ? m.cutoff : m.marks > 0 ? m.marks * 0.7 : 0;
+    const scorePct = scoreVal !== null && m.marks > 0 ? Math.max(0, Math.min(100, (scoreVal / m.marks) * 100)) : 0;
+    const cutoffPct = m.marks > 0 ? Math.max(0, Math.min(100, (cutoffVal / m.marks) * 100)) : 70;
+    const passFill = scoreVal !== null && scoreVal >= cutoffVal;
+    const attDateStr = isSubmitted ? formatAttemptedDate(att?.createdAt) : "";
+
     return (
       <div
         key={`${isRec ? "rec-" : ""}${m.id}`}
@@ -571,7 +677,29 @@ export function MocksHubClient({
             </div>
           </div>
 
-          {isPaused ? (
+          {lock.manual ? (
+            <span className="mmh-reattempt-btn" style={{ opacity: 0.65, cursor: "default" }}>
+              Not uploaded
+            </span>
+          ) : lock.byDate ? (
+            <span className="mmh-reattempt-btn" style={{ opacity: 0.75, cursor: "default" }}>
+              Available {lock.date}
+            </span>
+          ) : accessDenied ? (
+            <Link
+              href={unlockHref}
+              className="mmh-start-btn"
+              style={{
+                background: "linear-gradient(135deg, #f59e0b, #d97706)",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                textDecoration: "none",
+              }}
+            >
+              <Lock size={12} /> UNLOCK TEST
+            </Link>
+          ) : isPaused ? (
             <div className="mmh-mc-acts">
               {typeof att?.completedScore === "number" && (
                 <button
@@ -601,7 +729,7 @@ export function MocksHubClient({
                 <Play size={12} fill="currentColor" /> CONTINUE
               </button>
             </div>
-          ) : att ? (
+          ) : isSubmitted ? (
             <div className="mmh-mc-acts">
               <button
                 type="button"
@@ -621,6 +749,18 @@ export function MocksHubClient({
           )}
         </div>
 
+        {isSubmitted && scoreVal !== null && m.marks > 0 && (
+          <div className="att-score-row" style={{ marginTop: 10 }}>
+            <div className="att-bar-bg">
+              <div className={`att-bar-fill ${passFill ? "is-pass" : "is-warn"}`} style={{ width: `${scorePct}%` }} />
+              <div className="att-cutoff-mark" style={{ left: `${cutoffPct}%` }} title={`Cutoff ${cutoffVal}`} />
+            </div>
+            <div className="att-score-txt">
+              {Number.isInteger(scoreVal) ? scoreVal : parseFloat(scoreVal.toFixed(2))} / {m.marks}
+            </div>
+          </div>
+        )}
+
         <div className="mmh-mc-foot">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
             {isPaused ? (
@@ -630,10 +770,12 @@ export function MocksHubClient({
                   In Progress · {att?.answered || 0}/{att?.totalQuestions || m.qs} answered
                 </strong>
               </>
-            ) : att ? (
+            ) : isSubmitted ? (
               <>
                 <CheckCircle2 size={13} color="var(--emerald)" />
-                <strong style={{ color: "var(--emerald)" }}>Score: {att.score} / {m.marks}</strong>
+                <strong style={{ color: "var(--emerald)" }}>
+                  {attDateStr ? `Attempted on ${attDateStr}` : `Score: ${att.score} / ${m.marks}`}
+                </strong>
               </>
             ) : (
               <>

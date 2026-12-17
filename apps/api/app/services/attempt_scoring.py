@@ -158,7 +158,8 @@ async def score_attempt_from_manifest(
     question_bank = await load_question_bank_for_manifest(man, allow_missing=is_custom)
     parsed_tokens = parse_response_stream(response_stream)
 
-    qual_set = {str(s).lower() for s in (meta.get("qualifying_sections") or [])}
+    is_standalone_sec = bool(sec_filter) or len(ordered_names) <= 1
+    qual_set = set() if is_standalone_sec else {str(s).lower() for s in (meta.get("qualifying_sections") or [])}
     cli_sec_by_lower = {str(k).lower(): v for k, v in (client_sections or {}).items() if isinstance(v, dict)}
 
     total_correct = 0

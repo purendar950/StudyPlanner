@@ -1,9 +1,10 @@
-import { readServerBoards } from "@/lib/catalog-server";
+import { readServerBoards, readServerFeatured } from "@/lib/catalog-server";
 import { HomeClient } from "@/components/HomeClient";
 
 export const dynamic = "force-dynamic";
 
 export default function HomePage() {
   const { boards, allExams } = readServerBoards();
-  return <HomeClient initialBoards={boards} initialExams={allExams} />;
+  const featured = readServerFeatured();
+  return <HomeClient initialBoards={boards} initialExams={allExams} initialFeatured={featured} />;
 }

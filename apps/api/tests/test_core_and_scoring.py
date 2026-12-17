@@ -12,7 +12,8 @@ from app.core.security import AuthUser
 from app.core.supabase_db import db
 from app.routers.attempts import SaveAttemptReq, SaveProgressReq, save_progress
 from app.routers.auth import ForgotPasswordReq, LoginReq, _safe_redirect_url, forgot_password, login_with_identifier
-from app.routers.quizzes import CheckQuestionReq, check_single_question, get_quiz_solutions
+from app.routers.builder import SaveCustomMockReq, _sign_builder_manifest, save_custom_mock
+from app.routers.quizzes import CheckQuestionReq, check_single_question, get_quiz, get_quiz_solutions
 from app.services import overrides
 from app.services.attempt_scoring import (
     calc_percentile,
@@ -204,7 +205,7 @@ class SecurityAndOverridesTests(unittest.IsolatedAsyncioTestCase):
 
         man = {"meta": {"id": "cgl-1", "type": "free"}, "sections": {"GK": [["L1", "Q1"]]}}
         with (
-            patch("app.routers.quizzes._load_manifest_checked", AsyncMock(return_value=("cgl-1", False, man))),
+            patch("app.routers.quizzes._load_manifest_checked", AsyncMock(return_value=("cgl-1", None, False, man))),
             patch("app.routers.quizzes.db.select", AsyncMock(return_value=([], None))),
         ):
             with self.assertRaises(HTTPException) as ctx2:
@@ -261,6 +262,90 @@ class SecurityAndOverridesTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Authorization", CORS_ALLOW_HEADERS)
         self.assertIn("Content-Type", CORS_ALLOW_HEADERS)
         self.assertIn("POST", CORS_ALLOW_METHODS)
+
+    async def test_standalone_qualifying_section_counts_score(self):
+        manifest = {
+            "meta": {
+                "id": "cgl-t2",
+                "correct_score": 3,
+                "negative_score": 1,
+                "section_order": ["Maths", "Computer"],
+                "qualifying_sections": ["Computer"],
+            },
+            "pack_keys": ["p1"],
+            "sections": {
+                "Maths": [["L1", "Q1", 3, 1]],
+                "Computer": [["L2", "Q2", 3, 1]],
+            },
+        }
+        pack = {"Q1": {"answer": "1"}, "Q2": {"answer": "2"}}
+        with (
+            patch("app.services.attempt_scoring.b2_storage.get_json", AsyncMock(return_value=pack)),
+            patch("app.services.attempt_scoring.load_overrides", AsyncMock(return_value={})),
+        ):
+            res = await score_attempt_from_manifest(
+                manifest,
+                sec_filter="Computer",
+                client_sections=None,
+                response_stream="2:10",
+                client_time_taken=10,
+            )
+        self.assertEqual(res["score"], 3)
+        self.assertEqual(res["totalMarks"], 3)
+        self.assertEqual(res["correct"], 1)
+
+    async def test_direct_sectional_quiz_slug_resolves_base_manifest(self):
+        user = _make_user(is_paid=False)
+        man = {
+            "meta": {"id": "CGL-1", "title": "CGL", "type": "free", "attemptsKey": "cgl"},
+            "pack_keys": ["p1"],
+            "sections": {
+                "MATHS": [["M1", "Q1", 2, 0.5]],
+                "ENGLISH": [["E1", "Q2", 2, 0.5]],
+            },
+        }
+        pack = {
+            "Q1": {"question": {"en": "1+1?"}, "option_1": {"en": "2"}, "answer": "1"},
+            "Q2": {"question": {"en": "Hi"}, "option_1": {"en": "A"}, "answer": "1"},
+        }
+
+        async def fake_b2(_bucket: str, key: str, ttl: int = 0):
+            if key == "tests/CGL-1.json":
+                return man
+            if key == "p1":
+                return pack
+            raise FileNotFoundError(key)
+
+        class DummyResp:
+            def __init__(self):
+                self.headers: dict[str, str] = {}
+
+        with (
+            patch("app.routers.quizzes.b2_storage.get_json", AsyncMock(side_effect=fake_b2)),
+            patch("app.routers.quizzes.load_overrides", AsyncMock(return_value={})),
+            patch("app.routers.quizzes.db.select", AsyncMock(return_value=([], None))),
+        ):
+            out = await get_quiz("CGL-1-maths", response=DummyResp(), section=None, user=user)
+        self.assertEqual(list(out["sections"].keys()), ["MATHS"])
+
+    async def test_builder_save_rejects_tampered_or_unpaid_manifest(self):
+        free_user = _make_user(uid="u-free", is_paid=False, active_pkgs=[])
+        other_user = _make_user(uid="u-other", is_paid=True, active_pkgs=["all"])
+        forged_man = {
+            "meta": {"type": "free", "pkg": [], "attemptsKey": "ai-builder"},
+            "pack_keys": ["qb/packs/paid-cgl.json"],
+            "sections": {"Maths": [["ab-1-1", "Q1", 2, 0.5]]},
+        }
+        req_forged = SaveCustomMockReq(title="Tampered", blueprint={}, manifest=forged_man, totalQuestions=1)
+        with self.assertRaises(HTTPException) as ctx1:
+            await save_custom_mock(req_forged, user=free_user)
+        self.assertEqual(ctx1.exception.status_code, 403)
+
+        # Signed for other_user, submitted by free_user -> rejected
+        forged_man["meta"]["_builder_sig"] = _sign_builder_manifest(other_user.id, forged_man)
+        with self.assertRaises(HTTPException) as ctx2:
+            await save_custom_mock(req_forged, user=free_user)
+        self.assertEqual(ctx2.exception.status_code, 403)
 
 
 if __name__ == "__main__":

@@ -82,6 +82,11 @@ export function readServerBoards(): {
   return { boards, allExams };
 }
 
+export function readServerFeatured(): FeaturedCardItem[] | null {
+  const doc = safeReadJson<{ cards?: FeaturedCardItem[] }>("featured-cards.json");
+  return Array.isArray(doc?.cards) && doc.cards.length > 0 ? doc.cards : null;
+}
+
 export function readServerBoard(boardId: string): ServerBoardCatalog | null {
   const clean = boardId.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "ssc";
   return safeReadJson<ServerBoardCatalog>(`${clean}.json`);
@@ -217,7 +222,8 @@ function collectV2Tests(): {
     cutoff?: number
   ) => {
     if (!id) return;
-    index[id] = { id, title, exam, examName, board, kind, qs, time, marks, cutoff, isPaid, testUrl };
+    const withBoard = testUrl.includes("&b=") ? testUrl : `${testUrl}&b=${encodeURIComponent(board)}`;
+    index[id] = { id, title, exam, examName, board, kind, qs, time, marks, cutoff, isPaid, testUrl: withBoard };
   };
 
   const registerAdminPrimary = (

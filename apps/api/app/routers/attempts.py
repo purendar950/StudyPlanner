@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 import json
 from typing import Any
@@ -577,22 +578,33 @@ async def get_all_user_attempts(user: AuthUser = Depends(require_user)):
             completed_by_quiz.setdefault(qid, []).append(r)
 
     # Batch compute real rank, percentile & topper score across first completed attempts only
+    # Chunk by 10 quizzes concurrently so 5,000-row PostgREST page caps cannot truncate later quizzes
     rank_pool: dict[str, list[tuple[float, int]]] = {}
     qids = list(completed_by_quiz.keys())[:100]
     if qids:
         try:
-            pool_rows, _ = await db.select(
-                "attempts",
-                select="quiz_id,score,time_taken",
-                filters={"quiz_id": db.in_(qids), "status": "eq.completed", "at_no": "eq.1"},
-                limit=5000,
-            )
-            for pr in pool_rows:
-                pqid = str(pr.get("quiz_id") or "")
-                if pqid:
-                    rank_pool.setdefault(pqid, []).append(
-                        (float(pr.get("score") or 0), int(pr.get("time_taken") or 0))
+            chunks = [qids[i:i + 10] for i in range(0, len(qids), 10)]
+            batch_res = await asyncio.gather(
+                *[
+                    db.select(
+                        "attempts",
+                        select="quiz_id,score,time_taken",
+                        filters={"quiz_id": db.in_(chunk), "status": "eq.completed", "at_no": "eq.1"},
+                        limit=5000,
                     )
+                    for chunk in chunks
+                ],
+                return_exceptions=True,
+            )
+            for item in batch_res:
+                if isinstance(item, tuple):
+                    pool_rows, _ = item
+                    for pr in pool_rows:
+                        pqid = str(pr.get("quiz_id") or "")
+                        if pqid:
+                            rank_pool.setdefault(pqid, []).append(
+                                (float(pr.get("score") or 0), int(pr.get("time_taken") or 0))
+                            )
         except Exception as exc:
             logger.warning("Failed loading rank_pool for /attempts/all: %s", exc)
 

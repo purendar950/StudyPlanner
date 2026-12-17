@@ -1,6 +1,7 @@
 import asyncio
 from datetime import datetime, timezone
 import json
+import re
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
@@ -60,26 +61,63 @@ def _check_quiz_access(manifest: dict[str, Any], user: AuthUser) -> None:
             )
 
 
-async def _load_manifest_checked(quiz_id: str, user: AuthUser) -> tuple[str, bool, dict[str, Any]]:
+async def _load_manifest_checked(
+    quiz_id: str,
+    user: AuthUser,
+    section: str | None = None,
+) -> tuple[str, str | None, bool, dict[str, Any]]:
     clean_id = "".join(c for c in quiz_id if c.isalnum() or c in ("-", "_"))
     is_custom_mock = clean_id.startswith("CUSTOM-")
+    inferred_section = section
     if is_custom_mock:
         cm_rows, _ = await db.select(
             "custom_mocks",
             select="manifest",
-            filters={"id": f"eq.{clean_id}", "user_id": f"eq.{user.id}"},
+            filters={"id": db.eq_(clean_id), "user_id": db.eq_(user.id)},
             limit=1,
         )
         if not cm_rows or not isinstance(cm_rows[0].get("manifest"), dict):
             raise HTTPException(status_code=404, detail="Custom mock not found.")
         manifest = cm_rows[0]["manifest"]
     else:
+        manifest = None
+        base_id = clean_id
         try:
             manifest = await b2_storage.get_json("private", f"tests/{clean_id}.json")
-        except FileNotFoundError as exc:
-            raise HTTPException(status_code=404, detail="Quiz content is not ready yet.") from exc
+        except FileNotFoundError:
+            m_part = re.match(r"^(.*)-part-(\d+)$", clean_id, re.I)
+            if m_part:
+                cand_base, part_num = m_part.group(1), m_part.group(2)
+                try:
+                    manifest = await b2_storage.get_json("private", f"tests/{cand_base}.json")
+                    if isinstance(manifest, dict):
+                        base_id = cand_base
+                        if not inferred_section:
+                            inferred_section = f"PART-{part_num}"
+                except FileNotFoundError:
+                    manifest = None
+            if manifest is None and "-" in clean_id:
+                cand_base, sec_slug = clean_id.rsplit("-", 1)
+                sec_slug_norm = sec_slug.replace(" ", "").lower()
+                try:
+                    cand_man = await b2_storage.get_json("private", f"tests/{cand_base}.json")
+                    if isinstance(cand_man, dict):
+                        matched_sec = next(
+                            (str(sn) for sn in (cand_man.get("sections") or {}) if str(sn).replace(" ", "").lower() == sec_slug_norm),
+                            None,
+                        )
+                        if matched_sec:
+                            manifest = cand_man
+                            base_id = cand_base
+                            if not inferred_section:
+                                inferred_section = matched_sec
+                except FileNotFoundError:
+                    manifest = None
+        if not isinstance(manifest, dict):
+            raise HTTPException(status_code=404, detail="Quiz content is not ready yet.")
+        clean_id = base_id
     _check_quiz_access(manifest, user)
-    return clean_id, is_custom_mock, manifest
+    return clean_id, inferred_section, is_custom_mock, manifest
 
 
 async def _load_question_bank(manifest: dict[str, Any], allow_missing: bool = False) -> dict[str, dict[str, Any]]:
@@ -146,7 +184,7 @@ async def get_quiz(
     section: str | None = Query(default=None),
     user: AuthUser = Depends(require_user),
 ):
-    clean_id, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user)
+    clean_id, resolved_section, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user, section=section)
     meta = manifest.get("meta") or {}
     question_bank = await _load_question_bank(manifest, allow_missing=is_custom_mock)
 
@@ -154,18 +192,18 @@ async def get_quiz(
         assembled = assemble_question_bank_v4(
             manifest,
             question_bank,
-            section_filter=section,
+            section_filter=resolved_section,
             allow_missing=is_custom_mock,
             include_answers=False,
         )
     except KeyError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    effective_quiz_id = f"{clean_id}-{section.replace(' ', '').lower()}" if section else clean_id
+    effective_quiz_id = f"{clean_id}-{resolved_section.replace(' ', '').lower()}" if resolved_section else clean_id
     attempt_rows, _ = await db.select(
         "attempts",
         select="at_no,status",
-        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{effective_quiz_id}"},
+        filters={"user_id": db.eq_(user.id), "quiz_id": db.eq_(effective_quiz_id)},
         order="at_no.desc",
         limit=10,
     )
@@ -187,15 +225,15 @@ async def get_quiz_solutions(
     section: str | None = Query(default=None),
     user: AuthUser = Depends(require_user),
 ):
-    clean_id, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user)
-    effective_quiz_id = f"{clean_id}-{section.replace(' ', '').lower()}" if section else clean_id
+    clean_id, resolved_section, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user, section=section)
+    effective_quiz_id = f"{clean_id}-{resolved_section.replace(' ', '').lower()}" if resolved_section else clean_id
 
     if user.role not in ("admin", "owner"):
         completed_rows, _ = await db.select(
             "attempts",
             select="id",
             filters={
-                "user_id": f"eq.{user.id}",
+                "user_id": db.eq_(user.id),
                 "status": "eq.completed",
                 "or": f"(quiz_id.eq.{effective_quiz_id},quiz_id.eq.{clean_id})",
             },
@@ -207,8 +245,8 @@ async def get_quiz_solutions(
     question_bank = await _load_question_bank(manifest, allow_missing=is_custom_mock)
     raw_sections = manifest.get("sections") or {}
     target_names = (
-        [n for n in raw_sections if section and n.lower() == section.lower()]
-        if section
+        [n for n in raw_sections if resolved_section and n.lower() == resolved_section.lower()]
+        if resolved_section
         else list(raw_sections.keys())
     )
 
@@ -240,7 +278,7 @@ async def check_single_question(
             detail="Pre-submit answer checking is only allowed in Practice mode.",
         )
 
-    clean_id, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user)
+    clean_id, resolved_section, is_custom_mock, manifest = await _load_manifest_checked(quiz_id, user, section=section)
     meta = manifest.get("meta") or {}
     if meta.get("allow_practice") is False or bool(meta.get("live_from")):
         raise HTTPException(
@@ -248,11 +286,11 @@ async def check_single_question(
             detail="Practice answer checking is disabled for this ranked mock.",
         )
 
-    effective_quiz_id = f"{clean_id}-{section.replace(' ', '').lower()}" if section else clean_id
+    effective_quiz_id = f"{clean_id}-{resolved_section.replace(' ', '').lower()}" if resolved_section else clean_id
     in_prog_rows, _ = await db.select(
         "attempts",
         select="resume_state",
-        filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{effective_quiz_id}", "status": "eq.in_progress"},
+        filters={"user_id": db.eq_(user.id), "quiz_id": db.eq_(effective_quiz_id), "status": "eq.in_progress"},
         limit=1,
     )
     if in_prog_rows:
@@ -273,8 +311,8 @@ async def check_single_question(
 
     raw_sections = manifest.get("sections") or {}
     target_names = (
-        [n for n in raw_sections if section and n.lower() == section.lower()]
-        if section
+        [n for n in raw_sections if resolved_section and n.lower() == resolved_section.lower()]
+        if resolved_section
         else list(raw_sections.keys())
     )
 

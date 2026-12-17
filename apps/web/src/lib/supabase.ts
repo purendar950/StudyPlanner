@@ -62,9 +62,19 @@ export function hasPassFor(pkgs: string | string[] | undefined, profile?: UserPr
   const p = profile ?? getLocalProfile();
   if (!p) return false;
   const nowS = Math.floor(Date.now() / 1000);
-  const req = Array.isArray(pkgs) ? pkgs : pkgs ? [pkgs] : [];
-  if (Array.isArray(p.passes) && p.passes.length) {
-    return p.passes.some((pass) => pass.exp > nowS && (!req.length || req.some((r) => pass.includes.includes(r))));
+  const req = (Array.isArray(pkgs) ? pkgs : pkgs ? [pkgs] : [])
+    .map((x) => String(x || "").trim().toLowerCase())
+    .filter(Boolean);
+
+  if (Array.isArray(p.passes) && p.passes.length > 0) {
+    return p.passes.some((pass) => {
+      if (!pass || pass.exp <= nowS) return false;
+      const inc = new Set((pass.includes || []).map((s) => String(s || "").trim().toLowerCase()));
+      if (inc.has("rrb")) inc.add("railway");
+      if (inc.has("railway")) inc.add("rrb");
+      if (inc.has("all") || req.length === 0) return true;
+      return req.some((r) => inc.has(r));
+    });
   }
   return Boolean(p.is_paid);
 }

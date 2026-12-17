@@ -21,6 +21,7 @@ interface TestModalsProps {
   reportDetails: string;
   setReportDetails: (d: string) => void;
   setReportFile: (f: File | null) => void;
+  reportError?: string;
   submitError: string;
   setSubmitError: (e: string) => void;
   viewMode: "welcome" | "quiz" | "result" | "solution";
@@ -58,6 +59,7 @@ export function TestModals({
   reportDetails,
   setReportDetails,
   setReportFile,
+  reportError,
   submitError,
   setSubmitError,
   viewMode,
@@ -258,6 +260,11 @@ export function TestModals({
               style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
             />
             <input type="file" accept="image/png,image/jpeg" onChange={(e) => setReportFile(e.target.files?.[0] || null)} />
+            {reportError && (
+              <div style={{ fontSize: 12.5, color: "var(--rose)", fontWeight: 600 }}>
+                {reportError}
+              </div>
+            )}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
               <button type="button" className="sp-btn" onClick={() => setReportOpen(false)}>Cancel</button>
               <button type="submit" className="sp-btn sp-btn-primary">Submit Report</button>

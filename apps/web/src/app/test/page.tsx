@@ -18,6 +18,7 @@ import {
   fmtTime,
   makeAttemptSessionId,
   normalizeSections,
+  resolveExamBoard,
   toRankSummary,
   type QuestionSolutionPatch,
 } from "@/lib/test-session";
@@ -48,6 +49,7 @@ function TestEngineInner() {
   const sp = useSearchParams();
   const quizId = sp.get("id") || "";
   const sectionParam = sp.get("section") || "";
+  const boardParam = sp.get("b") || "";
   const initialIface: TestInterfaceMode = (sp.get("interface") || "").toLowerCase() === "tcs" ? "tcs" : "ediquity";
   const rawRun = sp.get("run");
   const initialRunMode: TestRunMode =
@@ -106,6 +108,7 @@ function TestEngineInner() {
   const [reportReason, setReportReason] = useState("Wrong Answer");
   const [reportDetails, setReportDetails] = useState("");
   const [reportFile, setReportFile] = useState<File | null>(null);
+  const [reportError, setReportError] = useState("");
   const [aiOpen, setAiOpen] = useState(false);
   const aiShortLabel = useAiShortLabel();
   const [saveTarget, setSaveTarget] = useState<QuizQuestion | null>(null);
@@ -448,7 +451,8 @@ function TestEngineInner() {
                 setActiveSection(effNames[0] || "");
               }
               const dec = decodeResponseStream(cloud.responseStream, effNames, map);
-              const computed = computeQuizScores(effNames, map, dec.answers, {}, loaded.meta.qualifying_sections || []);
+              const qualSecs = sectionParam || effNames.length <= 1 ? [] : (loaded.meta.qualifying_sections || []);
+              const computed = computeQuizScores(effNames, map, dec.answers, {}, qualSecs);
               const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
                 `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${cloud.timeTaken || 0}&total_marks=${computed.maxTotalMarks}&at_no=${cloud.atNo || 1}`
               );
@@ -497,12 +501,13 @@ function TestEngineInner() {
           setMarked(dec.marked);
           setQTime(dec.questionTime);
 
+          const qualSecs = sectionParam || effNames.length <= 1 ? [] : (loaded.meta.qualifying_sections || []);
           const rescored = computeQuizScores(
             effNames,
             map,
             dec.answers,
             Object.fromEntries(Object.entries(parsed.payload.sections || {}).map(([k, v]) => [k, v.timeTaken || 0])),
-            loaded.meta.qualifying_sections || []
+            qualSecs
           );
           if (parsed.payload.atNo && rescored.totalMarks !== parsed.payload.score) {
             const upd = await apiJson<RankSummary & {
@@ -670,7 +675,7 @@ function TestEngineInner() {
         sections,
         answersRef.current,
         secTimeRef.current,
-        quiz.meta.qualifying_sections || []
+        sectionParam || sectionNames.length <= 1 ? [] : (quiz.meta.qualifying_sections || [])
       );
       const qOutcomes: Record<string, "right" | "wrong" | "skip"> = {};
       const qDetails: Record<string, { outcome: "right" | "wrong" | "skip"; ans: string; time: number }> = {};
@@ -1145,7 +1150,8 @@ function TestEngineInner() {
           setSections(hydratedSections);
         }
       }
-      const computed = computeQuizScores(sectionNames, hydratedSections, dec.answers, {}, quiz.meta.qualifying_sections || []);
+      const qualSecs = sectionParam || sectionNames.length <= 1 ? [] : (quiz.meta.qualifying_sections || []);
+      const computed = computeQuizScores(sectionNames, hydratedSections, dec.answers, {}, qualSecs);
       const rankRes = await apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
         `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${computed.totalMarks}&time_taken=${res.timeTaken}&total_marks=${computed.maxTotalMarks}&at_no=${res.atNo}`
       );
@@ -1238,6 +1244,7 @@ function TestEngineInner() {
   const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentQ) return;
+    setReportError("");
     const fd = new FormData();
     fd.set(
       "report",
@@ -1256,10 +1263,13 @@ function TestEngineInner() {
       setReportOpen(false);
       setReportDetails("");
       setReportFile(null);
+      setReportError("");
       showToast("Report submitted!");
     } else {
       const d = await res.json().catch(() => ({}));
-      alert(d.detail || "Failed to submit report");
+      const msg = d.detail || "Failed to submit report";
+      setReportError(msg);
+      showToast(msg);
     }
   };
 
@@ -1294,7 +1304,7 @@ function TestEngineInner() {
             ? router.push("/saved")
             : quizId.startsWith("CUSTOM-") || quiz.meta.attemptsKey === "ai-builder"
             ? router.push("/builder")
-            : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)
+            : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=${encodeURIComponent(resolveExamBoard(quiz.meta, boardParam))}`)
         }
         onBegin={() => {
           if (!sectionNames.includes(activeSection)) setActiveSection(sectionNames[0] || "");
@@ -1321,7 +1331,7 @@ function TestEngineInner() {
             ? router.push("/saved")
             : quizId.startsWith("CUSTOM-") || quiz.meta.attemptsKey === "ai-builder"
             ? router.push("/builder")
-            : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=ssc`)
+            : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=${encodeURIComponent(resolveExamBoard(quiz.meta, boardParam))}`)
         }
         onViewSolutions={(f = "all") => {
           setPaletteScope(null);
@@ -2079,6 +2089,7 @@ function TestEngineInner() {
         reportDetails={reportDetails}
         setReportDetails={setReportDetails}
         setReportFile={setReportFile}
+        reportError={reportError}
         submitError={submitError}
         setSubmitError={setSubmitError}
         viewMode={viewMode}

@@ -7,7 +7,16 @@ import {
   getEffectiveSections,
   parseOptionalGroups,
 } from "../test-helpers";
-import { applySolutionsMap, fmtTime, normalizeSections, parseSolutionVideo } from "../test-session";
+import { hasPassFor } from "../supabase";
+import {
+  applySolutionsMap,
+  fmtTime,
+  normalizeSections,
+  parseReleaseLock,
+  parseSolutionVideo,
+  pickRecommendedIndex,
+  resolveExamBoard,
+} from "../test-session";
 import type { AssembledQuiz, QuizQuestion } from "../types";
 
 function makeQ(id: string, answer = "1", cor = 2, neg = 0.5): QuizQuestion {
@@ -177,5 +186,58 @@ describe("spStore.enforceMaxAttempts", () => {
       src: "https://vimeo.com/12345",
       href: "https://vimeo.com/12345",
     });
+  });
+
+  it("matches passes case-insensitively with rrb/railway alias and all wildcard", () => {
+    const future = Math.floor(Date.now() / 1000) + 3600;
+    const baseProf = { id: "u1", email: "", username: "Ravi", role: "user", is_paid: true };
+
+    expect(
+      hasPassFor(["railway"], {
+        ...baseProf,
+        passes: [{ package_id: "p1", exp: future, name: "RRB Pass", includes: ["RRB"] }],
+      })
+    ).toBe(true);
+
+    expect(
+      hasPassFor(["cop"], {
+        ...baseProf,
+        passes: [{ package_id: "p2", exp: future, name: "All Pass", includes: ["ALL"] }],
+      })
+    ).toBe(true);
+
+    expect(
+      hasPassFor(["ssc"], {
+        ...baseProf,
+        passes: [{ package_id: "p1", exp: future, name: "RRB Pass", includes: ["rrb"] }],
+      })
+    ).toBe(false);
+  });
+
+  it("resolves board back links, releaseDate locks, and recommended mock order", () => {
+    expect(resolveExamBoard({ id: "ALP-1", attemptsKey: "alp", pkg: "rrb" })).toBe("railway");
+    expect(resolveExamBoard({ id: "UPP-COP-1", attemptsKey: "upp-cop", pkg: "cop" })).toBe("cop");
+    expect(resolveExamBoard({ id: "CGL-1", attemptsKey: "cgl" }, "ssc")).toBe("ssc");
+
+    const now = new Date(2026, 11, 17);
+    expect(parseReleaseLock("locked", now).manual).toBe(true);
+    expect(parseReleaseLock("25-12-2026", now).byDate).toBe(true);
+    expect(parseReleaseLock("10-12-2026", now).byDate).toBe(false);
+
+    const mocks = [
+      { id: "m1", marks: 100 },
+      { id: "m2", marks: 100 },
+      { id: "m3", marks: 100 },
+    ];
+    // Next unattempted after latest attempted (m2) -> m3
+    expect(pickRecommendedIndex(mocks, { m2: { status: "completed", score: 80 } })).toBe(2);
+    // All attempted -> weakest score (m1)
+    expect(
+      pickRecommendedIndex(mocks, {
+        m1: { status: "completed", score: 40 },
+        m2: { status: "completed", score: 85 },
+        m3: { status: "completed", score: 75 },
+      })
+    ).toBe(0);
   });
 });

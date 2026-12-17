@@ -209,6 +209,13 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
   const [store, setStore] = useState<AttLocalMeta>({ v: 1, done: {}, hide: {} });
   const [undoInfo, setUndoInfo] = useState<{ msg: string; fn: () => void } | null>(null);
   const [pickerRow, setPickerRow] = useState<DerivedRow | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    body: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
 
   const storeKey = `MMH_ATT_${username}`;
 
@@ -440,23 +447,39 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
   };
 
   const handleReattemptClick = (r: DerivedRow) => {
-    const msg = r.isPaused
+    const body = r.isPaused
       ? `Start "${r.title}" fresh? Your paused progress will be reset.`
-      : `Reattempt "${r.title}"? Your previous attempt on this device will be reset while history stays saved.`;
-    if (!confirm(msg)) return;
-    spStore.remove(`result_${username}_${r.id}`);
-    spStore.remove(`state_${username}_${r.id}`);
-    spStore.remove(`stream_${username}_${r.id}`);
-    setPickerRow(r);
+      : `Reattempt "${r.title}"? Your previous cached attempt on this device will be reset while history stays saved.`;
+    setConfirmState({
+      title: "Reattempt Mock?",
+      body,
+      confirmLabel: "Continue",
+      onConfirm: () => {
+        spStore.remove(`result_${username}_${r.id}`);
+        spStore.remove(`qsum_${username}_${r.id}`);
+        spStore.remove(`state_${username}_${r.id}`);
+        spStore.remove(`stream_${username}_${r.id}`);
+        setConfirmState(null);
+        setPickerRow(r);
+      },
+    });
   };
 
-  const handleDiscardPaused = async (r: DerivedRow) => {
-    if (!confirm(`Discard paused progress for "${r.title}"?`)) return;
-    try {
-      await apiFetch(`/attempts/progress?quiz_id=${encodeURIComponent(r.id)}`, { method: "DELETE" });
-      spStore.remove(`state_${username}_${r.id}`);
-      setAttempts((prev) => prev.filter((x) => !(x.quizId === r.id && x.status === "in_progress")));
-    } catch {}
+  const handleDiscardPaused = (r: DerivedRow) => {
+    setConfirmState({
+      title: "Discard Paused Test?",
+      body: `Discard paused progress for "${r.title}"? This cannot be undone.`,
+      confirmLabel: "Discard",
+      danger: true,
+      onConfirm: async () => {
+        setConfirmState(null);
+        try {
+          await apiFetch(`/attempts/progress?quiz_id=${encodeURIComponent(r.id)}`, { method: "DELETE" });
+          spStore.remove(`state_${username}_${r.id}`);
+          setAttempts((prev) => prev.filter((x) => !(x.quizId === r.id && x.status === "in_progress")));
+        } catch {}
+      },
+    });
   };
 
   // Progress Analytics calculations
@@ -894,7 +917,7 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
                               {r.marks > 0 && <span><Target size={13} /> {numStr(r.marks)} Marks</span>}
                               {r.raw.rank && r.raw.totalAttempts ? (
                                 <span style={{ color: "var(--primary)", fontWeight: 700 }}>
-                                  Rank #{r.raw.rank}/{r.raw.totalAttempts} · {r.raw.percentile}%ile
+                                  {r.raw.attemptCount > 1 ? "1st Rank" : "Rank"} #{r.raw.rank}/{r.raw.totalAttempts} · {r.raw.percentile}%ile
                                 </span>
                               ) : null}
                               {typeof r.raw.topScore === "number" && (
@@ -1146,6 +1169,40 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
           >
             <Undo2 size={13} /> UNDO
           </button>
+        </div>
+      )}
+
+      {/* Confirmation Modal */}
+      {confirmState && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 140,
+            background: "rgba(15,23,42,0.62)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div className="sp-card" style={{ maxWidth: 400, width: "100%", display: "grid", gap: 12 }}>
+            <h3 style={{ margin: 0 }}>{confirmState.title}</h3>
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)", lineHeight: 1.5 }}>{confirmState.body}</p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" className="sp-btn" onClick={() => setConfirmState(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={confirmState.danger ? "sp-btn" : "sp-btn sp-btn-primary"}
+                style={confirmState.danger ? { background: "var(--rose)", borderColor: "var(--rose)", color: "#fff" } : undefined}
+                onClick={confirmState.onConfirm}
+              >
+                {confirmState.confirmLabel}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
