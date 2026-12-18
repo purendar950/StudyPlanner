@@ -473,7 +473,10 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                 "id": mid,
                 "title": m["title"],
                 "attemptsKey": m["eid"],
-                "type": "free",
+                # C2 fix: write the REAL paid/free status into `type` (it was
+                # previously flattened to "free" with the truth parked in the
+                # unused `catalogType`). `catalogType` kept for compatibility.
+                "type": m["type"],
                 "catalogType": m["type"],
                 "duration_seconds": duration,
                 "total_questions": total_qs,
@@ -518,7 +521,7 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                 "id": qid_test,
                 "title": qz.get("t") or qid_test,
                 "attemptsKey": ak,
-                "type": "free",
+                "type": "free" if str(qz.get("ty", "free")).lower() == "free" else "paid",  # C2 fix: real status
                 "catalogType": "free" if str(qz.get("ty", "free")).lower() == "free" else "paid",
                 "duration_seconds": secs_obj[ordered_parts[0]]["time_seconds"],
                 "total_questions": total_qs,
