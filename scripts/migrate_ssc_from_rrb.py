@@ -833,7 +833,11 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
             "id": mid,
             "title": m["title"],
             "attemptsKey": m["eid"],
-            "type": "free",
+            # C2 fix: write the REAL paid/free status into `type` (it was
+            # previously flattened to "free" with the truth parked in the
+            # unused `catalogType`, letting unindexed manifest requests bypass
+            # the paywall). `catalogType` kept for backward compatibility.
+            "type": m["type"],
             "catalogType": m["type"],
             "duration_seconds": duration,
             "total_questions": total_qs,
@@ -881,13 +885,14 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         if not ordered_parts:
             continue
 
+        real_ty = "free" if str(qz.get("ty", "free")).lower() == "free" else "paid"
         manifest = {
             "meta": {
                 "id": qid_test,
                 "title": qz.get("t") or qid_test,
                 "attemptsKey": src_ak,
-                "type": "free",
-                "catalogType": "free" if str(qz.get("ty", "free")).lower() == "free" else "paid",
+                "type": real_ty,  # C2 fix: real status, not flattened "free"
+                "catalogType": real_ty,
                 "duration_seconds": secs_obj[ordered_parts[0]]["time_seconds"],
                 "total_questions": total_qs,
                 "correct_score": 2,
