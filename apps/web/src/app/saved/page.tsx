@@ -20,6 +20,7 @@ import {
   Globe,
   Layers,
   List,
+  Lock,
   Play,
   Printer,
   RefreshCw,
@@ -87,6 +88,8 @@ function SavedLibraryInner() {
 
   const [tree, setTree] = useState<SavedTree | null>(null);
   const [questions, setQuestions] = useState<Record<string, QuizQuestion>>({});
+  // C1: quids whose answers the server withheld (source test not finished yet)
+  const [withheldSet, setWithheldSet] = useState<Set<string>>(new Set());
   const [loadingTree, setLoadingTree] = useState(true);
   const [hydrating, setHydrating] = useState(false);
   const [err, setErr] = useState("");
@@ -169,11 +172,22 @@ function SavedLibraryInner() {
     try {
       for (let i = 0; i < missing.length; i += 60) {
         const chunk = missing.slice(i, i + 60);
-        const res = await apiJson<{ questions: Record<string, QuizQuestion> }>("/saved/questions", {
+        const res = await apiJson<{
+          questions: Record<string, QuizQuestion>;
+          answersWithheld?: string[];
+        }>("/saved/questions", {
           method: "POST",
           body: JSON.stringify({ quids: chunk }),
         });
         const got = res.questions || {};
+        const withheld = res.answersWithheld || [];
+        if (withheld.length) {
+          setWithheldSet((prev) => {
+            const next = new Set(prev);
+            withheld.forEach((q) => next.add(q));
+            return next;
+          });
+        }
         Object.entries(got).forEach(([k, v]) => {
           try {
             sessionStorage.setItem(`spq_${k}`, JSON.stringify(v));
@@ -288,10 +302,12 @@ function SavedLibraryInner() {
   };
 
   const allHydratedFlat: SavedFlatItem[] = useMemo(() => {
+    // C1: only questions whose answers were revealed can be scored in the
+    // client-side saved-custom mock; withheld ones are excluded.
     return allFlatEntries
-      .filter((e) => Boolean(questions[e.quid]))
+      .filter((e) => questions[e.quid] && !withheldSet.has(e.quid) && String(questions[e.quid].answer || "") !== "")
       .map((e) => ({ quid: e.quid, subject: e.subject, topic: e.topic, q: questions[e.quid] }));
-  }, [allFlatEntries, questions]);
+  }, [allFlatEntries, questions, withheldSet]);
 
   const unsaveBulk = async (quids: string[]) => {
     if (!quids.length) return;
@@ -800,8 +816,9 @@ function SavedLibraryInner() {
                 ? { ...q, id: it.quid, quid: it.quid, subject: it.subject, topic: it.topic }
                 : null;
               const userPick = pickedAns[it.quid];
-              const ansStr = q ? String(q.answer || "1") : "1";
-              const showSol = !reattemptMode || Boolean(userPick);
+              const isWithheld = withheldSet.has(it.quid) || !String(q?.answer || "");
+              const ansStr = q && !isWithheld ? String(q.answer || "1") : "1";
+              const showSol = (!reattemptMode || Boolean(userPick)) && !isWithheld;
 
               if (!qWithId) {
                 return (
@@ -934,6 +951,14 @@ function SavedLibraryInner() {
                       {pickImg(qWithId.solution_image, lang) && (
                         <img src={pickImg(qWithId.solution_image, lang)} alt="Solution" className="sp-q-img" loading="lazy" />
                       )}
+                    </div>
+                  )}
+                  {isWithheld && q && (
+                    <div className="sol-box" style={{ marginTop: 2, display: "flex", alignItems: "center", gap: 8, color: "var(--muted)" }}>
+                      <Lock size={14} />
+                      <span style={{ fontSize: 13 }}>
+                        Answer &amp; solution are locked — finish the source test (or your live practice attempt) to unlock them here.
+                      </span>
                     </div>
                   )}
                 </div>

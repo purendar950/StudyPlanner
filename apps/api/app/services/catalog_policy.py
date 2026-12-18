@@ -339,6 +339,47 @@ def _user_has_pkg_access(required_pkgs: list[str], user: AuthUser) -> bool:
     )
 
 
+def _meta_effective_type(meta: dict[str, Any]) -> str:
+    """Real paid/free status of a manifest.
+
+    C2: the RRB->SSC/Railway migration scripts wrote `meta.type: "free"` into
+    every test manifest while parking the real status in `catalogType` (which
+    nothing read). Always honour `catalogType` when present.
+    """
+    raw = str(meta.get("catalogType") or meta.get("type") or "").strip().lower()
+    return "paid" if raw == "paid" else "free"
+
+
+def _strictest_part_policy(
+    access_map: dict[str, tuple[str, list[str]]],
+    base_id: str,
+) -> tuple[str, list[str]] | None:
+    """C2 guard for partitioned series: a base-ID request spans ALL parts.
+
+    The access index registers only `{base}-part-N` ids for partitioned
+    (compact-spec) series, so the bare base id used to fall through to the
+    manifest-type fallback — which the migration scripts had flattened to
+    "free" — granting every paid part for free. When any part of the series is
+    paid, the base id must be at least as strict as that part.
+    """
+    prefix = f"{str(base_id).lower()}-part-"
+    saw_any_part = False
+    saw_paid = False
+    paid_pkgs: list[str] = []
+    for pid, (p_type, p_pkgs) in access_map.items():
+        if pid.startswith(prefix):
+            saw_any_part = True
+            if p_type == "paid":
+                saw_paid = True
+                if p_pkgs:
+                    paid_pkgs = p_pkgs
+    if saw_any_part and saw_paid:
+        return "paid", paid_pkgs
+    if saw_any_part:
+        return "free", []
+    return None
+
+
 async def enforce_effective_quiz_access(
     quiz_id: str,
     man: dict[str, Any],
@@ -387,7 +428,13 @@ async def enforce_effective_quiz_access(
             if entry is not None:
                 eff_type, req_pkgs = entry
             else:
-                eff_type = "free" if part_num <= FREE_DEMO_PER_SERIES else "paid"
+                # Fail closed: beyond the demo count, or when the manifest's real
+                # (catalog) type is paid, a part is paid even if unindexed.
+                eff_type = (
+                    "paid"
+                    if (part_num > FREE_DEMO_PER_SERIES or _meta_effective_type(meta) == "paid")
+                    else "free"
+                )
                 req_pkgs = _normalize_pkg_list(meta.get("pkg")) or [infer_pkg_for_filename(base_id)]
         else:
             eff_type = "free"
@@ -395,8 +442,23 @@ async def enforce_effective_quiz_access(
     elif entry is not None:
         eff_type, req_pkgs = entry
     else:
-        eff_type = "paid" if str(meta.get("type") or "").lower() == "paid" else "free"
-        req_pkgs = _normalize_pkg_list(meta.get("pkg"))
+        # Unindexed quiz: honour the manifest's REAL type (catalogType first —
+        # C2: `type` was flattened to "free" by the migration scripts), and
+        # never let a partitioned series' bare base id undercut its paid parts.
+        if is_exempt_catalog(base_id) or is_exempt_catalog(clean_q):
+            eff_type = "free"
+            req_pkgs = []
+        else:
+            eff_type = _meta_effective_type(meta)
+            req_pkgs = _normalize_pkg_list(meta.get("pkg"))
+            if eff_type != "paid":
+                part_policy = _strictest_part_policy(access_map, base_id)
+                if part_policy is not None:
+                    eff_type, part_pkgs = part_policy
+                    if eff_type == "paid" and part_pkgs:
+                        req_pkgs = part_pkgs
+            else:
+                req_pkgs = req_pkgs or [infer_pkg_for_filename(base_id)]
 
     if eff_type == "paid" and not _user_has_pkg_access(req_pkgs, user):
         raise HTTPException(

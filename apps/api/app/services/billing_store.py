@@ -1,6 +1,6 @@
 import asyncio
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import json
 import re
 from typing import Any
@@ -19,6 +19,17 @@ ORDERS_INDEX_KEY = "billing/orders.json"
 orders_lock = asyncio.Lock()
 config_lock = asyncio.Lock()
 _last_good_config: dict[str, Any] | None = None
+
+# C3 fix: the authoritative order store is the Postgres `payments` table.
+# billing/orders.json on B2 stays as a best-effort mirror only — its
+# read-modify-write under an in-process asyncio lock silently lost concurrent
+# updates across Vercel serverless instances (paid orders vanishing from the
+# admin queue / user order lists).
+PAYMENTS_EXTENDED_SELECT = (
+    "id,user_id,plan_id,order_id,amount_paid,status,created_at,"
+    "utr,coupon_code,proof_key,payer_note,metadata,verified_by,verified_at,admin_note"
+)
+PAYMENTS_BASE_SELECT = "id,user_id,plan_id,order_id,amount_paid,status,created_at"
 
 DEFAULT_UPI_SETTINGS: dict[str, str] = {
     "upi_id": "9454084629-2@ybl",
@@ -162,17 +173,12 @@ def is_pg_unique_violation(exc: BaseException) -> bool:
     return False
 
 
-async def load_orders_index(fresh: bool = True) -> dict[str, dict[str, Any]]:
+async def _load_b2_orders_index(fresh: bool = True) -> dict[str, dict[str, Any]]:
+    """Legacy B2 mirror of the order index (may be missing or stale)."""
     try:
         doc = await b2_storage.get_json("private", ORDERS_INDEX_KEY, ttl=(0 if fresh else 10))
     except FileNotFoundError:
         return {}
-    except Exception as exc:
-        raise HTTPException(
-            status_code=503,
-            detail=f"Billing orders storage unavailable: {exc}",
-        ) from exc
-
     if not isinstance(doc, dict):
         return {}
     orders = doc.get("orders")
@@ -181,14 +187,156 @@ async def load_orders_index(fresh: bool = True) -> dict[str, dict[str, Any]]:
     return {str(k): v for k, v in orders.items() if isinstance(v, dict)}
 
 
+async def pg_load_payments() -> tuple[list[dict[str, Any]], bool]:
+    """Load all payment rows. Returns (rows, extended_columns_ok).
+
+    Degrades gracefully when the extended payments columns (utr, coupon_code,
+    metadata, ...) have not been migrated yet.
+    """
+    try:
+        rows, _ = await db.select("payments", select=PAYMENTS_EXTENDED_SELECT, order="created_at.asc", limit=20000)
+        return (rows or []), True
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code if exc.response is not None else 0
+        if status != 400:
+            logger.warning("payments extended query failed: %s", exc)
+            return [], False
+    except Exception as exc:
+        logger.warning("payments extended query failed: %s", exc)
+        return [], False
+    try:
+        rows, _ = await db.select("payments", select=PAYMENTS_BASE_SELECT, order="created_at.asc", limit=20000)
+        return (rows or []), False
+    except Exception as exc:
+        logger.warning("payments base query failed: %s", exc)
+        return [], False
+
+
+def _pg_row_to_order(row: dict[str, Any], extended_ok: bool) -> dict[str, Any]:
+    """Map a payments row to the order-record shape the frontend expects."""
+    rec: dict[str, Any] = {}
+    if extended_ok and isinstance(row.get("metadata"), dict):
+        rec.update(row["metadata"])
+    rec.update(
+        {
+            "order_id": str(row.get("order_id") or ""),
+            "user_id": str(row.get("user_id") or ""),
+            "plan_id": str(row.get("plan_id") or ""),
+            "final_amount": row.get("amount_paid"),
+            "status": str(row.get("status") or "created"),
+            "created_at": str(row.get("created_at") or ""),
+            "payment_id": str(row.get("id") or ""),
+        }
+    )
+    if extended_ok:
+        if row.get("utr") is not None:
+            rec["utr"] = str(row.get("utr") or "").upper()
+        if row.get("coupon_code") is not None:
+            rec["coupon_code"] = str(row.get("coupon_code") or "")
+        if row.get("proof_key") is not None:
+            rec["proof_key"] = str(row.get("proof_key") or "")
+        if row.get("payer_note") is not None:
+            rec["payer_note"] = str(row.get("payer_note") or "")
+        if row.get("verified_by"):
+            rec["verified_by"] = str(row["verified_by"])
+        if row.get("verified_at"):
+            rec["verified_at"] = str(row["verified_at"])
+        if row.get("admin_note"):
+            rec["admin_note"] = str(row["admin_note"])
+    return rec
+
+
+async def load_orders_index(fresh: bool = True) -> dict[str, dict[str, Any]]:
+    """Merged order index: Postgres `payments` rows (authoritative) layered over
+    the legacy B2 mirror (contributing extra display fields for old orders)."""
+    b2_orders: dict[str, dict[str, Any]] = {}
+    b2_error: Exception | None = None
+    try:
+        b2_orders = await _load_b2_orders_index(fresh)
+    except HTTPException as exc:
+        b2_error = exc
+    except Exception as exc:
+        b2_error = exc
+
+    pg_rows, extended_ok = await pg_load_payments()
+    if not pg_rows and not b2_orders:
+        if b2_error is not None:
+            if isinstance(b2_error, HTTPException):
+                raise b2_error
+            raise HTTPException(
+                status_code=503,
+                detail=f"Billing orders storage unavailable: {b2_error}",
+            ) from b2_error
+        return {}
+
+    merged: dict[str, dict[str, Any]] = dict(b2_orders)
+    for row in pg_rows:
+        oid = str(row.get("order_id") or "")
+        if not oid:
+            continue
+        base = dict(b2_orders.get(oid) or {})
+        # PG wins on status + core fields; B2 record supplies legacy extras.
+        merged[oid] = {**base, **_pg_row_to_order(row, extended_ok)}
+    return merged
+
+
+async def pg_update_order_fields(order_id: str, payload: dict[str, Any]) -> None:
+    """Best-effort persist of order fields (admin annotations) to Postgres.
+    Silently skipped when the extended columns have not been migrated yet."""
+    if not order_id or not payload:
+        return
+    try:
+        await db.update("payments", {"order_id": db.eq_(order_id)}, payload)
+    except Exception as exc:
+        logger.warning("pg_update_order_fields(%s) skipped: %s", order_id, exc)
+
+
+async def pg_count_coupon_redemptions(code: str) -> int | None:
+    """Coupon redemptions derived from payment rows (None when not migrated)."""
+    clean = str(code or "").strip().upper()
+    if not clean:
+        return None
+    try:
+        _, total = await db.select(
+            "payments",
+            select="id",
+            filters={"coupon_code": db.eq_(clean), "status": "in.(pending_verification,completed)"},
+            limit=1,
+            count_exact=True,
+        )
+        return int(total or 0)
+    except Exception as exc:
+        logger.warning("pg_count_coupon_redemptions(%s) unavailable: %s", clean, exc)
+        return None
+
+
+async def effective_coupon_used_count(cfg: dict[str, Any], code: str) -> int:
+    """max(B2 config counter, PG-derived redemptions).
+
+    The B2 counter under-counts when concurrent serverless instances race on
+    billing/config.json; the payments table is immune to that race."""
+    clean = str(code or "").strip().upper()
+    b2_count = 0
+    for c in (cfg.get("coupons") or []):
+        if isinstance(c, dict) and str(c.get("code") or "").strip().upper() == clean:
+            b2_count = int(c.get("used_count") or 0)
+            break
+    pg_count = await pg_count_coupon_redemptions(clean)
+    return max(b2_count, pg_count if pg_count is not None else 0)
+
+
 async def save_orders_index(orders: dict[str, dict[str, Any]]) -> None:
+    """Best-effort mirror write of the order index to B2 (Postgres is authoritative)."""
     payload = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "orders": orders,
     }
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    await b2_storage.upload_bytes("private", ORDERS_INDEX_KEY, raw, "application/json")
-    b2_storage.purge_cache(ORDERS_INDEX_KEY)
+    try:
+        await b2_storage.upload_bytes("private", ORDERS_INDEX_KEY, raw, "application/json")
+        b2_storage.purge_cache(ORDERS_INDEX_KEY)
+    except Exception as exc:
+        logger.warning("save_orders_index mirror write failed (PG remains authoritative): %s", exc)
 
 
 def normalize_utr(raw_utr: str) -> str:
@@ -201,170 +349,11 @@ def normalize_utr(raw_utr: str) -> str:
     return clean
 
 
-def evaluate_plan_coupon(
-    plan: dict[str, Any],
-    coupon: dict[str, Any] | None,
-    now_dt: datetime | None = None,
-) -> dict[str, Any]:
-    now = now_dt or datetime.now(timezone.utc)
-    base_price = round(max(1.0, float(plan.get("price_inr") or 0)), 2)
-
-    if coupon is None:
-        return {
-            "originalAmount": base_price,
-            "discountAmount": 0.0,
-            "finalAmount": base_price,
-            "couponCode": "",
-            "message": "",
-        }
-
-    if not bool(coupon.get("is_active", True)):
-        raise HTTPException(status_code=400, detail="This coupon code is currently inactive.")
-
-    exp_raw = str(coupon.get("expires_at") or "").strip()
-    if exp_raw:
-        try:
-            exp_dt = datetime.fromisoformat(exp_raw.replace("Z", "+00:00"))
-            if exp_dt.tzinfo is None:
-                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
-            if now > exp_dt:
-                raise HTTPException(status_code=400, detail="This coupon code has expired.")
-        except HTTPException:
-            raise
-        except Exception:
-            pass
-
-    max_uses = int(coupon.get("max_uses") or 0)
-    used_count = int(coupon.get("used_count") or 0)
-    if max_uses > 0 and used_count >= max_uses:
-        raise HTTPException(status_code=400, detail="This coupon code has reached its redemption limit.")
-
-    allowed_plans = [str(p).strip() for p in (coupon.get("plan_ids") or []) if str(p).strip()]
-    if allowed_plans and str(plan.get("id") or "") not in allowed_plans:
-        raise HTTPException(status_code=400, detail="This coupon does not apply to the selected plan.")
-
-    min_amt = float(coupon.get("min_amount") or 0)
-    if base_price < min_amt:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Coupon requires a minimum plan amount of ₹{int(min_amt)}.",
-        )
-
-    dtype = str(coupon.get("discount_type") or "flat").lower()
-    dval = float(coupon.get("discount_value") or 0)
-
-    if dtype == "fixed_price":
-        final_amt = round(min(base_price, max(1.0, dval)), 2)
-    elif dtype == "percent":
-        pct = max(0.0, min(95.0, dval))
-        final_amt = round(max(1.0, base_price * (1.0 - pct / 100.0)), 2)
-    else:
-        final_amt = round(max(1.0, base_price - max(0.0, dval)), 2)
-
-    discount_amt = round(max(0.0, base_price - final_amt), 2)
-    code = str(coupon.get("code") or "").strip().upper()
-    return {
-        "originalAmount": base_price,
-        "discountAmount": discount_amt,
-        "finalAmount": final_amt,
-        "couponCode": code,
-        "message": str(coupon.get("title") or f"Coupon {code} applied! Saved ₹{int(discount_amt)}"),
-    }
-
-
-async def ensure_plan_in_supabase(plan: dict[str, Any]) -> None:
-    pkg_id = str(plan.get("package_id") or "all-access").strip() or "all-access"
-    pkg_name = str(plan.get("package_name") or "Complete All-Exams Pass").strip()
-    plan_id = str(plan.get("id") or "all-1y").strip()
-    plan_name = str(plan.get("plan_name") or "1 Year All Exams Pass").strip()
-    duration_days = max(1, int(plan.get("duration_days") or 365))
-    price_inr = round(max(1.0, float(plan.get("price_inr") or 149)), 2)
-    includes = [str(x).strip().lower() for x in (plan.get("includes") or ["all"]) if str(x).strip()]
-
-    await db.insert("packages", {"id": pkg_id, "name": pkg_name}, upsert=True)
-    for inc in includes:
-        try:
-            await db.insert("package_items", {"package_id": pkg_id, "pkg": inc}, upsert=True)
-        except Exception as exc:
-            logger.warning("package_items upsert skipped (%s/%s): %s", pkg_id, inc, exc)
-    await db.insert(
-        "package_plans",
-        {
-            "id": plan_id,
-            "package_id": pkg_id,
-            "plan_name": plan_name,
-            "duration_days": duration_days,
-            "price_inr": price_inr,
-            "is_active": bool(plan.get("is_active", True)),
-        },
-        upsert=True,
-    )
-
-
-async def grant_or_extend_user_pass(
-    user_id: str,
-    package_id: str,
-    duration_days: int,
-    payment_id: str | None = None,
-) -> str:
-    now_dt = datetime.now(timezone.utc)
-    base_dt = now_dt
-
-    existing, _ = await db.select(
-        "user_passes",
-        select="id,exp",
-        filters={"user_id": db.eq_(user_id), "package_id": db.eq_(package_id)},
-        limit=1,
-    )
-    if existing and existing[0].get("exp"):
-        try:
-            cur_exp = datetime.fromisoformat(str(existing[0]["exp"]).replace("Z", "+00:00"))
-            if cur_exp.tzinfo is None:
-                cur_exp = cur_exp.replace(tzinfo=timezone.utc)
-            if cur_exp > now_dt:
-                base_dt = cur_exp
-        except Exception:
-            pass
-
-    new_exp_dt = base_dt + timedelta(days=max(1, int(duration_days)))
-    new_exp_iso = new_exp_dt.isoformat()
-
-    if existing and existing[0].get("id"):
-        upd_payload: dict[str, Any] = {"exp": new_exp_iso}
-        if payment_id:
-            upd_payload["last_payment_id"] = payment_id
-        await db.update("user_passes", {"id": db.eq_(existing[0]["id"])}, upd_payload)
-    else:
-        row_payload: dict[str, Any] = {
-            "user_id": user_id,
-            "package_id": package_id,
-            "exp": new_exp_iso,
-        }
-        if payment_id:
-            row_payload["last_payment_id"] = payment_id
-        await db.insert("user_passes", row_payload)
-
-    # Also keep profiles.is_paid & max expires_at synchronized
-    prof_exp_iso = new_exp_iso
-    prof_rows, _ = await db.select(
-        "profiles",
-        select="expires_at",
-        filters={"id": db.eq_(user_id)},
-        limit=1,
-    )
-    if prof_rows and prof_rows[0].get("expires_at"):
-        try:
-            p_exp = datetime.fromisoformat(str(prof_rows[0]["expires_at"]).replace("Z", "+00:00"))
-            if p_exp.tzinfo is None:
-                p_exp = p_exp.replace(tzinfo=timezone.utc)
-            if p_exp > new_exp_dt:
-                prof_exp_iso = p_exp.isoformat()
-        except Exception:
-            pass
-
-    await db.update(
-        "profiles",
-        {"id": db.eq_(user_id)},
-        {"is_paid": True, "expires_at": prof_exp_iso},
-    )
-    return new_exp_iso
+# Plan evaluation / plan sync / pass-grant logic moved to app.services.billing_pass
+# (module split keeps files reviewable). Re-exported here so every existing
+# `from app.services.billing_store import ...` keeps working unchanged.
+from app.services.billing_pass import (  # noqa: E402,F401
+    ensure_plan_in_supabase,
+    evaluate_plan_coupon,
+    grant_or_extend_user_pass,
+)

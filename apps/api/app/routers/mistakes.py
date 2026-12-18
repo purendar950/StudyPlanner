@@ -1,6 +1,5 @@
 import asyncio
 from datetime import datetime, timezone
-import re
 from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -9,12 +8,22 @@ from app.core.b2 import b2_storage
 from app.core.logging_utils import get_logger
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
+from app.services.answer_access import (
+    apply_practice_locks,
+    manifest_quids,
+    resolve_manifest,
+)
 from app.services.quiz_assembler import assemble_question_bank_v4
 
 logger = get_logger("mistakes")
 router = APIRouter(prefix="/api/mistakes", tags=["mistakes"])
 
 TIME_SINK_SEC = 45
+
+# Backwards-compatible alias: attempts.py / builder.py import the manifest
+# resolver from this module (its original home before it moved to
+# app.services.answer_access).
+_load_manifest_for_quiz = resolve_manifest
 
 
 class ResolveQuidsReq(BaseModel):
@@ -66,56 +75,23 @@ def _normalize_subject(raw_sub: str | None, topic: str | None, attempts_key: str
     return "General"
 
 
-async def _load_manifest_for_quiz(quiz_id: str, user_id: str | None = None) -> tuple[dict[str, Any] | None, str | None]:
-    if not quiz_id or quiz_id == "saved-custom":
-        return None, None
-    if quiz_id.startswith("CUSTOM-"):
-        try:
-            filters: dict[str, str] = {"id": db.eq_(quiz_id)}
-            if user_id:
-                filters["user_id"] = db.eq_(user_id)
-            rows, _ = await db.select("custom_mocks", select="manifest", filters=filters, limit=1)
-            if rows and isinstance(rows[0].get("manifest"), dict):
-                return rows[0]["manifest"], None
-        except Exception as exc:
-            logger.warning("custom_mocks lookup failed for quiz=%s: %s", quiz_id, exc)
-        return None, None
-    try:
-        man = await b2_storage.get_json("private", f"tests/{quiz_id}.json")
-        if isinstance(man, dict):
-            return man, None
-    except FileNotFoundError:
-        pass
-    except Exception as exc:
-        logger.warning("Failed to load B2 manifest %s: %s", quiz_id, exc)
-        return None, None
-
-    m = re.match(r"^(.*)-part-(\d+)$", quiz_id, re.I)
-    if m:
-        base_id, part_num = m.group(1), m.group(2)
-        try:
-            man = await b2_storage.get_json("private", f"tests/{base_id}.json")
-            if isinstance(man, dict):
-                return man, f"PART-{part_num}"
-        except FileNotFoundError:
-            pass
-        except Exception as exc:
-            logger.warning("Failed to load part manifest %s: %s", base_id, exc)
-
-    if "-" in quiz_id:
-        base_id, sec_slug = quiz_id.rsplit("-", 1)
-        sec_slug_norm = sec_slug.replace(" ", "").lower()
-        try:
-            man = await b2_storage.get_json("private", f"tests/{base_id}.json")
-            if isinstance(man, dict):
-                for sn in (man.get("sections") or {}):
-                    if str(sn).replace(" ", "").lower() == sec_slug_norm:
-                        return man, str(sn)
-        except FileNotFoundError:
-            pass
-        except Exception as exc:
-            logger.warning("Failed to load section manifest %s: %s", base_id, exc)
-    return None, None
+def _split_eligible_attempts(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], set[str]]:
+    """C1: only completed attempts — or live PRACTICE attempts — may contribute
+    answers to mistake review. An in-progress CBT attempt must never expose the
+    answer key (mid-exam harvesting). Returns (eligible_rows, practice_quiz_ids)."""
+    eligible: list[dict[str, Any]] = []
+    practice_quiz_ids: set[str] = set()
+    for r in rows:
+        qid = str(r.get("quiz_id") or "")
+        status = str(r.get("status") or "")
+        if status == "completed":
+            eligible.append(r)
+        elif status == "in_progress" and qid:
+            rs = r.get("resume_state")
+            if isinstance(rs, dict) and str(rs.get("runMode") or "").lower().startswith("practice"):
+                eligible.append(r)
+                practice_quiz_ids.add(qid)
+    return eligible, practice_quiz_ids
 
 
 def _ordered_slots(
@@ -168,11 +144,15 @@ def _mastery_level(accuracy: float | None, attempted: int) -> str:
 async def get_mistakes_overview(user: AuthUser = Depends(require_user)):
     att_rows, _ = await db.select(
         "attempts",
-        select="quiz_id,attempts_key,at_no,status,response_stream,sections,created_at",
+        select="quiz_id,attempts_key,at_no,status,response_stream,sections,created_at,resume_state",
         filters={"user_id": db.eq_(user.id)},
         order="created_at.asc,at_no.asc",
         limit=1500,
     )
+    # C1 gate: completed attempts, plus live practice attempts (which can reveal
+    # answers via /check anyway). In-progress CBT attempts are excluded so the
+    # ledger's correctAns field cannot be farmed mid-exam.
+    att_rows, practice_quiz_ids = _split_eligible_attempts(att_rows)
     res_rows, _ = await db.select(
         "mistake_resolutions",
         select="quid,status,resolved_at",
@@ -204,7 +184,7 @@ async def get_mistakes_overview(user: AuthUser = Depends(require_user)):
         }
 
     unique_qids = sorted({str(r.get("quiz_id") or "") for r in att_rows if r.get("quiz_id") and r.get("quiz_id") != "saved-custom"})
-    man_results = await asyncio.gather(*[_load_manifest_for_quiz(q, user_id=user.id) for q in unique_qids])
+    man_results = await asyncio.gather(*[resolve_manifest(q, user_id=user.id) for q in unique_qids])
     manifests: dict[str, tuple[dict[str, Any], str | None]] = {}
     needed_packs: set[str] = set()
     for qid, (man, sec_flt) in zip(unique_qids, man_results):
@@ -417,6 +397,12 @@ async def get_mistakes_overview(user: AuthUser = Depends(require_user)):
     # Sort active first, newest/highest wrongCount first
     mistakes_out.sort(key=lambda x: (1 if x["resolved"] else 0, -x["wrongCount"], -x["timeSec"]))
 
+    # C1: revealing answers through a still-open practice attempt must apply the
+    # same ranked-attempt lock that /quizzes/{id}/check applies (anti-farming #4).
+    revealed_practice_quizzes = {m["quizId"] for m in mistake_ledger.values()} & practice_quiz_ids
+    if revealed_practice_quizzes:
+        await apply_practice_locks(user, revealed_practice_quizzes)
+
     topics_out: list[dict[str, Any]] = []
     for rec in topic_stats.values():
         att = rec["right"] + rec["wrong"]
@@ -477,8 +463,23 @@ async def hydrate_mistake_questions(body: HydrateMistakesReq, user: AuthUser = D
     if not items:
         return {"ok": True, "questions": {}}
 
+    # C1 gate: only hydrate questions from quizzes this user has actually
+    # attempted — completed, or live practice (which can already reveal answers
+    # via /check). Requests for never-attempted quizzes are dropped entirely.
+    att_rows, _ = await db.select(
+        "attempts",
+        select="quiz_id,status,resume_state",
+        filters={"user_id": db.eq_(user.id)},
+        limit=2000,
+    )
+    _, practice_quiz_ids = _split_eligible_attempts(att_rows)
+    allowed_qids = {str(r.get("quiz_id") or "") for r in att_rows if str(r.get("status") or "") == "completed"} | practice_quiz_ids
+    items = [it for it in items if it.quizId in allowed_qids]
+    if not items:
+        return {"ok": True, "questions": {}}
+
     qids = sorted({it.quizId for it in items if it.quizId})
-    man_res = await asyncio.gather(*[_load_manifest_for_quiz(q) for q in qids])
+    man_res = await asyncio.gather(*[resolve_manifest(q, user_id=user.id) for q in qids])
     pack_keys: set[str] = set()
     manifests: dict[str, dict[str, Any]] = {}
     for qid, (man, _) in zip(qids, man_res):
@@ -502,9 +503,10 @@ async def hydrate_mistake_questions(body: HydrateMistakesReq, user: AuthUser = D
         q_raw = pack_map.get(it.quid)
         if not isinstance(q_raw, dict):
             continue
-        # Reuse v4 hydrator normalization on single question
-        man = manifests.get(it.quizId) or {"meta": {"id": it.quizId or "mistakes", "correct_score": 2, "negative_score": 0.5}, "sections": {"Mistakes": [[it.lid or it.quid, it.quid]]}}
-        if it.quid not in pack_map:
+        # C1 gate: the quid must actually belong to the attempted quiz's manifest
+        # (fail closed if the manifest could not be loaded).
+        man = manifests.get(it.quizId)
+        if not isinstance(man, dict) or it.quid not in manifest_quids(man):
             continue
         single_man = {
             "meta": {**(man.get("meta") or {}), "section_order": ["_s"]},
@@ -517,6 +519,12 @@ async def hydrate_mistake_questions(body: HydrateMistakesReq, user: AuthUser = D
                 questions_out[it.quid] = q_list[0]
         except Exception as exc:
             logger.warning("hydrate_mistake_questions failed for quid=%s: %s", it.quid, exc)
+
+    # C1: pre-completion reveals through live practice attempts apply the
+    # ranked-attempt lock, mirroring /quizzes/{id}/check.
+    revealed_practice_quizzes = {it.quizId for it in items if it.quid in questions_out} & practice_quiz_ids
+    if revealed_practice_quizzes:
+        await apply_practice_locks(user, revealed_practice_quizzes)
 
     return {"ok": True, "questions": questions_out}
 
