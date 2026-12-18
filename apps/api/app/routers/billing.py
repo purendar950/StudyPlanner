@@ -1,42 +1,47 @@
-import base64
+"""User-facing billing endpoints: catalog, UPI QR, coupon quotes, order submit.
+
+Admin billing endpoints live in app/routers/billing_admin.py and
+app/routers/billing_admin_cfg.py; this module re-exports `admin_router`,
+`VerifyOrderReq` and `admin_verify_upi_order` at the bottom so main.py and
+existing tests (which patch collaborators as `app.routers.billing.*`)
+keep working unchanged.
+"""
+
 from datetime import datetime, timezone
 from pathlib import Path
-import re
-from typing import Any, Literal
+from typing import Any
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 import httpx
 from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
 from app.core.logging_utils import get_logger
 from app.core.rate_limit import enforce_rate_limit
-from app.core.security import AuthUser, invalidate_user_cache, require_admin, require_user
+from app.core.security import AuthUser, require_user
+from app.core.security import invalidate_user_cache  # noqa: F401  (patch target / billing_admin access)
 from app.core.supabase_db import db
 from app.services.billing_store import (
-    config_lock,
+    config_lock,  # noqa: F401  (accessed as billing.config_lock by billing_admin)
     effective_coupon_used_count,
     ensure_plan_in_supabase,
     evaluate_plan_coupon,
-    grant_or_extend_user_pass,
+    grant_or_extend_user_pass,  # noqa: F401  (patch target / billing_admin access)
     is_pg_unique_violation,
     load_billing_config,
     load_orders_index,
     normalize_utr,
     orders_lock,
     pg_find_active_utr,
-    pg_update_order_fields,
-    save_billing_config,
+    save_billing_config,  # noqa: F401  (patch target / billing_admin access)
     save_orders_index,
 )
 
 logger = get_logger("billing")
 router = APIRouter(prefix="/api/billing", tags=["billing"])
-admin_router = APIRouter(prefix="/api/admin/billing", tags=["admin-billing"])
 
 MAX_PROOF_BYTES = 5 * 1024 * 1024
-MAX_QR_BYTES = 2 * 1024 * 1024
 
 
 class ApplyCouponReq(BaseModel):
@@ -308,122 +313,14 @@ async def cancel_my_pending_order(order_id: str, user: AuthUser = Depends(requir
 
 
 # ---------------------------------------------------------------------------
-# Admin Billing Management & UPI Payment Verification Endpoints
+# Admin billing endpoints (order queue / verification / config / plans /
+# coupons) live in billing_admin.py + billing_admin_cfg.py. Re-exported here so
+# main.py's `billing.admin_router` and existing `app.routers.billing.*` test
+# patch targets keep working unchanged.
 # ---------------------------------------------------------------------------
-
-
-async def _log_billing_audit(
-    actor: AuthUser,
-    action: str,
-    target_id: str,
-    details: dict[str, Any] | None = None,
-) -> None:
-    try:
-        await db.insert(
-            "admin_audit_logs",
-            {
-                "actor_id": actor.id,
-                "actor_username": actor.username or actor.email or actor.id,
-                "action": action,
-                "target_type": "billing",
-                "target_id": target_id,
-                "details": details or {},
-            },
-        )
-    except Exception as exc:
-        logger.warning("Billing audit log skipped: %s", exc)
-
-
-class VerifyOrderReq(BaseModel):
-    action: Literal["approve", "reject"]
-    note: str = Field("", max_length=240)
-
-
-class UpiSettingsReq(BaseModel):
-    upi_id: str = Field(..., min_length=5, max_length=120)
-    payee_name: str = Field(..., min_length=2, max_length=120)
-    promo_text: str = Field("", max_length=240)
-    reset_custom_qr: bool = False
-
-
-class PlanSaveReq(BaseModel):
-    id: str = Field(..., min_length=2, max_length=48)
-    package_id: str = Field("all-access", min_length=2, max_length=48)
-    package_name: str = Field("Complete All-Exams Pass", min_length=2, max_length=120)
-    plan_name: str = Field(..., min_length=2, max_length=120)
-    description: str = Field("", max_length=400)
-    duration_days: int = Field(365, ge=1, le=3650)
-    price_inr: float = Field(..., ge=1.0, le=99999.0)
-    mrp_inr: float | None = Field(default=None, ge=1.0, le=99999.0)
-    includes: list[str] = Field(default_factory=lambda: ["all", "ssc", "railway", "rrb", "cop", "ib", "dsssb"])
-    badge: str = Field("", max_length=40)
-    is_active: bool = True
-
-
-class CouponSaveReq(BaseModel):
-    code: str = Field(..., min_length=3, max_length=32)
-    title: str = Field("", max_length=160)
-    discount_type: Literal["fixed_price", "flat", "percent"] = "fixed_price"
-    discount_value: float = Field(..., ge=1.0, le=99999.0)
-    min_amount: float = Field(0.0, ge=0.0, le=99999.0)
-    plan_ids: list[str] = Field(default_factory=list)
-    max_uses: int = Field(0, ge=0, le=1000000)
-    expires_at: str = Field("", max_length=64)
-    partner_name: str = Field("", max_length=80)
-    is_active: bool = True
-
-
-@admin_router.get("/orders")
-async def admin_list_billing_orders(
-    status: str = Query("all"),
-    limit: int = Query(100, ge=1, le=500),
-    offset: int = Query(0, ge=0, le=50000),
-    user: AuthUser = Depends(require_admin),
-):
-    orders = await load_orders_index(fresh=True)
-    all_rows = list(orders.values())
-    counts = {
-        "total": len(all_rows),
-        "pending_verification": sum(1 for o in all_rows if o.get("status") == "pending_verification"),
-        "completed": sum(1 for o in all_rows if o.get("status") == "completed"),
-        "rejected": sum(1 for o in all_rows if o.get("status") == "rejected"),
-        "cancelled": sum(1 for o in all_rows if o.get("status") == "cancelled"),
-    }
-    status_clean = status.strip().lower()
-    if status_clean and status_clean != "all":
-        filtered = [o for o in all_rows if str(o.get("status") or "").lower() == status_clean]
-    else:
-        filtered = all_rows
-
-    filtered.sort(key=lambda x: str(x.get("created_at") or ""), reverse=True)
-    page = filtered[offset : offset + limit]
-    return {
-        "ok": True,
-        "counts": counts,
-        "total": len(filtered),
-        "hasMore": (offset + len(page)) < len(filtered),
-        "orders": page,
-    }
-
-
-@admin_router.get("/proof")
-async def admin_get_payment_proof(
-    key: str = Query(...),
-    user: AuthUser = Depends(require_admin),
-):
-    clean_key = key.strip().lstrip("/")
-    if not clean_key.startswith("billing/proofs/") or ".." in clean_key:
-        raise HTTPException(status_code=400, detail="Invalid proof key.")
-
-    presigned = b2_storage.presign_get("private", clean_key, expires_in=300)
-    if presigned:
-        return {"ok": True, "url": presigned}
-
-    try:
-        raw = await b2_storage.get_bytes("private", clean_key, ttl=60)
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail="Proof screenshot not found.") from exc
-
-    mime = "image/png" if clean_key.lower().endswith(".png") else ("image/webp" if clean_key.lower().endswith(".webp") else "image/jpeg")
-    encoded = base64.b64encode(raw).decode("ascii")
-    return {"ok": True, "url": f"data:{mime};base64,{encoded}"}
+from app.routers.billing_admin import (  # noqa: E402,F401
+    VerifyOrderReq,
+    admin_router,
+    admin_verify_upi_order,
+)
+import app.routers.billing_admin_cfg  # noqa: E402,F401  # registers admin config/plan/coupon routes

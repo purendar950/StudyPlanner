@@ -1,6 +1,6 @@
 import asyncio
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import json
 import re
 from typing import Any
@@ -347,3 +347,13 @@ def normalize_utr(raw_utr: str) -> str:
             detail="Enter a valid 8–36 character UPI UTR / Transaction Reference ID (e.g. 12-digit PhonePe UTR).",
         )
     return clean
+
+
+# Plan evaluation / plan sync / pass-grant logic moved to app.services.billing_pass
+# (module split keeps files reviewable). Re-exported here so every existing
+# `from app.services.billing_store import ...` keeps working unchanged.
+from app.services.billing_pass import (  # noqa: E402,F401
+    ensure_plan_in_supabase,
+    evaluate_plan_coupon,
+    grant_or_extend_user_pass,
+)
