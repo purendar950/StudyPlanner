@@ -86,7 +86,7 @@ export function PlannerClient() {
   return (
     <div className="planner-root dark min-h-screen bg-background text-foreground pt-20 md:pt-24 pb-12">
       {msg && <p className="text-center text-sm text-amber-400 py-2">{msg}</p>}
-      <div className="w-full max-w-7xl mx-auto px-4 md:px-6 pb-6 grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
+      <div className="w-full max-w-7xl mx-auto px-4 md:px-6 pb-6 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6 items-start">
         {/* left rail */}
         <div className="space-y-4 order-2 lg:order-1 lg:sticky lg:top-28">
           <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
@@ -100,7 +100,7 @@ export function PlannerClient() {
             </div>
             <div className="grid grid-cols-7 mb-1">{[["Su","Mo","Tu","We","Th","Fr","Sa"]].flat().map((w, i) => <div key={i} className="text-[9px] text-center text-muted-foreground/60 font-semibold uppercase py-1">{w}</div>)}</div>
             <div className="grid grid-cols-7 gap-y-1">
-              {[...Array((new Date(year, month, 1).getDay() + 7) % 7)].map((_, i) => <span key={`p${i}`} className="text-center text-xs text-muted-foreground/25 py-2">{new Date(year, month, 1 - ((new Date(year, month, 1).getDay() + 7) % 7) + i).getDate()}</span>)}
+              {[...Array((new Date(year, month, 1).getDay() + 7) % 7)].map((_, i) => <span key={`p${i}`} className="text-center text-xs text-muted-foreground/30 py-2">{new Date(year, month, 1 - ((new Date(year, month, 1).getDay() + 7) % 7) + i).getDate()}</span>)}
               {calDays.map((d) => {
                 const dt = new Date(year, month, d), sel = same(dt, selected);
                 const has = tasks.some((t) => t.date && same(new Date(t.date), dt));
@@ -168,7 +168,7 @@ export function PlannerClient() {
             <div className="flex items-center gap-2 px-4 py-3"><Ico n="calendar" c="w-4 h-4 text-emerald-400" /><span className="text-sm font-bold">Scheduled Course Videos</span><span className="ml-auto text-muted-foreground">⌃</span></div>
           </div>
 
-          <div className="border border-dashed border-border rounded-2xl min-h-[360px] flex flex-col items-center justify-center p-8 text-center">
+          <div className="border border-dashed border-border rounded-2xl min-h-[400px] flex flex-col items-center justify-center p-8 text-center">
             {todays.length ? <div className="w-full space-y-2.5 text-left">{todays.map((t) => (
               <div key={t.id} className="group flex items-start gap-3 p-3.5 rounded-2xl border bg-card border-border">
                 <button aria-label="Change status" onClick={() => onStatus(t)} className={`mt-1 w-6 h-6 shrink-0 rounded-full flex items-center justify-center ${t.status === "done" ? "bg-emerald-500 text-white" : t.status === "in_progress" ? "border-2 border-dashed border-amber-400" : "border-2 border-dashed border-border"}`}>
