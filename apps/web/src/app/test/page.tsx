@@ -61,7 +61,9 @@ function TestEngineInner() {
   const isResume = sp.get("resume") === "1";
   const isAnalysisView = sp.get("view") === "analysis";
   const effectiveQuizId = sectionParam ? `${quizId}-${sectionParam.replace(/\s+/g, "").toLowerCase()}` : quizId;
-  const wantsInstantWelcome = initialRunMode === "cbt" && !isResume && !isAnalysisView && Boolean(quizId);
+  // Any fresh test (including practice / no-timer) starts on the instructions page.
+  // Only explicit resume, analysis and reattempt-in-place flows skip it.
+  const wantsInstantWelcome = !isResume && !isAnalysisView && Boolean(quizId);
 
   const [iface, setIface] = useState<TestInterfaceMode>(initialIface);
   const [runMode, setRunMode] = useState<TestRunMode>(initialRunMode);
@@ -480,7 +482,13 @@ function TestEngineInner() {
                     : Math.max(0, totalSec - Number(cloud.timeTaken || 0))
                 );
                 setPaused(false);
-                setViewMode("quiz");
+                // A stale in-progress attempt must not skip the instructions page
+                // on a fresh start. Restore its state, but let the user press Begin.
+                if (!wantsInstantWelcome || waitingBeginRef.current) {
+                  waitingBeginRef.current = false;
+                  setWaitingBegin(false);
+                  setViewMode("quiz");
+                }
                 resumedFromCloud = true;
               }
             } else if (cloud.found && cloud.responseStream && !localStateParsed && !isPractice) {
@@ -638,7 +646,13 @@ function TestEngineInner() {
           if (typeof st.qIdx === "number" && st.qIdx >= 0) setQIdx(st.qIdx);
           setSecondsLeft(typeof st.secondsLeft === "number" ? st.secondsLeft : totalSec);
           setElapsed(typeof st.elapsed === "number" ? st.elapsed : 0);
-          setViewMode("quiz");
+          // Same rule for local saved state: restore the answers, but keep the
+          // instructions page up on a fresh start until the user clicks Begin.
+          if (!wantsInstantWelcome || waitingBeginRef.current) {
+            waitingBeginRef.current = false;
+            setWaitingBegin(false);
+            setViewMode("quiz");
+          }
         } else {
           setSecondsLeft(totalSec);
           setElapsed(0);
@@ -647,7 +661,7 @@ function TestEngineInner() {
             setWaitingBegin(false);
             setViewMode("quiz");
           } else {
-            setViewMode(initialRunMode === "cbt" ? "welcome" : "quiz");
+            setViewMode(wantsInstantWelcome ? "welcome" : "quiz");
           }
         }
 
@@ -674,7 +688,7 @@ function TestEngineInner() {
     return () => {
       active = false;
     };
-  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isResume, isPractice, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
+  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isResume, wantsInstantWelcome, isPractice, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
 
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
@@ -1267,7 +1281,7 @@ function TestEngineInner() {
     setElapsed(0);
     setActiveSection(sectionNames[0] || "");
     setQIdx(0);
-    setViewMode(runMode === "cbt" ? "welcome" : "quiz");
+    setViewMode("welcome");
   };
 
   const handleRetryWrongSkip = () => {
