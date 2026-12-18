@@ -132,6 +132,10 @@ function TestEngineInner() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [checkingQId, setCheckingQId] = useState<string | null>(null);
+  // Practice / No-Timer answers are withheld from the quiz payload and revealed
+  // via /check. Cache them as questions become visible so option clicks are instant.
+  const solCacheRef = useRef<Record<string, QuestionSolutionPatch>>({});
+  const solPendingRef = useRef<Set<string>>(new Set());
 
   const [savedQuids, setSavedQuids] = useState<Set<string>>(new Set());
   const [reportOpen, setReportOpen] = useState(false);
@@ -693,6 +697,35 @@ function TestEngineInner() {
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
   currentQRef.current = currentQ;
+
+  // Fetch the answer/solution of the visible (and next) question ahead of the
+  // click, so selecting an option reveals it with zero perceived latency.
+  const prefetchSolution = useCallback(async (q: QuizQuestion | null) => {
+    if (!q || q.answer || quizId === "saved-custom") return;
+    if (!isPractice || viewModeRef.current !== "quiz") return;
+    if (solCacheRef.current[q.id] || solPendingRef.current.has(q.id)) return;
+    solPendingRef.current.add(q.id);
+    try {
+      const sqs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
+      const sol = await apiJson<QuestionSolutionPatch>(
+        `/quizzes/${encodeURIComponent(quizId)}/check${sqs}`,
+        { method: "POST", body: JSON.stringify({ lid: q.id, quid: q.quid, runMode: runModeRef.current }) }
+      );
+      solCacheRef.current[q.id] = sol;
+      setSections((prev) => applySolutionsMap(prev, { [q.id]: sol }));
+    } catch {
+      // On-click check below remains the fallback when prefetch fails.
+    } finally {
+      solPendingRef.current.delete(q.id);
+    }
+  }, [isPractice, quizId, sectionParam]);
+
+  useEffect(() => {
+    if (!currentQ || viewMode !== "quiz" || !isPractice) return;
+    void prefetchSolution(currentQ);
+    const idx = activeQuestions.findIndex((q) => q.id === currentQ.id);
+    if (idx >= 0) void prefetchSolution(activeQuestions[idx + 1] || null);
+  }, [currentQ?.id, viewMode, isPractice, prefetchSolution, activeQuestions]);
 
   const scopedSequence = useMemo(() => {
     if (!paletteScope) return [];
@@ -1976,7 +2009,9 @@ function TestEngineInner() {
                       onClick={async () => {
                         answersRef.current = { ...answersRef.current, [currentQ.id]: opt };
                         setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }));
-                        if (isPractice && viewMode === "quiz" && !currentQ.answer && quizId !== "saved-custom") {
+                        const cachedSol = solCacheRef.current[currentQ.id];
+                        if (isPractice && viewMode === "quiz" && !cachedSol && !currentQ.answer && quizId !== "saved-custom") {
+                          // Prefetch has not landed yet — fall back to an on-demand check.
                           setCheckingQId(currentQ.id);
                           try {
                             const sqs = sectionParam ? `?section=${encodeURIComponent(sectionParam)}` : "";
@@ -1984,11 +2019,15 @@ function TestEngineInner() {
                               `/quizzes/${encodeURIComponent(quizId)}/check${sqs}`,
                               { method: "POST", body: JSON.stringify({ lid: currentQ.id, quid: currentQ.quid, runMode }) }
                             );
+                            solCacheRef.current[currentQ.id] = checkedSol;
                             setSections((prev) => applySolutionsMap(prev, { [currentQ.id]: checkedSol }));
                           } catch {
                           } finally {
                             setCheckingQId((cur) => (cur === currentQ.id ? null : cur));
                           }
+                        } else if (isPractice && cachedSol && !currentQ.answer) {
+                          // Solution was already fetched in the background: reveal instantly.
+                          setSections((prev) => applySolutionsMap(prev, { [currentQ.id]: cachedSol }));
                         }
                         if (isPractice) setChecked((prev) => ({ ...prev, [currentQ.id]: true }));
                         if (reattemptToggle) setSolRevealed((prev) => ({ ...prev, [currentQ.id]: true }));
