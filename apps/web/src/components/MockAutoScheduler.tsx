@@ -22,20 +22,12 @@ export function dailyTotal(mix: Record<MockKind, number>): number {
   return KINDS.reduce((n, k) => n + (mix[k] || 0), 0);
 }
 
-const inputStyle: React.CSSProperties = {
-  width: "100%", padding: "9px 12px", borderRadius: 12,
-  border: "1px solid var(--border)", background: "var(--surface-2)",
-  color: "var(--text)", fontSize: 14, outline: "none",
-};
-const labelStyle: React.CSSProperties = { display: "block", fontSize: 12, fontWeight: 700, color: "var(--muted)", marginBottom: 6 };
-const rowStyle: React.CSSProperties = {
-  display: "flex", alignItems: "center", gap: 12, padding: "10px 12px",
-  border: "1px solid var(--border)", borderRadius: 12, background: "var(--surface-2)",
-};
-const smallBtn: React.CSSProperties = {
-  width: 30, height: 30, borderRadius: 9, border: "1px solid var(--border)",
-  background: "var(--surface)", color: "var(--text)", cursor: "pointer", fontWeight: 800,
-};
+const FIELD =
+  "w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-emerald-500/50 transition-colors";
+const FIELD_XS =
+  "w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none focus:border-emerald-500/50 transition-colors";
+const STEP_BTN =
+  "w-6 h-6 rounded-lg border border-border bg-card text-foreground font-extrabold leading-none transition-colors hover:border-emerald-500/40";
 
 type Props = { planId: string; onGenerated: (items: unknown[]) => void };
 
@@ -45,13 +37,16 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
   const [mix, setMix] = useState<Record<MockKind, number>>({ full: 1, sectional: 0, chapter: 0, topic: 0 });
   const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [targetDate, setTargetDate] = useState(() => {
-    const d = new Date(); d.setMonth(d.getMonth() + 1); return d.toISOString().slice(0, 10);
+    const d = new Date();
+    d.setMonth(d.getMonth() + 1);
+    return d.toISOString().slice(0, 10);
   });
   const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
   const [options, setOptions] = useState<MockOptions | null>(null);
   const [preview, setPreview] = useState<Array<{ date: string; title: string; kind: MockKind }>>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [msgOk, setMsgOk] = useState(false);
 
   const pool = useMemo<MockCatalogEntry[]>(
     () => (options ? KINDS.flatMap((k) => options[k] || []) : []),
@@ -59,108 +54,144 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
   );
 
   const load = async () => {
-    setBusy(true); setMsg("");
-    try { setOptions(await getMockOptions(exam, board)); }
-    catch (e) { setMsg(e instanceof Error ? e.message : "Failed to load mocks"); }
-    finally { setBusy(false); }
+    setBusy(true);
+    setMsg("");
+    try {
+      setOptions(await getMockOptions(exam, board));
+    } catch (e) {
+      setMsgOk(false);
+      setMsg(e instanceof Error ? e.message : "Failed to load mocks");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const showPreview = () => {
     const rows = generateMockSchedule({
-      startDate, targetDate, daysOfWeek: days, mix, pool, existing: [], seed: `preview|${planId}`,
+      startDate,
+      targetDate,
+      daysOfWeek: days,
+      mix,
+      pool,
+      existing: [],
+      seed: `preview|${planId}`,
     });
     setPreview(rows.slice(0, 20).map((r) => ({ date: r.date, title: r.entry.title, kind: r.entry.kind })));
   };
 
   const generate = async () => {
-    setBusy(true); setMsg("");
+    setBusy(true);
+    setMsg("");
     try {
       const res = await generateMocks({
-        planId, startDate, targetDate, daysOfWeek: days, mix, runMode: "cbt", interface: "ediquity", exam, board,
+        planId,
+        startDate,
+        targetDate,
+        daysOfWeek: days,
+        mix,
+        runMode: "cbt",
+        interface: "ediquity",
+        exam,
+        board,
       });
       onGenerated(res.items);
+      setMsgOk(true);
       setMsg(`Scheduled ${res.items.length} mocks${res.skipped.length ? `, skipped ${res.skipped.length}` : ""}.`);
     } catch (e) {
+      setMsgOk(false);
       setMsg(e instanceof Error ? e.message : "Failed to generate schedule");
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <section className="sp-card" style={{ maxWidth: 720 }}>
-      <h2 style={{ margin: "0 0 4px", fontSize: 20, fontWeight: 800 }}>Mock Auto-Scheduler</h2>
-      <p style={{ margin: "0 0 20px", fontSize: 13, color: "var(--muted)" }}>
-        Choose how many mocks to attempt each day, across four kinds.
-      </p>
+    <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2 text-foreground">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide w-4 h-4 text-emerald-500" aria-hidden="true">
+            <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+          </svg>
+          <h3 className="text-sm font-bold">Mock Scheduler</h3>
+        </div>
+        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">Auto</span>
+      </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 18 }}>
-        <label style={labelStyle}>Exam
-          <input style={inputStyle} value={exam} onChange={(e) => setExam(e.target.value)} placeholder="e.g. cgl" />
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        <label className="text-xs font-medium text-muted-foreground block">
+          Exam
+          <input className={`${FIELD_XS} mt-1.5`} value={exam} onChange={(e) => setExam(e.target.value)} placeholder="e.g. cgl" />
         </label>
-        <label style={labelStyle}>Board
-          <input style={inputStyle} value={board} onChange={(e) => setBoard(e.target.value)} placeholder="e.g. ssc" />
+        <label className="text-xs font-medium text-muted-foreground block">
+          Board
+          <input className={`${FIELD_XS} mt-1.5`} value={board} onChange={(e) => setBoard(e.target.value)} placeholder="e.g. ssc" />
         </label>
       </div>
 
-      <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
+      <div className="space-y-2 mb-2">
         {KINDS.map((k) => (
-          <div key={k} style={rowStyle}>
-            <span style={{ flex: 1, fontWeight: 700, fontSize: 14 }}>{LABELS[k]}</span>
-            <span style={{ fontSize: 11, color: "var(--muted)" }}>{pool.filter((p) => p.kind === k).length} available</span>
-            <button type="button" aria-label={`decrease ${k}`} style={smallBtn}
-              onClick={() => setMix((m) => stepMix(m, k, -1))}>−</button>
-            <span style={{ width: 22, textAlign: "center", fontWeight: 800 }}>{mix[k]}</span>
-            <button type="button" aria-label={`increase ${k}`} style={smallBtn}
-              onClick={() => setMix((m) => stepMix(m, k, 1))}>+</button>
+          <div key={k} className="flex items-center gap-2 bg-muted/50 border border-border rounded-xl px-3 py-2">
+            <span className="flex-1 text-xs font-semibold text-foreground">{LABELS[k]}</span>
+            <button type="button" aria-label={`decrease ${k}`} className={STEP_BTN} onClick={() => setMix((m) => stepMix(m, k, -1))}>−</button>
+            <span className="w-5 text-center text-xs font-extrabold text-foreground">{mix[k]}</span>
+            <button type="button" aria-label={`increase ${k}`} className={STEP_BTN} onClick={() => setMix((m) => stepMix(m, k, 1))}>+</button>
           </div>
         ))}
-        <p style={{ textAlign: "right", fontSize: 13, fontWeight: 800, color: "var(--emerald)", margin: "4px 0 0" }}>
-          {dailyTotal(mix)} mocks / day
-        </p>
+      </div>
+      <p className="text-right text-[11px] font-semibold text-emerald-400 mb-3">{dailyTotal(mix)} mocks / day</p>
+
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        <label className="text-xs font-medium text-muted-foreground block">
+          Start date
+          <input type="date" className={`${FIELD_XS} mt-1.5`} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+        </label>
+        <label className="text-xs font-medium text-muted-foreground block">
+          Target exam date
+          <input type="date" className={`${FIELD_XS} mt-1.5`} value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+        </label>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 18 }}>
-        <label style={labelStyle}>Start date
-          <input type="date" style={inputStyle} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-        </label>
-        <label style={labelStyle}>Target exam date
-          <input type="date" style={inputStyle} value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
-        </label>
+      <p className="text-xs font-medium text-muted-foreground mb-1.5">Days of week</p>
+      <div className="flex gap-1 flex-wrap mb-3">
+        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+          <button
+            key={i}
+            type="button"
+            aria-label={`day ${i}`}
+            onClick={() => setDays((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]))}
+            className={`w-7 h-7 rounded-full text-[11px] font-bold border transition-colors ${days.includes(i) ? "bg-emerald-500 text-white border-emerald-500" : "bg-muted text-muted-foreground border-border"}`}
+          >
+            {d}
+          </button>
+        ))}
       </div>
 
-      <div style={{ marginBottom: 18 }}>
-        <p style={{ ...labelStyle, marginBottom: 8 }}>Days of week</p>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-            <button key={i} type="button" aria-label={`day ${i}`}
-              style={{ ...smallBtn, borderRadius: 999, background: days.includes(i) ? "var(--emerald)" : "var(--surface)", color: days.includes(i) ? "#fff" : "var(--text)" }}
-              onClick={() => setDays((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]))}
-            >{d}</button>
-          ))}
+      <div className="space-y-2 mb-1">
+        <button type="button" className="cp-button w-full" onClick={() => void load()} disabled={busy}>Load mocks</button>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className="cp-button" onClick={showPreview} disabled={!options}>Preview</button>
+          <button type="button" className="cp-button cp-primary" onClick={() => void generate()} disabled={busy || !options}>
+            Generate schedule
+          </button>
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <button type="button" className="sp-btn" onClick={load} disabled={busy}>Load mocks</button>
-        <button type="button" className="sp-btn" onClick={showPreview} disabled={!options}>Preview</button>
-        <button type="button" className="sp-btn sp-btn-emerald" onClick={generate} disabled={busy || !options}>
-          Generate schedule
-        </button>
-      </div>
-
       {preview.length > 0 && (
-        <div style={{ border: "1px solid var(--border)", borderRadius: 12, padding: 12, marginBottom: 12 }}>
-          <p style={{ fontSize: 12, fontWeight: 800, margin: "0 0 8px" }}>Preview (first {preview.length})</p>
-          <div style={{ maxHeight: 200, overflow: "auto", fontSize: 12 }}>
+        <div className="mt-3 border border-border rounded-xl p-3">
+          <p className="text-[11px] font-bold text-foreground mb-2">Preview (first {preview.length})</p>
+          <div className="max-h-[280px] overflow-auto text-[11px]">
             {preview.map((r, i) => (
-              <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "4px 0", borderBottom: "1px solid var(--border)" }}>
-                <span>{r.date}</span><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</span>
-                <span style={{ color: "var(--muted)" }}>{r.kind}</span>
+              <div key={i} className="flex justify-between gap-2 py-1 border-b border-border last:border-0">
+                <span className="text-muted-foreground whitespace-nowrap">{r.date}</span>
+                <span className="text-foreground truncate">{r.title}</span>
+                <span className="text-muted-foreground">{r.kind}</span>
               </div>
             ))}
           </div>
         </div>
       )}
-      {msg && <p style={{ fontSize: 13, color: "var(--amber)" }}>{msg}</p>}
-    </section>
+
+      {msg && <p className={`mt-2 text-[11px] text-center ${msgOk ? "text-emerald-400" : "text-amber-400"}`}>{msg}</p>}
+    </div>
   );
 }

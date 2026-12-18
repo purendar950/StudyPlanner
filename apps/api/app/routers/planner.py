@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 from urllib.parse import unquote
+from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -71,6 +72,48 @@ async def list_items(planId: str = "", user: AuthUser = Depends(require_user)) -
         } for r in rows]
     except Exception:
         return []
+
+
+@router.post("/items")
+async def create_item(body: dict, user: AuthUser = Depends(require_user)) -> dict:
+    """Create a manual (non-mock) planner task on a plan owned by the caller."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    title = str(body.get("title") or "").strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Title is required")
+    plan_id = str(body.get("planId") or body.get("plan_id") or "").strip()
+    if not plan_id:
+        raise HTTPException(status_code=400, detail="planId is required")
+    await enforce_rate_limit("planner_item_create", user.id, limit=60, window_sec=60.0)
+    plans, _ = await db.select("planner_plans", filters={"id": f"eq.{plan_id}", "user_id": f"eq.{user.id}"}, limit=1)
+    if not plans:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    status = str(body.get("status") or "todo")
+    if status not in {"todo", "in_progress", "done"}:
+        status = "todo"
+    priority = str(body.get("priority") or "medium")
+    if priority not in {"low", "medium", "high"}:
+        priority = "medium"
+    scheduled = str(body.get("date") or date.today().isoformat())[:10]
+    if len(scheduled) != 10 or scheduled[4] != "-" or scheduled[7] != "-":
+        scheduled = date.today().isoformat()
+    row = {
+        "plan_id": plan_id,
+        "user_id": user.id,
+        "quiz_id": f"custom:{uuid4()}",
+        "section": "",
+        "title": title[:200],
+        "test_url": "",
+        "scheduled_date": scheduled,
+        "status": status,
+        "priority": priority,
+        "notes": str(body.get("notes") or "")[:2000],
+        "source": "manual",
+        "mock_kind": "custom",
+    }
+    created = await db.insert("planner_items", row)
+    return created[0] if created else row
 
 
 @router.patch("/items/{item_id}")

@@ -1,198 +1,985 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, apiJson } from "@/lib/api";
+import { createPlan } from "@/lib/planner-client";
 import { MockAutoScheduler } from "./MockAutoScheduler";
 
-type Task = {
-  id: string; title: string; status: string; priority: string; exam: string;
-  time: string; note?: string; date: string; mockKind?: string;
-};
+type View = "day" | "week" | "month" | "year";
+type Layout = "list" | "table" | "board";
+type Status = "todo" | "progress" | "done";
+type Priority = "high" | "medium" | "low";
 
-const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+interface Task {
+  id: string;
+  title: string;
+  status: Status;
+  priority: Priority;
+  exam: string;
+  time: string;
+  dur: string;
+  note: string;
+  date: string;
+  testUrl: string;
+  mockKind: string;
+}
+
+interface ApiItem {
+  id: string;
+  title?: string;
+  date?: string;
+  scheduled_date?: string;
+  status?: string;
+  priority?: string;
+  exam?: string;
+  time?: string;
+  duration?: string;
+  notes?: string;
+  note?: string;
+  test_url?: string;
+  testUrl?: string;
+  mock_kind?: string;
+  mockKind?: string;
+}
+
+interface PlanRow {
+  id: string;
+  title?: string;
+  exam?: string;
+  board?: string;
+}
+
+const API_STATUS: Record<Status, string> = { todo: "todo", progress: "in_progress", done: "done" };
+
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const same = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-const fmt = (d: Date) => `${WD[(d.getDay() + 6) % 7]}, ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}${[1, 21, 31].includes(d.getDate()) ? "st" : [2, 22].includes(d.getDate()) ? "nd" : [3, 23].includes(d.getDate()) ? "rd" : "th"}`;
+const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const lucide = (name: string, cls: string) => {
-  const paths: Record<string, string> = {
-    chevronLeft: '<path d="m15 18-6-6 6-6"/>', chevronRight: '<path d="m9 18 6-6-6-6"/>',
-    check: '<path d="M20 6 9 17l-5-5"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
-    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
-    book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
-    chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
-    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
-    list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
-    board: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h4v10H7zM15 7h2v6h-2z"/>',
-    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-    play: '<path d="m5 3 14 9-14 9V3z"/>', lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-  };
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-${name} ${cls}" aria-hidden="true">${paths[name] || ""}</svg>`;
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const toYMD = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+function parseYMD(s?: string): Date | null {
+  if (!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const fmtDate = (d: Date) =>
+  `${WD[(d.getDay() + 6) % 7]}, ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}${[1, 21, 31].includes(d.getDate()) ? "st" : [2, 22].includes(d.getDate()) ? "nd" : [3, 23].includes(d.getDate()) ? "rd" : "th"}`;
+
+const toTask = (r: ApiItem): Task => ({
+  id: String(r.id),
+  title: r.title || "Mock",
+  status: r.status === "done" ? "done" : r.status === "in_progress" || r.status === "progress" ? "progress" : "todo",
+  priority: r.priority === "high" || r.priority === "low" ? r.priority : "medium",
+  exam: r.exam || "JEE",
+  time: r.time || "Anytime",
+  dur: r.duration || "60m",
+  note: r.notes || r.note || "",
+  date: (r.date || r.scheduled_date || "").slice(0, 10),
+  testUrl: r.test_url || r.testUrl || "",
+  mockKind: r.mock_kind || r.mockKind || "",
+});
+
+/* ===== Icons (lucide paths matching the original markup) ===== */
+type IconName =
+  | "chevronLeft" | "chevronRight" | "check" | "chart" | "sparkles" | "lock" | "book"
+  | "plus" | "clock" | "x" | "trash" | "list" | "table" | "grid" | "sun" | "moon";
+
+const ICON_PATHS: Record<IconName, React.ReactNode> = {
+  chevronLeft: <path d="m15 18-6-6 6-6" />,
+  chevronRight: <path d="m9 18 6-6-6-6" />,
+  check: <path d="M20 6 9 17l-5-5" />,
+  chart: (<><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></>),
+  sparkles: <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />,
+  lock: (<><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>),
+  book: (<><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></>),
+  plus: (<><path d="M5 12h14" /><path d="M12 5v14" /></>),
+  clock: (<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>),
+  x: (<><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>),
+  trash: (<><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></>),
+  list: (<><line x1="8" x2="21" y1="6" y2="6" /><line x1="8" x2="21" y1="12" y2="12" /><line x1="8" x2="21" y1="18" y2="18" /><line x1="3" x2="3.01" y1="6" y2="6" /><line x1="3" x2="3.01" y1="12" y2="12" /><line x1="3" x2="3.01" y1="18" y2="18" /></>),
+  table: <path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" />,
+  grid: (<><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></>),
+  sun: (<><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></>),
+  moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />,
 };
-const Ico = ({ n, c }: { n: string; c?: string }) => <span dangerouslySetInnerHTML={{ __html: lucide(n, c || "w-4 h-4") }} />;
 
-const SB: Record<string, string> = {
+function Icon({ n, c }: { n: IconName; c?: string }) {
+  const filled = n === "sun" || n === "moon";
+  const strokeWidth = n === "check" && !c?.includes("tt-") ? 3 : 2;
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke={filled ? "none" : "currentColor"}
+      strokeWidth={filled ? undefined : strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`lucide lucide-${n} ${c || ""}`}
+      aria-hidden="true"
+    >
+      {ICON_PATHS[n]}
+    </svg>
+  );
+}
+
+/* ===== Badge class strings (present in the original stylesheet) ===== */
+const SB: Record<Status, string> = {
   done: "inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  in_progress: "inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-amber-500/10 text-amber-400 border-amber-500/20",
+  progress: "inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-amber-500/10 text-amber-400 border-amber-500/20",
   todo: "inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-muted text-muted-foreground border-border",
 };
+const PB: Record<Priority, string> = {
+  high: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border uppercase tracking-wide bg-red-500/10 text-red-400 border-red-500/20",
+  medium: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border uppercase tracking-wide bg-amber-500/10 text-amber-400 border-amber-500/20",
+  low: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border uppercase tracking-wide bg-blue-500/10 text-blue-400 border-blue-500/20",
+};
+const EX: Record<string, string> = {
+  JEE: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-blue-500/10 text-blue-400 border-blue-500/20",
+  NEET: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  UPSC: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-purple-500/10 text-purple-400 border-purple-500/20",
+  Coding: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-purple-500/10 text-purple-400 border-purple-500/20",
+  GATE: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-orange-500/10 text-orange-400 border-orange-500/20",
+};
+const STATUS_LABEL: Record<Status, string> = { todo: "To Do", progress: "In Progress", done: "Done" };
+
+function StatusDot({ s }: { s: Status }) {
+  return <span className={`w-1.5 h-1.5 rounded-full ${s === "done" ? "bg-emerald-400" : s === "progress" ? "bg-amber-400" : "bg-muted-foreground/50"}`} />;
+}
+
+type ModalState = { status: Status } | null;
 
 export function PlannerClient() {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const today = useMemo(() => new Date(), []);
+  const [dark, setDark] = useState(true);
+  const [view, setView] = useState<View>("day");
+  const [layout, setLayout] = useState<Layout>("list");
+  const [calMonth, setCalMonth] = useState(today.getMonth());
+  const [calYear, setCalYear] = useState(today.getFullYear());
+  const [selected, setSelected] = useState<Date>(today);
+  const [showCourseSchedule, setShowCourseSchedule] = useState(false);
+  const [courseUrl, setCourseUrl] = useState("");
+  const [courseMsg, setCourseMsg] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [planId, setPlanId] = useState("");
+  const [planExam, setPlanExam] = useState("JEE");
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState(new Date());
-  const [month, setMonth] = useState(new Date().getMonth());
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [view, setView] = useState<"day" | "week" | "month" | "year">("day");
-  const [layout, setLayout] = useState<"list" | "table" | "board">("list");
-  const [courseSync, setCourseSync] = useState(false);
+  const [authNeeded, setAuthNeeded] = useState(false);
   const [msg, setMsg] = useState("");
+  const [modal, setModal] = useState<ModalState>(null);
+
+  // Add-task modal fields
+  const [ntTitle, setNtTitle] = useState("");
+  const [ntPriority, setNtPriority] = useState<Priority>("medium");
+  const [ntStatus, setNtStatus] = useState<Status>("todo");
+  const [ntNote, setNtNote] = useState("");
+  const [ntMsg, setNtMsg] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      const plans = await apiJson<Array<{ id: string }>>("/planner/plans");
-      const id = plans[0]?.id || "";
-      setPlanId(id);
-      if (id) setTasks(await apiJson<Task[]>(`/planner/items?planId=${encodeURIComponent(id)}`));
-    } catch { /* keep the demo-empty state */ }
-    finally { setLoading(false); }
+      setLoading(true);
+      const plans = await apiJson<PlanRow[]>("/planner/plans");
+      const plan = Array.isArray(plans) ? plans[0] : undefined;
+      setAuthNeeded(false);
+      if (plan?.id) {
+        setPlanId(plan.id);
+        if (plan.exam) setPlanExam(plan.exam.toUpperCase());
+        const rows = await apiJson<ApiItem[]>(`/planner/items?planId=${encodeURIComponent(plan.id)}`);
+        setTasks((Array.isArray(rows) ? rows : []).map(toTask));
+      } else {
+        setPlanId("");
+        setTasks([]);
+      }
+      setMsg("");
+    } catch (e) {
+      const err = e as Error & { status?: number };
+      if (err.status === 401) setAuthNeeded(true);
+      setMsg(err instanceof Error ? err.message : "Could not load planner");
+      setTasks([]);
+    } finally {
+      setLoading(false);
+    }
   }, []);
-  useEffect(() => { void load(); }, [load]);
 
-  const patch = async (id: string, data: Partial<Task>) => {
-    setTasks((cur) => cur.map((t) => t.id === id ? { ...t, ...data } : t));
-    try { await apiFetch(`/planner/items/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }); }
-    catch { void load(); }
-  };
-  const onStatus = (t: Task) => void patch(t.id, { status: t.status === "todo" ? "in_progress" : t.status === "in_progress" ? "done" : "todo" });
-
-  const dayTasks = (d: Date) => tasks.filter((t) => t.date && same(new Date(t.date), d));
-  const todays = dayTasks(selected);
-  const done = todays.filter((t) => t.status === "done").length;
-  const rate = todays.length ? Math.round(done / todays.length * 100) : 0;
-
-  const createPlan = async () => {
+  useEffect(() => {
+    void load();
     try {
-      const p = await apiJson<{ id: string }>("/planner/plans", { method: "POST", body: JSON.stringify({ title: "My Study Plan", exam: "cgl", board: "ssc" }) });
-      setPlanId(p.id); setMsg(""); void load();
-    } catch (e) { setMsg(e instanceof Error ? e.message : "Could not create plan"); }
+      if (localStorage.getItem("sp_planner_theme") === "light") setDark(false);
+    } catch {}
+    try {
+      const d = new URLSearchParams(window.location.search).get("d");
+      const parsed = parseYMD(d || undefined);
+      if (parsed) {
+        setSelected(parsed);
+        setCalMonth(parsed.getMonth());
+        setCalYear(parsed.getFullYear());
+      }
+    } catch {}
+  }, [load]);
+
+  const toggleTheme = () => {
+    const next = !dark;
+    const apply = () => {
+      setDark(next);
+      try {
+        localStorage.setItem("sp_planner_theme", next ? "dark" : "light");
+      } catch {}
+    };
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    try {
+      if (doc.startViewTransition) doc.startViewTransition(apply);
+      else apply();
+    } catch {
+      apply();
+    }
   };
 
-  const calDays = [...Array(new Date(year, month + 1, 0).getDate())].map((_, i) => i + 1);
-  const leading = (new Date(year, month, 1).getDay() + 6) % 7;
+  /* ===== Task helpers ===== */
+  const tasksFor = (d: Date) =>
+    tasks.filter((t) => {
+      const dt = parseYMD(t.date);
+      return dt ? sameDay(dt, d) : sameDay(new Date(), d);
+    });
 
-  return (
-    <div className="planner-root dark min-h-screen bg-background text-foreground pt-20 md:pt-24 pb-12">
-      {msg && <p className="text-center text-sm text-amber-400 py-2">{msg}</p>}
-      <div className="w-full max-w-7xl mx-auto px-4 md:px-6 pb-6 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6 items-start">
-        {/* left rail */}
-        <div className="space-y-4 order-2 lg:order-1 lg:sticky lg:top-28">
-          <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
-            <div className="flex items-center justify-between mb-1">
-              <div><h3 className="text-sm font-bold text-foreground">{MONTHS[month]} {year}</h3><p className="text-[11px] text-muted-foreground">Select date to view schedule</p></div>
-              <div className="flex items-center gap-0.5 bg-muted rounded-xl p-1">
-                <button aria-label="Previous month" className="p-1.5 rounded-lg hover:bg-background text-muted-foreground" onClick={() => { let m = month - 1, y = year; if (m < 0) { m = 11; y--; } setMonth(m); setYear(y); }}><Ico n="chevronLeft" c="w-3.5 h-3.5" /></button>
-                <button className="px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground" onClick={() => { const d = new Date(); setSelected(d); setMonth(d.getMonth()); setYear(d.getFullYear()); }}>Today</button>
-                <button aria-label="Next month" className="p-1.5 rounded-lg hover:bg-background text-muted-foreground" onClick={() => { let m = month + 1, y = year; if (m > 11) { m = 0; y++; } setMonth(m); setYear(y); }}><Ico n="chevronRight" c="w-3.5 h-3.5" /></button>
-              </div>
-            </div>
-            <div className="grid grid-cols-7 mb-1">{[["Su","Mo","Tu","We","Th","Fr","Sa"]].flat().map((w, i) => <div key={i} className="text-[9px] text-center text-muted-foreground/60 font-semibold uppercase py-1">{w}</div>)}</div>
-            <div className="grid grid-cols-7 gap-y-1">
-              {[...Array((new Date(year, month, 1).getDay() + 7) % 7)].map((_, i) => <span key={`p${i}`} className="text-center text-xs text-muted-foreground/30 py-2">{new Date(year, month, 1 - ((new Date(year, month, 1).getDay() + 7) % 7) + i).getDate()}</span>)}
-              {calDays.map((d) => {
-                const dt = new Date(year, month, d), sel = same(dt, selected);
-                const has = tasks.some((t) => t.date && same(new Date(t.date), dt));
-                return <button key={d} onClick={() => { setSelected(dt); setMonth(dt.getMonth()); setYear(dt.getFullYear()); }}
-                  className={`relative aspect-square flex flex-col items-center justify-center text-xs transition-all rounded-xl cursor-pointer ${sel ? "bg-emerald-500 text-white font-bold shadow-md" : has ? "text-emerald-400 hover:bg-muted" : "text-muted-foreground/40 hover:bg-muted"}`}>{d}
-                  {has && !sel && <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-emerald-400" />}</button>;
-              })}
-            </div>
-          </div>
+  const cycleDay = (d: Date) => {
+    setSelected(d);
+    setCalMonth(d.getMonth());
+    setCalYear(d.getFullYear());
+  };
 
-          <div className="bg-card border border-border rounded-2xl p-4 shadow-xl">
-            <div className="flex items-center gap-2"><span className="w-8 h-8 rounded-xl bg-purple-500/15 flex items-center justify-center text-purple-400"><Ico n="refresh" c="w-4 h-4" /></span>
-              <div className="flex-1 min-w-0"><h3 className="text-sm font-bold text-foreground">Daily Routines</h3><p className="text-[11px] text-muted-foreground">Auto-added to your plan each day</p></div>
-              <button className="text-[11px] font-bold text-purple-400 bg-purple-500/15 px-2.5 py-1.5 rounded-lg">+ New</button></div>
-            <div className="mt-4 text-center py-4"><span className="inline-flex w-10 h-10 rounded-xl bg-muted items-center justify-center text-muted-foreground"><Ico n="clock" c="w-5 h-5" /></span>
-              <p className="text-sm font-semibold mt-2">No routines yet</p><p className="text-[11px] text-muted-foreground mt-1">Create a routine and it will auto-appear in your daily plan!</p></div>
-          </div>
+  const patchStatus = async (id: string, next: Status) => {
+    try {
+      await apiFetch(`/planner/items/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: API_STATUS[next] }),
+      });
+    } catch {
+      void load();
+    }
+  };
 
-          <div className="bg-card border border-border rounded-2xl p-4 shadow-xl flex items-center gap-3">
-            <span className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center text-muted-foreground"><Ico n="book" c="w-4 h-4" /></span>
-            <div className="flex-1 min-w-0"><h3 className="text-sm font-bold text-foreground">Course Schedule</h3><p className="text-[11px] text-muted-foreground truncate">Sync videos from enrolled courses</p></div>
-            <button role="switch" aria-checked={courseSync} onClick={() => setCourseSync(!courseSync)} className={`relative w-11 h-6 rounded-full transition-colors ${courseSync ? "bg-emerald-500" : "bg-muted border border-border"}`}>
-              <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${courseSync ? "left-5" : "left-0.5"}`} /></button>
-          </div>
+  const cycle = (id: string) => {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    const next: Status = t.status === "todo" ? "progress" : t.status === "progress" ? "done" : "todo";
+    setTasks((cur) => cur.map((x) => (x.id === id ? { ...x, status: next } : x)));
+    void patchStatus(id, next);
+  };
 
-          <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
-            <h3 className="text-sm font-bold mb-3">Mock Scheduler</h3>
-            {planId ? <MockAutoScheduler planId={planId} onGenerated={() => void load()} /> : (
-              <button className="w-full py-2.5 rounded-xl bg-emerald-500 text-white text-sm font-bold" onClick={() => void createPlan()}>Create my first plan</button>
-            )}
+  const removeTask = async (id: string) => {
+    setTasks((cur) => cur.filter((t) => t.id !== id));
+    try {
+      await apiFetch(`/planner/items/${encodeURIComponent(id)}`, { method: "DELETE" });
+    } catch {
+      void load();
+    }
+  };
+
+  const openStart = (t: Task) => {
+    if (t.testUrl) {
+      window.location.href = t.testUrl;
+      return;
+    }
+    cycle(t.id);
+  };
+
+  const createFirstPlan = async () => {
+    setMsg("");
+    try {
+      const p = await createPlan("cgl", "ssc");
+      if (p?.id) setPlanId(p.id);
+      await load();
+    } catch (e) {
+      const err = e as Error & { status?: number };
+      if (err.status === 401) setAuthNeeded(true);
+      setMsg(e instanceof Error ? e.message : "Could not create plan");
+    }
+  };
+
+  const openModal = (status: Status) => {
+    setNtStatus(status);
+    setNtTitle("");
+    setNtPriority("medium");
+    setNtNote("");
+    setNtMsg("");
+    setModal({ status });
+  };
+
+  const saveTask = async () => {
+    const title = ntTitle.trim();
+    if (!title) {
+      setNtMsg("Please enter a task title.");
+      return;
+    }
+    setSaving(true);
+    setNtMsg("");
+    try {
+      let pid = planId;
+      if (!pid) {
+        const p = await createPlan("cgl", "ssc");
+        pid = p.id;
+        setPlanId(pid);
+      }
+      const row = await apiJson<ApiItem>("/planner/items", {
+        method: "POST",
+        body: JSON.stringify({
+          planId: pid,
+          title,
+          status: API_STATUS[ntStatus],
+          priority: ntPriority,
+          notes: ntNote.trim(),
+          date: toYMD(selected),
+        }),
+      });
+      if (row?.id) setTasks((cur) => [...cur, toTask(row)]);
+      setModal(null);
+    } catch (e) {
+      const err = e as Error & { status?: number };
+      if (err.status === 401) setAuthNeeded(true);
+      setNtMsg(e instanceof Error ? e.message : "Could not add task");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /* ===== Sidebar cards ===== */
+  const calendarHTML = () => {
+    const offset = (new Date(calYear, calMonth, 1).getDay() + 6) % 7;
+    const days = new Date(calYear, calMonth + 1, 0).getDate();
+    const now = new Date();
+    const cells: React.ReactNode[] = [];
+    for (let i = 0; i < offset; i++) {
+      cells.push(<button key={`p${i}`} disabled aria-hidden="true" className="relative aspect-square flex flex-col items-center justify-center rounded-xl text-xs font-medium transition-all pointer-events-none" />);
+    }
+    for (let d = 1; d <= days; d++) {
+      const dt = new Date(calYear, calMonth, d);
+      const sel = sameDay(dt, selected);
+      const isToday = sameDay(dt, now);
+      const base = "relative aspect-square flex flex-col items-center justify-center rounded-xl text-xs font-medium transition-all cursor-pointer";
+      const cls = sel
+        ? `${base} bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-500/30 font-bold scale-105`
+        : isToday
+          ? `${base} text-emerald-400 hover:bg-muted`
+          : `${base} text-muted-foreground/40 hover:bg-muted`;
+      cells.push(
+        <button key={d} onClick={() => cycleDay(dt)} className={cls}>
+          {d}
+          {tasksFor(dt).length > 0 && !sel && <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-emerald-400" />}
+        </button>,
+      );
+    }
+    return (
+      <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-bold text-foreground">{MONTHS[calMonth]} {calYear}</h3>
+          <div className="flex gap-0.5">
+            <button onClick={() => { let m = calMonth - 1, y = calYear; if (m < 0) { m = 11; y--; } setCalMonth(m); setCalYear(y); }} aria-label="Previous month" className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground transition-colors"><Icon n="chevronLeft" c="w-3.5 h-3.5" /></button>
+            <button onClick={() => { let m = calMonth + 1, y = calYear; if (m > 11) { m = 0; y++; } setCalMonth(m); setCalYear(y); }} aria-label="Next month" className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground transition-colors"><Icon n="chevronRight" c="w-3.5 h-3.5" /></button>
           </div>
         </div>
+        <div className="grid grid-cols-7 mb-1">
+          {["M", "T", "W", "T", "F", "S", "S"].map((w, i) => (
+            <div key={i} className="text-[9px] text-center text-muted-foreground/60 font-semibold uppercase py-1">{w}</div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-y-1">{cells}</div>
+      </div>
+    );
+  };
 
-        {/* main */}
-        <div className="space-y-4 order-1 lg:order-2 min-w-0">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="flex gap-1 bg-card border border-border rounded-xl p-1">
-                <button aria-label="Previous day" className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground" onClick={() => { const d = new Date(selected); d.setDate(d.getDate() - 1); setSelected(d); setMonth(d.getMonth()); setYear(d.getFullYear()); }}><Ico n="chevronLeft" c="w-4 h-4" /></button>
-                <button aria-label="Next day" className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground" onClick={() => { const d = new Date(selected); d.setDate(d.getDate() + 1); setSelected(d); setMonth(d.getMonth()); setYear(d.getFullYear()); }}><Ico n="chevronRight" c="w-4 h-4" /></button>
-              </div>
-              <div><h1 className="text-xl sm:text-2xl font-extrabold text-foreground">{fmt(selected)}</h1>
-                <p className="text-[11px] text-muted-foreground mt-0.5">{todays.length} tasks · {done} completed · <span className="text-emerald-400">Saved</span></p></div>
-            </div>
-            <button className="cp-button cp-primary text-xs gap-1.5"><Ico n="plus" c="w-3.5 h-3.5" /> Add Task <span className="text-[9px] opacity-70 border rounded px-1">N</span></button>
+  const progressHTML = () => {
+    const t = tasksFor(selected);
+    const total = t.length;
+    const done = t.filter((x) => x.status === "done").length;
+    const rate = total ? Math.round((done / total) * 100) : 0;
+    return (
+      <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div className="flex items-center gap-2 mb-4 text-foreground">
+          <Icon n="chart" c="w-4 h-4 text-emerald-400" />
+          <h3 className="text-xs font-bold uppercase tracking-wider">Today&apos;s Progress</h3>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="bg-muted/50 rounded-xl p-3 text-center"><div className="text-xl font-extrabold text-foreground">{total}</div><div className="text-[10px] text-muted-foreground mt-0.5">Total</div></div>
+          <div className="bg-muted/50 rounded-xl p-3 text-center"><div className="text-xl font-extrabold text-emerald-400">{done}</div><div className="text-[10px] text-muted-foreground mt-0.5">Done</div></div>
+          <div className="bg-muted/50 rounded-xl p-3 text-center"><div className="text-xl font-extrabold text-blue-400">{rate}%</div><div className="text-[10px] text-muted-foreground mt-0.5">Rate</div></div>
+        </div>
+        <div className="mt-3 h-1.5 bg-muted rounded-full overflow-hidden">
+          <div className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full transition-all duration-500" style={{ width: `${rate}%` }} />
+        </div>
+        <p className="text-[11px] text-muted-foreground mt-2">{done} of {total} tasks done today</p>
+      </div>
+    );
+  };
+
+  const courseHTML = () => (
+    <>
+      {showCourseSchedule && (
+        <div className="bg-card border border-border rounded-2xl p-4 shadow-xl space-y-2">
+          <p className="text-[11px] text-muted-foreground">Paste a YouTube playlist link to auto-schedule its lectures.</p>
+          <input
+            type="url"
+            value={courseUrl}
+            onChange={(e) => setCourseUrl(e.target.value)}
+            placeholder="https://youtube.com/playlist?list=..."
+            className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-emerald-500/50"
+          />
+          <button
+            onClick={() => setCourseMsg(courseUrl.trim() ? "✓ Course link saved — lectures will sync once connected to your account." : "Please paste a playlist URL first.")}
+            className="w-full bg-muted hover:bg-muted/70 text-foreground text-xs font-bold rounded-xl py-2.5 transition-colors"
+          >
+            Add Course Schedule
+          </button>
+          {courseMsg && <p className="text-[11px] text-center text-muted-foreground">{courseMsg}</p>}
+        </div>
+      )}
+      <div className="bg-card border border-border rounded-2xl p-4 shadow-xl flex items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center text-muted-foreground shrink-0"><Icon n="book" c="w-4 h-4" /></div>
+        <div className="flex-1 min-w-0">
+          <h3 className="text-sm font-bold text-foreground">Course Schedule</h3>
+          <p className="text-[11px] text-muted-foreground truncate">Sync videos from enrolled courses</p>
+        </div>
+        <button
+          role="switch"
+          aria-checked={showCourseSchedule}
+          onClick={() => setShowCourseSchedule((s) => !s)}
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${showCourseSchedule ? "bg-emerald-500" : "bg-muted border border-border"}`}
+        >
+          <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${showCourseSchedule ? "translate-x-6" : "translate-x-1"}`} />
+        </button>
+      </div>
+    </>
+  );
+
+  const schedulerSlot = () => {
+    if (planId) {
+      return <MockAutoScheduler planId={planId} onGenerated={() => void load()} />;
+    }
+    return (
+      <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2 text-foreground">
+            <Icon n="sparkles" c="w-4 h-4 text-emerald-500" />
+            <h3 className="text-sm font-bold">Mock Scheduler</h3>
           </div>
+          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">Auto</span>
+        </div>
+        {authNeeded ? (
+          <p className="text-xs text-muted-foreground">Sign in to schedule your daily mocks.</p>
+        ) : (
+          <p className="text-xs text-muted-foreground mb-3">Create your first plan to start scheduling full, sectional, chapter-wise and topic-wise mocks.</p>
+        )}
+        <button
+          onClick={() => {
+            if (authNeeded) {
+              try { window.dispatchEvent(new Event("spOpenAuth")); } catch {}
+            } else void createFirstPlan();
+          }}
+          disabled={loading}
+          className="cp-button cp-primary w-full mt-2"
+        >
+          {loading ? "Loading…" : authNeeded ? "Sign in" : "Create my first plan"}
+        </button>
+        {msg && <p className="mt-2 text-[11px] text-center text-amber-400">{msg}</p>}
+      </div>
+    );
+  };
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex bg-card border border-border rounded-xl p-1">
-              {(["day", "week", "month", "year"] as const).map((v) => <button key={v} onClick={() => setView(v)} className={`px-5 py-1.5 text-xs font-semibold rounded-lg capitalize ${view === v ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{v}</button>)}
-            </div>
-            <div className="flex bg-card border border-border rounded-xl p-1">
-              {(["list", "table", "board"] as const).map((v) => <button key={v} onClick={() => setLayout(v)} className={`p-1.5 rounded-lg ${layout === v ? "bg-muted text-foreground" : "text-muted-foreground"}`}><Ico n={v === "list" ? "list" : v === "table" ? "board" : "calendar"} c="w-3.5 h-3.5" /></button>)}
-            </div>
-            <button className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 border border-emerald-500/30 rounded-xl px-3 py-1.5"><Ico n="play" c="w-3.5 h-3.5" /> Guide</button>
+  /* ===== Views ===== */
+  const badge = (t: Task, showDur: boolean) => (
+    <>
+      <span className={SB[t.status]}><StatusDot s={t.status} />{STATUS_LABEL[t.status]}</span>
+      <span className={PB[t.priority]}>{t.priority}</span>
+      <span className={EX[t.exam] || EX.JEE}>{t.exam}</span>
+      {showDur && (
+        <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground ml-auto">
+          <Icon n="clock" c="w-3 h-3" />{t.dur || "60m"}
+        </span>
+      )}
+    </>
+  );
+
+  const ring = (t: Task, cls = "w-6 h-6") =>
+    t.status === "done" ? (
+      <button onClick={() => cycle(t.id)} title="Done — click to change" className={`${cls} rounded-full bg-emerald-500 flex items-center justify-center text-white shadow-md shadow-emerald-500/30 transition-transform hover:scale-110 shrink-0`}><Icon n="check" c="w-3.5 h-3.5" /></button>
+    ) : t.status === "progress" ? (
+      <button onClick={() => cycle(t.id)} title="In Progress — click to complete" className={`${cls} rounded-full border-2 border-dashed border-amber-400 flex items-center justify-center text-amber-400 transition-transform hover:scale-110 shrink-0`}><span className="w-2 h-2 rounded-full bg-amber-400" /></button>
+    ) : (
+      <button onClick={() => cycle(t.id)} title="To Do — click to start" className={`${cls} rounded-full border-2 border-dashed border-border flex items-center justify-center transition-transform hover:scale-110 shrink-0`}><span className="w-2 h-2 rounded-full bg-muted-foreground/40" /></button>
+    );
+
+  const dayHeader = () => {
+    const t = tasksFor(selected);
+    const done = t.filter((x) => x.status === "done").length;
+    return (
+      <div className="flex items-start justify-between gap-4 mb-5">
+        <div className="flex items-center gap-3">
+          <div className="flex gap-1 bg-muted rounded-xl p-1">
+            <button
+              aria-label="Previous day"
+              onClick={() => { const d = new Date(selected); d.setDate(d.getDate() - 1); cycleDay(d); }}
+              className="p-1.5 rounded-lg hover:bg-background text-muted-foreground transition-colors"
+            ><Icon n="chevronLeft" c="w-4 h-4" /></button>
+            <button
+              aria-label="Next day"
+              onClick={() => { const d = new Date(selected); d.setDate(d.getDate() + 1); cycleDay(d); }}
+              className="p-1.5 rounded-lg hover:bg-background text-muted-foreground transition-colors"
+            ><Icon n="chevronRight" c="w-4 h-4" /></button>
           </div>
-
-          <div className="bg-card border border-border rounded-2xl px-4 py-3 flex items-center gap-3">
-            <Ico n="chart" c="w-4 h-4 text-emerald-400" /><span className="text-xs font-bold">Progress Overview <span className="text-muted-foreground font-normal">({done}/{todays.length})</span></span>
-            <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden ml-3"><div className="h-full bg-emerald-500 rounded-full" style={{ width: `${rate}%` }} /></div>
-            <span className="text-xs font-bold text-emerald-400">{rate}%</span>
-          </div>
-
-          <div className="bg-card border border-border rounded-2xl overflow-hidden">
-            <div className="flex items-center gap-2 px-4 py-3"><Ico n="calendar" c="w-4 h-4 text-emerald-400" /><span className="text-sm font-bold">Scheduled Course Videos</span><span className="ml-auto text-muted-foreground">⌃</span></div>
-          </div>
-
-          <div className="border border-dashed border-border rounded-2xl min-h-[400px] flex flex-col items-center justify-center p-8 text-center">
-            {todays.length ? <div className="w-full space-y-2.5 text-left">{todays.map((t) => (
-              <div key={t.id} className="group flex items-start gap-3 p-3.5 rounded-2xl border bg-card border-border">
-                <button aria-label="Change status" onClick={() => onStatus(t)} className={`mt-1 w-6 h-6 shrink-0 rounded-full flex items-center justify-center ${t.status === "done" ? "bg-emerald-500 text-white" : t.status === "in_progress" ? "border-2 border-dashed border-amber-400" : "border-2 border-dashed border-border"}`}>
-                  {t.status === "done" ? <Ico n="check" c="w-3.5 h-3.5" /> : <span className="w-2 h-2 rounded-full bg-muted-foreground/40" />}</button>
-                <div className="flex-1 min-w-0"><h3 className={`text-sm font-medium ${t.status === "done" ? "line-through text-muted-foreground" : "text-foreground"}`}>{t.title}</h3>
-                  <div className="flex flex-wrap gap-1.5 mt-1"><span className={SB[t.status] || SB.todo}>{t.status === "in_progress" ? "In Progress" : t.status === "done" ? "Done" : "To Do"}</span><span className="text-[10px] px-1.5 py-0.5 rounded-full border bg-red-500/10 text-red-400 border-red-500/20 uppercase">{t.priority}</span><span className="text-[10px] px-1.5 py-0.5 rounded-full border bg-blue-500/10 text-blue-400 border-blue-500/20">{t.exam}</span></div>
-                  {t.note && <p className="text-[11px] text-muted-foreground mt-1">{t.note}</p>}</div>
-                <span className="text-[11px] text-muted-foreground whitespace-nowrap inline-flex items-center gap-1"><Ico n="clock" c="w-3 h-3" />{t.time}</span>
-              </div>
-            ))}</div> : (
-              <>
-                <span className="inline-flex w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-400 items-center justify-center"><Ico n="plus" c="w-7 h-7" /></span>
-                <h2 className="text-lg font-extrabold mt-4">Plan your day with intention</h2>
-                <p className="text-xs text-muted-foreground mt-1 max-w-md">Add your high-priority study sessions or let AI structure a productive day for you.</p>
-                <div className="flex items-center gap-3 mt-5"><button onClick={() => void createPlan()} className="cp-button cp-primary text-xs gap-1.5"><Ico n="plus" c="w-3.5 h-3.5" /> Add First Task</button><span className="text-[11px] text-muted-foreground border border-border rounded-lg px-2 py-1.5">Shortcut: N</span></div>
-              </>
-            )}
-          </div>
-
-          <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-2xl px-4 py-3 flex items-center gap-2 text-xs text-emerald-400">
-            <Ico n="lock" c="w-4 h-4" /> Your plan is private to your account and synced across devices.
+          <div>
+            <div className="flex items-center gap-2"><h2 className="text-lg sm:text-xl font-extrabold text-foreground">{fmtDate(selected)}</h2></div>
+            <p className="text-[11px] text-muted-foreground mt-0.5">{t.length} tasks · {done} completed</p>
           </div>
         </div>
       </div>
+    );
+  };
+
+  const listLayout = () => {
+    const t = tasksFor(selected);
+    return (
+      <>
+        {dayHeader()}
+        {t.length ? (
+          <div className="space-y-2.5">
+            {t.map((x) => (
+              <div key={x.id} className="group flex items-start gap-2.5 sm:gap-3 p-3.5 sm:p-4 rounded-2xl border transition-all duration-200 bg-card border-border hover:border-emerald-500/30 hover:shadow-md hover:shadow-emerald-500/5">
+                {ring(x)}
+                <div className="flex-1 min-w-0 cursor-pointer" onClick={() => openStart(x)}>
+                  <h3 className={`font-medium text-xs sm:text-sm leading-snug mb-1.5 ${x.status === "done" ? "line-through dark:text-neutral-500 decoration-neutral-400/80 dark:decoration-neutral-500/80 text-muted-foreground font-normal" : "text-foreground"}`}>{x.title}</h3>
+                  <div className="flex flex-wrap items-center gap-1.5">{badge(x, false)}</div>
+                  {x.note && <p className="text-[11px] text-muted-foreground mt-1.5">{x.note}</p>}
+                </div>
+                <div className="flex flex-col items-end gap-2 shrink-0">
+                  <button onClick={() => void removeTask(x.id)} title="Delete task" className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all"><Icon n="trash" c="w-3.5 h-3.5" /></button>
+                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground whitespace-nowrap"><Icon n="clock" c="w-3 h-3" />{x.time}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="bg-card border border-dashed border-border rounded-2xl p-8 text-center text-sm text-muted-foreground">No tasks scheduled for this day.</div>
+        )}
+      </>
+    );
+  };
+
+  const tableLayout = () => {
+    const t = tasksFor(selected);
+    return (
+      <>
+        {dayHeader()}
+        <div className="bg-card border border-border rounded-2xl overflow-hidden">
+          <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-muted/30 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="flex-1">Task</span>
+            <span className="w-32 hidden sm:block">Time</span>
+            <span className="w-24 text-center">Priority</span>
+            <span className="w-28 text-center">Status</span>
+          </div>
+          {t.map((x) => (
+            <div key={x.id} className="flex items-center gap-3 px-4 py-3.5 border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
+              <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                {ring(x, "w-5 h-5")}
+                <span onClick={() => openStart(x)} className={`text-xs sm:text-sm leading-snug cursor-pointer truncate ${x.status === "done" ? "line-through dark:text-neutral-500 text-muted-foreground" : "text-foreground"}`}>{x.title}</span>
+              </div>
+              <span className="w-32 hidden sm:block text-[11px] text-muted-foreground whitespace-nowrap">{x.time}</span>
+              <span className="w-24 flex justify-center"><span className={PB[x.priority]}>{x.priority}</span></span>
+              <span className="w-28 flex justify-center"><span className={SB[x.status]}><StatusDot s={x.status} />{STATUS_LABEL[x.status]}</span></span>
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  };
+
+  const boardLayout = () => {
+    const t = tasksFor(selected);
+    return (
+      <>
+        {dayHeader()}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {(["todo", "progress", "done"] as Status[]).map((s) => {
+            const items = t.filter((x) => x.status === s);
+            return (
+              <div key={s} className="bg-card border border-border rounded-2xl p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className={`w-2 h-2 rounded-full ${s === "done" ? "bg-emerald-400" : s === "progress" ? "bg-amber-400" : "bg-muted-foreground/50"}`} />
+                  <h3 className="text-sm font-bold text-foreground">{STATUS_LABEL[s]}</h3>
+                  <span className="ml-auto text-[11px] font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{items.length}</span>
+                </div>
+                <div className="space-y-2.5 min-h-[80px]">
+                  {items.length ? items.map((x) => (
+                    <div key={x.id} className="bg-card border border-border rounded-xl p-3 group">
+                      <div className="flex items-start gap-2">
+                        {ring(x, "w-5 h-5")}
+                        <h4 onClick={() => openStart(x)} className={`flex-1 min-w-0 text-xs sm:text-sm font-medium leading-snug cursor-pointer ${x.status === "done" ? "line-through dark:text-neutral-500 text-muted-foreground" : "text-foreground"}`}>{x.title}</h4>
+                        <button onClick={() => void removeTask(x.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all"><Icon n="trash" c="w-3.5 h-3.5" /></button>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-2 pl-7">{badge(x, true)}</div>
+                    </div>
+                  )) : <p className="text-[11px] text-muted-foreground/60 text-center py-4">No tasks here yet</p>}
+                </div>
+                <button onClick={() => openModal(s)} className="mt-3 w-full py-2 rounded-xl border border-dashed border-border text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:border-emerald-500/40 transition-all">+ Add task</button>
+              </div>
+            );
+          })}
+        </div>
+      </>
+    );
+  };
+
+  const statCard = (label: string, value: string, color = "text-foreground", sub = "", bar = 0) => (
+    <div className="bg-card border border-border rounded-2xl p-4 sm:p-5">
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className={`text-2xl font-extrabold ${color} mt-1`}>{value}</div>
+      {sub ? <div className="text-[11px] text-muted-foreground mt-1">{sub}</div> : null}
+      {bar ? (
+        <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
+          <div className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full" style={{ width: `${bar}%` }} />
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const stats = (items: Array<[string, string, string?, string?, number?]>) => (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      {items.map((x, i) => <React.Fragment key={i}>{statCard(x[0], x[1], x[2], x[3], x[4])}</React.Fragment>)}
+    </div>
+  );
+
+  const pageHeader = (title: string, subtitle: string, right: React.ReactNode = null) => (
+    <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
+      <div>
+        <div className="flex items-center gap-2"><h2 className="text-xl sm:text-2xl font-extrabold text-foreground">{title}</h2></div>
+        <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
+      </div>
+      {right}
+    </div>
+  );
+
+  const weekView = () => {
+    const start = new Date(selected);
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    const weekTasks = tasks.filter((t) => {
+      const d = parseYMD(t.date);
+      return d ? d >= start && d <= new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1) : false;
+    });
+    const total = weekTasks.length;
+    const done = weekTasks.filter((x) => x.status === "done").length;
+    const rate = total ? Math.round((done / total) * 100) : 0;
+    const productivity = rate >= 90 ? "High" : rate >= 60 ? "Good" : rate >= 30 ? "Fair" : "Low";
+    const range = `Current Week (${MONTHS[start.getMonth()].slice(0, 3)} ${start.getDate()} – ${MONTHS[end.getMonth()].slice(0, 3)} ${end.getDate()}, ${end.getFullYear()})`;
+    return (
+      <>
+        {pageHeader("Weekly Overview", range)}
+        {stats([
+          ["Total Tasks", String(total), "text-foreground"],
+          ["Completed", String(done), "text-emerald-400"],
+          ["Completion Rate", `${rate}%`, "text-blue-400"],
+          ["Productivity", productivity, "text-purple-400"],
+        ])}
+        <div className="space-y-3">
+          {[...Array(7)].map((_, i) => {
+            const d = new Date(start);
+            d.setDate(start.getDate() + i);
+            const t = tasksFor(d);
+            const dn = t.filter((x) => x.status === "done").length;
+            const pct = t.length ? Math.round((dn / t.length) * 100) : 0;
+            return (
+              <div key={i} className="bg-card border border-border rounded-2xl overflow-hidden">
+                <div className="flex items-center gap-2 px-4 py-3 border-b border-border flex-wrap">
+                  <h3 className="text-sm font-bold text-foreground">{WD[i]}</h3>
+                  <span className="text-xs text-muted-foreground">({MONTHS[d.getMonth()].slice(0, 3)} {d.getDate()})</span>
+                  <span className="ml-auto text-[11px] font-semibold text-emerald-400">{dn}/{t.length} done ({pct}%)</span>
+                  <div className="w-16 sm:w-24 h-1.5 bg-muted rounded-full overflow-hidden">
+                    <div className="h-full bg-emerald-400 rounded-full" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+                <div>
+                  {t.length ? t.map((x) => (
+                    <div key={x.id} className="flex items-center gap-3 px-4 py-2.5 border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
+                      <button onClick={() => cycle(x.id)} title="Change status" className="shrink-0">
+                        {x.status === "done" ? (
+                          <span className="w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center"><Icon n="check" c="w-3 h-3" /></span>
+                        ) : (
+                          <span className={`w-4 h-4 rounded-full border-2 border-dashed block ${x.status === "progress" ? "border-amber-400" : "border-border"}`} />
+                        )}
+                      </button>
+                      <span onClick={() => openStart(x)} className={`text-xs cursor-pointer ${x.status === "done" ? "line-through dark:text-neutral-500 text-muted-foreground" : "text-foreground"}`}>{x.title}</span>
+                    </div>
+                  )) : <p className="px-4 py-3 text-[11px] text-muted-foreground/60">No tasks scheduled.</p>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </>
+    );
+  };
+
+  const monthView = () => {
+    const days = new Date(calYear, calMonth + 1, 0).getDate();
+    const monthTasks = tasks.filter((t) => {
+      const d = parseYMD(t.date);
+      return d ? d.getFullYear() === calYear && d.getMonth() === calMonth : false;
+    });
+    const total = monthTasks.length;
+    const done = monthTasks.filter((x) => x.status === "done").length;
+    const rate = total ? Math.round((done / total) * 100) : 0;
+    const weeks: Array<[number, number]> = [];
+    for (let s = 1; s <= days; s += 7) weeks.push([s, Math.min(s + 6, days)]);
+    const focusMap: Record<number, string> = {
+      1: "Mechanics, NCERT Biology & Array DSA",
+      2: "Organic Chem, Plant Physio & DP",
+      3: "Calculus, Genetics & Graph Theory",
+      4: "Modern Physics, Full Syllabus Mocks",
+    };
+    return (
+      <>
+        {pageHeader(`${MONTHS[calMonth]} ${calYear} Breakdown`, "Month progress and week-by-week analysis")}
+        {stats([
+          ["Monthly Tasks", String(total), "text-foreground"],
+          ["Completed", String(done), "text-emerald-400"],
+          ["Target Score", `${rate}%`, "text-blue-400"],
+          ["Status", rate >= 70 ? "On Track" : "Needs Focus", "text-purple-400"],
+        ])}
+        <div className="space-y-3">
+          {weeks.map(([a, b], i) => {
+            const wt = monthTasks.filter((t) => {
+              const d = parseYMD(t.date);
+              return d ? d.getDate() >= a && d.getDate() <= b : false;
+            });
+            const wd = wt.filter((x) => x.status === "done").length;
+            const wp = wt.length ? Math.round((wd / wt.length) * 100) : 0;
+            return (
+              <div key={i} className="bg-card border border-border rounded-2xl p-4">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h3 className="text-sm font-bold text-foreground">Week {i + 1} ({MONTHS[calMonth].slice(0, 3)} {a} – {MONTHS[calMonth].slice(0, 3)} {b})</h3>
+                  <span className="text-xs font-semibold text-foreground">{wd} / {wt.length} tasks <span className="text-emerald-400">({wp}%)</span></span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">{focusMap[i + 1] ? `Focus: ${focusMap[i + 1]}` : "Focus: weekly revision & practice"}</p>
+                <div className="mt-3 h-1.5 bg-muted rounded-full overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full" style={{ width: `${wp}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </>
+    );
+  };
+
+  const yearView = () => {
+    const y = calYear;
+    const yearTasks = tasks.filter((t) => {
+      const d = parseYMD(t.date);
+      return d ? d.getFullYear() === y : false;
+    });
+    const total = yearTasks.length;
+    const done = yearTasks.filter((x) => x.status === "done").length;
+    const rate = total ? Math.round((done / total) * 100) : 0;
+    const minutes = yearTasks.reduce((a, t) => a + parseInt(t.dur || "60", 10), 0);
+    const hours = (minutes / 60).toFixed(1);
+    const ms = MONTHS.map((name, m) => {
+      const mt = yearTasks.filter((t) => {
+        const d = parseYMD(t.date);
+        return d ? d.getMonth() === m : false;
+      });
+      const md = mt.filter((x) => x.status === "done").length;
+      return { name, mt, md, pct: mt.length ? Math.round((md / mt.length) * 100) : 0 };
+    });
+    const heat = [...Array(26)].map((_, i) => {
+      const c = yearTasks.filter((t) => {
+        const d = parseYMD(t.date);
+        return d ? Math.floor(d.getMonth() * 4.3) === i : false;
+      }).length;
+      return (
+        <div key={i} title={`${c} tasks`} className={`w-5 h-5 rounded-md ${c === 0 ? "bg-muted" : c < 2 ? "bg-emerald-500/20" : c < 4 ? "bg-emerald-500/30" : "bg-emerald-500"}`} />
+      );
+    });
+    return (
+      <>
+        {pageHeader(
+          `${y} Academic Performance`,
+          "12-month study tracker, milestone roadmap & activity heatmap",
+          <div className="flex gap-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400">🔥 {Math.max(1, done)} Day Streak</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">⚡ {rate}% Active</span>
+          </div>,
+        )}
+        {stats([
+          ["Yearly Target", "1,500", "text-foreground", `${done} Completed`],
+          ["Completion Rate", `${rate}%`, "text-emerald-400", "", rate],
+          ["Focus Hours", `${hours} hrs`, "text-blue-400", "3.5 hrs/day avg"],
+          ["Exam Readiness", rate >= 70 ? "On Track 🚀" : "Keep Going", "text-purple-400", "Phase 2 Active"],
+        ])}
+        <div className="bg-card border border-border rounded-2xl p-4 mb-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Annual Activity Heatmap</h3>
+            <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+              <span>Less</span>
+              <span className="w-3 h-3 rounded-sm bg-muted" />
+              <span className="w-3 h-3 rounded-sm bg-emerald-500/20" />
+              <span className="w-3 h-3 rounded-sm bg-emerald-500/30" />
+              <span className="w-3 h-3 rounded-sm bg-emerald-500" />
+              <span>More</span>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">{heat}</div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {ms.map((x) => (
+            <div key={x.name} className="bg-card border border-border rounded-2xl p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-foreground">{x.name}</h3>
+                <span className="text-xs font-semibold text-foreground">{x.md}/{x.mt.length} ({x.pct}%)</span>
+              </div>
+              <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
+                <div className="h-full bg-emerald-400 rounded-full" style={{ width: `${x.pct}%` }} />
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-2">◎ {x.mt.length ? x.mt[0].title.slice(0, 38) : "Plan your study milestones"}</p>
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  };
+
+  const modalHTML = () => {
+    if (!modal) return null;
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+        data-close="1"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setModal(null);
+        }}
+      >
+        <div className="w-full max-w-md bg-card border border-border rounded-2xl shadow-2xl p-5" onMouseDown={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-bold text-foreground">Add Task — {fmtDate(selected)}</h3>
+            <button onClick={() => setModal(null)} className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground"><Icon n="x" c="w-4 h-4" /></button>
+          </div>
+          <label className="text-xs font-medium text-muted-foreground block mb-1.5">Task title</label>
+          <input
+            autoFocus
+            value={ntTitle}
+            onChange={(e) => setNtTitle(e.target.value)}
+            placeholder="e.g. Physics — Waves (Lec 5)"
+            className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-emerald-500/50"
+          />
+          <div className="grid grid-cols-2 gap-3 mt-3">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground block mb-1.5">Priority</label>
+              <select
+                value={ntPriority}
+                onChange={(e) => setNtPriority(e.target.value as Priority)}
+                className="w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none"
+              >
+                {(["high", "medium", "low"] as Priority[]).map((p) => (
+                  <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground block mb-1.5">Status</label>
+              <select
+                value={ntStatus}
+                onChange={(e) => setNtStatus(e.target.value as Status)}
+                className="w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none"
+              >
+                {(["todo", "progress", "done"] as Status[]).map((s) => (
+                  <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <label className="text-xs font-medium text-muted-foreground block mb-1.5 mt-3">Note (optional)</label>
+          <input
+            value={ntNote}
+            onChange={(e) => setNtNote(e.target.value)}
+            placeholder="Reference, chapter, source…"
+            className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-emerald-500/50"
+          />
+          {ntMsg && <p className="mt-2 text-[11px] text-amber-400 text-center">{ntMsg}</p>}
+          <button onClick={() => void saveTask()} disabled={saving} className="cp-button cp-primary w-full mt-4">
+            {saving ? "Adding…" : "Add Task"}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const content = view === "day" ? (layout === "list" ? listLayout() : layout === "table" ? tableLayout() : boardLayout()) : view === "week" ? weekView() : view === "month" ? monthView() : yearView();
+
+  return (
+    <div ref={rootRef} className={`planner-root ${dark ? "dark" : ""} min-h-screen bg-background text-foreground`}>
+      <div className="w-full max-w-7xl mx-auto px-4 md:px-6 pb-10 pt-6 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6 items-start">
+        <aside className="space-y-4 order-2 lg:order-1 lg:sticky">
+          {calendarHTML()}
+          {progressHTML()}
+          {schedulerSlot()}
+          {courseHTML()}
+        </aside>
+        <section className="space-y-4 order-1 lg:order-2 min-w-0">
+          <div className="bg-card border border-border rounded-2xl p-2.5 shadow-xl flex flex-wrap items-center gap-2">
+            <div className="flex bg-muted rounded-xl p-1">
+              {(["day", "week", "month", "year"] as View[]).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setView(v)}
+                  className={`relative flex items-center justify-center px-4 sm:px-6 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all ${view === v ? "bg-emerald-500 text-white shadow-md shadow-emerald-500/25 font-bold" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {v[0].toUpperCase() + v.slice(1)}
+                </button>
+              ))}
+            </div>
+            {view === "day" && (
+              <div className="flex bg-muted rounded-xl p-1 ml-auto">
+                {([["list", "list"], ["table", "table"], ["board", "grid"]] as Array<[Layout, IconName]>).map(([k, ic]) => (
+                  <button
+                    key={k}
+                    onClick={() => setLayout(k)}
+                    title={`${k} view`}
+                    className={`p-1.5 rounded-lg transition-all ${layout === k ? "bg-background shadow-md text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    <Icon n={ic} c="w-4 h-4" />
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              title="Toggle theme"
+              className={`theme-toggle ${dark ? "dark" : "light"}`}
+            >
+              <span className="absolute inset-0 flex items-center justify-between px-2.5 pointer-events-none">
+                <span className="tt-sun"><svg viewBox="0 0 24 24" className="w-full h-full text-amber-500"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>
+                <span className="tt-moon"><svg viewBox="0 0 24 24" className="w-full h-full text-white/70"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg></span>
+              </span>
+              <span className="tt-knob" />
+            </button>
+            <button
+              onClick={() => openModal("todo")}
+              className="cp-button cp-primary text-xs sm:text-sm px-3.5 sm:px-4 py-1.5 sm:py-2 gap-1.5 ml-auto"
+            >
+              <Icon n="plus" c="w-4 h-4" /> Add Task
+            </button>
+          </div>
+          <div id="viewRoot" className="bg-card/40 border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
+            {content}
+          </div>
+        </section>
+      </div>
+      {modalHTML()}
     </div>
   );
 }
