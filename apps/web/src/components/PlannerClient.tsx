@@ -84,7 +84,7 @@ export function PlannerClient() {
   const leading = (new Date(year, month, 1).getDay() + 6) % 7;
 
   return (
-    <div className="planner-root min-h-screen bg-background text-foreground pt-20 md:pt-24 pb-12">
+    <div className="planner-root dark min-h-screen bg-background text-foreground pt-20 md:pt-24 pb-12">
       {msg && <p className="text-center text-sm text-amber-400 py-2">{msg}</p>}
       <div className="w-full max-w-7xl mx-auto px-4 md:px-6 pb-6 grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
         {/* left rail */}
