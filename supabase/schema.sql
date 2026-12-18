@@ -143,6 +143,33 @@ create table if not exists public.payments (
   created_at timestamptz not null default now()
 );
 
+-- C3 fix: extended payments columns make Postgres the authoritative order store.
+-- The B2 billing/orders.json index is only a mirror; its read-modify-write under
+-- an in-process asyncio lock lost concurrent updates across Vercel instances
+-- (paid orders disappearing from the admin queue). With these columns present,
+-- order listings merge the payments table (authoritative) over the B2 mirror.
+alter table public.payments
+  add column if not exists utr text,
+  add column if not exists coupon_code text,
+  add column if not exists proof_key text,
+  add column if not exists payer_note text,
+  add column if not exists metadata jsonb not null default '{}'::jsonb,
+  add column if not exists verified_by text,
+  add column if not exists verified_at timestamptz,
+  add column if not exists admin_note text;
+
+-- One live order per UTR: blocks duplicate submissions at the database level,
+-- even across concurrent serverless instances.
+create unique index if not exists idx_payments_active_utr
+  on public.payments (utr)
+  where utr is not null and status in ('pending_verification', 'completed');
+
+create index if not exists idx_payments_user_created
+  on public.payments (user_id, created_at desc);
+
+create index if not exists idx_payments_coupon_status
+  on public.payments (coupon_code, status);
+
 create table if not exists public.user_passes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
