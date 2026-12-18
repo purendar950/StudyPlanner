@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { apiFetch, apiJson } from "@/lib/api";
 import { createPlan } from "@/lib/planner-client";
 import { MockAutoScheduler } from "./MockAutoScheduler";
@@ -176,10 +177,17 @@ export function PlannerClient() {
   // Add-task modal fields
   const [ntTitle, setNtTitle] = useState("");
   const [ntPriority, setNtPriority] = useState<Priority>("medium");
+  const [ntExam, setNtExam] = useState("JEE");
   const [ntStatus, setNtStatus] = useState<Status>("todo");
+  const [ntTime, setNtTime] = useState("5:00 – 6:00 PM");
   const [ntNote, setNtNote] = useState("");
   const [ntMsg, setNtMsg] = useState("");
   const [saving, setSaving] = useState(false);
+  // Demo AI Generator placeholder (shown until the first plan exists)
+  const [genHours, setGenHours] = useState("");
+  const [genTopics, setGenTopics] = useState("");
+  const [genMsg, setGenMsg] = useState("");
+  const [genOk, setGenOk] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -210,7 +218,7 @@ export function PlannerClient() {
   useEffect(() => {
     void load();
     try {
-      if (localStorage.getItem("sp_planner_theme") === "light") setDark(false);
+      if (localStorage.getItem("sp_theme") === "light") setDark(false);
     } catch {}
     try {
       const d = new URLSearchParams(window.location.search).get("d");
@@ -226,9 +234,10 @@ export function PlannerClient() {
   const toggleTheme = () => {
     const next = !dark;
     const apply = () => {
-      setDark(next);
+      flushSync(() => setDark(next));
       try {
-        localStorage.setItem("sp_planner_theme", next ? "dark" : "light");
+        localStorage.setItem("sp_theme", next ? "dark" : "light");
+        document.documentElement.classList.toggle("dark-mode", next);
       } catch {}
     };
     const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
@@ -289,16 +298,32 @@ export function PlannerClient() {
     cycle(t.id);
   };
 
-  const createFirstPlan = async () => {
+  const generateFirstPlan = async () => {
+    if (!genHours.trim() || !genTopics.trim()) {
+      setGenOk(false);
+      setGenMsg("Enter study hours and at least one topic.");
+      return;
+    }
+    if (authNeeded) {
+      setGenOk(false);
+      setGenMsg("Sign in to generate your study plan.");
+      try { window.dispatchEvent(new Event("spOpenAuth")); } catch {}
+      return;
+    }
     setMsg("");
     try {
       const p = await createPlan("cgl", "ssc");
-      if (p?.id) setPlanId(p.id);
+      if (p?.id) {
+        setPlanId(p.id);
+        setGenOk(true);
+        setGenMsg(`✓ Plan ready: ${genHours}h/day across "${genTopics.slice(0, 60)}".`);
+      }
       await load();
     } catch (e) {
       const err = e as Error & { status?: number };
       if (err.status === 401) setAuthNeeded(true);
-      setMsg(e instanceof Error ? e.message : "Could not create plan");
+      setGenOk(false);
+      setGenMsg(e instanceof Error ? e.message : "Could not create plan");
     }
   };
 
@@ -306,6 +331,8 @@ export function PlannerClient() {
     setNtStatus(status);
     setNtTitle("");
     setNtPriority("medium");
+    setNtExam(EX[planExam] ? planExam : "JEE");
+    setNtTime("5:00 – 6:00 PM");
     setNtNote("");
     setNtMsg("");
     setModal({ status });
@@ -333,6 +360,8 @@ export function PlannerClient() {
           title,
           status: API_STATUS[ntStatus],
           priority: ntPriority,
+          exam: ntExam,
+          time: ntTime.trim() || "Anytime",
           notes: ntNote.trim(),
           date: toYMD(selected),
         }),
@@ -427,7 +456,7 @@ export function PlannerClient() {
             value={courseUrl}
             onChange={(e) => setCourseUrl(e.target.value)}
             placeholder="https://youtube.com/playlist?list=..."
-            className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-emerald-500/50"
+            className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-emerald-500/50"
           />
           <button
             onClick={() => setCourseMsg(courseUrl.trim() ? "✓ Course link saved — lectures will sync once connected to your account." : "Please paste a playlist URL first.")}
@@ -465,27 +494,38 @@ export function PlannerClient() {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2 text-foreground">
             <Icon n="sparkles" c="w-4 h-4 text-emerald-500" />
-            <h3 className="text-sm font-bold">Mock Scheduler</h3>
+            <h3 className="text-sm font-bold">AI Generator</h3>
           </div>
-          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">Auto</span>
+          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">Ultra</span>
         </div>
-        {authNeeded ? (
-          <p className="text-xs text-muted-foreground">Sign in to schedule your daily mocks.</p>
-        ) : (
-          <p className="text-xs text-muted-foreground mb-3">Create your first plan to start scheduling full, sectional, chapter-wise and topic-wise mocks.</p>
-        )}
+        <label className="text-xs font-medium text-muted-foreground block mb-1.5">Study hours available</label>
+        <input
+          type="number"
+          min={1}
+          max={16}
+          placeholder="e.g. 6"
+          value={genHours}
+          onChange={(e) => setGenHours(e.target.value)}
+          className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground cursor-text focus:outline-none focus:border-emerald-500/50 transition-colors"
+        />
+        <label className="text-xs font-medium text-muted-foreground block mb-1.5 mt-3">Topics to cover</label>
+        <textarea
+          rows={3}
+          placeholder="e.g. JEE Physics Chap 6, NEET NCERT Botany..."
+          value={genTopics}
+          onChange={(e) => setGenTopics(e.target.value)}
+          className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground min-h-[72px] focus:outline-none focus:border-emerald-500/50 transition-colors resize-none"
+        />
         <button
-          onClick={() => {
-            if (authNeeded) {
-              try { window.dispatchEvent(new Event("spOpenAuth")); } catch {}
-            } else void createFirstPlan();
-          }}
+          onClick={() => void generateFirstPlan()}
           disabled={loading}
-          className="cp-button cp-primary w-full mt-2"
+          className="cp-button cp-primary w-full mt-3"
         >
-          {loading ? "Loading…" : authNeeded ? "Sign in" : "Create my first plan"}
+          <Icon n="lock" c="w-4 h-4" /> Generate My Plan
         </button>
-        {msg && <p className="mt-2 text-[11px] text-center text-amber-400">{msg}</p>}
+        {(genMsg || msg) && (
+          <p className={`mt-2 text-[11px] text-center ${genOk ? "text-emerald-400" : "text-amber-400"}`}>{genMsg || msg}</p>
+        )}
       </div>
     );
   };
@@ -633,7 +673,7 @@ export function PlannerClient() {
     );
   };
 
-  const statCard = (label: string, value: string, color = "text-foreground", sub = "", bar = 0) => (
+  const statCard = (label: string, value: string, color = "text-foreground", sub: React.ReactNode = "", bar = 0) => (
     <div className="bg-card border border-border rounded-2xl p-4 sm:p-5">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <div className={`text-2xl font-extrabold ${color} mt-1`}>{value}</div>
@@ -646,7 +686,7 @@ export function PlannerClient() {
     </div>
   );
 
-  const stats = (items: Array<[string, string, string?, string?, number?]>) => (
+  const stats = (items: Array<[string, string, string?, React.ReactNode?, number?]>) => (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
       {items.map((x, i) => <React.Fragment key={i}>{statCard(x[0], x[1], x[2], x[3], x[4])}</React.Fragment>)}
     </div>
@@ -815,7 +855,7 @@ export function PlannerClient() {
           </div>,
         )}
         {stats([
-          ["Yearly Target", "1,500", "text-foreground", `${done} Completed`],
+          ["Yearly Target", "1,500", "text-foreground", <span className="text-emerald-400 font-semibold">{done} Completed</span>],
           ["Completion Rate", `${rate}%`, "text-emerald-400", "", rate],
           ["Focus Hours", `${hours} hrs`, "text-blue-400", "3.5 hrs/day avg"],
           ["Exam Readiness", rate >= 70 ? "On Track 🚀" : "Keep Going", "text-purple-400", "Phase 2 Active"],
@@ -873,7 +913,7 @@ export function PlannerClient() {
             value={ntTitle}
             onChange={(e) => setNtTitle(e.target.value)}
             placeholder="e.g. Physics — Waves (Lec 5)"
-            className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-emerald-500/50"
+            className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-emerald-500/50"
           />
           <div className="grid grid-cols-2 gap-3 mt-3">
             <div>
@@ -889,6 +929,18 @@ export function PlannerClient() {
               </select>
             </div>
             <div>
+              <label className="text-xs font-medium text-muted-foreground block mb-1.5">Exam</label>
+              <select
+                value={ntExam}
+                onChange={(e) => setNtExam(e.target.value)}
+                className="w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none"
+              >
+                {Object.keys(EX).map((e) => (
+                  <option key={e} value={e}>{e}</option>
+                ))}
+              </select>
+            </div>
+            <div>
               <label className="text-xs font-medium text-muted-foreground block mb-1.5">Status</label>
               <select
                 value={ntStatus}
@@ -900,13 +952,21 @@ export function PlannerClient() {
                 ))}
               </select>
             </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground block mb-1.5">Time</label>
+              <input
+                value={ntTime}
+                onChange={(e) => setNtTime(e.target.value)}
+                className="w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none"
+              />
+            </div>
           </div>
           <label className="text-xs font-medium text-muted-foreground block mb-1.5 mt-3">Note (optional)</label>
           <input
             value={ntNote}
             onChange={(e) => setNtNote(e.target.value)}
             placeholder="Reference, chapter, source…"
-            className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-emerald-500/50"
+            className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-emerald-500/50"
           />
           {ntMsg && <p className="mt-2 text-[11px] text-amber-400 text-center">{ntMsg}</p>}
           <button onClick={() => void saveTask()} disabled={saving} className="cp-button cp-primary w-full mt-4">
@@ -922,7 +982,7 @@ export function PlannerClient() {
   return (
     <div ref={rootRef} className={`planner-root ${dark ? "dark" : ""} min-h-screen bg-background text-foreground`}>
       <div className="w-full max-w-7xl mx-auto px-4 md:px-6 pb-10 pt-6 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6 items-start">
-        <aside className="space-y-4 order-2 lg:order-1 lg:sticky">
+        <aside className="space-y-4 order-2 lg:order-1 lg:sticky lg:top-4">
           {calendarHTML()}
           {progressHTML()}
           {schedulerSlot()}
@@ -942,13 +1002,13 @@ export function PlannerClient() {
               ))}
             </div>
             {view === "day" && (
-              <div className="flex bg-muted rounded-xl p-1 ml-auto">
+              <div className="flex bg-muted rounded-xl p-1 ml-auto sm:ml-0">
                 {([["list", "list"], ["table", "table"], ["board", "grid"]] as Array<[Layout, IconName]>).map(([k, ic]) => (
                   <button
                     key={k}
                     onClick={() => setLayout(k)}
                     title={`${k} view`}
-                    className={`p-1.5 rounded-lg transition-all ${layout === k ? "bg-background shadow-md text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`p-1.5 rounded-lg transition-all ${layout === k ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                   >
                     <Icon n={ic} c="w-4 h-4" />
                   </button>

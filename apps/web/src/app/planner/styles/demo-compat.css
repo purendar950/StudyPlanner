@@ -1,0 +1,22 @@
+/* Compatibility layer for demo classes that the compiled SyncStudy CSS does not ship
+   (the demo referenced them from its external theme-animation stylesheet / newer utilities).
+   Scoped to .planner-root so it can never leak into the rest of the app. */
+
+@media (min-width: 40rem) {
+  .planner-root .sm\:ml-0 { margin-left: 0; }
+}
+
+@media (min-width: 64rem) {
+  .planner-root .lg\:top-4 { top: calc(var(--spacing) * 4); }
+}
+
+.planner-root .cursor-text { cursor: text; }
+
+.planner-root .shadow {
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, #0000001a), 0 1px 2px -1px var(--tw-shadow-color, #0000001a);
+}
+
+.planner-root .placeholder\:text-muted-foreground\/40::placeholder {
+  color: color-mix(in srgb, hsl(var(--muted-foreground)) 40%, transparent);
+}

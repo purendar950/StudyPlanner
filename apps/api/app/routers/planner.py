@@ -1,6 +1,7 @@
 """Planner API — mock scheduling (extends the planner design)."""
 from __future__ import annotations
 
+import json
 from datetime import date
 from urllib.parse import unquote
 from uuid import uuid4
@@ -53,6 +54,31 @@ async def list_plans(user: AuthUser = Depends(require_user)) -> list[dict]:
         return []  # base planner tables may not exist yet on this deployment
 
 
+def _item_out(r: dict) -> dict:
+    """Shape a planner_items row for the UI, including manual-task preferences.
+
+    planner_items has no exam/time columns, so manual tasks keep those two
+    preferences as a tiny JSON object in the free-text `section` column.
+    """
+    meta: dict = {}
+    raw_section = r.get("section") or ""
+    if isinstance(raw_section, str) and raw_section.startswith("{"):
+        try:
+            parsed = json.loads(raw_section)
+            if isinstance(parsed, dict):
+                meta = parsed
+        except (TypeError, ValueError):
+            meta = {}
+    return {
+        **r,
+        "title": r.get("title") or r.get("task") or "Mock",
+        "date": r.get("scheduled_date"),
+        "duration": f"{r.get('duration_min')}m" if r.get("duration_min") else "",
+        "exam": meta.get("exam") or r.get("exam") or r.get("category") or "JEE",
+        "time": meta.get("time") or r.get("time_slot") or r.get("time") or "Anytime",
+    }
+
+
 @router.get("/items")
 async def list_items(planId: str = "", user: AuthUser = Depends(require_user)) -> list[dict]:
     if user is None:
@@ -62,14 +88,7 @@ async def list_items(planId: str = "", user: AuthUser = Depends(require_user)) -
         if planId:
             filters["plan_id"] = f"eq.{planId}"
         rows, _ = await db.select("planner_items", filters=filters, order="scheduled_date.asc", limit=500)
-        return [{
-            **r,
-            "title": r.get("title") or r.get("task") or "Mock",
-            "date": r.get("scheduled_date"),
-            "duration": f"{r.get('duration_min')}m" if r.get("duration_min") else "",
-            "exam": r.get("exam") or r.get("category") or "JEE",
-            "time": r.get("time_slot") or r.get("time") or "Anytime",
-        } for r in rows]
+        return [_item_out(r) for r in rows]
     except Exception:
         return []
 
@@ -98,22 +117,27 @@ async def create_item(body: dict, user: AuthUser = Depends(require_user)) -> dic
     scheduled = str(body.get("date") or date.today().isoformat())[:10]
     if len(scheduled) != 10 or scheduled[4] != "-" or scheduled[7] != "-":
         scheduled = date.today().isoformat()
+    exam = str(body.get("exam") or "").strip()
+    if exam not in {"JEE", "NEET", "UPSC", "Coding", "GATE"}:
+        exam = "JEE"
+    time_slot = str(body.get("time") or "").strip()[:40] or "Anytime"
     row = {
         "plan_id": plan_id,
         "user_id": user.id,
         "quiz_id": f"custom:{uuid4()}",
-        "section": "",
+        "section": json.dumps({"exam": exam, "time": time_slot}),
         "title": title[:200],
         "test_url": "",
         "scheduled_date": scheduled,
         "status": status,
         "priority": priority,
+        "duration_min": 60,
         "notes": str(body.get("notes") or "")[:2000],
         "source": "manual",
         "mock_kind": "custom",
     }
     created = await db.insert("planner_items", row)
-    return created[0] if created else row
+    return _item_out(created[0]) if created else _item_out(row)
 
 
 @router.patch("/items/{item_id}")

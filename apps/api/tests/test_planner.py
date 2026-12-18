@@ -167,3 +167,26 @@ class CompleteItemTests(unittest.TestCase):
 def test_generated_item_completion_links_attempt_by_pi():
     from app.routers.planner import CompleteItemReq
     assert CompleteItemReq(event="submit", sessionId="s1", atNo=2, score=140).score == 140
+
+
+def test_manual_item_preferences_round_trip():
+    from app.routers.planner import _item_out
+    row = {
+        "id": "i1",
+        "title": "Physics — Waves",
+        "scheduled_date": "2026-12-18",
+        "status": "todo",
+        "section": '{"exam": "NEET", "time": "5:00 – 6:00 PM"}',
+        "duration_min": 60,
+    }
+    out = _item_out(row)
+    assert out["exam"] == "NEET"
+    assert out["time"] == "5:00 – 6:00 PM"
+    assert out["date"] == "2026-12-18"
+    assert out["duration"] == "60m"
+    plain = _item_out({"id": "i2", "section": "Maths", "title": "Mock"})
+    assert plain["exam"] == "JEE"
+    assert plain["time"] == "Anytime"
+    assert plain["title"] == "Mock"
+    assert plain["date"] is None
+    assert plain["duration"] == ""

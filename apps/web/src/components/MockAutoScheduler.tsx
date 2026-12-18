@@ -22,10 +22,14 @@ export function dailyTotal(mix: Record<MockKind, number>): number {
   return KINDS.reduce((n, k) => n + (mix[k] || 0), 0);
 }
 
-const FIELD =
-  "w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-emerald-500/50 transition-colors";
-const FIELD_XS =
+/* Demo (AI Generator card) field + button classes, all present in the scoped SyncStudy CSS. */
+const INPUT =
+  "w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground cursor-text focus:outline-none focus:border-emerald-500/50 transition-colors";
+const INPUT_XS =
   "w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none focus:border-emerald-500/50 transition-colors";
+const LABEL = "text-xs font-medium text-muted-foreground block mb-1.5";
+const SECONDARY =
+  "w-full bg-muted hover:bg-muted/70 text-foreground text-xs font-bold rounded-xl py-2.5 transition-colors";
 const STEP_BTN =
   "w-6 h-6 rounded-lg border border-border bg-card text-foreground font-extrabold leading-none transition-colors hover:border-emerald-500/40";
 
@@ -107,28 +111,30 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
 
   return (
     <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
+      {/* Demo AI Generator header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2 text-foreground">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide w-4 h-4 text-emerald-500" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-sparkles w-4 h-4 text-emerald-500" aria-hidden="true">
             <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
           </svg>
-          <h3 className="text-sm font-bold">Mock Scheduler</h3>
+          <h3 className="text-sm font-bold">AI Generator</h3>
         </div>
-        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">Auto</span>
+        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">Ultra</span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 mb-3">
-        <label className="text-xs font-medium text-muted-foreground block">
-          Exam
-          <input className={`${FIELD_XS} mt-1.5`} value={exam} onChange={(e) => setExam(e.target.value)} placeholder="e.g. cgl" />
-        </label>
-        <label className="text-xs font-medium text-muted-foreground block">
-          Board
-          <input className={`${FIELD_XS} mt-1.5`} value={board} onChange={(e) => setBoard(e.target.value)} placeholder="e.g. ssc" />
-        </label>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className={LABEL}>Exam</label>
+          <input className={INPUT_XS} value={exam} onChange={(e) => setExam(e.target.value)} placeholder="e.g. cgl" />
+        </div>
+        <div>
+          <label className={LABEL}>Board</label>
+          <input className={INPUT_XS} value={board} onChange={(e) => setBoard(e.target.value)} placeholder="e.g. ssc" />
+        </div>
       </div>
 
-      <div className="space-y-2 mb-2">
+      <label className={`${LABEL} mt-3`}>Mocks per day</label>
+      <div className="space-y-2">
         {KINDS.map((k) => (
           <div key={k} className="flex items-center gap-2 bg-muted/50 border border-border rounded-xl px-3 py-2">
             <span className="flex-1 text-xs font-semibold text-foreground">{LABELS[k]}</span>
@@ -138,20 +144,20 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
           </div>
         ))}
       </div>
-      <p className="text-right text-[11px] font-semibold text-emerald-400 mb-3">{dailyTotal(mix)} mocks / day</p>
+      <p className="text-right text-[11px] font-semibold text-emerald-400 mt-2 mb-3">{dailyTotal(mix)} mocks / day</p>
 
       <div className="grid grid-cols-2 gap-2 mb-3">
-        <label className="text-xs font-medium text-muted-foreground block">
-          Start date
-          <input type="date" className={`${FIELD_XS} mt-1.5`} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-        </label>
-        <label className="text-xs font-medium text-muted-foreground block">
-          Target exam date
-          <input type="date" className={`${FIELD_XS} mt-1.5`} value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
-        </label>
+        <div>
+          <label className={LABEL}>Start date</label>
+          <input type="date" className={INPUT_XS} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+        </div>
+        <div>
+          <label className={LABEL}>Target exam date</label>
+          <input type="date" className={INPUT_XS} value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+        </div>
       </div>
 
-      <p className="text-xs font-medium text-muted-foreground mb-1.5">Days of week</p>
+      <label className={LABEL}>Days of week</label>
       <div className="flex gap-1 flex-wrap mb-3">
         {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
           <button
@@ -166,11 +172,15 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
         ))}
       </div>
 
-      <div className="space-y-2 mb-1">
-        <button type="button" className="cp-button w-full" onClick={() => void load()} disabled={busy}>Load mocks</button>
+      <div className="space-y-2">
+        <button type="button" className={SECONDARY} onClick={() => void load()} disabled={busy}>Load mocks</button>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="cp-button" onClick={showPreview} disabled={!options}>Preview</button>
-          <button type="button" className="cp-button cp-primary" onClick={() => void generate()} disabled={busy || !options}>
+          <button type="button" className={SECONDARY} onClick={showPreview} disabled={!options}>Preview</button>
+          <button type="button" className="cp-button cp-primary w-full" onClick={() => void generate()} disabled={busy || !options}>
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-lock w-4 h-4" aria-hidden="true">
+              <rect width="18" height="11" x="3" y="11" rx="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
             Generate schedule
           </button>
         </div>
