@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bookmark, CheckCircle2, Flag, Globe, Info, Maximize2, Moon, Pause, Play, Sparkles, Sun, User } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
-import { readPlannerItemId, shouldSync } from "@/lib/planner-sync";
+import { plannerBackLink, readPlannerItemId, shouldSync } from "@/lib/planner-sync";
 import { consumePrefetchedQuiz, fetchQuizPayload } from "@/lib/quiz-prefetch";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
@@ -1443,7 +1443,7 @@ function TestEngineInner() {
             ? router.push("/saved")
             : quizId.startsWith("CUSTOM-") || (quiz?.meta.attemptsKey || akParam) === "ai-builder"
             ? router.push("/builder")
-            : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz?.meta.attemptsKey || akParam || "cgl")}&b=${encodeURIComponent(quiz ? resolveExamBoard(quiz.meta, boardParam) : boardParam || "ssc")}`)
+            : router.push(plannerBackLink(`/exams/mocks?exam=${encodeURIComponent(quiz?.meta.attemptsKey || akParam || "cgl")}&b=${encodeURIComponent(quiz ? resolveExamBoard(quiz.meta, boardParam) : boardParam || "ssc")}`, plannerItemId))
         }
         onBegin={() => {
           if (!quiz) {
@@ -1479,7 +1479,7 @@ function TestEngineInner() {
             ? router.push("/saved")
             : quizId.startsWith("CUSTOM-") || quiz.meta.attemptsKey === "ai-builder"
             ? router.push("/builder")
-            : router.push(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=${encodeURIComponent(resolveExamBoard(quiz.meta, boardParam))}`)
+            : router.push(plannerBackLink(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=${encodeURIComponent(resolveExamBoard(quiz.meta, boardParam))}`, plannerItemId))
         }
         onViewSolutions={(f = "all") => {
           setPaletteScope(null);

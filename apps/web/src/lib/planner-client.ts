@@ -33,6 +33,8 @@ export type GenerateMocksBody = {
   mix: Record<MockKind, number>;
   runMode: string;
   interface: string;
+  exam: string;
+  board: string;
 };
 
 export async function generateMocks(body: GenerateMocksBody): Promise<{ items: unknown[]; skipped: unknown[] }> {

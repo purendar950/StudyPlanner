@@ -78,6 +78,8 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
         mix,
         runMode: "cbt",
         interface: "ediquity",
+        exam,
+        board,
       });
       onGenerated(res.items);
       setMsg(`Scheduled ${res.items.length} mocks${res.skipped.length ? `, skipped ${res.skipped.length}` : ""}.`);
