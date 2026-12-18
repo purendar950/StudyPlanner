@@ -52,6 +52,27 @@ async def list_plans(user: AuthUser = Depends(require_user)) -> list[dict]:
         return []  # base planner tables may not exist yet on this deployment
 
 
+@router.post("/plans")
+async def create_plan(body: dict, user: AuthUser = Depends(require_user)) -> dict:
+    """Create a minimal study plan for the mock scheduler."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    await enforce_rate_limit("planner_create", user.id, limit=10, window_sec=60.0)
+    row = {
+        "user_id": user.id,
+        "title": str(body.get("title") or "My Study Plan"),
+        "exam": str(body.get("exam") or "cgl"),
+        "board": str(body.get("board") or "ssc"),
+        "attempts_key": str(body.get("attemptsKey") or "default"),
+        "start_date": str(body.get("startDate") or date.today().isoformat()),
+        "target_date": body.get("targetDate") or None,
+        "tests_per_day": 1,
+        "status": "active",
+    }
+    rows = await db.insert("planner_plans", row)
+    return rows[0] if rows else {}
+
+
 @router.get("/mock-options")
 async def get_mock_options(
     exam: str = "",

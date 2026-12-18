@@ -37,6 +37,13 @@ export type GenerateMocksBody = {
   board: string;
 };
 
+export async function createPlan(exam: string, board: string): Promise<{ id: string }> {
+  return apiJson("/planner/plans", {
+    method: "POST",
+    body: JSON.stringify({ title: "My Mock Plan", exam, board }),
+  });
+}
+
 export async function generateMocks(body: GenerateMocksBody): Promise<{ items: unknown[]; skipped: unknown[] }> {
   return apiJson("/planner/plans/generate-mocks", {
     method: "POST",

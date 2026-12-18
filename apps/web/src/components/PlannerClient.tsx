@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPlan } from "@/lib/planner-client";
 import { MockAutoScheduler } from "./MockAutoScheduler";
 import { apiJson } from "@/lib/api";
 
@@ -23,7 +24,22 @@ export function PlannerClient() {
       {planId ? (
         <MockAutoScheduler planId={planId} onGenerated={() => undefined} />
       ) : (
-        <p className="text-sm text-muted-foreground">No active plan found. Create a plan first.</p>
+        <div className="sp-card rounded-2xl border p-6 text-center">
+          <p className="mb-3 text-sm text-muted-foreground">No study plan yet. Create one to start scheduling mocks.</p>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const p = await createPlan("cgl", "ssc");
+                setPlanId(p.id);
+                setError("");
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Could not create plan");
+              }
+            }}
+            className="sp-btn rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white"
+          >Create my first plan</button>
+        </div>
       )}
     </main>
   );
