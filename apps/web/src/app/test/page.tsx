@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bookmark, CheckCircle2, Flag, Globe, Info, Maximize2, Moon, Pause, Play, Sparkles, Sun, User } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
+import { readPlannerItemId, shouldSync } from "@/lib/planner-sync";
 import { consumePrefetchedQuiz, fetchQuizPayload } from "@/lib/quiz-prefetch";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
@@ -60,6 +61,7 @@ function TestEngineInner() {
   const isReattempt = sp.get("mode") === "reattempt";
   const isResume = sp.get("resume") === "1";
   const isAnalysisView = sp.get("view") === "analysis";
+  const plannerItemId = readPlannerItemId(sp.toString());
   const effectiveQuizId = sectionParam ? `${quizId}-${sectionParam.replace(/\s+/g, "").toLowerCase()}` : quizId;
   // Any fresh test (including practice / no-timer) starts on the instructions page.
   // Only explicit resume, analysis and reattempt-in-place flows skip it.
@@ -769,6 +771,15 @@ function TestEngineInner() {
     }
   }, [currentQ, viewMode]);
 
+  const syncPlanner = useCallback((event: "progress" | "submit", extra: Record<string, unknown> = {}) => {
+    if (!shouldSync(plannerItemId)) return;
+    void apiFetch(`/planner/items/${encodeURIComponent(plannerItemId)}/complete`, {
+      method: "POST",
+      keepalive: true,
+      body: JSON.stringify({ event, sessionId: attemptSessionRef.current, ...extra }),
+    }).catch(() => undefined); // planner sync must never fail the test
+  }, [plannerItemId]);
+
   const submitQuiz = useCallback(async () => {
     if (!quiz || submittingRef.current || submittedRef.current) return;
     setSubmitOpen(false);
@@ -858,6 +869,7 @@ function TestEngineInner() {
       if ("solutions" in saved && saved.solutions) {
         setSections((prev) => applySolutionsMap(prev, saved.solutions));
       }
+      syncPlanner("submit", { atNo: saved.atNo, score: saved.score ?? scores.totalMarks });
 
       const finalScore = saved.score ?? scores.totalMarks;
       const finalTotal = saved.totalMarks ?? scores.maxTotalMarks;
@@ -1064,6 +1076,7 @@ function TestEngineInner() {
       const totalQuestions = effNames.reduce((s, n) => s + (sectionsRef.current[n]?.length || 0), 0);
 
       lastCloudSyncRef.current = Date.now();
+      syncPlanner("progress");
       await apiFetch("/attempts/progress", {
         method: "POST",
         keepalive: true,

@@ -5,6 +5,16 @@ from pydantic import BaseModel, Field
 from app.core.security import AuthUser, require_user, require_fresh_user
 from app.services import planner_catalog, planner_schedule
 from app.core.supabase_db import db
+from app.core.rate_limit import enforce_rate_limit
+
+router = APIRouter(prefix="/api/planner", tags=["planner"])
+
+
+class CompleteItemReq(BaseModel):
+    event: str = Field(pattern="^(progress|submit)$")
+    sessionId: str = ""
+    atNo: int | None = None
+    score: float | None = None
 
 router = APIRouter(prefix="/api/planner", tags=["planner"])
 
@@ -96,3 +106,34 @@ async def generate_mocks(body: GenerateMocksReq, user: AuthUser = Depends(requir
         else:
             skipped.append({"reason": "duplicate or write failed", "id": e["id"]})
     return {"items": items, "skipped": skipped}
+
+
+@router.post("/items/{item_id}/complete")
+async def complete_item(item_id: str, body: CompleteItemReq, user: AuthUser = Depends(require_user)) -> dict:
+    """Mark a scheduled mock in_progress (progress) or done (submit). Fire-and-forget safe."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    rows, _ = await db.select("planner_items", filters={
+        "id": f"eq.{item_id}", "user_id": f"eq.{user.id}"
+    }, limit=1)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Item not found")
+    row = rows[0]
+    await enforce_rate_limit("planner_complete", f"{user.id}:{item_id}", limit=30, window_sec=60.0)
+
+    if body.event == "progress":
+        if row.get("status") == "todo":
+            updated = await db.update("planner_items", {"id": f"eq.{item_id}"}, {"status": "in_progress"})
+            return updated[0] if updated else row
+        return row
+
+    # submit: link to a real attempt when a sessionId is supplied
+    payload = {
+        "status": "done",
+        "completion_source": "attempt" if body.sessionId else "manual",
+        "attempt_at_no": body.atNo,
+        "attempt_score": body.score,
+        "completed_at": "now()",
+    }
+    updated = await db.update("planner_items", {"id": f"eq.{item_id}"}, payload)
+    return updated[0] if updated else row

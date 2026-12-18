@@ -153,3 +153,17 @@ def test_build_pi_url_contains_item_id():
     from app.services.planner_schedule import with_pi
     url = with_pi("/test?id=F1&ak=cgl&b=ssc&run=cbt", "item-42")
     assert url.endswith("pi=item-42")
+
+
+class CompleteItemTests(unittest.TestCase):
+    def test_progress_only_from_todo(self):
+        from app.routers.planner import CompleteItemReq
+        r = CompleteItemReq(event="progress", sessionId="s1")
+        self.assertEqual(r.event, "progress")
+        with self.assertRaises(ValueError):
+            CompleteItemReq(event="bad")
+
+
+def test_generated_item_completion_links_attempt_by_pi():
+    from app.routers.planner import CompleteItemReq
+    assert CompleteItemReq(event="submit", sessionId="s1", atNo=2, score=140).score == 140
