@@ -136,3 +136,20 @@ class MockOptionsTests(unittest.TestCase):
                 await get_mock_options(exam="cgl", board="ssc", user=None)
             self.assertEqual(ctx.exception.status_code, 401)
         asyncio.run(run())
+
+
+class GenerateMocksTests(unittest.TestCase):
+    def test_validate_mix_and_dates(self):
+        from app.routers.planner import validate_generate_request
+        with self.assertRaises(ValueError):
+            validate_generate_request("2026-12-20", "2026-12-18", [1], {"full": 1})
+        with self.assertRaises(ValueError):
+            validate_generate_request("2026-12-18", "2026-12-20", [1], {"full": 0, "sectional": 0, "chapter": 0, "topic": 0})
+        with self.assertRaises(ValueError):
+            validate_generate_request("2026-12-18", "2026-12-20", [1], {"full": 11})
+
+
+def test_build_pi_url_contains_item_id():
+    from app.services.planner_schedule import with_pi
+    url = with_pi("/test?id=F1&ak=cgl&b=ssc&run=cbt", "item-42")
+    assert url.endswith("pi=item-42")
