@@ -7,6 +7,11 @@ from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
+from app.services.answer_access import (
+    apply_practice_locks,
+    get_answer_access,
+    strip_answer_fields,
+)
 
 router = APIRouter(prefix="/api/saved", tags=["saved"])
 
@@ -23,7 +28,11 @@ class SaveQuestionReq(BaseModel):
 
 class QuidsReq(BaseModel):
     quids: list[str]
-    pack_keys: list[str] = []
+    # NOTE: a client-controlled `pack_keys` field was removed (C1): it allowed
+    # authenticated users to make the server fetch ARBITRARY private B2 objects
+    # and exfiltrate any JSON fragment by using its keys as "quids". Pack
+    # candidates are now derived exclusively from the server-side B2 listing.
+    model_config = {"extra": "ignore"}
 
 
 class MoveQuestionsReq(BaseModel):
@@ -241,11 +250,16 @@ async def remove_saved(body: QuidsReq, user: AuthUser = Depends(require_user)):
     return {"ok": True}
 
 
+def _accept_pack_entry(obj: Any) -> bool:
+    """Only hydrate entries that actually look like question objects (C1 hardening)."""
+    return isinstance(obj, dict) and "question" in obj
+
+
 @router.post("/questions")
 async def hydrate_saved_questions(body: QuidsReq, user: AuthUser = Depends(require_user)):
     wanted = [q for q in body.quids if q][:200]
     if not wanted:
-        return {"ok": True, "questions": {}}
+        return {"ok": True, "questions": {}, "answersWithheld": []}
 
     questions: dict[str, Any] = {}
     remaining = set(wanted)
@@ -260,18 +274,16 @@ async def hydrate_saved_questions(body: QuidsReq, user: AuthUser = Depends(requi
         for pack in packs:
             if isinstance(pack, dict):
                 for q in list(remaining):
-                    if q in pack:
+                    if q in pack and _accept_pack_entry(pack[q]):
                         questions[q] = pack[q]
                         remaining.discard(q)
 
     if not remaining:
-        return {"ok": True, "questions": questions}
+        return await _finalize_hydration(user, questions)
 
-    # 2. Discover B2 question bank packs + explicit hints and scan until all wanted quids are found
-    candidates: list[str] = []
-    for pk in [*body.pack_keys, "qb/packs/ssc-cgl-pack-1.json"]:
-        if pk and pk not in candidates:
-            candidates.append(pk)
+    # 2. Discover B2 question bank packs and scan until all wanted quids are found.
+    #    Candidates come ONLY from the server-side B2 listing (never the client).
+    candidates: list[str] = ["qb/packs/ssc-cgl-pack-1.json"]
 
     try:
         listed_packs = await b2_storage.list_keys("private", "packs/")
@@ -303,8 +315,37 @@ async def hydrate_saved_questions(body: QuidsReq, user: AuthUser = Depends(requi
             for k in pack.keys():
                 _QID_TO_PACK[k] = pk
             for q in list(remaining):
-                if q in pack:
+                if q in pack and _accept_pack_entry(pack[q]):
                     questions[q] = pack[q]
                     remaining.discard(q)
 
-    return {"ok": True, "questions": questions}
+    return await _finalize_hydration(user, questions)
+
+
+async def _finalize_hydration(user: AuthUser, questions: dict[str, Any]) -> dict[str, Any]:
+    """C1 gate: blank out answer/solution fields for quids the user has not earned.
+
+    A quid's answer is revealed only when the user completed an attempt on a quiz
+    containing it (matching /quizzes/{id}/solutions), or holds a live practice
+    attempt on it — and any practice reveal applies the ranked-attempt lock,
+    exactly like /quizzes/{id}/check.
+    """
+    access = await get_answer_access(user)
+    if access.full:
+        return {"ok": True, "questions": questions, "answersWithheld": []}
+
+    withheld: list[str] = []
+    practice_revealed: set[str] = set()
+    for quid in list(questions.keys()):
+        if quid in access.earned_quids:
+            continue
+        if quid in access.practice_quids:
+            practice_revealed.add(quid)
+            continue
+        questions[quid] = strip_answer_fields(questions[quid])
+        withheld.append(quid)
+
+    if practice_revealed:
+        await apply_practice_locks(user, access.practice_quiz_ids)
+
+    return {"ok": True, "questions": questions, "answersWithheld": withheld}
