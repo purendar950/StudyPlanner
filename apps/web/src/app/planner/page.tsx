@@ -1,3 +1,4 @@
+import "./planner.css";
 import { PlannerClient } from "@/components/PlannerClient";
 
 export const metadata = {

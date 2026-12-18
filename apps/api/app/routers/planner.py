@@ -52,6 +52,52 @@ async def list_plans(user: AuthUser = Depends(require_user)) -> list[dict]:
         return []  # base planner tables may not exist yet on this deployment
 
 
+@router.get("/items")
+async def list_items(planId: str = "", user: AuthUser = Depends(require_user)) -> list[dict]:
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    try:
+        filters = {"user_id": f"eq.{user.id}"}
+        if planId:
+            filters["plan_id"] = f"eq.{planId}"
+        rows, _ = await db.select("planner_items", filters=filters, order="scheduled_date.asc", limit=500)
+        return [{
+            **r,
+            "title": r.get("title") or r.get("task") or "Mock",
+            "date": r.get("scheduled_date"),
+            "duration": f"{r.get('duration_min')}m" if r.get("duration_min") else "",
+            "exam": r.get("exam") or r.get("category") or "JEE",
+            "time": r.get("time_slot") or r.get("time") or "Anytime",
+        } for r in rows]
+    except Exception:
+        return []
+
+
+@router.patch("/items/{item_id}")
+async def patch_item(item_id: str, body: dict, user: AuthUser = Depends(require_user)) -> dict:
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    allowed = {k: v for k, v in body.items() if k in {"status", "priority", "scheduled_date", "title", "notes", "sort_order"}}
+    if not allowed:
+        raise HTTPException(status_code=400, detail="Nothing to update")
+    rows, _ = await db.select("planner_items", filters={"id": f"eq.{item_id}", "user_id": f"eq.{user.id}"}, limit=1)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Item not found")
+    updated = await db.update("planner_items", {"id": f"eq.{item_id}"}, allowed)
+    return updated[0] if updated else rows[0]
+
+
+@router.delete("/items/{item_id}")
+async def delete_item(item_id: str, user: AuthUser = Depends(require_user)) -> dict:
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    rows, _ = await db.select("planner_items", filters={"id": f"eq.{item_id}", "user_id": f"eq.{user.id}"}, limit=1)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Item not found")
+    await db.delete("planner_items", {"id": f"eq.{item_id}"})
+    return {"deleted": item_id}
+
+
 @router.post("/plans")
 async def create_plan(body: dict, user: AuthUser = Depends(require_user)) -> dict:
     """Create a minimal study plan for the mock scheduler."""
