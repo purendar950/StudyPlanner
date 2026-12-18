@@ -7,6 +7,7 @@ import {
   Bookmark,
   BookOpen,
   Calculator,
+  CalendarDays,
   ChevronsLeft,
   ChevronsRight,
   ChevronsUpDown,
@@ -200,6 +201,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navItems: SidebarNavItem[] = useMemo(() => {
     const base: SidebarNavItem[] = [
       { id: "home", label: "Home", href: "/", matchPrefix: ["/"], icon: Home, group: "STUDY", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.15)" },
+      { id: "planner", label: "Planner", href: "/planner", matchPrefix: ["/planner"], icon: CalendarDays, group: "STUDY", color: "#10b981", bg: "rgba(16, 185, 129, 0.15)" },
       { id: "exams", label: "Exams", href: "/exams?b=ssc", matchPrefix: ["/exams"], icon: Layers, group: "STUDY", color: "#6366f1", bg: "rgba(99, 102, 241, 0.15)" },
       { id: "vocab", label: "Vocab", href: "/vocab", matchPrefix: ["/vocab"], icon: BookOpen, group: "STUDY", color: "#10b981", bg: "rgba(16, 185, 129, 0.15)" },
       { id: "calculations", label: "Calculations", href: "/calculations", matchPrefix: ["/calculations"], icon: Calculator, group: "STUDY", color: "#0ea5e9", bg: "rgba(14, 165, 233, 0.15)" },

@@ -1,0 +1,176 @@
+"""Planner API — mock scheduling (extends the planner design)."""
+from __future__ import annotations
+
+from datetime import date
+from urllib.parse import unquote
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from app.core.rate_limit import enforce_rate_limit
+from app.core.security import AuthUser, require_user
+from app.core.supabase_db import db
+from app.services import planner_catalog, planner_schedule
+
+router = APIRouter(prefix="/api/planner", tags=["planner"])
+
+
+class CompleteItemReq(BaseModel):
+    event: str = Field(pattern="^(progress|submit)$")
+    sessionId: str = ""
+    atNo: int | None = None
+    score: float | None = None
+
+
+class GenerateMocksReq(BaseModel):
+    planId: str
+    startDate: str
+    targetDate: str
+    daysOfWeek: list[int] = Field(default_factory=lambda: [0, 1, 2, 3, 4, 5, 6])
+    mix: dict[str, int] = Field(default_factory=lambda: {"full": 0, "sectional": 0, "chapter": 0, "topic": 0})
+    runMode: str = "cbt"
+    interface: str = "ediquity"
+    exam: str = ""
+    board: str = ""
+
+
+def validate_generate_request(start: str, target: str, days: list[int], mix: dict) -> None:
+    """Re-exported for tests; delegates to the pure schedule service."""
+    planner_schedule.validate_generate_request(start, target, days, mix)
+
+
+@router.get("/plans")
+async def list_plans(user: AuthUser = Depends(require_user)) -> list[dict]:
+    """Minimal plan list for the mock scheduler UI (base planner plan extends this)."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    try:
+        rows, _ = await db.select("planner_plans", filters={"user_id": f"eq.{user.id}"})
+        return rows
+    except Exception:
+        return []  # base planner tables may not exist yet on this deployment
+
+
+@router.get("/mock-options")
+async def get_mock_options(
+    exam: str = "",
+    board: str = "",
+    user: AuthUser = Depends(require_user),
+) -> dict:
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return await planner_catalog.build_mock_options(exam=exam, board=board, user=user)
+
+
+@router.post("/plans/generate-mocks")
+async def generate_mocks(body: GenerateMocksReq, user: AuthUser = Depends(require_user)) -> dict:
+    """Generate a dated mock schedule for a plan owned by the caller."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    await enforce_rate_limit("planner_generate", user.id, limit=12, window_sec=60.0)
+    try:
+        planner_schedule.validate_generate_request(body.startDate, body.targetDate, body.daysOfWeek, body.mix)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    rows, _ = await db.select("planner_plans", filters={"id": f"eq.{body.planId}", "user_id": f"eq.{user.id}"}, limit=1)
+    plan = rows[0] if rows else None
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+
+    # I6: UI-supplied exam/board win, so preview and generated schedule use the same catalog.
+    exam = body.exam or str(plan.get("exam") or "")
+    board = body.board or str(plan.get("board") or "")
+    pool = await planner_catalog.build_mock_options(exam=exam, board=board, user=user)
+    flat = [e for k in planner_schedule.KINDS for e in pool.get(k, [])]
+    for e in flat:
+        e["run"] = body.runMode or e.get("run", "cbt")
+        e["testUrl"] = planner_catalog.build_test_url(e)
+
+    item_rows, _ = await db.select("planner_items", filters={"user_id": f"eq.{user.id}"})
+    existing = [planner_schedule.identity(r) for r in item_rows]
+    # I4: never write into the past; cap total items at a sane limit
+    today = date.today().isoformat()
+    start = max(body.startDate, today)
+    scheduled = planner_schedule.distribute(start, body.targetDate, body.daysOfWeek, body.mix, flat, existing)
+    scheduled = scheduled[:200]
+
+    items: list[dict] = []
+    skipped: list[dict] = []
+    for s in scheduled:
+        e = s["entry"]
+        if not e.get("id"):
+            skipped.append({"reason": "no quiz id", "id": e.get("title", "")})
+            continue
+        row = {
+            "plan_id": body.planId,
+            "user_id": user.id,
+            "quiz_id": e["id"],
+            "section": e.get("section", ""),
+            "title": e.get("title", "Mock"),
+            "test_url": e.get("testUrl", ""),
+            "scheduled_date": s["date"],
+            "status": "todo",
+            "priority": "medium",
+            "source": "test",
+            "mock_kind": e.get("kind", "full"),
+            "catalog_path": e.get("catalogPath", ""),
+        }
+        try:
+            created_rows = await db.insert("planner_items", row)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 409:  # unique (plan_id, quiz_id, section, date)
+                skipped.append({"reason": "duplicate on this date", "id": e["id"]})
+                continue
+            raise
+        if created_rows:
+            created = created_rows[0]
+            updated = await db.update("planner_items", {"id": f"eq.{created['id']}"}, {
+                "test_url": planner_schedule.with_pi(row["test_url"], created["id"])
+            })
+            items.append(updated[0] if updated else created)
+        else:
+            skipped.append({"reason": "write failed", "id": e["id"]})
+    return {"items": items, "skipped": skipped}
+
+
+@router.post("/items/{item_id}/complete")
+async def complete_item(item_id: str, body: CompleteItemReq, user: AuthUser = Depends(require_user)) -> dict:
+    """Mark a scheduled mock in_progress (progress) or done (submit). Fire-and-forget safe."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    rows, _ = await db.select("planner_items", filters={
+        "id": f"eq.{unquote(item_id)}", "user_id": f"eq.{user.id}"
+    }, limit=1)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Item not found")
+    row = rows[0]
+    await enforce_rate_limit("planner_complete", f"{user.id}:{item_id}", limit=30, window_sec=60.0)
+
+    if body.event == "progress":
+        if row.get("status") == "todo":
+            updated = await db.update("planner_items", {"id": f"eq.{item_id}"}, {"status": "in_progress"})
+            return updated[0] if updated else row
+        return row
+
+    # I5: verify a real completed attempt for this user + effective quiz id before
+    # granting an attempt-linked completion. Client-supplied score is never trusted.
+    verified = False
+    if body.sessionId:
+        attempts, _ = await db.select("attempts", filters={
+            "user_id": f"eq.{user.id}", "quiz_id": f"eq.{row.get('quiz_id')}",
+            "status": "eq.completed",
+        }, limit=200)
+        verified = any(
+            str(a.get("resume_state", {}).get("sessionId") or "") == body.sessionId
+            for a in attempts if isinstance(a.get("resume_state"), dict)
+        )
+    if not verified:
+        # Still allow a manual done state (user can mark a mock done themselves).
+        payload = {"status": "done", "completion_source": "manual", "completed_at": "now()"}
+    else:
+        payload = {"status": "done", "completion_source": "attempt", "attempt_at_no": body.atNo,
+                   "completed_at": "now()"}
+    updated = await db.update("planner_items", {"id": f"eq.{item_id}"}, payload)
+    return updated[0] if updated else row

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bookmark, BookOpen, ClipboardCheck, Flag, Flame, Home, Layers, LogOut, Moon, ShieldCheck, Sparkles, Sun, User, Wand2, X } from "lucide-react";
+import { Bookmark, BookOpen, CalendarDays, ClipboardCheck, Flag, Flame, Home, Layers, LogOut, Moon, ShieldCheck, Sparkles, Sun, User, Wand2, X } from "lucide-react";
 import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
@@ -140,6 +140,9 @@ export function Navbar() {
               <nav style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 14, fontWeight: 600 }}>
                 <Link href="/" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                   <Home size={15} /> Home
+                </Link>
+                <Link href="/planner" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <CalendarDays size={15} /> Planner
                 </Link>
                 <Link href="/exams?b=ssc" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                   <Layers size={15} /> Exams
