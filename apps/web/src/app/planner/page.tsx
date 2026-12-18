@@ -1,7 +1,8 @@
-import "./planner.css";
+import type { Metadata } from "next";
 import { PlannerClient } from "@/components/PlannerClient";
+import "./styles/syncstudy.css";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Study Planner — Schedule your mocks",
   description: "Plan full, sectional, chapter-wise and topic-wise mocks on your calendar.",
 };
