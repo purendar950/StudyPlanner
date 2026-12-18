@@ -1,7 +1,7 @@
 # Mock Auto-Scheduler — Design
 
 **Date:** 2026-12-18
-**Status:** Draft — needs approval before implementation
+**Status:** Accepted — implemented on branch `feat/mock-auto-scheduler`
 **Extends:** `docs/superpowers/specs/2026-12-18-planner-test-sync-design.md`
 
 ## 1. Intent and why
@@ -143,6 +143,13 @@ A small `MockCatalogEntry` is the shared currency:
 - Chapter/topic path missing in catalog after an update → item still opens by quiz id; path stripped.
 - Missed days → catch-up action redistributes to future eligible dates (existing `roll_forward`).
 - Reattempts create no new item; `at_no` shown on the card.
+
+## 8. Rollout note
+
+1. Apply `supabase/planner_mock_schema.sql` in Supabase (idempotent; requires the base planner tables from `planner_schema.sql`).
+2. Merge this branch behind `planner_enabled=false`.
+3. Test with two accounts: cross-user isolation, duplicate same-day scheduling, reattempt (one item, `atNo` grows), locked mocks.
+4. Enable the flag, add the Planner sidebar link, announce.
 
 ## 6. Constraints
 
