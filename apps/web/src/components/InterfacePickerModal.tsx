@@ -5,7 +5,6 @@ import { Monitor, X } from "lucide-react";
 import type { TestInterfaceMode, TestRunMode } from "@/lib/types";
 
 const IFACE_KEY = "sp_test_interface";
-const MODE_KEY = "sp_test_mode";
 
 function MonitorThumb({ isTcs }: { isTcs?: boolean }) {
   return (
@@ -55,9 +54,10 @@ export function InterfacePickerModal({
     try {
       const si = localStorage.getItem(IFACE_KEY);
       if (si === "tcs" || si === "ediquity") setIface(si);
-      const sm = localStorage.getItem(MODE_KEY);
-      if (sm === "cbt" || sm === "practice" || sm === "practice_notimer") setRunMode(sm);
     } catch {}
+    // Always open on Timed CBT. A remembered practice mode used to make
+    // "START TEST" launch straight into questions, skipping instructions.
+    setRunMode("cbt");
     setMins(0);
   }, [open]);
 
@@ -66,7 +66,6 @@ export function InterfacePickerModal({
   const confirm = () => {
     try {
       localStorage.setItem(IFACE_KEY, iface);
-      localStorage.setItem(MODE_KEY, runMode);
     } catch {}
     onConfirm({ iface, runMode, mins });
   };
