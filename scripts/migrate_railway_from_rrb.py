@@ -20,6 +20,11 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import migrate_ssc_from_rrb as ssc_mod  # reuse convert_question, B2NativeUploader, helpers
 
+# The Testbook Railway General Science bank (data-rrb-chapter-sci-testbook.js)
+# was removed from the StudyPlanner catalog on request. Set to True to import
+# it again on the next migration run.
+INCLUDE_TESTBOOK_SCIENCE = False
+
 STUDYPLANNER_ROOT = ssc_mod.STUDYPLANNER_ROOT
 DEFAULT_RRB_DIR = ssc_mod.DEFAULT_RRB_DIR
 
@@ -198,7 +203,8 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         "subtitle": "NTPC, Group D, ALP, JE, Technician, RPF...",
         "items": [
             {"id": "rrb-sub", "title": "CHAPTER WISE PYQ", "subtitle": "All Exams Together · 2018–2026", "icon": "book-open", "badge": "New", "src": "rrb-sub-data.json"},
-            {"id": "rrb-sci-chapter", "title": "RRB SCIENCE PYQ BANK", "subtitle": "Physics, Chemistry, Biology · 11,862 PYQs (2018–2026)", "icon": "atom", "badge": "New", "src": "rrb-sci-chapter-data.json"},
+            *([{"id": "rrb-sci-chapter", "title": "RRB SCIENCE PYQ BANK", "subtitle": "Physics, Chemistry, Biology · 11,862 PYQs (2018–2026)", "icon": "atom", "badge": "New", "src": "rrb-sci-chapter-data.json"}]
+              if INCLUDE_TESTBOOK_SCIENCE else []),
             {"id": "ntpcg", "title": "RRB NTPC GRADUATE LEVEL", "subtitle": "Non-Technical Popular Categories", "icon": "train-front", "badge": "", "src": "ntpcg-data.json"},
             {"id": "ntpc-ug", "title": "RRB NTPC UG", "subtitle": "Non-Technical Popular Categories", "icon": "tram", "badge": "", "src": "ntpc-ug-data.json"},
             {"id": "rrb-section-controller", "title": "RRB SECTION CONTROLLER", "subtitle": "Section Controller", "icon": "tram", "badge": "", "src": "rrb-section-controller-data.json"},
@@ -239,8 +245,8 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
     tb_sci_quizzes: list[dict] = []
     tb_sci_qids: list[str] = []
     tb_sci_qbank: dict[str, dict] = {}
-    tb_sci_path = rrb_dir / "data-rrb-chapter-sci-testbook.js"
-    if tb_sci_path.is_file():
+    tb_sci_path = rrb_dir / "data-rrb-chapter-sci-testbook.js" if INCLUDE_TESTBOOK_SCIENCE else None
+    if tb_sci_path and tb_sci_path.is_file():
         tb_sci_data = ssc_mod.load_js_assignment(tb_sci_path)
         for qid, raw_q in (tb_sci_data.get("qbank") or {}).items():
             if qid not in qbank_all and qid not in tb_sci_qbank:
@@ -753,21 +759,27 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
     for qz in tb_sci_quizzes:
         tb_sci_by_eid_yr.setdefault(qz["eid"], {}).setdefault(str(qz.get("y") or "2024"), []).append(qz)
 
+    native_sci_by_yr: dict[str, list[dict]] = {}
+    for qz in chapter_quizzes:
+        if str(qz.get("sb")) == "Science":
+            native_sci_by_yr.setdefault(str(qz.get("y") or ""), []).append(qz)
+
     for cfg_ex in RAILWAY_EXAMS:
         eid = cfg_ex["id"]
         yr_map = tb_sci_by_eid_yr.get(eid, {})
-        if not yr_map:
+        years = sorted({y for y in list(yr_map) + list(native_sci_by_yr) if yr_map.get(y) or native_sci_by_yr.get(y)},
+                       key=ssc_mod.year_sort_key)
+        if not years:
             continue
         tb_yr_nodes = []
-        for yr in sorted(yr_map.keys(), key=ssc_mod.year_sort_key):
+        for yr in years:
             f_name = f"tb-rrb-{eid}-{ssc_mod.slugify(yr)}.json"
             # Merge the native RRB Science quizzes of this year so the page keeps
             # mockmatrixhub.in's full topic-wise chip list (Motion, Cell, ...),
             # not just one topic per imported paper.
             # Native bank first, Testbook papers after: matches mockmatrixhub.in's
             # chip and test ordering (RRB CEN ... before Testbook-sourced papers).
-            merged_qlist = [qz for qz in chapter_quizzes
-                            if str(qz.get("sb")) == "Science" and str(qz.get("y") or "") == str(yr)] + yr_map[yr]
+            merged_qlist = native_sci_by_yr.get(str(yr), []) + yr_map.get(yr, [])
             subs = build_rrb_subjects(merged_qlist)
             put_pub(
                 f"catalog/v2/{f_name}",
