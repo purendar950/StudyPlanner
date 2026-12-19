@@ -126,7 +126,7 @@ async def admin_get_payment_proof(
     if not clean_key.startswith("billing/proofs/") or ".." in clean_key:
         raise HTTPException(status_code=400, detail="Invalid proof key.")
 
-    presigned = b2_storage.presign_get("private", clean_key, expires_in=300)
+    presigned = await b2_storage.presign_get("private", clean_key, expires_in=300)
     if presigned:
         return {"ok": True, "url": presigned}
 

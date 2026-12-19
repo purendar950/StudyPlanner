@@ -56,6 +56,36 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
+/** Infer the plan's exam/board from the topics the user typed. */
+function inferExamBoard(text: string): { exam: string; board: string } {
+  const t = text.toLowerCase();
+  if (/\bgroup\s*-?\s*d\b/.test(t)) return { exam: "group-d", board: "railway" };
+  if (/\bntpc\b/.test(t)) return { exam: "ntpcg", board: "railway" };
+  if (/\balp\b/.test(t)) return { exam: "alp", board: "railway" };
+  if (/\btechnician\b/.test(t)) return { exam: "rrb-technician-gr3", board: "railway" };
+  if (/\bje\b|junior engineer/.test(t)) return { exam: "rrb-je", board: "railway" };
+  if (/\brrb\b|railway/.test(t)) return { exam: "group-d", board: "railway" };
+  if (/\bchsl\b/.test(t)) return { exam: "chsl", board: "ssc" };
+  if (/\bmts\b/.test(t)) return { exam: "mts", board: "ssc" };
+  if (/\bsteno|stenographer\b/.test(t)) return { exam: "steno", board: "ssc" };
+  return { exam: "cgl", board: "ssc" };
+}
+
+/** Short exam label shown on a task chip. */
+function taskExamLabel(topic: string, planExam: string): string {
+  const t = topic.toLowerCase();
+  if (/\bjee\b/.test(t)) return "JEE";
+  if (/\bneet\b/.test(t)) return "NEET";
+  if (/\bupsc\b/.test(t)) return "UPSC";
+  if (/\bgate\b/.test(t)) return "GATE";
+  if (/\bcoding\b|\bpython\b|\bjava\b|\bdsa\b/.test(t)) return "Coding";
+  const m: Record<string, string> = {
+    "group-d": "Group D", ntpcg: "NTPC", alp: "ALP", "rrb-je": "JE", "rrb-technician-gr3": "Technician",
+    chsl: "CHSL", mts: "MTS", steno: "Steno", cgl: "CGL",
+  };
+  return m[planExam] || "General";
+}
+
 const toYMD = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 function parseYMD(s?: string): Date | null {
   if (!s) return null;
@@ -299,9 +329,20 @@ export function PlannerClient() {
   };
 
   const generateFirstPlan = async () => {
-    if (!genHours.trim() || !genTopics.trim()) {
+    const hours = Number(genHours);
+    const topics = genTopics
+      .split(/[,\n;]+/)
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 12);
+    if (!genHours.trim() || !topics.length) {
       setGenOk(false);
       setGenMsg("Enter study hours and at least one topic.");
+      return;
+    }
+    if (!Number.isFinite(hours) || hours < 1 || hours > 16) {
+      setGenOk(false);
+      setGenMsg("Study hours must be between 1 and 16.");
       return;
     }
     if (authNeeded) {
@@ -312,12 +353,31 @@ export function PlannerClient() {
     }
     setMsg("");
     try {
-      const p = await createPlan("cgl", "ssc");
-      if (p?.id) {
-        setPlanId(p.id);
-        setGenOk(true);
-        setGenMsg(`✓ Plan ready: ${genHours}h/day across "${genTopics.slice(0, 60)}".`);
+      const { exam, board } = inferExamBoard(topics.join(" "));
+      const p = await createPlan(exam, board, `AI Plan · ${topics[0].slice(0, 40)}`);
+      if (!p?.id) throw new Error("Could not create plan");
+      setPlanId(p.id);
+      const perTopic = Math.max(5, Math.round((hours * 60) / topics.length));
+      const day = toYMD(selected || today);
+      let made = 0;
+      for (const topic of topics) {
+        await apiJson("/planner/items", {
+          method: "POST",
+          body: JSON.stringify({
+            planId: p.id,
+            title: topic,
+            status: "todo",
+            priority: "medium",
+            exam: taskExamLabel(topic, exam),
+            time: "Anytime",
+            durationMin: perTopic,
+            date: day,
+          }),
+        });
+        made += 1;
       }
+      setGenOk(true);
+      setGenMsg(`✓ Plan ready: ${made} tasks · ${hours}h/day · ${perTopic} min each.`);
       await load();
     } catch (e) {
       const err = e as Error & { status?: number };

@@ -108,6 +108,14 @@ async def list_items(planId: str = "", user: AuthUser = Depends(require_user)) -
         return []
 
 
+def _clamp_duration(value: object) -> int:
+    try:
+        n = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 60
+    return max(5, min(480, n))
+
+
 @router.post("/items")
 async def create_item(body: dict, user: AuthUser = Depends(require_user)) -> dict:
     """Create a manual (non-mock) planner task on a plan owned by the caller."""
@@ -132,9 +140,7 @@ async def create_item(body: dict, user: AuthUser = Depends(require_user)) -> dic
     scheduled = str(body.get("date") or date.today().isoformat())[:10]
     if len(scheduled) != 10 or scheduled[4] != "-" or scheduled[7] != "-":
         scheduled = date.today().isoformat()
-    exam = str(body.get("exam") or "").strip()
-    if exam not in {"JEE", "NEET", "UPSC", "Coding", "GATE"}:
-        exam = "JEE"
+    exam = str(body.get("exam") or "").strip()[:20] or "JEE"
     time_slot = str(body.get("time") or "").strip()[:40] or "Anytime"
     row = {
         "plan_id": plan_id,
@@ -146,7 +152,7 @@ async def create_item(body: dict, user: AuthUser = Depends(require_user)) -> dic
         "scheduled_date": scheduled,
         "status": status,
         "priority": priority,
-        "duration_min": 60,
+        "duration_min": _clamp_duration(body.get("durationMin")),
         "notes": str(body.get("notes") or "")[:2000],
         "source": "manual",
         "mock_kind": "custom",
@@ -212,6 +218,36 @@ async def get_mock_options(
     return await planner_catalog.build_mock_options(exam=exam, board=board, user=user)
 
 
+@router.post("/plans/preview-mocks")
+async def preview_mocks(body: GenerateMocksReq, user: AuthUser = Depends(require_user)) -> dict:
+    """Dry-run of generate-mocks: the exact same pool, exclusions and dates, no writes."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    await enforce_rate_limit("planner_generate", user.id, limit=12, window_sec=60.0)
+    try:
+        planner_schedule.validate_generate_request(body.startDate, body.targetDate, body.daysOfWeek, body.mix)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    rows, _ = await db.select("planner_plans", filters={"id": f"eq.{body.planId}", "user_id": f"eq.{user.id}"}, limit=1)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    plan = rows[0]
+    exam = body.exam or str(plan.get("exam") or "")
+    board = body.board or str(plan.get("board") or "")
+    pool = await planner_catalog.build_mock_options(exam=exam, board=board, user=user)
+    flat = [e for k in planner_schedule.KINDS for e in pool.get(k, [])]
+    for e in flat:
+        e["run"] = body.runMode or e.get("run", "cbt")
+        e["testUrl"] = planner_catalog.build_test_url(e)
+    item_rows, _ = await db.select("planner_items", filters={"user_id": f"eq.{user.id}"})
+    existing = [planner_schedule.identity_from_row(r) for r in item_rows]
+    today = date.today().isoformat()
+    start = max(body.startDate, today)
+    scheduled = planner_schedule.distribute(start, body.targetDate, body.daysOfWeek, body.mix, flat, existing)[:200]
+    return {"items": [{"date": s["date"], "title": s["entry"].get("title", ""), "kind": s["entry"].get("kind", ""),
+                       "id": s["entry"].get("id", ""), "section": s["entry"].get("section", "")} for s in scheduled]}
+
+
 @router.post("/plans/generate-mocks")
 async def generate_mocks(body: GenerateMocksReq, user: AuthUser = Depends(require_user)) -> dict:
     """Generate a dated mock schedule for a plan owned by the caller."""
@@ -238,7 +274,7 @@ async def generate_mocks(body: GenerateMocksReq, user: AuthUser = Depends(requir
         e["testUrl"] = planner_catalog.build_test_url(e)
 
     item_rows, _ = await db.select("planner_items", filters={"user_id": f"eq.{user.id}"})
-    existing = [planner_schedule.identity(r) for r in item_rows]
+    existing = [planner_schedule.identity_from_row(r) for r in item_rows]
     # I4: never write into the past; cap total items at a sane limit
     today = date.today().isoformat()
     start = max(body.startDate, today)

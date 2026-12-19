@@ -33,6 +33,11 @@ def identity(entry: dict) -> str:
     return f"{entry.get('id', '')}|{str(entry.get('section', '')).lower()}|{entry.get('catalogPath', '')}"
 
 
+def identity_from_row(row: dict) -> str:
+    """Identity for a stored planner_items row (snake_case DB fields)."""
+    return f"{row.get('quiz_id', '')}|{str(row.get('section') or '').lower()}|{row.get('catalog_path', '')}"
+
+
 def distribute(start: str, target: str, days: list[int], mix: dict, pool: list[dict], existing: list[str]) -> list[dict]:
     """Distribute daily mock mix over eligible dates (same rules as the TS lib)."""
     validate_generate_request(start, target, days, mix)

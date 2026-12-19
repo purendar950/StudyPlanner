@@ -80,15 +80,24 @@ export type GenerateMocksBody = {
   board: string;
 };
 
-export async function createPlan(exam: string, board: string): Promise<{ id: string }> {
+export async function createPlan(exam: string, board: string, title = "My Mock Plan"): Promise<{ id: string }> {
   return apiJson("/planner/plans", {
     method: "POST",
-    body: JSON.stringify({ title: "My Mock Plan", exam, board }),
+    body: JSON.stringify({ title, exam, board }),
   });
 }
 
 export async function generateMocks(body: GenerateMocksBody): Promise<{ items: unknown[]; skipped: unknown[] }> {
   return apiJson("/planner/plans/generate-mocks", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export type PreviewMock = { date: string; title: string; kind: MockKind; id: string; section: string };
+
+export async function previewMocks(body: GenerateMocksBody): Promise<{ items: PreviewMock[] }> {
+  return apiJson("/planner/plans/preview-mocks", {
     method: "POST",
     body: JSON.stringify(body),
   });

@@ -404,6 +404,19 @@ create table if not exists public.quiz_practice_locks (
 
 alter table public.quiz_practice_locks enable row level security;
 
+-- 5. Catalog read access for signed-in browsers
+-- package/pass coverage is resolved client-side via
+-- profiles -> user_passes -> packages -> package_items. With RLS enabled and
+-- no SELECT policy those joins return null, so paid users see mocks as locked.
+drop policy if exists "Read packages" on public.packages;
+create policy "Read packages" on public.packages
+  for select to authenticated using (true);
+
+drop policy if exists "Read package items" on public.package_items;
+create policy "Read package items" on public.package_items
+  for select to authenticated using (true);
+
+
 create or replace function public.increment_question_stats(p_rows jsonb)
 returns void
 language plpgsql

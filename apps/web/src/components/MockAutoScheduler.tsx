@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { generateMockSchedule, type MockCatalogEntry, type MockKind } from "@/lib/mock-scheduler";
-import { generateMocks, getMockOptions, type MockOptions } from "@/lib/planner-client";
+import React, { useState } from "react";
+import { type MockKind } from "@/lib/mock-scheduler";
+import { generateMocks, getMockOptions, previewMocks, type MockOptions } from "@/lib/planner-client";
 
 export const KINDS: MockKind[] = ["full", "sectional", "chapter", "topic"];
 const LABELS: Record<MockKind, string> = {
@@ -52,10 +52,6 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
   const [msg, setMsg] = useState("");
   const [msgOk, setMsgOk] = useState(false);
 
-  const pool = useMemo<MockCatalogEntry[]>(
-    () => (options ? KINDS.flatMap((k) => options[k] || []) : []),
-    [options],
-  );
 
   const load = async () => {
     setBusy(true);
@@ -70,17 +66,30 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
     }
   };
 
-  const showPreview = () => {
-    const rows = generateMockSchedule({
-      startDate,
-      targetDate,
-      daysOfWeek: days,
-      mix,
-      pool,
-      existing: [],
-      seed: `preview|${planId}`,
-    });
-    setPreview(rows.slice(0, 20).map((r) => ({ date: r.date, title: r.entry.title, kind: r.entry.kind })));
+  const showPreview = async () => {
+    setBusy(true);
+    setMsg("");
+    try {
+      // Same backend path as Generate, so the preview is exactly what gets scheduled
+      // (same catalog pool, same already-scheduled exclusions, same dates).
+      const res = await previewMocks({
+        planId,
+        startDate,
+        targetDate,
+        daysOfWeek: days,
+        mix,
+        runMode: "cbt",
+        interface: "ediquity",
+        exam,
+        board,
+      });
+      setPreview(res.items.slice(0, 20).map((r) => ({ date: r.date, title: r.title, kind: r.kind as MockKind })));
+      if (!res.items.length) setMsg("Nothing left to schedule for this range (already scheduled or pool exhausted).");
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Failed to build preview");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const generate = async () => {
@@ -175,7 +184,7 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
       <div className="space-y-2">
         <button type="button" className={SECONDARY} onClick={() => void load()} disabled={busy}>Load mocks</button>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className={SECONDARY} onClick={showPreview} disabled={!options}>Preview</button>
+          <button type="button" className={SECONDARY} onClick={() => void showPreview()} disabled={!options}>Preview</button>
           <button type="button" className="cp-button cp-primary w-full" onClick={() => void generate()} disabled={busy || !options}>
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-lock w-4 h-4" aria-hidden="true">
               <rect width="18" height="11" x="3" y="11" rx="2" />
