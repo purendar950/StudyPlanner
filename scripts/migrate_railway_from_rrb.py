@@ -749,7 +749,12 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         tb_yr_nodes = []
         for yr in sorted(yr_map.keys(), key=ssc_mod.year_sort_key):
             f_name = f"tb-rrb-{eid}-{ssc_mod.slugify(yr)}.json"
-            subs = build_rrb_subjects(yr_map[yr])
+            # Merge the native RRB Science quizzes of this year so the page keeps
+            # mockmatrixhub.in's full topic-wise chip list (Motion, Cell, ...),
+            # not just one topic per imported paper.
+            merged_qlist = yr_map[yr] + [qz for qz in chapter_quizzes
+                                         if str(qz.get("sb")) == "Science" and str(qz.get("y") or "") == str(yr)]
+            subs = build_rrb_subjects(merged_qlist)
             put_pub(
                 f"catalog/v2/{f_name}",
                 {
