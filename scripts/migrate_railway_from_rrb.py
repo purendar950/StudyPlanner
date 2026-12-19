@@ -23,7 +23,7 @@ import migrate_ssc_from_rrb as ssc_mod  # reuse convert_question, B2NativeUpload
 # Which years of the Testbook Railway General Science bank
 # (data-rrb-chapter-sci-testbook.js) to import. Empty set = none.
 # Only 2022 is wanted: 2024 and 2025 come from the native RRB Science bank.
-TESTBOOK_SCIENCE_YEARS: set[str] = {"2022"}
+TESTBOOK_SCIENCE_YEARS: set[str] = {"2022", "2018"}
 
 STUDYPLANNER_ROOT = ssc_mod.STUDYPLANNER_ROOT
 DEFAULT_RRB_DIR = ssc_mod.DEFAULT_RRB_DIR
