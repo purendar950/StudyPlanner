@@ -152,12 +152,13 @@ function parseQuickQaText(raw: string): ParsedQuickQuestion[] {
 
 export function AdminClient({
   boards,
-  catalogTests,
+  initialCatalogTests,
 }: {
   boards: ServerBoardSummary[];
-  catalogTests: AdminCatalogTestRow[];
+  initialCatalogTests: AdminCatalogTestRow[];
 }) {
   const [role, setRole] = useState<string>("");
+  const [catalogTests, setCatalogTests] = useState<AdminCatalogTestRow[]>(initialCatalogTests);
   const [authErr, setAuthErr] = useState("");
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<AdminTab>("overview");
@@ -331,6 +332,14 @@ export function AdminClient({
         setAuthErr("");
         loadOverview();
         loadCardsData();
+        // Catalog index is large (~3.4 MB) so it is fetched only after the
+        // role check instead of shipping with the page.
+        if (res.user.role === "admin" || res.user.role === "owner") {
+          fetch("/admin/catalog")
+            .then((r) => (r.ok ? r.json() : []))
+            .then((rows: AdminCatalogTestRow[]) => setCatalogTests(Array.isArray(rows) ? rows : []))
+            .catch(() => undefined);
+        }
       })
       .catch((e: unknown) => {
         setAuthErr(e instanceof Error ? e.message : "403 Admin Access Required");

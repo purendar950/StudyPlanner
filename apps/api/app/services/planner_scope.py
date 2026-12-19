@@ -9,6 +9,7 @@ for the picker, and picks the next unscheduled entries for a schedule request.
 from __future__ import annotations
 
 import re
+import time
 from datetime import date, timedelta
 from typing import Any
 
@@ -203,10 +204,28 @@ async def resolve_scope(exam: str, board: str, path_ids: list[str]) -> tuple[Sco
     return cur, budget
 
 
+_SCOPE_CACHE: dict[tuple[str, str, tuple[str, ...]], tuple[float, ScopeNode]] = {}
+_SCOPE_CACHE_TTL = 60.0
+_SCOPE_CACHE_MAX = 32
+
+
 async def load_scope(exam: str, board: str, path_ids: list[str]) -> ScopeNode:
-    """Resolve a catalog path and load every `src` document under that scope."""
+    """Resolve a catalog path and load every `src` document under that scope.
+
+    The resolved tree is cached in-process for a minute so repeated
+    add-to-planner taps don't re-walk the whole catalog.
+    """
+    key = (str(exam).lower(), str(board).lower(), tuple(path_ids))
+    now = time.monotonic()
+    hit = _SCOPE_CACHE.get(key)
+    if hit and now - hit[0] < _SCOPE_CACHE_TTL:
+        return hit[1]
     scope, budget = await resolve_scope(exam, board, path_ids)
     await load_subtree(scope, budget)
+    if len(_SCOPE_CACHE) >= _SCOPE_CACHE_MAX:
+        oldest = min(_SCOPE_CACHE, key=lambda k: _SCOPE_CACHE[k][0])
+        _SCOPE_CACHE.pop(oldest, None)
+    _SCOPE_CACHE[key] = (now, scope)
     return scope
 
 

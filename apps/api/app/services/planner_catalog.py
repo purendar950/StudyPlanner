@@ -6,6 +6,8 @@ MockCatalogEntry dicts whose testUrl matches the app's launchTest contract.
 """
 from __future__ import annotations
 
+import asyncio
+
 from collections.abc import Iterator
 from typing import Any
 from urllib.parse import urlencode
@@ -125,7 +127,11 @@ def is_quiz_entry_id(qid: str) -> bool:
     q = str(qid or "")
     if not q or q.lower() in CONTAINER_IDS:
         return False
-    return q.upper() == q and ("-" in q or any(ch.isdigit() for ch in q))
+    if not ("-" in q or any(ch.isdigit() for ch in q)):
+        return False
+    # Container/exam slugs are fully lowercase ("group-d", "pyq-mock"); real
+    # quiz ids carry uppercase somewhere (CGL-..., COP-TOP-boolean-...).
+    return q != q.lower()
 
 
 def _root_doc_key(docs: dict[str, dict[str, Any]], board: str, exam: str = "") -> str | None:
@@ -227,16 +233,16 @@ async def load_catalog_docs(exam: str, board: str, limit: int = 160) -> dict[str
     docs[root_key] = root
     queue = [src for src in src_refs(root) if src != root_key]
     while queue and len(docs) < limit:
-        key = queue.pop(0)
-        if key in docs:
-            continue
-        data = await fetch_doc(key)
-        if not data:
-            continue
-        docs[key] = data
-        for src in src_refs(data):
-            if src not in docs and src not in queue:
-                queue.append(src)
+        level = [k for k in dict.fromkeys(queue) if k not in docs][: max(1, limit - len(docs))]
+        queue = []
+        fetched = await asyncio.gather(*(fetch_doc(k) for k in level))
+        for key, data in zip(level, fetched):
+            if not data:
+                continue
+            docs[key] = data
+            for src in src_refs(data):
+                if src not in docs and src not in queue:
+                    queue.append(src)
     return docs
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import date
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlparse
 from uuid import uuid4
 
 import httpx
@@ -69,6 +69,25 @@ async def list_plans(user: AuthUser = Depends(require_user)) -> list[dict]:
         return []  # base planner tables may not exist yet on this deployment
 
 
+_AK_LABELS = {
+    "cgl": "CGL", "chsl": "CHSL", "mts": "MTS", "steno": "Steno", "cpo": "CPO",
+    "group-d": "Group D", "ntpcg": "NTPC", "ntpc-ug": "NTPC UG", "alp": "ALP",
+    "rrb-je": "RRB JE", "rrb-technician-gr3": "Technician", "rrb-section-controller": "RRB",
+    "gd": "GD", "delhi-police": "Delhi Police", "dp-head-constable": "DP Head Constable",
+}
+
+
+def _exam_label_from_url(url: str) -> str:
+    """Display exam label from a test URL's attempts key (?ak=...)."""
+    try:
+        ak = parse_qs(urlparse(url or "").query).get("ak", [""])[0].lower()
+    except (TypeError, ValueError):
+        return ""
+    if not ak:
+        return ""
+    return _AK_LABELS.get(ak) or ak.replace("-", " ").upper()
+
+
 def _item_out(r: dict) -> dict:
     """Shape a planner_items row for the UI, including manual-task preferences.
 
@@ -89,7 +108,7 @@ def _item_out(r: dict) -> dict:
         "title": r.get("title") or r.get("task") or "Mock",
         "date": r.get("scheduled_date"),
         "duration": f"{r.get('duration_min')}m" if r.get("duration_min") else "",
-        "exam": meta.get("exam") or r.get("exam") or r.get("category") or "JEE",
+        "exam": meta.get("exam") or r.get("exam") or r.get("category") or _exam_label_from_url(str(r.get("test_url") or "")) or "General",
         "time": meta.get("time") or r.get("time_slot") or r.get("time") or "Anytime",
     }
 
@@ -515,21 +534,33 @@ async def complete_item(item_id: str, body: CompleteItemReq, user: AuthUser = De
 
     # I5: verify a real completed attempt for this user + effective quiz id before
     # granting an attempt-linked completion. Client-supplied score is never trusted.
-    verified = False
-    if body.sessionId:
+    matched = None
+    row_quiz = str(row.get("quiz_id") or "")
+    if body.sessionId and row_quiz:
+        # Sectional attempts are stored as "<base quiz id>-<section slug>".
         attempts, _ = await db.select("attempts", filters={
-            "user_id": f"eq.{user.id}", "quiz_id": f"eq.{row.get('quiz_id')}",
-            "status": "eq.completed",
+            "user_id": f"eq.{user.id}", "quiz_id": f"like.{row_quiz}*", "status": "eq.completed",
         }, limit=200)
-        verified = any(
-            str(a.get("resume_state", {}).get("sessionId") or "") == body.sessionId
-            for a in attempts if isinstance(a.get("resume_state"), dict)
-        )
-    if not verified:
+        for a in attempts:
+            aq = str(a.get("quiz_id") or "")
+            if aq != row_quiz and not aq.startswith(row_quiz + "-"):
+                continue
+            rs = a.get("resume_state")
+            if isinstance(rs, dict) and str(rs.get("sessionId") or "") == body.sessionId:
+                matched = a
+                break
+    if matched is None:
         # Still allow a manual done state (user can mark a mock done themselves).
         payload = {"status": "done", "completion_source": "manual", "completed_at": "now()"}
     else:
-        payload = {"status": "done", "completion_source": "attempt", "attempt_at_no": body.atNo,
+        try:
+            real_score = float(matched.get("score") or 0)
+        except (TypeError, ValueError):
+            real_score = 0.0
+        payload = {"status": "done", "completion_source": "attempt",
+                   "attempt_session_id": body.sessionId,
+                   "attempt_at_no": int(matched.get("at_no") or 0) or None,
+                   "attempt_score": real_score,
                    "completed_at": "now()"}
     updated = await db.update("planner_items", {"id": f"eq.{item_id}"}, payload)
     return updated[0] if updated else row

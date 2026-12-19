@@ -687,6 +687,7 @@ async def rank_and_toppers(
     time_taken: int = Query(0),
     total_marks: float = Query(0),
     at_no: int = Query(1, ge=1, le=10000),
+    user: AuthUser = Depends(require_user),
 ):
     return await _compute_rank_and_toppers(quiz_id, score, time_taken, total_marks, at_no=at_no)
 
