@@ -174,6 +174,88 @@ RAILWAY_EXAMS = [
 ]
 
 
+# Keyword rules that fold a Testbook sub-topic into the native RRB Science topic
+# names used by 2024/2025 (ordered: first match wins).
+_TOPIC_RULES: dict[str, list[tuple[tuple[str, ...], str]]] = {
+    "Physics": [
+        (("geomorph", "oceanograph", "economic", "geography"), "Miscellaneous"),
+        (("unit", "dimensional", "physical quantit", "measuring instrument"), "Units and Measurements"),
+        (("current", "electric", "resistor", "ohm", "resistance", "ammeter", "voltmeter", "emf", "generator"), "Electricity"),
+        (("magnet", "ampere", "gauss", "induced"), "Magnetic Effect of Electric Current"),
+        (("force", "newton", "momentum", "motion", "displacement", "vector"), "Force and Laws of Motion"),
+        (("gravit", "weightless", "work", "energy"), "Gravitation and Work Done"),
+        (("heat", "thermal", "fourier"), "Heat and Thermodynamics"),
+        (("pressure", "fluid", "surface tension"), "Pressure and Fluids"),
+        (("optic", "mirror", "refract", "reflect", "polariz"), "Reflection and Refraction"),
+        (("sound", "wave"), "Sound"),
+        (("photoelectric", "semiconductor", "diode", "quantum", "nuclear"), "Modern Physics and Energy Sources"),
+        (("miscellaneous", "lab knowledge", "laws and principles"), "Miscellaneous"),
+    ],
+    "Chemistry": [
+        (("acid", "base", "salt"), "Acid, Base and Salt"),
+        (("periodic", "classification of element", "periodicity"), "Periodic Table"),
+        (("bond", "molecular structure"), "Atoms, Molecules and Mole Concept"),
+        (("mole", "chemical formula", "basic concept"), "Atoms, Molecules and Mole Concept"),
+        (("atom", "structure", "nucleus", "spectra"), "Atom and Its Structure"),
+        (("carbon", "hydrocarbon", "organic", "carbohydrate"), "Carbon and Its Compounds"),
+        (("reaction", "equilibrium", "redox", "electrochem", "coordination"), "Chemical Reactions"),
+        (("metal", "ores"), "Metals and Non-Metals"),
+        (("solution", "colloid", "surface chem"), "Mixtures, Solutions and Colloids"),
+        (("state of matter", "real gas"), "States of Matter"),
+        (("miscellaneous", "general knowledge", "everyday life", "common name", "important compound", "chemical test", "lab knowledge", "radioactiv"), "Miscellaneous"),
+    ],
+    "Biology": [
+        (("cell",), "Cell"),
+        (("circulatory", "excretory"), "Circulatory System and Excretory System"),
+        (("digestive", "respiration"), "Digestion and Respiration"),
+        (("disease", "immune"), "Diseases"),
+        (("genetic", "evolution", "mendel"), "Heredity and Evolution"),
+        (("hormone", "gland", "plant growth"), "Hormones, Enzymes and Plant Movement"),
+        (("human reproduction", "reproduction in organism"), "Human Reproduction and Reproductive Health"),
+        (("reproduction",), "Reproduction"),
+        (("photosynthesis", "transport in plant"), "Photosynthesis"),
+        (("tissue",), "Plant Tissue and Animal Tissue"),
+        (("botany", "zoology", "classification", "flower", "kingdom", "reproduction in plant"), "Plant and Animal Kingdom"),
+        (("nutrient", "biomolecule"), "Nutrients"),
+        (("miscellaneous", "invention", "scientific development", "everyday life", "human body", "lab knowledge"), "Miscellaneous"),
+    ],
+    "Environment": [
+        (("biogeochem",), "Biogeochemical Cycles"),
+        (("convention", "conservation effort"), "Environmental Conventions"),
+        (("national park", "national environmental"), "National Parks"),
+        (("pollution", "waste", "environment problem", "environmental chem", "renewable"), "Pollution and Waste Management"),
+        (("biodiversity", "wildlife"), "Wildlife Conservation and Movements"),
+        (("ecology & environment", "ecosystem", "environment"), "Ecosystem"),
+        (("miscellaneous", "climatology", "water source"), "Miscellaneous"),
+    ],
+}
+
+
+def map_to_native_topic(chapter: str, name: str, native_topics: set[str]) -> str:
+    """Fold a Testbook sub-topic into a native RRB Science topic name."""
+    n = (name or "").strip()
+    if not n:
+        return "ALL MIXED"
+    for t in native_topics:
+        if t.lower() == n.lower():
+            return t
+    low = n.lower()
+    for keys, target in _TOPIC_RULES.get(chapter, []):
+        if any(k in low for k in keys):
+            if target in native_topics:
+                return target
+            break
+    # similarity fallback on shared words
+    words = {w for w in re.split(r"[^a-z0-9]+", low) if len(w) > 2}
+    best, best_score = "", 0
+    for t in native_topics:
+        tw = {w for w in re.split(r"[^a-z0-9]+", t.lower()) if len(w) > 2}
+        score = len(words & tw)
+        if score > best_score:
+            best, best_score = t, score
+    return best if best_score else "ALL MIXED"
+
+
 def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes], dict[str, bytes]]:
     public_files: dict[str, bytes] = {}
     private_files: dict[str, bytes] = {}
@@ -242,6 +324,11 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         "RRB NTPC 2025 Difficult PYQs": "ntpcg",
         "PYCT": "pyct",
     }
+    native_topics_by_ch: dict[str, set[str]] = {}
+    for qz in chapter_quizzes:
+        if str(qz.get("sb")) == "Science":
+            native_topics_by_ch.setdefault(str(qz.get("c") or ""), set()).add(str(qz.get("st") or ""))
+
     tb_sci_quizzes: list[dict] = []
     tb_sci_qids: list[str] = []
     tb_sci_qbank: dict[str, dict] = {}
@@ -288,7 +375,9 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                     q = tb_sci_qbank.get(qid) or qbank_all.get(qid) or {}
                     tp = str(q.get("topic") or "")
                     rest = tp.split(":", 1)[1] if ":" in tp else tp
-                    name = rest.split(" - ")[0].strip() or "ALL MIXED"
+                    raw_name = rest.split(" - ")[0].strip() or "ALL MIXED"
+                    name = map_to_native_topic(str(first.get("c") or ""), raw_name,
+                                               native_topics_by_ch.get(str(first.get("c") or ""), set()))
                     per_topic.setdefault(name, []).append(qid)
             multi = len(per_topic) > 1
             for tname, tqids in per_topic.items():
