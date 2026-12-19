@@ -267,6 +267,20 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                 continue
             clean_title = re.sub(r"\s*·\s*Testbook PYQ\s*\(Part \d+\)\s*$", "", str(first.get("t") or base_id)).strip()
             ex_label = str(first.get("ex") or "")
+            # Derive the topic chip from the questions' own topic metadata
+            # ("Chapter: Topic - Subtopic") so chapter-wise PYQs stay topic-wise.
+            topic_votes: dict[str, int] = {}
+            for part in merged_parts:
+                for qid in part["qids"]:
+                    q = tb_sci_qbank.get(qid) or qbank_all.get(qid) or {}
+                    tp = str(q.get("topic") or "")
+                    if not tp:
+                        continue
+                    rest = tp.split(":", 1)[1] if ":" in tp else tp
+                    name = rest.split(" - ")[0].strip()
+                    if name:
+                        topic_votes[name] = topic_votes.get(name, 0) + 1
+            quiz_topic = max(topic_votes, key=topic_votes.get) if topic_votes else "All Topics"
             tb_sci_quizzes.append(
                 {
                     "id": base_id,
@@ -274,7 +288,7 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                     "sb": "Science",
                     "y": str(first.get("y") or "2024"),
                     "c": first.get("c") or "Science",
-                    "st": first.get("st") or first.get("c") or "All Topics",
+                    "st": quiz_topic,
                     "ex": ex_label,
                     "eid": rrb_ex_to_eid.get(ex_label, ssc_mod.slugify(ex_label)),
                     "ty": "free" if str(first.get("ty", "free")).lower() == "free" else "paid",
@@ -754,7 +768,7 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                         "full_link": "test.html",
                         "subject_link": "test.html",
                     },
-                    "children": subs[0]["children"] if subs else [],
+                    "children": [ch for sub in subs for ch in (sub.get("children") or [])],
                 },
             )
             tb_yr_nodes.append({"id": ssc_mod.slugify(yr), "title": yr, "src": f_name, "meta": "Physics, Chemistry, Biology & Env Chapters"})
@@ -827,7 +841,7 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                         "full_link": "test.html",
                         "subject_link": "test.html",
                     },
-                    "children": subs[0]["children"] if subs else [],
+                    "children": [ch for sub in subs for ch in (sub.get("children") or [])],
                 },
             )
             ex_cards.append(
