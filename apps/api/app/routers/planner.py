@@ -1,6 +1,7 @@
 """Planner API — mock scheduling (extends the planner design)."""
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import date
 from urllib.parse import unquote
@@ -11,9 +12,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.rate_limit import enforce_rate_limit
-from app.core.security import AuthUser, require_user
+from app.core.security import AuthUser, optional_user, require_user
 from app.core.supabase_db import db
-from app.services import planner_catalog, planner_schedule
+from app.services import planner_catalog, planner_schedule, planner_scope
 
 router = APIRouter(prefix="/api/planner", tags=["planner"])
 
@@ -35,6 +36,20 @@ class GenerateMocksReq(BaseModel):
     interface: str = "ediquity"
     exam: str = ""
     board: str = ""
+
+
+class AddMocksReq(BaseModel):
+    planId: str
+    exam: str = ""
+    board: str = ""
+    path: str = ""
+    kind: str = "full"
+    section: str = ""
+    count: int = 1
+    startDate: str = ""
+    perDay: int = 1
+    runMode: str = "cbt"
+    interface: str = "ediquity"
 
 
 def validate_generate_request(start: str, target: str, days: list[int], mix: dict) -> None:
@@ -267,6 +282,180 @@ async def generate_mocks(body: GenerateMocksReq, user: AuthUser = Depends(requir
         else:
             skipped.append({"reason": "write failed", "id": e["id"]})
     return {"items": items, "skipped": skipped}
+
+
+@router.get("/catalog-scope")
+async def get_catalog_scope(
+    exam: str = "",
+    board: str = "",
+    path: str = "",
+    user: AuthUser | None = Depends(optional_user),
+) -> dict:
+    """Test types + availability inside a mocks-page catalog folder or series."""
+    exam_l = str(exam or "").strip().lower()
+    board_l = str(board or "").strip().lower() or "ssc"
+    if not exam_l:
+        raise HTTPException(status_code=400, detail="exam is required")
+    await enforce_rate_limit(
+        "planner_scope", user.id if user else "anonymous", limit=240, window_sec=60.0
+    )
+    path_ids = [seg.strip() for seg in str(path or "").split("/") if seg.strip()]
+    try:
+        scope = await planner_scope.load_scope(exam_l, board_l, path_ids)
+    except planner_scope.ScopeNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    existing_rows: list[dict] = []
+    if user is not None:
+        try:
+            rows, _ = await db.select(
+                "planner_items", filters={"user_id": f"eq.{user.id}"}, limit=5000
+            )
+            existing_rows = rows
+        except Exception:
+            existing_rows = []
+    existing = planner_scope.existing_index(existing_rows)
+    return planner_scope.scope_payload(
+        scope, exam=exam_l, board=board_l, user=user, existing=existing
+    )
+
+
+async def _insert_mock_rows(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Insert scheduled rows in one batch; fall back to per-row inserts on a 409."""
+    skipped: list[dict] = []
+    if not rows:
+        return [], skipped
+    try:
+        created = await db.insert("planner_items", rows)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code != 409:
+            raise
+        created = None
+    if isinstance(created, list) and len(created) == len(rows):
+        return created, skipped
+
+    created = []
+    for row in rows:
+        try:
+            got = await db.insert("planner_items", row)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 409:  # unique (plan_id, quiz_id, section, date)
+                skipped.append({
+                    "reason": "duplicate on this date", "id": row["quiz_id"], "title": row.get("title", ""),
+                })
+                continue
+            raise
+        if got:
+            created.append(got[0])
+        else:
+            skipped.append({"reason": "write failed", "id": row["quiz_id"], "title": row.get("title", "")})
+    return created, skipped
+
+
+async def _attach_plan_item_urls(created: list[dict], rows: list[dict]) -> list[dict]:
+    """Append pi=<planner item id> to each inserted row's test URL."""
+    if not created:
+        return []
+    base_by_key = {
+        (str(r["quiz_id"]), str(r.get("section") or ""), str(r["scheduled_date"])): str(r.get("test_url") or "")
+        for r in rows
+    }
+    pairs: list[tuple[dict, str]] = []
+    for c in created:
+        key = (str(c.get("quiz_id") or ""), str(c.get("section") or ""), str(c.get("scheduled_date") or ""))
+        base = base_by_key.get(key) or str(c.get("test_url") or "")
+        item_id = str(c.get("id") or "")
+        url = planner_schedule.with_pi(base, item_id) if base and item_id else base
+        pairs.append((c, url))
+
+    sem = asyncio.Semaphore(8)
+
+    async def update_one(row: dict, url: str) -> dict:
+        item_id = str(row.get("id") or "")
+        if not item_id or url == str(row.get("test_url") or ""):
+            return {**row, "test_url": url}
+        try:
+            async with sem:
+                updated = await db.update("planner_items", {"id": f"eq.{item_id}"}, {"test_url": url})
+            return updated[0] if updated else {**row, "test_url": url}
+        except Exception:
+            return {**row, "test_url": url}
+
+    return list(await asyncio.gather(*(update_one(c, url) for c, url in pairs)))
+
+
+@router.post("/plans/add-mocks")
+async def add_mocks(body: AddMocksReq, user: AuthUser = Depends(require_user)) -> dict:
+    """Add mocks from a catalog folder/series to a plan, starting on a chosen day."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    await enforce_rate_limit("planner_add_mocks", user.id, limit=20, window_sec=60.0)
+    plan_id = str(body.planId or "").strip()
+    if not plan_id:
+        raise HTTPException(status_code=400, detail="planId is required")
+    kind = str(body.kind or "full").strip().lower()
+    if kind not in planner_schedule.KINDS:
+        raise HTTPException(status_code=400, detail="Unknown mock kind")
+    count = int(body.count)
+    if count < 1 or count > planner_scope.MAX_SCHEDULE_COUNT:
+        raise HTTPException(
+            status_code=400,
+            detail=f"count must be between 1 and {planner_scope.MAX_SCHEDULE_COUNT}",
+        )
+    per_day = max(1, min(int(body.perDay or 1), planner_scope.MAX_PER_DAY))
+    try:
+        start_raw = str(body.startDate or "").strip()[:10] or date.today().isoformat()
+        start = max(date.fromisoformat(start_raw), date.today())  # never schedule into the past
+    except ValueError:
+        raise HTTPException(status_code=400, detail="startDate must be YYYY-MM-DD") from None
+
+    rows, _ = await db.select(
+        "planner_plans", filters={"id": f"eq.{plan_id}", "user_id": f"eq.{user.id}"}, limit=1
+    )
+    plan = rows[0] if rows else None
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+
+    exam = str(body.exam or plan.get("exam") or "").strip().lower()
+    board = str(body.board or plan.get("board") or "").strip().lower() or "ssc"
+    if not exam:
+        raise HTTPException(status_code=400, detail="exam is required")
+    path_ids = [seg.strip() for seg in str(body.path or "").split("/") if seg.strip()]
+    try:
+        scope = await planner_scope.load_scope(exam, board, path_ids)
+    except planner_scope.ScopeNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    entries = planner_scope.collect_entries(scope)
+    item_rows, _ = await db.select(
+        "planner_items", filters={"user_id": f"eq.{user.id}"}, limit=5000
+    )
+    existing = planner_scope.existing_index(item_rows)
+    candidates = planner_scope.available_entries(
+        entries, kind=kind, section=body.section, existing=existing
+    )
+    picked = candidates[:count]
+    if not picked:
+        return {
+            "items": [], "skipped": [], "requested": count,
+            "available": len(candidates), "scheduled": 0,
+        }
+
+    dates = planner_scope.schedule_dates(start, len(picked), per_day)
+    new_rows = planner_scope.build_item_rows(
+        plan_id=plan_id,
+        user_id=user.id,
+        scheduled=list(zip(dates, picked)),
+        run_mode=body.runMode or "cbt",
+    )
+    created, skipped = await _insert_mock_rows(new_rows)
+    final = await _attach_plan_item_urls(created, new_rows)
+    return {
+        "items": [_item_out(r) for r in final],
+        "skipped": skipped,
+        "requested": count,
+        "available": len(candidates),
+        "scheduled": len(final),
+    }
 
 
 @router.post("/items/{item_id}/complete")

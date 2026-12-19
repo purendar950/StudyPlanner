@@ -14,6 +14,7 @@ import {
   Lock,
   PauseCircle,
   Play,
+  Plus,
   RotateCw,
   Search,
   Share2,
@@ -51,6 +52,8 @@ import { parseReleaseLock, pickRecommendedIndex } from "@/lib/test-session";
 import type { TestInterfaceMode, TestRunMode, UserProfile } from "@/lib/types";
 import { BoardIcon } from "@/components/BoardIcon";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
+import { AddToPlannerSheet } from "@/components/AddToPlannerSheet";
+import { canAddToPlanner, isSeriesNode } from "@/lib/planner-scope-client";
 
 interface AttemptInfo {
   status?: "completed" | "in_progress";
@@ -219,6 +222,12 @@ export function MocksHubClient({
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [pickerItem, setPickerItem] = useState<NormalizedMockItem | null>(null);
+  const [addTarget, setAddTarget] = useState<{
+    path: string;
+    title: string;
+    parentTitle: string;
+    mode: "folder" | "series";
+  } | null>(null);
   const [toast, setToast] = useState("");
   const [paidBarDismissed, setPaidBarDismissed] = useState(false);
 
@@ -585,6 +594,15 @@ export function MocksHubClient({
     return out;
   };
 
+  const openAddToPlanner = (node: HubNode, parentTitle: string) => {
+    setAddTarget({
+      path: pathIdsOf(node).join("/"),
+      title: node.title,
+      parentTitle,
+      mode: isSeriesNode(node) ? "series" : "folder",
+    });
+  };
+
   const handleBack = () => {
     if (!screenAnchor || screenAnchor === root) {
       router.push(`/exams?b=${encodeURIComponent(board)}`);
@@ -928,11 +946,13 @@ export function MocksHubClient({
         <div className="mmh-nav-list">
           {[1, 2, 3, 4].map((n) => (
             <div key={n} className="mmh-nav-card" style={{ opacity: 0.55 }}>
-              <span className="mmh-ico-wrap mmh-ico-blue" />
-              <span className="mmh-nc-body">
-                <span className="mmh-nc-title">Loading exam catalog...</span>
-                <span className="mmh-nc-meta">Fetching Backblaze B2 nodes</span>
-              </span>
+              <div className="mmh-nav-card-hit" style={{ cursor: "default" }}>
+                <span className="mmh-ico-wrap mmh-ico-blue" />
+                <span className="mmh-nc-body">
+                  <span className="mmh-nc-title">Loading exam catalog...</span>
+                  <span className="mmh-nc-meta">Fetching Backblaze B2 nodes</span>
+                </span>
+              </div>
             </div>
           ))}
         </div>
@@ -984,38 +1004,59 @@ export function MocksHubClient({
                   ? `${metaBase} · ${Math.min(2, seriesSummary.freeDemo)} Free Demo`
                   : metaBase;
 
+              const canAdd = !isSoon && canAddToPlanner(child);
+
               return (
-                <button
+                <div
                   key={child.id}
-                  type="button"
-                  className={`mmh-nav-card ${isSoon ? "is-soon" : ""}`}
-                  onClick={() => {
-                    if (isSoon) {
-                      notify(`${child.title} — coming soon!`);
-                      return;
-                    }
-                    navigateToPath(pathIdsOf(child));
-                  }}
+                  className={`mmh-nav-card ${isSoon ? "is-soon" : ""} ${canAdd ? "has-add" : ""}`}
                 >
-                  <BoardIcon id={child.id} icon={child.icon} idx={idx} />
-                  <span className="mmh-nc-body">
-                    <span className="mmh-nc-title">
-                      <span>{child.title}</span>
-                      {badgeTxt && (
-                        <span className={`mmh-nc-badge ${isSoonBadge ? "soon" : "new"}`}>{badgeTxt}</span>
-                      )}
-                      {showDemoPill && (
-                        <span className="mmh-nc-badge demo">2 FREE DEMO</span>
-                      )}
+                  <button
+                    type="button"
+                    className="mmh-nav-card-hit"
+                    onClick={() => {
+                      if (isSoon) {
+                        notify(`${child.title} — coming soon!`);
+                        return;
+                      }
+                      navigateToPath(pathIdsOf(child));
+                    }}
+                  >
+                    <BoardIcon id={child.id} icon={child.icon} idx={idx} />
+                    <span className="mmh-nc-body">
+                      <span className="mmh-nc-title">
+                        <span>{child.title}</span>
+                        {badgeTxt && (
+                          <span className={`mmh-nc-badge ${isSoonBadge ? "soon" : "new"}`}>{badgeTxt}</span>
+                        )}
+                        {showDemoPill && (
+                          <span className="mmh-nc-badge demo">2 FREE DEMO</span>
+                        )}
+                      </span>
+                      <span className="mmh-nc-meta">{metaLine}</span>
                     </span>
-                    <span className="mmh-nc-meta">{metaLine}</span>
-                  </span>
-                  {!isSoon && (
-                    <span className="mmh-nc-chev">
-                      <ChevronRight size={18} />
-                    </span>
+                    {!isSoon && (
+                      <span className="mmh-nc-chev">
+                        <ChevronRight size={18} />
+                      </span>
+                    )}
+                  </button>
+                  {canAdd && (
+                    <button
+                      type="button"
+                      className="mmh-add-btn mmh-card-add"
+                      aria-label={`Add ${child.title} to planner`}
+                      title="Add to planner"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openAddToPlanner(child, screenAnchor?.title || root?.title || "");
+                      }}
+                    >
+                      <Plus size={17} />
+                    </button>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>
@@ -1053,16 +1094,33 @@ export function MocksHubClient({
                   {row.options.map((opt) => {
                     const cnt = countNodeMocks(opt);
                     const active = opt.id === row.selectedId;
+                    const canAddSeries = !opt.comingSoon && isSeriesNode(opt);
                     return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        className={`mmh-pill ${active ? "active" : ""}`}
-                        onClick={() => navigateToPath(pathIdsOf(opt))}
-                      >
-                        <span>{opt.title}</span>
-                        {!cnt.partial && cnt.n > 0 && <span className="mmh-pill-count">{cnt.n}</span>}
-                      </button>
+                      <div key={opt.id} className="mmh-chip-wrap">
+                        <button
+                          type="button"
+                          className={`mmh-pill ${active ? "active" : ""}`}
+                          onClick={() => navigateToPath(pathIdsOf(opt))}
+                        >
+                          <span>{opt.title}</span>
+                          {!cnt.partial && cnt.n > 0 && <span className="mmh-pill-count">{cnt.n}</span>}
+                        </button>
+                        {canAddSeries && (
+                          <button
+                            type="button"
+                            className="mmh-add-btn mmh-chip-add"
+                            aria-label={`Add ${opt.title} to planner`}
+                            title="Add to planner"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              openAddToPlanner(opt, row.parent.title);
+                            }}
+                          >
+                            <Plus size={15} />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -1200,6 +1258,19 @@ export function MocksHubClient({
           )}
         </>
       )}
+
+      <AddToPlannerSheet
+        open={Boolean(addTarget)}
+        onClose={() => setAddTarget(null)}
+        exam={exam}
+        board={board}
+        path={addTarget?.path || ""}
+        title={addTarget?.title || ""}
+        parentTitle={addTarget?.parentTitle || ""}
+        mode={addTarget?.mode || "folder"}
+        profile={profile}
+        onToast={notify}
+      />
 
       {pickerItem && (
         <InterfacePickerModal

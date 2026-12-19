@@ -107,102 +107,131 @@ def _sectional_entries(raw_full_items: list[dict[str, Any]], sec_defs: list[dict
     return out
 
 
-def collect_all(docs: dict[str, dict[str, Any]], board: str, user: Any = None) -> dict[str, list[dict[str, Any]]]:
-    """Collect all four kinds from every loaded catalog document."""
-    out: dict[str, list[dict[str, Any]]] = {"full": [], "sectional": [], "chapter": [], "topic": []}
-    seen: set[tuple[str, str]] = set()
+# Catalog container/exam slugs that are never real quiz ids.
+CONTAINER_IDS = frozenset({
+    "ssc-sub", "exam-ssc-sub", "ssc-sub-top", "cgl", "chsl", "mts", "cpo", "steno",
+    "selection-post", "gd", "je", "delhi-police", "dp-head-constable",
+    "challenge-75", "current-affairs", "vocab", "cgl-data", "pyq-mock", "tier1", "tier2",
+})
 
-    def add(e: dict[str, Any]) -> None:
-        # The catalog index keys tests by (id, section); p= only decorates the URL.
-        # Container/exam nodes use lowercase slugs; real quiz ids are uppercase with
-        # hyphens/digits (e.g. CGL-2023-PYQ-MOCK-01, TESTBOOK-SSC-CGL-...).
-        qid = e["id"]
-        container = qid.lower() in {
-            "ssc-sub", "exam-ssc-sub", "ssc-sub-top", "cgl", "chsl", "mts", "cpo", "steno",
-            "selection-post", "gd", "je", "delhi-police", "dp-head-constable",
-            "challenge-75", "current-affairs", "vocab", "cgl-data", "pyq-mock", "tier1", "tier2",
-        }
-        if not qid or container or not (qid.upper() == qid and ("-" in qid or any(ch.isdigit() for ch in qid))):
-            return
-        key = (qid, e["section"])
-        seen.add(key)
+
+def is_quiz_entry_id(qid: str) -> bool:
+    """True for real quiz ids, never container/exam slugs.
+
+    The catalog index keys tests by (id, section); p= only decorates the URL.
+    Container/exam nodes use lowercase slugs; real quiz ids are uppercase with
+    hyphens/digits (e.g. CGL-2023-PYQ-MOCK-01, TESTBOOK-SSC-CGL-...).
+    """
+    q = str(qid or "")
+    if not q or q.lower() in CONTAINER_IDS:
+        return False
+    return q.upper() == q and ("-" in q or any(ch.isdigit() for ch in q))
+
+
+def _root_doc_key(docs: dict[str, dict[str, Any]], board: str, exam: str = "") -> str | None:
+    """Pick the exam root document from loaded docs (board item src first)."""
+    exam_l = str(exam or "").strip().lower()
+    board_l = str(board or "").strip().lower()
+    board_doc = docs.get(f"{board_l}.json") if board_l else None
+    if isinstance(board_doc, dict):
+        items = board_doc.get("items") or []
+        if isinstance(items, dict):
+            items = list(items.values())
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            iid = str(item.get("id") or "").lower()
+            src = str(item.get("src") or "").strip()
+            if not src:
+                continue
+            clean = src if src.endswith(".json") else f"{src}.json"
+            if clean in docs and (not exam_l or iid == exam_l):
+                return clean
+    if exam_l:
+        for key in (f"{exam_l}-data.json", f"{exam_l}.json"):
+            if key in docs:
+                return key
+    for key in docs:
+        if key.endswith("-data.json"):
+            return key
+    return next(iter(docs), None)
+
+
+def collect_all(
+    docs: dict[str, dict[str, Any]], board: str, user: Any = None, exam: str = ""
+) -> dict[str, list[dict[str, Any]]]:
+    """Collect all four kinds by walking the exam's catalog tree (src-aware)."""
+    out: dict[str, list[dict[str, Any]]] = {"full": [], "sectional": [], "chapter": [], "topic": []}
+    root_key = _root_doc_key(docs, board, exam)
+    root_raw = docs.get(root_key) if root_key else None
+    if not isinstance(root_raw, dict):
+        return out
+    from app.services import planner_scope  # local import: planner_scope imports this module
+
+    root = planner_scope.build_tree_from_docs(root_raw, docs, board=str(board or ""))
+    for e in planner_scope.collect_entries(root):
         e["locked"] = not entry_allowed(e, user)
         e["testUrl"] = build_test_url(e)
         out[e["kind"]].append(e)
-
-    for doc in docs.values():
-        if not isinstance(doc, dict):
-            continue
-        ak = str(doc.get("attemptsKey") or board)
-        pkg = str(doc.get("pkg") or "")
-        for node, unit, path in walk_nodes(doc):
-            # lists anywhere in the tree (real full_mocks live under children)
-            lists = node.get("lists") or {}
-            if isinstance(lists, dict):
-                for key, val in lists.items():
-                    items = val.get("items", []) if isinstance(val, dict) else val
-                    if not isinstance(items, list):
-                        continue
-                    lk = str(key).lower()
-                    kind = "full" if "full" in lk else "sectional" if "section" in lk else "chapter"
-                    for raw in items:
-                        if isinstance(raw, dict):
-                            add(make_entry(raw, kind, ak, board, "/".join(path), pkg=pkg))
-                # sectionals: config.sections on a node + full-mock list items in its subtree
-                cfg = node.get("config") or {}
-                sec_defs = [s for s in (cfg.get("sections") or []) if isinstance(s, dict)]
-                if sec_defs:
-                    full_items: list[dict[str, Any]] = []
-                    for sub, _u, _p in walk_nodes(node):
-                        sub_lists = sub.get("lists") or {}
-                        if isinstance(sub_lists, dict):
-                            for lk, val in sub_lists.items():
-                                if "full" in str(lk).lower():
-                                    its = val.get("items", []) if isinstance(val, dict) else val
-                                    full_items.extend([x for x in (its or []) if isinstance(x, dict)])
-                    for e in _sectional_entries(full_items, sec_defs, ak, board):
-                        add(e)
-            # leaf items — kind from inherited unit (topics wins over subjects)
-            items = node.get("items")
-            has_children = bool(node.get("children"))
-            raw_items = items if isinstance(items, list) else [items] if isinstance(items, dict) else []
-            if not has_children:
-                for raw in raw_items:
-                    if not isinstance(raw, dict) or not raw.get("id"):
-                        continue
-                    # ssc-sub trees end in all-topics leaves (topic-wise);
-                    # subject/chapter files put items directly on the chapter node.
-                    kind = "topic" if ("all-topics" in path or "topics" in path) else "chapter"
-                    parts = raw.get("parts")
-                    if isinstance(parts, list) and parts:
-                        # parts become PART-N sections (catalog-server.ts:314)
-                        for i in range(len(parts)):
-                            add(make_entry(
-                                {**raw, "id": raw.get("commonId") or raw.get("baseId") or raw["id"]},
-                                kind, ak, board, "/".join(path), section=f"PART-{i + 1}",
-                                pkg=str(raw.get("pkg") or pkg), run="practice",
-                            ))
-                    else:
-                        add(make_entry(raw, kind, ak, board, "/".join(path), pkg=pkg,
-                                       run="practice" if kind != "full" else "cbt"))
     return out
 
 
-async def load_catalog_docs(exam: str, board: str, limit: int = 80) -> dict[str, dict[str, Any]]:
-    """Load board/exam docs plus every `src` link transitively."""
+def clean_doc_name(name: str) -> str:
+    clean = str(name or "").strip().replace("v2/", "").lstrip("/")
+    if clean and not clean.endswith(".json"):
+        clean += ".json"
+    return clean
+
+
+async def fetch_doc(name: str) -> dict[str, Any] | None:
+    clean = clean_doc_name(name)
+    if not clean:
+        return None
+    try:
+        data = await b2_storage.get_json("public", f"catalog/v2/{clean}", ttl=120)
+    except (FileNotFoundError, KeyError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+async def resolve_root_doc(exam: str, board: str) -> tuple[str, dict[str, Any] | None]:
+    """Resolve (doc filename, doc) for the exam root the mocks page boots from."""
+    exam_l = str(exam or "").strip().lower()
+    board_l = str(board or "").strip().lower()
+    if not exam_l:
+        return "", None
+    if board_l:
+        board_doc = await fetch_doc(f"{board_l}.json")
+        if board_doc:
+            items = board_doc.get("items") or []
+            if isinstance(items, dict):
+                items = list(items.values())
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                if str(item.get("id") or "").lower() == exam_l and item.get("src"):
+                    clean = clean_doc_name(str(item["src"]))
+                    doc = await fetch_doc(clean)
+                    if doc:
+                        return clean, doc
+    key = f"{exam_l}-data.json"
+    return key, await fetch_doc(key)
+
+
+async def load_catalog_docs(exam: str, board: str, limit: int = 160) -> dict[str, dict[str, Any]]:
+    """Load the exam root doc plus every `src` doc reachable from its tree."""
     docs: dict[str, dict[str, Any]] = {}
-    seeds = [f"{board}.json", f"{exam}-data.json", f"exam-{board}-sub-data.json",
-             f"ssc-sub-{exam}-2016.json", "rrb-gc-maths-data.json"]
-    queue = list(seeds)
+    root_key, root = await resolve_root_doc(exam, board)
+    if not root:
+        return docs
+    docs[root_key] = root
+    queue = [src for src in src_refs(root) if src != root_key]
     while queue and len(docs) < limit:
         key = queue.pop(0)
         if key in docs:
             continue
-        try:
-            data = await b2_storage.get_json("public", f"catalog/v2/{key}", ttl=120)
-        except (FileNotFoundError, KeyError):
-            continue
-        if not isinstance(data, dict):
+        data = await fetch_doc(key)
+        if not data:
             continue
         docs[key] = data
         for src in src_refs(data):
@@ -212,6 +241,6 @@ async def load_catalog_docs(exam: str, board: str, limit: int = 80) -> dict[str,
 
 
 async def build_mock_options(exam: str, board: str, user: Any = None) -> dict[str, list[dict[str, Any]]]:
-    """Load catalog docs and group all mocks into the four kinds."""
+    """Load catalog docs and group all mocks of this exam into the four kinds."""
     docs = await load_catalog_docs(exam, board)
-    return collect_all(docs, board, user)
+    return collect_all(docs, board, user, exam=exam)

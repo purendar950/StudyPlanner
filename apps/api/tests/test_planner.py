@@ -1,8 +1,7 @@
 """Tests for the mock-options endpoint and its catalog builder."""
 import asyncio
-from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 from app.core.security import AuthUser
 from app.routers.planner import get_mock_options
@@ -36,21 +35,6 @@ FIXTURES = {
     "public/catalog/v2/cgl-data.json": {
         "id": "cgl",
         "attemptsKey": "cgl",
-        "lists": {
-            "full_mocks": {
-                "kind": "full",
-                "items": [
-                    {
-                        "id": "CGL-2023-PYQ-MOCK-01",
-                        "title": "CGL 2023 PYQ FULL MOCK 01",
-                        "type": "free",
-                        "qs": 100,
-                        "time": "60 Min",
-                        "marks": 200,
-                    }
-                ],
-            }
-        },
         "children": [
             {
                 "id": "pyq-mock",
@@ -63,6 +47,27 @@ FIXTURES = {
                                 {"id": "GK", "name": "GK", "backendName": "GK", "qs": 25},
                             ]
                         },
+                        "children": [
+                            {
+                                "id": "2023",
+                                "title": "2023",
+                                "lists": {
+                                    "full_mocks": {
+                                        "kind": "full",
+                                        "items": [
+                                            {
+                                                "id": "CGL-2023-PYQ-MOCK-01",
+                                                "title": "CGL 2023 PYQ FULL MOCK 01",
+                                                "type": "free",
+                                                "qs": 100,
+                                                "time": "60 Min",
+                                                "marks": 200,
+                                            }
+                                        ],
+                                    }
+                                },
+                            }
+                        ],
                     }
                 ],
             },
@@ -83,18 +88,22 @@ FIXTURES = {
                 "title": "Age Problems",
                 "unit": "topics",
                 "items": {"id": "TESTBOOK-SSC-CGL-AGE", "title": "Age Problems PYQ", "type": "free", "parts": [4]},
-            }
+            },
+            {
+                "id": "algebra",
+                "title": "Algebra",
+                "items": {"id": "TESTBOOK-SSC-CGL-ALGEBRA", "title": "Algebra PYQ", "type": "free"},
+            },
         ],
     },
 }
 
 
-def _get_json(scope: str, key: str, ttl=None):
-    async def run():
-        if key not in FIXTURES:
-            raise FileNotFoundError(key)
-        return FIXTURES[key]
-    return run()
+async def _get_json(scope: str, key: str, ttl=None):
+    full = key if key in FIXTURES else f"{scope}/{key}"
+    if full not in FIXTURES:
+        raise FileNotFoundError(key)
+    return FIXTURES[full]
 
 
 class MockOptionsTests(unittest.TestCase):
@@ -113,7 +122,7 @@ class MockOptionsTests(unittest.TestCase):
     def test_marks_paid_locked_not_hidden(self):
         async def run():
             with patch.object(planner_catalog.b2_storage, "get_json", side_effect=_get_json), \
-                 patch.object(planner_catalog, "entry_allowed", side_effect=lambda e, u=None: e["id"] != "GK"):
+                 patch.object(planner_catalog, "entry_allowed", side_effect=lambda e, u=None: e.get("section") != "GK"):
                 result = await get_mock_options(exam="cgl", board="ssc", user=_user())
             gk = [e for e in result["sectional"] if e["section"] == "GK"]
             self.assertEqual(len(gk), 1)
