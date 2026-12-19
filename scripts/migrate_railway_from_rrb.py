@@ -279,45 +279,36 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
             ex_label = str(first.get("ex") or "")
             # Derive the topic chip from the questions' own topic metadata
             # ("Chapter: Topic - Subtopic") so chapter-wise PYQs stay topic-wise.
-            topic_votes: dict[str, int] = {}
+            # Split the paper's questions by their own topic metadata so each
+            # topic gets its own quiz (like mockmatrixhub.in) instead of one
+            # mixed quiz per paper.
+            per_topic: dict[str, list[str]] = {}
             for part in merged_parts:
                 for qid in part["qids"]:
                     q = tb_sci_qbank.get(qid) or qbank_all.get(qid) or {}
                     tp = str(q.get("topic") or "")
-                    if not tp:
-                        continue
                     rest = tp.split(":", 1)[1] if ":" in tp else tp
-                    name = rest.split(" - ")[0].strip()
-                    if name:
-                        topic_votes[name] = topic_votes.get(name, 0) + 1
-            # A paper only belongs to a topic chip when the title names that
-            # topic or one topic clearly dominates; mixed papers stay ALL MIXED
-            # instead of being forced into whichever topic happens to be most common.
-            quiz_topic = "ALL MIXED"
-            if topic_votes:
-                title_l = clean_title.lower()
-                named = [t for t in topic_votes if t and t.lower() in title_l]
-                top, top_n = max(topic_votes.items(), key=lambda kv: kv[1])
-                total_votes = sum(topic_votes.values()) or 1
-                if named:
-                    quiz_topic = max(named, key=lambda t: topic_votes[t])
-                elif top_n / total_votes >= 0.5:
-                    quiz_topic = top
-            tb_sci_quizzes.append(
-                {
-                    "id": base_id,
-                    "t": clean_title,
-                    "sb": "Science",
-                    "y": str(first.get("y") or "2024"),
-                    "c": first.get("c") or "Science",
-                    "st": quiz_topic,
-                    "ex": ex_label,
-                    "eid": rrb_ex_to_eid.get(ex_label, ssc_mod.slugify(ex_label)),
-                    "ty": "free" if str(first.get("ty", "free")).lower() == "free" else "paid",
-                    "src": "rrb-sub",
-                    "parts": merged_parts,
-                }
-            )
+                    name = rest.split(" - ")[0].strip() or "ALL MIXED"
+                    per_topic.setdefault(name, []).append(qid)
+            multi = len(per_topic) > 1
+            for tname, tqids in per_topic.items():
+                tslug = re.sub(r"[^A-Za-z0-9]+", "-", tname).strip("-").upper()
+                chunks = [tqids[i:i + 25] for i in range(0, len(tqids), 25)]
+                tb_sci_quizzes.append(
+                    {
+                        "id": f"{base_id}-T-{tslug}" if multi else base_id,
+                        "t": clean_title + (f" · {tname}" if multi else ""),
+                        "sb": "Science",
+                        "y": str(first.get("y") or "2024"),
+                        "c": first.get("c") or "Science",
+                        "st": tname,
+                        "ex": ex_label,
+                        "eid": rrb_ex_to_eid.get(ex_label, ssc_mod.slugify(ex_label)),
+                        "ty": "free" if str(first.get("ty", "free")).lower() == "free" else "paid",
+                        "src": "rrb-sub",
+                        "parts": [{"p": f"PART-{i+1}", "qids": ch} for i, ch in enumerate(chunks)],
+                    }
+                )
 
     gc_quizzes: list[dict] = []
     gc_path = rrb_dir / "data-rrb-gc-maths.js"
