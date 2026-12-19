@@ -49,7 +49,7 @@ export type AddToPlannerSheetProps = {
   path: string;
   title?: string;
   parentTitle?: string;
-  mode?: "folder" | "series";
+  mode?: "folder" | "series" | "topic";
   profile?: UserProfile | null;
   onToast?: (msg: string) => void;
 };
@@ -359,7 +359,7 @@ export function AddToPlannerSheet({
           <div style={{ minWidth: 0 }}>
             <div className="atp-eyebrow">
               <CalendarDays size={13} />
-              {mode === "series" ? "Add test series" : "Add folder"} to planner
+              {mode === "series" ? "Add test series" : mode === "topic" ? "Add topic mocks" : "Add folder"} to planner
             </div>
             <h3 className="atp-title">{heading}</h3>
             <p className="atp-sub">{subLine}</p>

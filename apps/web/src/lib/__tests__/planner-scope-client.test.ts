@@ -3,11 +3,16 @@ import type { HubList, HubNode } from "../hub-engine";
 import {
   MAX_PER_DAY,
   MAX_SCHEDULE_COUNT,
+  canAddCardToPlanner,
   canAddToPlanner,
   clampMockCount,
   clampPerDay,
   isSeriesFolder,
   isSeriesNode,
+  isTopicFolder,
+  isTopicLike,
+  isTopicNode,
+  isTopicYear,
   maxSelectableCount,
   monthCells,
   parseIsoDate,
@@ -141,5 +146,71 @@ describe("mocks page '+' visibility helpers", () => {
     expect(canAddToPlanner(series2026)).toBe(true);
     expect(canAddToPlanner(emptySeries)).toBe(false);
     expect(canAddToPlanner(null)).toBe(false);
+  });
+
+  it("chapter-wise topic leaves, subject folders and year folders get '+'", () => {
+    const topicList = (n: number): HubList => ({
+      key: "items",
+      label: "",
+      kind: "subject",
+      items: Array.from({ length: n }, (_, i) => ({ id: `T-${i}` })) as unknown as HubList["items"],
+    });
+    const allTopics = fakeNode({ id: "all-topics", title: "All Topics", lists: [topicList(7)] });
+    const algebra = fakeNode({ id: "algebra", title: "Algebra", children: [allTopics] });
+    const average = fakeNode({ id: "average", title: "Average", children: [fakeNode({ id: "all-topics", lists: [topicList(3)] })] });
+    const math = fakeNode({ id: "math", title: "Math", children: [algebra, average] });
+    const english = fakeNode({ id: "english", title: "English", children: [fakeNode({ id: "antonym", children: [fakeNode({ id: "all-topics", lists: [topicList(5)] })] })] });
+    const year2016 = fakeNode({ id: "2016", title: "2016", children: [math, english] });
+    const chapterRoot = fakeNode({ id: "chapter-pyq", title: "CHAPTER WISE PYQ", children: [year2016] });
+
+    expect(isTopicNode(allTopics)).toBe(true);
+    expect(isTopicNode(algebra)).toBe(true);
+    expect(isTopicNode(average)).toBe(true);
+    expect(isTopicNode(math)).toBe(false);
+    expect(isTopicFolder(math)).toBe(true);
+    expect(isTopicFolder(english)).toBe(true);
+    expect(isTopicYear(year2016)).toBe(true);
+    expect(isTopicLike(algebra)).toBe(true);
+    expect(isTopicLike(math)).toBe(true);
+    expect(isTopicLike(year2016)).toBe(true);
+
+    // Topic chips and subject/year cards show "+", but the category root stays clean.
+    expect(canAddToPlanner(allTopics)).toBe(true);
+    expect(canAddToPlanner(algebra)).toBe(true);
+    expect(canAddToPlanner(average)).toBe(true);
+    expect(canAddToPlanner(math)).toBe(true);
+    expect(canAddToPlanner(year2016)).toBe(true);
+    expect(canAddToPlanner(chapterRoot)).toBe(false);
+
+    // Card-level helper keeps top-level category cards clean and shows "+" inside.
+    const hubRoot = fakeNode({ id: "ssc-sub", title: "CHAPTER WISE PYQ", children: [chapterRoot] });
+    chapterRoot.parent = hubRoot;
+    year2016.parent = chapterRoot;
+    math.parent = year2016;
+    english.parent = year2016;
+    algebra.parent = math;
+    average.parent = math;
+    allTopics.parent = algebra;
+    expect(canAddCardToPlanner(chapterRoot, hubRoot)).toBe(false);
+    expect(canAddCardToPlanner(year2016, hubRoot)).toBe(true);
+    expect(canAddCardToPlanner(math, hubRoot)).toBe(true);
+    expect(canAddCardToPlanner(english, hubRoot)).toBe(true);
+    expect(canAddCardToPlanner(null, hubRoot)).toBe(false);
+    expect(canAddCardToPlanner(math, null)).toBe(false);
+
+    // A year folder directly under the root screen (e.g. chapter-wise hub root
+    // without an extra category level) also gets "+" inside the category.
+    const yearHubRoot = fakeNode({ id: "hub", children: [year2016] });
+    year2016.parent = yearHubRoot;
+    expect(canAddCardToPlanner(year2016, yearHubRoot)).toBe(false);
+    expect(canAddCardToPlanner(math, yearHubRoot)).toBe(true);
+  });
+
+  it("series tests and folders do not masquerade as topic nodes", () => {
+    const tier1 = fakeNode({ id: "tier1", title: "Tier I", children: [series2026, series2025] });
+    expect(isTopicNode(series2026)).toBe(false);
+    expect(isTopicFolder(tier1)).toBe(false);
+    expect(isTopicYear(tier1)).toBe(false);
+    expect(isTopicLike(tier1)).toBe(false);
   });
 });

@@ -53,7 +53,12 @@ import type { TestInterfaceMode, TestRunMode, UserProfile } from "@/lib/types";
 import { BoardIcon } from "@/components/BoardIcon";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
 import { AddToPlannerSheet } from "@/components/AddToPlannerSheet";
-import { canAddToPlanner, isSeriesNode } from "@/lib/planner-scope-client";
+import {
+  canAddCardToPlanner,
+  canAddToPlanner,
+  isSeriesNode,
+  isTopicLike,
+} from "@/lib/planner-scope-client";
 
 interface AttemptInfo {
   status?: "completed" | "in_progress";
@@ -226,7 +231,7 @@ export function MocksHubClient({
     path: string;
     title: string;
     parentTitle: string;
-    mode: "folder" | "series";
+    mode: "folder" | "series" | "topic";
   } | null>(null);
   const [toast, setToast] = useState("");
   const [paidBarDismissed, setPaidBarDismissed] = useState(false);
@@ -599,7 +604,7 @@ export function MocksHubClient({
       path: pathIdsOf(node).join("/"),
       title: node.title,
       parentTitle,
-      mode: isSeriesNode(node) ? "series" : "folder",
+      mode: isSeriesNode(node) ? "series" : isTopicLike(node) ? "topic" : "folder",
     });
   };
 
@@ -1004,7 +1009,7 @@ export function MocksHubClient({
                   ? `${metaBase} · ${Math.min(2, seriesSummary.freeDemo)} Free Demo`
                   : metaBase;
 
-              const canAdd = !isSoon && canAddToPlanner(child);
+              const canAdd = !isSoon && canAddCardToPlanner(child, root);
 
               return (
                 <div
@@ -1094,7 +1099,7 @@ export function MocksHubClient({
                   {row.options.map((opt) => {
                     const cnt = countNodeMocks(opt);
                     const active = opt.id === row.selectedId;
-                    const canAddSeries = !opt.comingSoon && isSeriesNode(opt);
+                    const canAddSeries = !opt.comingSoon && canAddToPlanner(opt);
                     return (
                       <div key={opt.id} className="mmh-chip-wrap">
                         <button

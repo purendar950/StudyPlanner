@@ -189,8 +189,65 @@ export function isSeriesFolder(node: HubNode | null | undefined): boolean {
   return node.children.some((c) => !c.hidden && isSeriesNode(c));
 }
 
-/** "+" is shown on test-series items and on folders whose direct children are test series. */
+function visibleKids(node: HubNode): HubNode[] {
+  return node.children.filter((c) => !c.hidden);
+}
+
+/** A leaf with a non-full mock list (the chapter/topic "All Topics" leaf). */
+function isTopicLeaf(node: HubNode): boolean {
+  if (visibleKids(node).length > 0) return false;
+  return node.lists.some((l) => l.kind !== "full" && l.items.length > 0);
+}
+
+/** A single topic node (e.g. "Algebra") holding its chapter-wise mock items. */
+export function isTopicNode(node: HubNode | null | undefined): boolean {
+  if (!node) return false;
+  const kids = visibleKids(node);
+  if (kids.length === 0) return isTopicLeaf(node);
+  return kids.every((k) => isTopicLeaf(k));
+}
+
+/** A chapter-wise subject folder (e.g. "Math") whose direct children are topics. */
+export function isTopicFolder(node: HubNode | null | undefined): boolean {
+  if (!node) return false;
+  const kids = visibleKids(node);
+  if (kids.length === 0) return false;
+  return kids.every((k) => isTopicNode(k));
+}
+
+/** A chapter-wise year folder (e.g. "2016") whose direct children are subjects. */
+export function isTopicYear(node: HubNode | null | undefined): boolean {
+  if (!node) return false;
+  const kids = visibleKids(node);
+  if (kids.length === 0) return false;
+  return kids.every((k) => isTopicFolder(k));
+}
+
+export function isTopicLike(node: HubNode | null | undefined): boolean {
+  return isTopicNode(node) || isTopicFolder(node) || isTopicYear(node);
+}
+
+/**
+ * "+" is shown on test-series items, folders of test series, and on
+ * chapter-wise topic leaves/folders (subject and year folders, topic chips).
+ * Category roots with deeper catalog levels (e.g. CGL PYQ MOCK, CHAPTER WISE PYQ)
+ * still stay clean because they are none of the above.
+ */
 export function canAddToPlanner(node: HubNode | null | undefined): boolean {
   if (!node) return false;
-  return isSeriesNode(node) || isSeriesFolder(node);
+  return isSeriesNode(node) || isSeriesFolder(node) || isTopicLike(node);
+}
+
+/**
+ * Card-level "+" visibility. Top-level cards on the exam hub's root screen
+ * (e.g. PYQ MOCK, CHAPTER WISE PYQ) stay clean category entries even when
+ * they contain only chapter-wise topic levels; everything inside gets "+".
+ */
+export function canAddCardToPlanner(
+  node: HubNode | null | undefined,
+  root: HubNode | null | undefined
+): boolean {
+  if (!node || !root) return false;
+  if (node.parent === root) return false;
+  return canAddToPlanner(node);
 }

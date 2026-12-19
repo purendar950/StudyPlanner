@@ -233,6 +233,12 @@ describe("AddToPlannerSheet", () => {
     expect(screen.getByText("CGL 2026 Full 1 — Maths")).toBeTruthy();
   });
 
+  it("uses topic wording for chapter-wise topic scopes", async () => {
+    renderSheet({ mode: "topic", title: "Algebra", parentTitle: "Math", path: "2016/math/algebra" });
+    await screen.findByText("Full mocks");
+    expect(screen.getByText(/Add topic mocks/)).toBeTruthy();
+  });
+
   it("opens auth and closes instead of adding when signed out", async () => {
     vi.mocked(getLocalProfile).mockReturnValue(null);
     const opened = vi.fn();

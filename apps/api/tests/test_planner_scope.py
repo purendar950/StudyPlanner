@@ -352,6 +352,42 @@ class PlannerScopeServiceTests(unittest.TestCase):
             self.assertEqual(rows[1]["mock_kind"], "chapter")
         asyncio.run(run())
 
+    def test_topic_folder_and_topic_leaf_scopes(self):
+        async def run():
+            with _patched_b2():
+                folder = await planner_scope.load_scope(
+                    "cgl", "ssc", ["chapter-pyq", "2016", "math"]
+                )
+                folder_payload = planner_scope.scope_payload(
+                    folder, exam="cgl", board="ssc", user=_user()
+                )
+                leaf = await planner_scope.load_scope(
+                    "cgl", "ssc", ["chapter-pyq", "2016", "math", "age-problems"]
+                )
+                leaf_payload = planner_scope.scope_payload(
+                    leaf, exam="cgl", board="ssc", user=_user()
+                )
+                self.assertEqual(folder.title, "Math")
+                self.assertEqual(folder_payload["scope"]["path"], "chapter-pyq/2016/math")
+                self.assertEqual(folder_payload["scope"]["parentTitle"], "2016")
+                self.assertFalse(folder_payload["scope"]["isSeries"])
+                self.assertEqual(folder_payload["scope"]["mocks"], 2)
+                folder_types = {t["key"]: t for t in folder_payload["types"]}
+                self.assertEqual(list(folder_types), ["topic"])
+                self.assertEqual(folder_types["topic"]["kind"], "topic")
+                self.assertEqual(folder_types["topic"]["label"], "Topic-wise")
+                self.assertEqual(folder_types["topic"]["count"], 2)
+                self.assertEqual(folder_types["topic"]["next"][0]["title"], "Age Problems PYQ")
+
+                self.assertEqual(leaf.title, "Age Problems")
+                self.assertEqual(leaf_payload["scope"]["path"], "chapter-pyq/2016/math/age-problems")
+                self.assertEqual(leaf_payload["scope"]["parentTitle"], "Math")
+                self.assertEqual(leaf_payload["scope"]["mocks"], 2)
+                self.assertEqual(
+                    {t["key"]: t["count"] for t in leaf_payload["types"]}, {"topic": 2}
+                )
+        asyncio.run(run())
+
     def test_build_item_rows_sectional_uses_section_duration_and_cbt(self):
         async def run():
             with _patched_b2():
@@ -487,6 +523,25 @@ class AddMocksEndpointTests(unittest.TestCase):
         self.assertEqual(again["items"], [])
         self.assertEqual(again["available"], 0)
         self.assertEqual(fake_db.inserted_batches, [3])
+
+    def test_add_mocks_topic_scope_schedules_practice_parts(self):
+        future = (date.today() + timedelta(days=2)).isoformat()
+        fake_db = FakeDB(plans=[self._plan()])
+        body = planner_router.AddMocksReq(
+            planId="pl-1", exam="cgl", board="ssc",
+            path="chapter-pyq/2016/math/age-problems",
+            kind="topic", count=2, startDate=future, perDay=2, runMode="cbt",
+        )
+        result = asyncio.run(self._call(fake_db, body))
+        self.assertEqual(result["requested"], 2)
+        self.assertEqual(result["scheduled"], 2)
+        self.assertEqual([r["section"] for r in result["items"]], ["PART-1", "PART-2"])
+        self.assertTrue(all(r["mock_kind"] == "topic" for r in result["items"]))
+        self.assertTrue(all("run=practice" in r["test_url"] for r in result["items"]))
+        self.assertTrue(all(r["date"] == future for r in result["items"]))
+        stored = fake_db.tables["planner_items"]
+        self.assertEqual(len(stored), 2)
+        self.assertEqual([r["mock_kind"] for r in stored], ["topic", "topic"])
 
     def test_add_mocks_clamps_past_start_date_to_today(self):
         fake_db = FakeDB(plans=[self._plan()])
