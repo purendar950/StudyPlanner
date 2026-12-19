@@ -275,6 +275,10 @@ def map_to_native_topic(chapter: str, name: str, native_topics: set[str]) -> str
     n = (name or "").strip()
     if not n:
         return "ALL MIXED"
+    # Same role as mockmatrixhub.in: ALL MIXED is the bucket for questions from
+    # mixed papers, so unclassified "Miscellaneous" goes there, not to a topic.
+    if n.lower() == "miscellaneous" and "ALL MIXED" in native_topics:
+        return "ALL MIXED"
     for t in native_topics:
         if t.lower() == n.lower():
             return t
