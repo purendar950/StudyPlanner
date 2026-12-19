@@ -99,16 +99,17 @@ export async function fetchAndCacheProfile(force = false): Promise<UserProfile |
     return null;
   }
   const existing = getLocalProfile();
-  if (!force && existing && existing.id === user.id && existing.username) {
-    return existing;
-  }
-
+  const cached = existing && existing.id === user.id && existing.username ? existing : null;
+  // Always revalidate: a cached profile can hold stale pass coverage (for
+  // example after fixing catalog RLS), so the cache is only a fallback.
   const { data: row } = await client
     .from("profiles")
     .select("id,email,username,full_name,mobile,role,is_paid,expires_at,created_at,user_passes(package_id,exp,packages(name,package_items(pkg)))")
     .eq("id", user.id)
     .maybeSingle();
+  if (!row) return cached;
 
+  const prevPasses = new Map((cached?.passes || []).map((p) => [p.id, p]));
   const passes: UserPass[] = Array.isArray((row as Record<string, unknown> | null)?.user_passes)
     ? ((row as Record<string, unknown>).user_passes as Array<Record<string, unknown>>).map((up) => {
         const pk = (up.packages as Record<string, unknown>) || {};
@@ -116,11 +117,14 @@ export async function fetchAndCacheProfile(force = false): Promise<UserProfile |
           ? (pk.package_items as Array<{ pkg?: string }>).map((x) => x.pkg || "").filter(Boolean)
           : [];
         const expMs = up.exp ? Date.parse(String(up.exp)) : 0;
+        const prev = prevPasses.get(String(up.package_id));
         return {
           id: String(up.package_id),
-          name: String(pk.name || up.package_id),
+          name: String(pk.name || prev?.name || up.package_id),
           exp: Math.floor(expMs / 1000),
-          includes: items.sort(),
+          // An empty join result means the catalog rows were unreadable, not
+          // that the pass covers nothing: keep the last known coverage.
+          includes: (items.length ? items : prev?.includes || []).sort(),
         };
       })
     : [];
