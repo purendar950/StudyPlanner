@@ -280,7 +280,19 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                     name = rest.split(" - ")[0].strip()
                     if name:
                         topic_votes[name] = topic_votes.get(name, 0) + 1
-            quiz_topic = max(topic_votes, key=topic_votes.get) if topic_votes else "All Topics"
+            # A paper only belongs to a topic chip when the title names that
+            # topic or one topic clearly dominates; mixed papers stay ALL MIXED
+            # instead of being forced into whichever topic happens to be most common.
+            quiz_topic = "ALL MIXED"
+            if topic_votes:
+                title_l = clean_title.lower()
+                named = [t for t in topic_votes if t and t.lower() in title_l]
+                top, top_n = max(topic_votes.items(), key=lambda kv: kv[1])
+                total_votes = sum(topic_votes.values()) or 1
+                if named:
+                    quiz_topic = max(named, key=lambda t: topic_votes[t])
+                elif top_n / total_votes >= 0.5:
+                    quiz_topic = top
             tb_sci_quizzes.append(
                 {
                     "id": base_id,
