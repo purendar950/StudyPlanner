@@ -764,8 +764,10 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
             # Merge the native RRB Science quizzes of this year so the page keeps
             # mockmatrixhub.in's full topic-wise chip list (Motion, Cell, ...),
             # not just one topic per imported paper.
-            merged_qlist = yr_map[yr] + [qz for qz in chapter_quizzes
-                                         if str(qz.get("sb")) == "Science" and str(qz.get("y") or "") == str(yr)]
+            # Native bank first, Testbook papers after: matches mockmatrixhub.in's
+            # chip and test ordering (RRB CEN ... before Testbook-sourced papers).
+            merged_qlist = [qz for qz in chapter_quizzes
+                            if str(qz.get("sb")) == "Science" and str(qz.get("y") or "") == str(yr)] + yr_map[yr]
             subs = build_rrb_subjects(merged_qlist)
             put_pub(
                 f"catalog/v2/{f_name}",
