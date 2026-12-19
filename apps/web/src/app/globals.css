@@ -2900,12 +2900,19 @@ html.dark-mode .res-wrap {
   width: 100%;
   display: flex;
   align-items: center;
+  gap: 13px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
+  padding: 13px 15px;
   cursor: pointer;
   text-align: left;
   transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+/* Wrapper variant when the clickable area is a nested button (mocks hub cards). */
+.mmh-nav-card.has-hit {
+  padding: 0;
+  gap: 0;
 }
 .mmh-nav-card-hit {
   flex: 1;

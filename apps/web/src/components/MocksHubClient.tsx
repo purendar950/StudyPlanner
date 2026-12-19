@@ -945,7 +945,7 @@ export function MocksHubClient({
       {loading && !screenAnchor && (
         <div className="mmh-nav-list">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="mmh-nav-card" style={{ opacity: 0.55 }}>
+            <div key={n} className="mmh-nav-card has-hit" style={{ opacity: 0.55 }}>
               <div className="mmh-nav-card-hit" style={{ cursor: "default" }}>
                 <span className="mmh-ico-wrap mmh-ico-blue" />
                 <span className="mmh-nc-body">
@@ -1009,7 +1009,7 @@ export function MocksHubClient({
               return (
                 <div
                   key={child.id}
-                  className={`mmh-nav-card ${isSoon ? "is-soon" : ""} ${canAdd ? "has-add" : ""}`}
+                  className={`mmh-nav-card has-hit ${isSoon ? "is-soon" : ""} ${canAdd ? "has-add" : ""}`}
                 >
                   <button
                     type="button"
