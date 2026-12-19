@@ -779,6 +779,108 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
             tb_yr_nodes.append({"id": ssc_mod.slugify(yr), "title": yr, "src": f_name, "meta": "Physics, Chemistry, Biology & Env Chapters"})
 
         hub_file = f"tb-rrb-hub-{eid}.json"
+
+        # ── Priority Sets ("MAKE MOCK"): Most Asked / year bands / Mixed / PYCT ──
+        def _norm_sig(text: str) -> str:
+            t = re.sub(r"<[^>]+>", " ", text or "")
+            t = re.sub(r"&[a-z#0-9]+;", " ", t)
+            t = re.sub(r"[^a-z0-9]+", " ", t.lower())
+            return " ".join(t.split())
+
+        sci_quizzes = [qz for qz in tb_sci_quizzes if qz.get("eid") == eid]
+        sci_quizzes += [qz for qz in chapter_quizzes if str(qz.get("sb")) == "Science"]
+        order: list[str] = []
+        year_of: dict[str, str] = {}
+        sig_of: dict[str, str] = {}
+        for qz in sci_quizzes:
+            y = str(qz.get("y") or "")
+            for part in qz.get("parts") or []:
+                for qid in part.get("qids") or []:
+                    qid = str(qid)
+                    if qid not in qbank_all or qid in year_of:
+                        continue
+                    q = qbank_all[qid]
+                    if str(q.get("subject") or "Science") != "Science":
+                        continue
+                    year_of[qid] = y
+                    qtext = (q.get("question") or {}).get("en") if isinstance(q.get("question"), dict) else str(q.get("question") or "")
+                    sig_of[qid] = _norm_sig(qtext)
+                    order.append(qid)
+        groups: dict[str, list[str]] = {}
+        for qid in order:
+            y = year_of[qid]
+            band = ("ALL RRB 2026 PYQ" if y == "2026" else
+                    "ALL RRB 2024-25 PYQ" if y in ("2024", "2025") else
+                    "ALL RRB 2018-22 PYQ" if y in ("2018", "2019", "2020", "2021", "2022") else
+                    "MIXED PYQ")
+            groups.setdefault(band, []).append(qid)
+        by_sig: dict[str, list[str]] = {}
+        for qid in order:
+            if sig_of[qid]:
+                by_sig.setdefault(sig_of[qid], []).append(qid)
+        asked = sorted((ids for ids in by_sig.values() if len(ids) > 1), key=len, reverse=True)
+        groups["MOST ASKED PYQs"] = [ids[0] for ids in asked]
+        pyct_qids: list[str] = []
+        for qz in sci_quizzes:
+            if "PYCT" not in str(qz.get("t") or "").upper() and str(qz.get("eid") or "") != "pyct":
+                continue
+            for part in qz.get("parts") or []:
+                pyct_qids += [str(x) for x in part.get("qids") or [] if str(x) in qbank_all]
+        groups["PYCT MOCK"] = pyct_qids
+
+        prio_children = []
+        for gname in ("MOST ASKED PYQs", "ALL RRB 2024-25 PYQ", "ALL RRB 2026 PYQ",
+                      "ALL RRB 2018-22 PYQ", "MIXED PYQ", "PYCT MOCK"):
+            qids = groups.get(gname) or []
+            if not qids:
+                continue
+            gid = ssc_mod.slugify(gname)
+            sets = []
+            for si in range(0, min(len(qids), 75), 25):
+                chunk = qids[si:si + 25]
+                set_no = si // 25 + 1
+                quiz_id = f"PRIO-{eid.upper()}-{gid.upper()}-SET-{set_no}"
+                sec_name = "PART-1"
+                secs_obj = {sec_name: {
+                    "time_seconds": max(60, round(len(chunk) * 0.9) * 60),
+                    "questions": [[f"{sec_name}-{i+1}", x] for i, x in enumerate(chunk)],
+                }}
+                put_priv(f"tests/{quiz_id}.json", {
+                    "meta": {
+                        "id": quiz_id,
+                        "title": f"{gname} · SET {set_no}",
+                        "attemptsKey": eid,
+                        "type": "free", "catalogType": "free",
+                        "duration_seconds": secs_obj[sec_name]["time_seconds"],
+                        "total_questions": len(chunk),
+                        "correct_score": 1, "negative_score": 0.33,
+                        "section_order": [sec_name],
+                    },
+                    "pack_keys": sorted({qid_to_pack[x] for x in chunk}),
+                    "sections": secs_obj,
+                })
+                sets.append({"id": quiz_id, "title": f"SET {set_no} · {len(chunk)} Qs", "parts": [len(chunk)], "type": "free"})
+            prio_children.append({"id": gid, "title": gname, "items": sets})
+        if prio_children:
+            prio_file = f"tb-rrb-priority-{eid}.json"
+            put_pub(
+                f"catalog/v2/{prio_file}",
+                {
+                    "pkg": "rrb",
+                    "attemptsKey": eid,
+                    "view": "chips",
+                    "unit": "sets",
+                    "title": f"{cfg_ex['title']} · Priority Sets",
+                    "config": {
+                        "partQs": 25, "marksPerQ": 1, "timePerQ": 0.9,
+                        "full_link": "test.html", "subject_link": "test.html",
+                    },
+                    "children": prio_children,
+                },
+            )
+            tb_yr_nodes.insert(0, {"id": "priority-sets", "title": "⚡ Priority Sets", "src": prio_file,
+                                   "meta": "Most asked · year bands · mixed · PYCT"})
+
         put_pub(
             f"catalog/v2/{hub_file}",
             {
