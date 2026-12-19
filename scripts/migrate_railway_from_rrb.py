@@ -20,10 +20,10 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import migrate_ssc_from_rrb as ssc_mod  # reuse convert_question, B2NativeUploader, helpers
 
-# The Testbook Railway General Science bank (data-rrb-chapter-sci-testbook.js)
-# was removed from the StudyPlanner catalog on request. Set to True to import
-# it again on the next migration run.
-INCLUDE_TESTBOOK_SCIENCE = False
+# Which years of the Testbook Railway General Science bank
+# (data-rrb-chapter-sci-testbook.js) to import. Empty set = none.
+# Only 2022 is wanted: 2024 and 2025 come from the native RRB Science bank.
+TESTBOOK_SCIENCE_YEARS: set[str] = {"2022"}
 
 STUDYPLANNER_ROOT = ssc_mod.STUDYPLANNER_ROOT
 DEFAULT_RRB_DIR = ssc_mod.DEFAULT_RRB_DIR
@@ -204,7 +204,7 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         "items": [
             {"id": "rrb-sub", "title": "CHAPTER WISE PYQ", "subtitle": "All Exams Together · 2018–2026", "icon": "book-open", "badge": "New", "src": "rrb-sub-data.json"},
             *([{"id": "rrb-sci-chapter", "title": "RRB SCIENCE PYQ BANK", "subtitle": "Physics, Chemistry, Biology · 11,862 PYQs (2018–2026)", "icon": "atom", "badge": "New", "src": "rrb-sci-chapter-data.json"}]
-              if INCLUDE_TESTBOOK_SCIENCE else []),
+              if TESTBOOK_SCIENCE_YEARS else []),
             {"id": "ntpcg", "title": "RRB NTPC GRADUATE LEVEL", "subtitle": "Non-Technical Popular Categories", "icon": "train-front", "badge": "", "src": "ntpcg-data.json"},
             {"id": "ntpc-ug", "title": "RRB NTPC UG", "subtitle": "Non-Technical Popular Categories", "icon": "tram", "badge": "", "src": "ntpc-ug-data.json"},
             {"id": "rrb-section-controller", "title": "RRB SECTION CONTROLLER", "subtitle": "Section Controller", "icon": "tram", "badge": "", "src": "rrb-section-controller-data.json"},
@@ -245,9 +245,13 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
     tb_sci_quizzes: list[dict] = []
     tb_sci_qids: list[str] = []
     tb_sci_qbank: dict[str, dict] = {}
-    tb_sci_path = rrb_dir / "data-rrb-chapter-sci-testbook.js" if INCLUDE_TESTBOOK_SCIENCE else None
+    tb_sci_path = rrb_dir / "data-rrb-chapter-sci-testbook.js" if TESTBOOK_SCIENCE_YEARS else None
     if tb_sci_path and tb_sci_path.is_file():
         tb_sci_data = ssc_mod.load_js_assignment(tb_sci_path)
+        kept = [qz for qz in tb_sci_data.get("quizzes") or [] if str(qz.get("y")) in TESTBOOK_SCIENCE_YEARS]
+        keep_qids = {str(q) for qz in kept for part in qz.get("parts") or [] for q in part.get("qids") or []}
+        tb_sci_data = {"quizzes": kept,
+                       "qbank": {k: v for k, v in (tb_sci_data.get("qbank") or {}).items() if k in keep_qids}}
         for qid, raw_q in (tb_sci_data.get("qbank") or {}).items():
             if qid not in qbank_all and qid not in tb_sci_qbank:
                 tb_sci_qbank[qid] = ssc_mod.convert_question(raw_q, default_subject="Science")
