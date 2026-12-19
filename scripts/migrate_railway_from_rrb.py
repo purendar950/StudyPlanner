@@ -231,6 +231,45 @@ _TOPIC_RULES: dict[str, list[tuple[tuple[str, ...], str]]] = {
 }
 
 
+# Display order matching mockmatrixhub.in (chapters, then topics per chapter).
+_CHAPTER_ORDER = ["Physics", "Chemistry", "Biology", "Environment", "Miscellaneous", "Computer"]
+_TOPIC_ORDER: dict[str, list[str]] = {
+    "Physics": ["ALL MIXED", "Units and Measurements", "Motion", "Force and Laws of Motion",
+                "Gravitation and Work Done", "Pressure and Fluids", "Heat and Thermodynamics",
+                "Sound", "Reflection and Refraction", "Human Eye and Vision",
+                "Magnetic Effect of Electric Current", "Electricity", "Nuclear Technology",
+                "Modern Physics and Energy Sources", "Miscellaneous"],
+    "Chemistry": ["ALL MIXED", "Periodic Table", "Atom and Its Structure", "Atoms, Molecules and Mole Concept",
+                  "Acid, Base and Salt", "Chemical Reactions", "Metals and Non-Metals",
+                  "Carbon and Its Compounds", "States of Matter", "Mixtures, Solutions and Colloids", "Miscellaneous"],
+    "Biology": ["ALL MIXED", "Cell", "Plant Tissue and Animal Tissue", "Plant and Animal Kingdom",
+                "Photosynthesis", "Digestion and Respiration", "Circulatory System and Excretory System",
+                "Nervous System", "Skeletal and Muscular System", "Human Reproduction and Reproductive Health",
+                "Hormones, Enzymes and Plant Movement", "Nutrients", "Diseases", "Heredity and Evolution",
+                "Improvement in Food Resources", "Reproduction", "Miscellaneous"],
+    "Environment": ["ALL MIXED", "Basics of Environmental Sciences", "Ecosystem", "Biogeochemical Cycles",
+                    "Pollution and Waste Management", "Environmental Conventions", "National Parks",
+                    "Wildlife Conservation and Movements", "Miscellaneous"],
+}
+
+
+def _chapter_pos(title: str) -> tuple[int, int]:
+    try:
+        return (0, _CHAPTER_ORDER.index(title))
+    except ValueError:
+        return (1, 0)
+
+
+def _topic_pos(chapter: str, title: str) -> tuple[int, int]:
+    order = _TOPIC_ORDER.get(chapter)
+    if not order:
+        return (0, 0) if str(title).upper() == "ALL MIXED" else (1, 0)
+    try:
+        return (0, order.index(title))
+    except ValueError:
+        return (1, 0)
+
+
 def map_to_native_topic(chapter: str, name: str, native_topics: set[str]) -> str:
     """Fold a Testbook sub-topic into a native RRB Science topic name."""
     n = (name or "").strip()
@@ -827,6 +866,10 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
                             "items": clist[0] if len(clist) == 1 else clist,
                         }
                     )
+            ch_nodes.sort(key=lambda n: _chapter_pos(str(n.get("title") or "")))
+            for ch_node in ch_nodes:
+                if ch_node.get("children"):
+                    ch_node["children"].sort(key=lambda n, c=str(ch_node.get("title") or ""): _topic_pos(c, str(n.get("title") or "")))
             out_subs.append(
                 {
                     "id": sb_id,
