@@ -42,7 +42,7 @@ async def save_session(token: str, expires_at: int, username: str) -> None:
 async def load_session() -> dict | None:
     try:
         data = await b2_storage.get_json("private", SESSION_KEY, ttl=0)
-    except (FileNotFoundError, KeyError):
+    except Exception:      # missing file or B2 unavailable (cap, network)
         return None
     if not isinstance(data, dict) or not data.get("access_token"):
         return None
