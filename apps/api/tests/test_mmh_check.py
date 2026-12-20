@@ -49,7 +49,7 @@ class CheckTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls["n"], 2)
 
     async def test_cron_guard(self):
-        with patch.object(mmh_sync.get_settings) as gs:
+        with patch.object(mmh_sync, "get_settings") as gs:
             gs.return_value.cron_secret = "s3cret"
             with self.assertRaises(HTTPException):
                 mmh_sync.require_cron_secret("Bearer wrong")

@@ -108,7 +108,7 @@ def _item_out(r: dict) -> dict:
         "title": r.get("title") or r.get("task") or "Mock",
         "date": r.get("scheduled_date"),
         "duration": f"{r.get('duration_min')}m" if r.get("duration_min") else "",
-        "exam": meta.get("exam") or r.get("exam") or r.get("category") or _exam_label_from_url(str(r.get("test_url") or "")) or "General",
+        "exam": meta.get("exam") or r.get("exam") or r.get("category") or _exam_label_from_url(str(r.get("test_url") or "")) or "JEE",
         "time": meta.get("time") or r.get("time_slot") or r.get("time") or "Anytime",
     }
 
