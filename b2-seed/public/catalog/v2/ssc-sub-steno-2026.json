@@ -1,1 +1,1823 @@
-{"pkg":"ssc","view":"cards","unit":"subjects","config":{"partQs":25,"marksPerQ":2,"mergeLast":true,"mergeThreshold":15,"partSuffixId":"-part-","partSuffixLink":"&section=PART-","partSuffixTitle":" PART-","full_link":"test.html","subject_link":"test.html"},"children":[{"id":"reasoning","title":"Reasoning","view":"chips","unit":"topics","children":[{"id":"letter-alphanumeric-series","title":"LETTER & ALPHANUMERIC SERIES","view":"chips","children":[{"id":"letter-alphanumeric-series","title":"LETTER & ALPHANUMERIC SERIES","items":{"id":"SSC-SUB-26-STENO-REASONING-LETTER-AND-ALPHANUMERIC-SERIES","title":"Steno 2026 Letter & Alphanumeric Series","parts":[25,6],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-LETTER-ALPHANUMERIC-SERIES","title":"SSC Stenographer 2026 · LETTER & ALPHANUMERIC SERIES","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"number-analogy","title":"NUMBER ANALOGY","view":"chips","children":[{"id":"number-analogy","title":"NUMBER ANALOGY","items":{"id":"SSC-SUB-26-STENO-REASONING-NUMBER-ANALOGY","title":"Steno 2026 Number Analogy","parts":[10],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-NUMBER-ANALOGY","title":"SSC Stenographer 2026 · NUMBER ANALOGY","parts":[8],"type":"free","pkg":"ssc"}}]},{"id":"number-series","title":"NUMBER SERIES","view":"chips","children":[{"id":"number-series","title":"NUMBER SERIES","items":{"id":"SSC-SUB-26-STENO-REASONING-NUMBER-SERIES","title":"Steno 2026 Number Series","parts":[14],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-NUMBER-SERIES","title":"SSC Stenographer 2026 · NUMBER SERIES","parts":[13],"type":"free","pkg":"ssc"}}]},{"id":"missing-number","title":"MISSING NUMBER","view":"chips","children":[{"id":"missing-number","title":"MISSING NUMBER","items":{"id":"SSC-SUB-26-STENO-REASONING-MISSING-NUMBER","title":"Steno 2026 Missing Number","parts":[7],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-MISSING-NUMBER","title":"SSC Stenographer 2026 · MISSING NUMBER","parts":[6],"type":"free","pkg":"ssc"}}]},{"id":"letter-alphabetical-analogy","title":"LETTER/ALPHABETICAL ANALOGY","view":"chips","children":[{"id":"letter-alphabetical-analogy","title":"LETTER/ALPHABETICAL ANALOGY","items":{"id":"SSC-SUB-26-STENO-REASONING-LETTER-ALPHABETICAL-ANALOGY","title":"Steno 2026 Letter/Alphabetical Analogy","parts":[15],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-LETTER-ALPHABETICAL-ANALOGY","title":"SSC Stenographer 2026 · LETTER/ALPHABETICAL ANALOGY","parts":[17],"type":"free","pkg":"ssc"}}]},{"id":"word-analogy","title":"WORD ANALOGY","view":"chips","children":[{"id":"word-analogy","title":"WORD ANALOGY","items":{"id":"SSC-SUB-26-STENO-REASONING-WORD-ANALOGY","title":"Steno 2026 Word Analogy","parts":[9],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-WORD-ANALOGY","title":"SSC Stenographer 2026 · WORD ANALOGY","parts":[11],"type":"free","pkg":"ssc"}}]},{"id":"coding-decoding","title":"CODING & DECODING","view":"chips","children":[{"id":"coding-decoding","title":"CODING & DECODING","items":{"id":"SSC-SUB-26-STENO-REASONING-CODING-AND-DECODING","title":"Steno 2026 Coding & Decoding","parts":[25,1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-CODING-DECODING","title":"SSC Stenographer 2026 · CODING & DECODING","parts":[25,2],"type":"free","pkg":"ssc"}}]},{"id":"odd-one-out","title":"ODD ONE OUT","view":"chips","children":[{"id":"odd-one-out","title":"ODD ONE OUT","items":{"id":"SSC-SUB-26-STENO-REASONING-ODD-ONE-OUT","title":"Steno 2026 Odd One Out","parts":[25,17],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-ODD-ONE-OUT","title":"SSC Stenographer 2026 · ODD ONE OUT","parts":[25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"word-formation-letter-word-position","title":"WORD FORMATION & LETTER/WORD POSITION","view":"chips","children":[{"id":"word-formation-letter-word-position","title":"WORD FORMATION & LETTER/WORD POSITION","items":{"id":"SSC-SUB-26-STENO-REASONING-WORD-FORMATION-AND-LETTER-WORD-POSITION","title":"Steno 2026 Word Formation & Letter/Word Position","parts":[21],"type":"free","pkg":"ssc"}}]},{"id":"direction-distance","title":"DIRECTION & DISTANCE","view":"chips","children":[{"id":"direction-distance","title":"DIRECTION & DISTANCE","items":{"id":"SSC-SUB-26-STENO-REASONING-DIRECTION-AND-DISTANCE","title":"Steno 2026 Direction & Distance","parts":[15],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-DIRECTION-DISTANCE","title":"SSC Stenographer 2026 · DIRECTION & DISTANCE","parts":[16],"type":"free","pkg":"ssc"}}]},{"id":"seating-mixed-arrangement","title":"SEATING & MIXED ARRANGEMENT","view":"chips","children":[{"id":"seating-mixed-arrangement","title":"SEATING & MIXED ARRANGEMENT","items":{"id":"SSC-SUB-26-STENO-REASONING-SEATING-AND-MIXED-ARRANGEMENT","title":"Steno 2026 Seating & Mixed Arrangement","parts":[25,15],"type":"free","pkg":"ssc"}}]},{"id":"mathematical-operations","title":"MATHEMATICAL OPERATIONS","view":"chips","children":[{"id":"mathematical-operations","title":"MATHEMATICAL OPERATIONS","items":{"id":"SSC-SUB-26-STENO-REASONING-MATHEMATICAL-OPERATIONS","title":"Steno 2026 Mathematical Operations","parts":[23],"type":"free","pkg":"ssc"}}]},{"id":"blood-relations","title":"BLOOD RELATIONS","view":"chips","children":[{"id":"blood-relations","title":"BLOOD RELATIONS","items":{"id":"SSC-SUB-26-STENO-REASONING-BLOOD-RELATIONS","title":"Steno 2026 Blood Relations","parts":[8],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-BLOOD-RELATIONS","title":"SSC Stenographer 2026 · BLOOD RELATIONS","parts":[8],"type":"free","pkg":"ssc"}}]},{"id":"order-ranking","title":"ORDER & RANKING","view":"chips","children":[{"id":"order-ranking","title":"ORDER & RANKING","items":{"id":"SSC-SUB-26-STENO-REASONING-ORDER-AND-RANKING","title":"Steno 2026 Order & Ranking","parts":[11],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-ORDER-RANKING","title":"SSC Stenographer 2026 · ORDER & RANKING","parts":[7],"type":"free","pkg":"ssc"}}]},{"id":"clock-calendar","title":"CLOCK & CALENDAR","view":"chips","children":[{"id":"clock-calendar","title":"CLOCK & CALENDAR","items":{"id":"SSC-SUB-26-STENO-REASONING-CLOCK-AND-CALENDAR","title":"Steno 2026 Clock & Calendar","parts":[6],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-CLOCK-CALENDAR","title":"SSC Stenographer 2026 · CLOCK & CALENDAR","parts":[5],"type":"free","pkg":"ssc"}}]},{"id":"age-problems","title":"AGE PROBLEMS","view":"chips","children":[{"id":"age-problems","title":"AGE PROBLEMS","items":{"id":"SSC-SUB-26-STENO-REASONING-AGE-PROBLEMS","title":"Steno 2026 Age Problems","parts":[11],"type":"free","pkg":"ssc"}}]},{"id":"address-sentence-matching","title":"ADDRESS/SENTENCE MATCHING","view":"chips","children":[{"id":"address-sentence-matching","title":"ADDRESS/SENTENCE MATCHING","items":{"id":"SSC-SUB-26-STENO-REASONING-ADDRESS-SENTENCE-MATCHING","title":"Steno 2026 Address/Sentence Matching","parts":[23],"type":"free","pkg":"ssc"}}]},{"id":"syllogism","title":"SYLLOGISM","view":"chips","children":[{"id":"syllogism","title":"SYLLOGISM","items":{"id":"SSC-SUB-26-STENO-REASONING-SYLLOGISM","title":"Steno 2026 Syllogism","parts":[17],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-SYLLOGISM","title":"SSC Stenographer 2026 · SYLLOGISM","parts":[13],"type":"free","pkg":"ssc"}}]},{"id":"statement-conclusion","title":"STATEMENT & CONCLUSION","view":"chips","children":[{"id":"statement-conclusion","title":"STATEMENT & CONCLUSION","items":{"id":"SSC-SUB-26-STENO-REASONING-STATEMENT-AND-CONCLUSION","title":"Steno 2026 Statement & Conclusion","parts":[25,23],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-STATEMENT-CONCLUSION","title":"SSC Stenographer 2026 · STATEMENT & CONCLUSION","parts":[25,11],"type":"free","pkg":"ssc"}}]},{"id":"data-sufficiency","title":"DATA SUFFICIENCY","view":"chips","children":[{"id":"data-sufficiency","title":"DATA SUFFICIENCY","items":{"id":"SSC-SUB-26-STENO-REASONING-DATA-SUFFICIENCY","title":"Steno 2026 Data Sufficiency","parts":[5],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-DATA-SUFFICIENCY","title":"SSC Stenographer 2026 · DATA SUFFICIENCY","parts":[5],"type":"free","pkg":"ssc"}}]},{"id":"venn-diagrams","title":"VENN DIAGRAMS","view":"chips","children":[{"id":"venn-diagrams","title":"VENN DIAGRAMS","items":{"id":"SSC-SUB-26-STENO-REASONING-VENN-DIAGRAMS","title":"Steno 2026 Venn Diagrams","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"inequality","title":"INEQUALITY","view":"chips","children":[{"id":"inequality","title":"INEQUALITY","items":{"id":"SSC-SUB-26-STENO-REASONING-INEQUALITY","title":"Steno 2026 Inequality","parts":[13],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-INEQUALITY","title":"SSC Stenographer 2026 · INEQUALITY","parts":[12],"type":"free","pkg":"ssc"}}]},{"id":"statement-assumption-argument","title":"STATEMENT, ASSUMPTION & ARGUMENT","view":"chips","children":[{"id":"statement-assumption-argument","title":"STATEMENT, ASSUMPTION & ARGUMENT","items":{"id":"SSC-SUB-26-STENO-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT","title":"Steno 2026 Statement, Assumption & Argument","parts":[25,3],"type":"free","pkg":"ssc"}}]},{"id":"input-output","title":"INPUT-OUTPUT","view":"chips","children":[{"id":"input-output","title":"INPUT-OUTPUT","items":{"id":"SSC-SUB-26-STENO-REASONING-INPUT-OUTPUT","title":"Steno 2026 Input-Output","parts":[9],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-INPUT-OUTPUT","title":"SSC Stenographer 2026 · INPUT-OUTPUT","parts":[8],"type":"free","pkg":"ssc"}}]},{"id":"figure-series-figure-analogy","title":"FIGURE SERIES & FIGURE ANALOGY","view":"chips","children":[{"id":"figure-series-figure-analogy","title":"FIGURE SERIES & FIGURE ANALOGY","items":{"id":"SSC-SUB-26-STENO-REASONING-FIGURE-SERIES-AND-FIGURE-ANALOGY","title":"Steno 2026 Figure Series & Figure Analogy","parts":[9],"type":"free","pkg":"ssc"}}]},{"id":"counting-figures","title":"COUNTING FIGURES","view":"chips","children":[{"id":"counting-figures","title":"COUNTING FIGURES","items":{"id":"SSC-SUB-26-STENO-REASONING-COUNTING-FIGURES","title":"Steno 2026 Counting Figures","parts":[8],"type":"free","pkg":"ssc"}}]},{"id":"paper-folding-cutting-mirror-water-images","title":"PAPER FOLDING, CUTTING & MIRROR/WATER IMAGES","view":"chips","children":[{"id":"paper-folding-cutting-mirror-water-images","title":"PAPER FOLDING, CUTTING & MIRROR/WATER IMAGES","items":{"id":"SSC-SUB-26-STENO-REASONING-PAPER-FOLDING-CUTTING-AND-MIRROR-WATER-IMAGES","title":"Steno 2026 Paper Folding, Cutting & Mirror/Water Images","parts":[9],"type":"free","pkg":"ssc"}}]},{"id":"embedded-figures","title":"EMBEDDED FIGURES","view":"chips","children":[{"id":"embedded-figures","title":"EMBEDDED FIGURES","items":{"id":"SSC-SUB-26-STENO-REASONING-EMBEDDED-FIGURES","title":"Steno 2026 Embedded Figures","parts":[6],"type":"free","pkg":"ssc"}}]},{"id":"miscellaneous","title":"MISCELLANEOUS","view":"chips","children":[{"id":"miscellaneous","title":"MISCELLANEOUS","items":{"id":"SSC-SUB-26-STENO-REASONING-MISCELLANEOUS","title":"Steno 2026 Miscellaneous","parts":[25,3],"type":"free","pkg":"ssc"}}]},{"id":"situational-judgement","title":"SITUATIONAL JUDGEMENT","view":"chips","children":[{"id":"situational-judgement","title":"SITUATIONAL JUDGEMENT","items":{"id":"SSC-SUB-26-STENO-REASONING-SITUATIONAL-JUDGEMENT","title":"Steno 2026 Situational Judgement","parts":[25,25,4],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-SITUATIONAL-JUDGEMENT","title":"SSC Stenographer 2026 · SITUATIONAL JUDGEMENT","parts":[25],"type":"free","pkg":"ssc"}}]},{"id":"figure-completing","title":"FIGURE COMPLETING","view":"chips","children":[{"id":"figure-completing","title":"FIGURE COMPLETING","items":{"id":"SSC-SUB-26-STENO-REASONING-FIGURE-COMPLETING","title":"Steno 2026 Figure Completing","parts":[1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-FIGURE-COMPLETING","title":"SSC Stenographer 2026 · FIGURE COMPLETING","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"eligibility","title":"ELIGIBILITY","view":"chips","children":[{"id":"eligibility","title":"ELIGIBILITY","items":{"id":"SSC-SUB-26-STENO-REASONING-ELIGIBILITY","title":"Steno 2026 Eligibility","parts":[2],"type":"free","pkg":"ssc"}}]},{"id":"cause-and-effect","title":"CAUSE AND EFFECT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-CAUSE-AND-EFFECT","title":"SSC Stenographer 2026 · CAUSE AND EFFECT","parts":[4],"type":"free","pkg":"ssc"}}]},{"id":"critical-reasoning","title":"CRITICAL REASONING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-CRITICAL-REASONING","title":"SSC Stenographer 2026 · CRITICAL REASONING","parts":[25,4],"type":"free","pkg":"ssc"}}]},{"id":"decision-making","title":"DECISION MAKING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-DECISION-MAKING","title":"SSC Stenographer 2026 · DECISION MAKING","parts":[5],"type":"free","pkg":"ssc"}}]},{"id":"figure-series","title":"FIGURE SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-FIGURE-SERIES","title":"SSC Stenographer 2026 · FIGURE SERIES","parts":[5],"type":"free","pkg":"ssc"}}]},{"id":"letter-series","title":"LETTER SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-LETTER-SERIES","title":"SSC Stenographer 2026 · LETTER SERIES","parts":[24],"type":"free","pkg":"ssc"}}]},{"id":"letter-word-position-analysis","title":"LETTER/WORD POSITION ANALYSIS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-LETTER-WORD-POSITION-ANALYSIS","title":"SSC Stenographer 2026 · LETTER/WORD POSITION ANALYSIS","parts":[13],"type":"free","pkg":"ssc"}}]},{"id":"mixed-arrangement","title":"MIXED ARRANGEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-MIXED-ARRANGEMENT","title":"SSC Stenographer 2026 · MIXED ARRANGEMENT","parts":[25,25,24],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"non-verbal-counting-figures","title":"NON-VERBAL: COUNTING FIGURES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-NON-VERBAL-COUNTING-FIGURES","title":"SSC Stenographer 2026 · NON-VERBAL: COUNTING FIGURES","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"non-verbal-embedded-figures","title":"NON-VERBAL: EMBEDDED FIGURES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-NON-VERBAL-EMBEDDED-FIGURES","title":"SSC Stenographer 2026 · NON-VERBAL: EMBEDDED FIGURES","parts":[4],"type":"free","pkg":"ssc"}}]},{"id":"non-verbal-mirror-water-images","title":"NON-VERBAL: MIRROR & WATER IMAGES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-NON-VERBAL-MIRROR-WATER-IMAGES","title":"SSC Stenographer 2026 · NON-VERBAL: MIRROR & WATER IMAGES","parts":[2],"type":"free","pkg":"ssc"}}]},{"id":"non-verbal-paper-folding-cutting","title":"NON-VERBAL: PAPER FOLDING & CUTTING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-NON-VERBAL-PAPER-FOLDING-CUTTING","title":"SSC Stenographer 2026 · NON-VERBAL: PAPER FOLDING & CUTTING","parts":[2],"type":"free","pkg":"ssc"}}]},{"id":"seating-arrangement","title":"SEATING ARRANGEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-SEATING-ARRANGEMENT","title":"SSC Stenographer 2026 · SEATING ARRANGEMENT","parts":[21],"type":"free","pkg":"ssc"}}]},{"id":"statement-argument","title":"STATEMENT & ARGUMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-STATEMENT-ARGUMENT","title":"SSC Stenographer 2026 · STATEMENT & ARGUMENT","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"statement-assumption","title":"STATEMENT & ASSUMPTION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-STATEMENT-ASSUMPTION","title":"SSC Stenographer 2026 · STATEMENT & ASSUMPTION","parts":[6],"type":"free","pkg":"ssc"}}]},{"id":"statement-course-of-action","title":"STATEMENT & COURSE OF ACTION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-STATEMENT-COURSE-OF-ACTION","title":"SSC Stenographer 2026 · STATEMENT & COURSE OF ACTION","parts":[10],"type":"free","pkg":"ssc"}}]}]},{"id":"english","title":"English","view":"chips","unit":"topics","children":[{"id":"synonym","title":"SYNONYM","view":"chips","children":[{"id":"synonym","title":"SYNONYM","items":{"id":"SSC-SUB-26-STENO-ENGLISH-SYNONYM","title":"Steno 2026 Synonym","parts":[25,25,19],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-SYNONYM","title":"SSC Stenographer 2026 · SYNONYM","parts":[25,25,18],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"antonym","title":"ANTONYM","view":"chips","children":[{"id":"antonym","title":"ANTONYM","items":{"id":"SSC-SUB-26-STENO-ENGLISH-ANTONYM","title":"Steno 2026 Antonym","parts":[25,25,11],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-ANTONYM","title":"SSC Stenographer 2026 · ANTONYM","parts":[25,25,11],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"one-word-substitution","title":"ONE WORD SUBSTITUTION","view":"chips","children":[{"id":"one-word-substitution","title":"ONE WORD SUBSTITUTION","items":{"id":"SSC-SUB-26-STENO-ENGLISH-ONE-WORD-SUBSTITUTION","title":"Steno 2026 One Word Substitution","parts":[25,25,10],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-ONE-WORD-SUBSTITUTION","title":"SSC Stenographer 2026 · ONE WORD SUBSTITUTION","parts":[25,25,18],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"idioms-and-phrases","title":"IDIOMS AND PHRASES","view":"chips","children":[{"id":"idioms-and-phrases","title":"IDIOMS AND PHRASES","items":{"id":"SSC-SUB-26-STENO-ENGLISH-IDIOMS-AND-PHRASES","title":"Steno 2026 Idioms and Phrases","parts":[25,25,21],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-IDIOMS-AND-PHRASES","title":"SSC Stenographer 2026 · IDIOMS AND PHRASES","parts":[25,25,20],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"spelling-check","title":"SPELLING CHECK","view":"chips","children":[{"id":"spelling-check","title":"SPELLING CHECK","items":{"id":"SSC-SUB-26-STENO-ENGLISH-SPELLING-CHECK","title":"Steno 2026 Spelling Check","parts":[25,25,25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-SPELLING-CHECK","title":"SSC Stenographer 2026 · SPELLING CHECK","parts":[25,25,25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"homophones-and-homonyms","title":"HOMOPHONES AND HOMONYMS","view":"chips","children":[{"id":"homophones-and-homonyms","title":"HOMOPHONES AND HOMONYMS","items":{"id":"SSC-SUB-26-STENO-ENGLISH-HOMOPHONES-AND-HOMONYMS","title":"Steno 2026 Homophones and Homonyms","parts":[24],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-HOMOPHONES-AND-HOMONYMS","title":"SSC Stenographer 2026 · HOMOPHONES AND HOMONYMS","parts":[12],"type":"free","pkg":"ssc"}}]},{"id":"active-passive-voice","title":"ACTIVE PASSIVE VOICE","view":"chips","children":[{"id":"active-passive-voice","title":"ACTIVE PASSIVE VOICE","items":{"id":"SSC-SUB-26-STENO-ENGLISH-ACTIVE-PASSIVE-VOICE","title":"Steno 2026 Active Passive Voice","parts":[25,25,25,25,4],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-ACTIVE-PASSIVE-VOICE","title":"SSC Stenographer 2026 · ACTIVE PASSIVE VOICE","parts":[25,25,25,25,4],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"direct-indirect-narration","title":"DIRECT INDIRECT (NARRATION)","view":"chips","children":[{"id":"direct-indirect-narration","title":"DIRECT INDIRECT (NARRATION)","items":{"id":"SSC-SUB-26-STENO-ENGLISH-DIRECT-INDIRECT-NARRATION","title":"Steno 2026 Direct Indirect (Narration)","parts":[25,25,25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-DIRECT-INDIRECT-NARRATION-","title":"SSC Stenographer 2026 · DIRECT INDIRECT (NARRATION)","parts":[25,25,25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"fill-in-the-blanks","title":"FILL IN THE BLANKS","view":"chips","children":[{"id":"fill-in-the-blanks","title":"FILL IN THE BLANKS","items":{"id":"SSC-SUB-26-STENO-ENGLISH-FILL-IN-THE-BLANKS","title":"Steno 2026 Fill in the Blanks","parts":[25,25,13],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-FILL-IN-THE-BLANKS","title":"SSC Stenographer 2026 · FILL IN THE BLANKS","parts":[25,25,8],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"sentence-improvement","title":"SENTENCE IMPROVEMENT","view":"chips","children":[{"id":"sentence-improvement","title":"SENTENCE IMPROVEMENT","items":{"id":"SSC-SUB-26-STENO-ENGLISH-SENTENCE-IMPROVEMENT","title":"Steno 2026 Sentence Improvement","parts":[25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-SENTENCE-IMPROVEMENT","title":"SSC Stenographer 2026 · SENTENCE IMPROVEMENT","parts":[25,25,18],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"spotting-errors","title":"SPOTTING ERRORS","view":"chips","children":[{"id":"spotting-errors","title":"SPOTTING ERRORS","items":{"id":"SSC-SUB-26-STENO-ENGLISH-SPOTTING-ERRORS","title":"Steno 2026 Spotting Errors","parts":[25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-SPOTTING-ERRORS","title":"SSC Stenographer 2026 · SPOTTING ERRORS","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"sentence-rearrangement","title":"SENTENCE REARRANGEMENT","view":"chips","children":[{"id":"sentence-rearrangement","title":"SENTENCE REARRANGEMENT","items":{"id":"SSC-SUB-26-STENO-ENGLISH-SENTENCE-REARRANGEMENT","title":"Steno 2026 Sentence Rearrangement","parts":[25,25,11],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-SENTENCE-REARRANGEMENT","title":"SSC Stenographer 2026 · SENTENCE REARRANGEMENT","parts":[25,14],"type":"free","pkg":"ssc"}}]},{"id":"para-jumbles-pqrs","title":"Para Jumbles (PQRS)","view":"chips","children":[{"id":"para-jumbles-pqrs","title":"Para Jumbles (PQRS)","items":{"id":"SSC-SUB-26-STENO-ENGLISH-PARA-JUMBLES-PQRS","title":"Steno 2026 Para Jumbles (PQRS)","parts":[25,20],"type":"free","pkg":"ssc"}}]},{"id":"cloze-test","title":"Cloze Test","view":"chips","children":[{"id":"cloze-test","title":"Cloze Test","items":{"id":"SSC-SUB-26-STENO-ENGLISH-CLOZE-TEST","title":"Steno 2026 Cloze Test","parts":[25,25,25,25,10],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"passage","title":"PASSAGE","view":"chips","children":[{"id":"passage","title":"PASSAGE","items":{"id":"SSC-SUB-26-STENO-ENGLISH-PASSAGE","title":"Steno 2026 Passage","parts":[25,25,25,25],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"cloze-test","title":"CLOZE TEST","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-CLOZE-TEST","title":"SSC Stenographer 2026 · CLOZE TEST","parts":[25,25,25,25,11],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"confusing-words","title":"CONFUSING WORDS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-CONFUSING-WORDS","title":"SSC Stenographer 2026 · CONFUSING WORDS","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"para-jumbles-pqrs","title":"PARA JUMBLES (PQRS)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-PARA-JUMBLES-PQRS-","title":"SSC Stenographer 2026 · PARA JUMBLES (PQRS)","parts":[25,21],"type":"free","pkg":"ssc"}}]},{"id":"reading-comprehension","title":"READING COMPREHENSION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-READING-COMPREHENSION","title":"SSC Stenographer 2026 · READING COMPREHENSION","parts":[25,25,25,25,4],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"sentence-completion","title":"SENTENCE COMPLETION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-SENTENCE-COMPLETION","title":"SSC Stenographer 2026 · SENTENCE COMPLETION","parts":[2],"type":"free","pkg":"ssc"}}]}]},{"id":"general-awareness","title":"General Awareness","view":"chips","unit":"topics","children":[{"id":"ancient-history","title":"Ancient History","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-ANH-ALL","title":"Steno 2026 All Mixed (Ancient History)","parts":[20],"type":"free","pkg":"ssc"}},{"id":"gupta-dynasty","title":"Gupta Dynasty","items":{"id":"SSC-SUB-26-STENO-GA-ANH-GUPTA-DYNASTY","title":"Steno 2026 Gupta Dynasty (Ancient History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"indus-valley-civilization","title":"Indus Valley Civilization","items":{"id":"SSC-SUB-26-STENO-GA-ANH-INDUS-VALLEY-CIVILIZATION","title":"Steno 2026 Indus Valley Civilization (Ancient History)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"jainism-and-buddhism","title":"Jainism and Buddhism","items":{"id":"SSC-SUB-26-STENO-GA-ANH-JAINISM-AND-BUDDHISM","title":"Steno 2026 Jainism and Buddhism (Ancient History)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-STENO-GA-ANH-MISCELLANEOUS","title":"Steno 2026 Miscellaneous (Ancient History)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"post-maurya-dynasties","title":"Post-Maurya Dynasties","items":{"id":"SSC-SUB-26-STENO-GA-ANH-POST-MAURYA-DYNASTIES","title":"Steno 2026 Post-Maurya Dynasties (Ancient History)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"stone-age","title":"Stone Age","items":{"id":"SSC-SUB-26-STENO-GA-ANH-STONE-AGE","title":"Steno 2026 Stone Age (Ancient History)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"tripartite-struggle-and-cholas","title":"Tripartite Struggle and Cholas","items":{"id":"SSC-SUB-26-STENO-GA-ANH-TRIPARTITE-STRUGGLE-AND-CHOLAS","title":"Steno 2026 Tripartite Struggle and Cholas (Ancient History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"vedic-age","title":"Vedic Age","items":{"id":"SSC-SUB-26-STENO-GA-ANH-VEDIC-AGE","title":"Steno 2026 Vedic Age (Ancient History)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-ANCIENT-HISTORY","title":"SSC Stenographer 2026 · Ancient History","parts":[12],"type":"free","pkg":"ssc"}}]},{"id":"biology","title":"Biology","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-BIO-ALL","title":"Steno 2026 All Mixed (Biology)","parts":[18],"type":"free","pkg":"ssc"}},{"id":"cell","title":"Cell","items":{"id":"SSC-SUB-26-STENO-GA-BIO-CELL","title":"Steno 2026 Cell (Biology)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"diseases","title":"Diseases","items":{"id":"SSC-SUB-26-STENO-GA-BIO-DISEASES","title":"Steno 2026 Diseases (Biology)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"heredity-and-evolution","title":"Heredity and Evolution","items":{"id":"SSC-SUB-26-STENO-GA-BIO-HEREDITY-AND-EVOLUTION","title":"Steno 2026 Heredity and Evolution (Biology)","parts":[5],"type":"free","pkg":"ssc"}},{"id":"hormones-and-plant-movement","title":"Hormones and Plant Movement","items":{"id":"SSC-SUB-26-STENO-GA-BIO-HORMONES-AND-PLANT-MOVEMENT","title":"Steno 2026 Hormones and Plant Movement (Biology)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"nervous-system","title":"Nervous System","items":{"id":"SSC-SUB-26-STENO-GA-BIO-NERVOUS-SYSTEM","title":"Steno 2026 Nervous System (Biology)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"nutrients","title":"Nutrients","items":{"id":"SSC-SUB-26-STENO-GA-BIO-NUTRIENTS","title":"Steno 2026 Nutrients (Biology)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"plant-tissue-and-animal-tissue","title":"Plant Tissue and Animal Tissue","items":{"id":"SSC-SUB-26-STENO-GA-BIO-PLANT-TISSUE-AND-ANIMAL-TISSUE","title":"Steno 2026 Plant Tissue and Animal Tissue (Biology)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"plant-and-animal-kingdom","title":"Plant and Animal Kingdom","items":{"id":"SSC-SUB-26-STENO-GA-BIO-PLANT-AND-ANIMAL-KINGDOM","title":"Steno 2026 Plant and Animal Kingdom (Biology)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"reproduction","title":"Reproduction","items":{"id":"SSC-SUB-26-STENO-GA-BIO-REPRODUCTION","title":"Steno 2026 Reproduction (Biology)","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"chemistry","title":"Chemistry","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-CHE-ALL","title":"Steno 2026 All Mixed (Chemistry)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"acid-base-and-salt","title":"Acid, Base and Salt","items":{"id":"SSC-SUB-26-STENO-GA-CHE-ACID-BASE-AND-SALT","title":"Steno 2026 Acid, Base and Salt (Chemistry)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"matter","title":"Matter","items":{"id":"SSC-SUB-26-STENO-GA-CHE-MATTER","title":"Steno 2026 Matter (Chemistry)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"metals-and-non-metals","title":"Metals and Non-Metals","items":{"id":"SSC-SUB-26-STENO-GA-CHE-METALS-AND-NON-METALS","title":"Steno 2026 Metals and Non-Metals (Chemistry)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-STENO-GA-CHE-MISCELLANEOUS","title":"Steno 2026 Miscellaneous (Chemistry)","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"current-affairs","title":"Current Affairs","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-CUR-ALL","title":"Steno 2026 All Mixed (Current Affairs)","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"appointments-and-resignations","title":"Appointments and Resignations","items":{"id":"SSC-SUB-26-STENO-GA-CUR-APPOINTMENTS-AND-RESIGNATIONS","title":"Steno 2026 Appointments and Resignations (Current Affairs)","parts":[8],"type":"free","pkg":"ssc"}},{"id":"awards-and-honours-current","title":"Awards and Honours (Current)","items":{"id":"SSC-SUB-26-STENO-GA-CUR-AWARDS-AND-HONOURS-CURRENT","title":"Steno 2026 Awards and Honours (Current) (Current Affairs)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"government-schemes-and-policies-current","title":"Government Schemes and Policies (Current)","items":{"id":"SSC-SUB-26-STENO-GA-CUR-GOVERNMENT-SCHEMES-AND-POLICIES-CURRENT","title":"Steno 2026 Government Schemes and Policies (Current) (Current Affairs)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"international-news","title":"International News","items":{"id":"SSC-SUB-26-STENO-GA-CUR-INTERNATIONAL-NEWS","title":"Steno 2026 International News (Current Affairs)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"mous-and-agreements","title":"MoUs and Agreements","items":{"id":"SSC-SUB-26-STENO-GA-CUR-MOUS-AND-AGREEMENTS","title":"Steno 2026 MoUs and Agreements (Current Affairs)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"national-news","title":"National News","items":{"id":"SSC-SUB-26-STENO-GA-CUR-NATIONAL-NEWS","title":"Steno 2026 National News (Current Affairs)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"reports-and-indices-current","title":"Reports and Indices (Current)","items":{"id":"SSC-SUB-26-STENO-GA-CUR-REPORTS-AND-INDICES-CURRENT","title":"Steno 2026 Reports and Indices (Current) (Current Affairs)","parts":[23],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-CURRENT-AFFAIRS","title":"SSC Stenographer 2026 · Current Affairs","parts":[25,25,25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"economics","title":"Economics","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-ECO-ALL","title":"Steno 2026 All Mixed (Economics)","parts":[25,25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"1991-reforms-and-industrial-policy","title":"1991 Reforms And Industrial policy","items":{"id":"SSC-SUB-26-STENO-GA-ECO-1991-REFORMS-AND-INDUSTRIAL-POLICY","title":"Steno 2026 1991 Reforms and Industrial Policy (Economics)","parts":[20],"type":"free","pkg":"ssc"}},{"id":"banking","title":"Banking","items":{"id":"SSC-SUB-26-STENO-GA-ECO-BANKING","title":"Steno 2026 Banking (Economics)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"budget-and-taxation","title":"Budget and Taxation","items":{"id":"SSC-SUB-26-STENO-GA-ECO-BUDGET-AND-TAXATION","title":"Steno 2026 Budget and Taxation (Economics)","parts":[11],"type":"free","pkg":"ssc"}},{"id":"five-year-plan-and-industrial-policy-resolution","title":"Five Year Plan and Industrial Policy Resolution","items":{"id":"SSC-SUB-26-STENO-GA-ECO-FIVE-YEAR-PLAN-AND-INDUSTRIAL-POLICY-RESOLUTION","title":"Steno 2026 Five Year Plan and Industrial Policy Resolution (Economics)","parts":[23],"type":"free","pkg":"ssc"}},{"id":"inflation-and-unemployment","title":"Inflation and Unemployment","items":{"id":"SSC-SUB-26-STENO-GA-ECO-INFLATION-AND-UNEMPLOYMENT","title":"Steno 2026 Inflation and Unemployment (Economics)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-STENO-GA-ECO-MISCELLANEOUS","title":"Steno 2026 Miscellaneous (Economics)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"monetary-policy","title":"Monetary Policy","items":{"id":"SSC-SUB-26-STENO-GA-ECO-MONETARY-POLICY","title":"Steno 2026 Monetary Policy (Economics)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"national-income","title":"National Income","items":{"id":"SSC-SUB-26-STENO-GA-ECO-NATIONAL-INCOME","title":"Steno 2026 National Income (Economics)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"poverty-and-balance-of-payment","title":"Poverty and Balance of Payment","items":{"id":"SSC-SUB-26-STENO-GA-ECO-POVERTY-AND-BALANCE-OF-PAYMENT","title":"Steno 2026 Poverty and Balance of Payment (Economics)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"reports-and-indices","title":"Reports and Indices","items":{"id":"SSC-SUB-26-STENO-GA-ECO-REPORTS-AND-INDICES","title":"Steno 2026 Reports and Indices (Economics)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-ECONOMICS","title":"SSC Stenographer 2026 · Economics","parts":[25,25,21],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"environment","title":"Environment","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-ENV-ALL","title":"Steno 2026 All Mixed (Environment)","parts":[12],"type":"free","pkg":"ssc"}},{"id":"basics-of-environmental-sciences","title":"Basics of Environmental Sciences","items":{"id":"SSC-SUB-26-STENO-GA-ENV-BASICS-OF-ENVIRONMENTAL-SCIENCES","title":"Steno 2026 Basics of Environmental Sciences (Environment)","parts":[8],"type":"free","pkg":"ssc"}},{"id":"ecosystem","title":"Ecosystem","items":{"id":"SSC-SUB-26-STENO-GA-ENV-ECOSYSTEM","title":"Steno 2026 Ecosystem (Environment)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-STENO-GA-ENV-MISCELLANEOUS","title":"Steno 2026 Miscellaneous (Environment)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"national-parks","title":"National Parks","items":{"id":"SSC-SUB-26-STENO-GA-ENV-NATIONAL-PARKS","title":"Steno 2026 National Parks (Environment)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-ENVIRONMENT","title":"SSC Stenographer 2026 · Environment","parts":[13],"type":"free","pkg":"ssc"}}]},{"id":"geography","title":"Geography","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-GEO-ALL","title":"Steno 2026 All Mixed (Geography)","parts":[25,25,20],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"agriculture","title":"Agriculture","items":{"id":"SSC-SUB-26-STENO-GA-GEO-AGRICULTURE","title":"Steno 2026 Agriculture (Geography)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"atmosphere","title":"Atmosphere","items":{"id":"SSC-SUB-26-STENO-GA-GEO-ATMOSPHERE","title":"Steno 2026 Atmosphere (Geography)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"dams-lakes-and-waterfall","title":"Dams, Lakes and Waterfall","items":{"id":"SSC-SUB-26-STENO-GA-GEO-DAMS-LAKES-AND-WATERFALL","title":"Steno 2026 Dams, Lakes and Waterfall (Geography)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"earth-s-interior-and-plate-tectonics-latitude-and-longitude","title":"Earth's Interior and Plate Tectonics & Latitude and Longitude","items":{"id":"SSC-SUB-26-STENO-GA-GEO-EARTH-S-INTERIOR-AND-PLATE-TECTONICS-AND-LATITUDE-AND-LONGITUDE","title":"Steno 2026 Earth's Interior and Plate Tectonics & Latitude and Longitude (Geography)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"himalayan-river-system","title":"Himalayan River System","items":{"id":"SSC-SUB-26-STENO-GA-GEO-HIMALAYAN-RIVER-SYSTEM","title":"Steno 2026 Himalayan River System (Geography)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"himalayas","title":"Himalayas","items":{"id":"SSC-SUB-26-STENO-GA-GEO-HIMALAYAS","title":"Steno 2026 Himalayas (Geography)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"human-geography","title":"Human Geography","items":{"id":"SSC-SUB-26-STENO-GA-GEO-HUMAN-GEOGRAPHY","title":"Steno 2026 Human Geography (Geography)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"india-and-its-location","title":"India and Its Location","items":{"id":"SSC-SUB-26-STENO-GA-GEO-INDIA-AND-ITS-LOCATION","title":"Steno 2026 India and Its Location (Geography)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"landforms","title":"Landforms","items":{"id":"SSC-SUB-26-STENO-GA-GEO-LANDFORMS","title":"Steno 2026 Landforms (Geography)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"minerals","title":"Minerals","items":{"id":"SSC-SUB-26-STENO-GA-GEO-MINERALS","title":"Steno 2026 Minerals (Geography)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-STENO-GA-GEO-MISCELLANEOUS","title":"Steno 2026 Miscellaneous (Geography)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"monsoon","title":"Monsoon","items":{"id":"SSC-SUB-26-STENO-GA-GEO-MONSOON","title":"Steno 2026 Monsoon (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"northern-plains-and-islands","title":"Northern Plains and Islands","items":{"id":"SSC-SUB-26-STENO-GA-GEO-NORTHERN-PLAINS-AND-ISLANDS","title":"Steno 2026 Northern Plains and Islands (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"peninsular-plateau","title":"Peninsular Plateau","items":{"id":"SSC-SUB-26-STENO-GA-GEO-PENINSULAR-PLATEAU","title":"Steno 2026 Peninsular Plateau (Geography)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"peninsular-rivers","title":"Peninsular Rivers","items":{"id":"SSC-SUB-26-STENO-GA-GEO-PENINSULAR-RIVERS","title":"Steno 2026 Peninsular Rivers (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"soil","title":"Soil","items":{"id":"SSC-SUB-26-STENO-GA-GEO-SOIL","title":"Steno 2026 Soil (Geography)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"solar-system","title":"Solar System","items":{"id":"SSC-SUB-26-STENO-GA-GEO-SOLAR-SYSTEM","title":"Steno 2026 Solar System (Geography)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"transport","title":"Transport","items":{"id":"SSC-SUB-26-STENO-GA-GEO-TRANSPORT","title":"Steno 2026 Transport (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"wind-ocean-current-and-cyclone","title":"Wind, Ocean Current, and Cyclone","items":{"id":"SSC-SUB-26-STENO-GA-GEO-WIND-OCEAN-CURRENT-AND-CYCLONE","title":"Steno 2026 Wind, Ocean Current, and Cyclone (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"world-map","title":"World Map","items":{"id":"SSC-SUB-26-STENO-GA-GEO-WORLD-MAP","title":"Steno 2026 World Map (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-GEOGRAPHY","title":"SSC Stenographer 2026 · Geography","parts":[25,25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"medieval-history","title":"Medieval History","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-MDH-ALL","title":"Steno 2026 All Mixed (Medieval History)","parts":[11],"type":"free","pkg":"ssc"}},{"id":"delhi-sultanate","title":"Delhi Sultanate","items":{"id":"SSC-SUB-26-STENO-GA-MDH-DELHI-SULTANATE","title":"Steno 2026 Delhi Sultanate (Medieval History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"marathas","title":"Marathas","items":{"id":"SSC-SUB-26-STENO-GA-MDH-MARATHAS","title":"Steno 2026 Marathas (Medieval History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-STENO-GA-MDH-MISCELLANEOUS","title":"Steno 2026 Miscellaneous (Medieval History)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"the-mughal-empire","title":"The Mughal Empire","items":{"id":"SSC-SUB-26-STENO-GA-MDH-THE-MUGHAL-EMPIRE","title":"Steno 2026 The Mughal Empire (Medieval History)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"vijayanagara-and-bahmani-kingdom","title":"Vijayanagara and Bahmani Kingdom","items":{"id":"SSC-SUB-26-STENO-GA-MDH-VIJAYANAGARA-AND-BAHMANI-KINGDOM","title":"Steno 2026 Vijayanagara and Bahmani Kingdom (Medieval History)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-MEDIEVAL-HISTORY","title":"SSC Stenographer 2026 · Medieval History","parts":[11],"type":"free","pkg":"ssc"}}]},{"id":"modern-history","title":"Modern History","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-MDN-ALL","title":"Steno 2026 All Mixed (Modern History)","parts":[23],"type":"free","pkg":"ssc"}},{"id":"governor-general-and-viceroy","title":"Governor-General and Viceroy","items":{"id":"SSC-SUB-26-STENO-GA-MDN-GOVERNOR-GENERAL-AND-VICEROY","title":"Steno 2026 Governor-General and Viceroy (Modern History)","parts":[12],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-STENO-GA-MDN-MISCELLANEOUS","title":"Steno 2026 Miscellaneous (Modern History)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"revolt-of-1857","title":"Revolt of 1857","items":{"id":"SSC-SUB-26-STENO-GA-MDN-REVOLT-OF-1857","title":"Steno 2026 Revolt of 1857 (Modern History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"socio-religious-reforms","title":"Socio Religious Reforms","items":{"id":"SSC-SUB-26-STENO-GA-MDN-SOCIO-RELIGIOUS-REFORMS","title":"Steno 2026 Socio Religious Reforms (Modern History)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-MODERN-HISTORY","title":"SSC Stenographer 2026 · Modern History","parts":[23],"type":"free","pkg":"ssc"}}]},{"id":"physics","title":"Physics","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-PHY-ALL","title":"Steno 2026 All Mixed (Physics)","parts":[24],"type":"free","pkg":"ssc"}},{"id":"electricity","title":"Electricity","items":{"id":"SSC-SUB-26-STENO-GA-PHY-ELECTRICITY","title":"Steno 2026 Electricity (Physics)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"force-and-laws-of-motion","title":"Force and Laws of Motion","items":{"id":"SSC-SUB-26-STENO-GA-PHY-FORCE-AND-LAWS-OF-MOTION","title":"Steno 2026 Force and Laws of Motion (Physics)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"gravitation-and-work-done","title":"Gravitation and Work Done","items":{"id":"SSC-SUB-26-STENO-GA-PHY-GRAVITATION-AND-WORK-DONE","title":"Steno 2026 Gravitation and Work Done (Physics)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"magnetic-effect-of-electric-current","title":"Magnetic Effect of Electric Current","items":{"id":"SSC-SUB-26-STENO-GA-PHY-MAGNETIC-EFFECT-OF-ELECTRIC-CURRENT","title":"Steno 2026 Magnetic Effect of Electric Current (Physics)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-STENO-GA-PHY-MISCELLANEOUS","title":"Steno 2026 Miscellaneous (Physics)","parts":[14],"type":"free","pkg":"ssc"}},{"id":"nuclear-technology","title":"Nuclear Technology","items":{"id":"SSC-SUB-26-STENO-GA-PHY-NUCLEAR-TECHNOLOGY","title":"Steno 2026 Nuclear Technology (Physics)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"radioactivity","title":"Radioactivity","items":{"id":"SSC-SUB-26-STENO-GA-PHY-RADIOACTIVITY","title":"Steno 2026 Radioactivity (Physics)","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"polity","title":"Polity","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-POL-ALL","title":"Steno 2026 All Mixed (Polity)","parts":[25,25,8],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"centre-state-relations","title":"Centre-State Relations","items":{"id":"SSC-SUB-26-STENO-GA-POL-CENTRE-STATE-RELATIONS","title":"Steno 2026 Centre-State Relations (Polity)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"constitutional-and-non-constitutional-bodies","title":"Constitutional and Non-Constitutional Bodies","items":{"id":"SSC-SUB-26-STENO-GA-POL-CONSTITUTIONAL-AND-NON-CONSTITUTIONAL-BODIES","title":"Steno 2026 Constitutional and Non-Constitutional Bodies (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"dpsp-and-fundamental-duties","title":"DPSP and Fundamental Duties","items":{"id":"SSC-SUB-26-STENO-GA-POL-DPSP-AND-FUNDAMENTAL-DUTIES","title":"Steno 2026 DPSP and Fundamental Duties (Polity)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"emergency-constitutional-amendment","title":"Emergency & Constitutional Amendment","items":{"id":"SSC-SUB-26-STENO-GA-POL-EMERGENCY-AND-CONSTITUTIONAL-AMENDMENT","title":"Steno 2026 Emergency & Constitutional Amendment (Polity)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"fundamental-rights","title":"Fundamental Rights","items":{"id":"SSC-SUB-26-STENO-GA-POL-FUNDAMENTAL-RIGHTS","title":"Steno 2026 Fundamental Rights (Polity)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"important-acts","title":"Important Acts","items":{"id":"SSC-SUB-26-STENO-GA-POL-IMPORTANT-ACTS","title":"Steno 2026 Important Acts (Polity)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"making-of-constitution","title":"Making of Constitution","items":{"id":"SSC-SUB-26-STENO-GA-POL-MAKING-OF-CONSTITUTION","title":"Steno 2026 Making of Constitution (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-STENO-GA-POL-MISCELLANEOUS","title":"Steno 2026 Miscellaneous (Polity)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"new-criminal-laws-2023","title":"New Criminal Laws 2023","items":{"id":"SSC-SUB-26-STENO-GA-POL-NEW-CRIMINAL-LAWS-2023","title":"Steno 2026 New Criminal Laws 2023 (Polity)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"parliament","title":"Parliament","items":{"id":"SSC-SUB-26-STENO-GA-POL-PARLIAMENT","title":"Steno 2026 Parliament (Polity)","parts":[5],"type":"free","pkg":"ssc"}},{"id":"preamble","title":"Preamble","items":{"id":"SSC-SUB-26-STENO-GA-POL-PREAMBLE","title":"Steno 2026 Preamble (Polity)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"president-and-vice-president-of-india","title":"President and Vice President of India","items":{"id":"SSC-SUB-26-STENO-GA-POL-PRESIDENT-AND-VICE-PRESIDENT-OF-INDIA","title":"Steno 2026 President and Vice President of India (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"prime-minister-and-council-of-ministers","title":"Prime Minister and Council of Ministers","items":{"id":"SSC-SUB-26-STENO-GA-POL-PRIME-MINISTER-AND-COUNCIL-OF-MINISTERS","title":"Steno 2026 Prime Minister and Council of Ministers (Polity)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"salient-features-of-the-constitution","title":"Salient Features of the Constitution","items":{"id":"SSC-SUB-26-STENO-GA-POL-SALIENT-FEATURES-OF-THE-CONSTITUTION","title":"Steno 2026 Salient Features of the Constitution (Polity)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"sources-of-the-indian-constitution","title":"Sources of the Indian Constitution","items":{"id":"SSC-SUB-26-STENO-GA-POL-SOURCES-OF-THE-INDIAN-CONSTITUTION","title":"Steno 2026 Sources of the Indian Constitution (Polity)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"supreme-court-and-high-court","title":"Supreme Court and High Court","items":{"id":"SSC-SUB-26-STENO-GA-POL-SUPREME-COURT-AND-HIGH-COURT","title":"Steno 2026 Supreme Court and High Court (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-POLITY","title":"SSC Stenographer 2026 · Polity","parts":[25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"science-and-technology","title":"Science and Technology","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-SNT-ALL","title":"Steno 2026 All Mixed (Science and Technology)","parts":[25,9],"type":"free","pkg":"ssc"}},{"id":"science-and-technology","title":"Science and Technology","items":{"id":"SSC-SUB-26-STENO-GA-SNT-SCIENCE-AND-TECHNOLOGY","title":"Steno 2026 Science and Technology (Science and Technology)","parts":[25,9],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-SCIENCE-AND-TECHNOLOGY","title":"SSC Stenographer 2026 · Science and Technology","parts":[25,13],"type":"free","pkg":"ssc"}}]},{"id":"static-gk","title":"Static GK","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-STENO-GA-STG-ALL","title":"Steno 2026 All Mixed (Static GK)","parts":[25,25,25,25,25,24],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"awards-and-honours","title":"Awards and Honours","items":{"id":"SSC-SUB-26-STENO-GA-STG-AWARDS-AND-HONOURS","title":"Steno 2026 Awards and Honours (Static GK)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"books-and-authors","title":"Books and Authors","items":{"id":"SSC-SUB-26-STENO-GA-STG-BOOKS-AND-AUTHORS","title":"Steno 2026 Books and Authors (Static GK)","parts":[14],"type":"free","pkg":"ssc"}},{"id":"classical-dance","title":"Classical Dance","items":{"id":"SSC-SUB-26-STENO-GA-STG-CLASSICAL-DANCE","title":"Steno 2026 Classical Dance (Static GK)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"folk-dances-and-festivals","title":"Folk Dances and Festivals","items":{"id":"SSC-SUB-26-STENO-GA-STG-FOLK-DANCES-AND-FESTIVALS","title":"Steno 2026 Folk Dances and Festivals (Static GK)","parts":[25,12],"type":"free","pkg":"ssc"}},{"id":"government-schemes","title":"Government Schemes","items":{"id":"SSC-SUB-26-STENO-GA-STG-GOVERNMENT-SCHEMES","title":"Steno 2026 Government Schemes (Static GK)","parts":[5],"type":"free","pkg":"ssc"}},{"id":"international-organisations","title":"International Organisations","items":{"id":"SSC-SUB-26-STENO-GA-STG-INTERNATIONAL-ORGANISATIONS","title":"Steno 2026 International Organisations (Static GK)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-STENO-GA-STG-MISCELLANEOUS","title":"Steno 2026 Miscellaneous (Static GK)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"music-and-musical-instruments","title":"Music and Musical Instruments","items":{"id":"SSC-SUB-26-STENO-GA-STG-MUSIC-AND-MUSICAL-INSTRUMENTS","title":"Steno 2026 Music and Musical Instruments (Static GK)","parts":[22],"type":"free","pkg":"ssc"}},{"id":"sports-static-current","title":"Sports(Static & Current)","items":{"id":"SSC-SUB-26-STENO-GA-STG-SPORTS-STATIC-AND-CURRENT","title":"Steno 2026 Sports(Static & Current) (Static GK)","parts":[25,25],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-STATIC-GK","title":"SSC Stenographer 2026 · Static GK","parts":[25,25,8],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"art-and-culture","title":"Art and Culture","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-STENOGRAPHER-2026-ART-AND-CULTURE","title":"SSC Stenographer 2026 · Art and Culture","parts":[25,25,25,10],"type":"free","freeParts":2,"pkg":"ssc"}}]}]}]}
+{
+ "pkg": "ssc",
+ "view": "cards",
+ "unit": "subjects",
+ "config": {
+  "partQs": 25,
+  "marksPerQ": 2,
+  "partSuffixId": "-part-",
+  "partSuffixLink": "&section=PART-",
+  "partSuffixTitle": " PART-",
+  "mergeLast": false,
+  "mergeThreshold": 15,
+  "full_link": "test.html",
+  "subject_link": "test.html"
+ },
+ "children": [
+  {
+   "id": "reasoning",
+   "title": "Reasoning",
+   "view": "chips",
+   "children": [
+    {
+     "id": "number-series",
+     "title": "NUMBER SERIES",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-NUMBER-SERIES",
+      "title": "Steno 2026 Number Series",
+      "totalQs": 14,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "letter-alphanumeric-series",
+     "title": "LETTER & ALPHANUMERIC SERIES",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-LETTER-AND-ALPHANUMERIC-SERIES",
+      "title": "Steno 2026 Letter & Alphanumeric Series",
+      "totalQs": 31,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "missing-number",
+     "title": "MISSING NUMBER",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-MISSING-NUMBER",
+      "title": "Steno 2026 Missing Number",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "number-analogy",
+     "title": "NUMBER ANALOGY",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-NUMBER-ANALOGY",
+      "title": "Steno 2026 Number Analogy",
+      "totalQs": 10,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "letter-alphabetical-analogy",
+     "title": "LETTER/ALPHABETICAL ANALOGY",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-LETTER-ALPHABETICAL-ANALOGY",
+      "title": "Steno 2026 Letter/Alphabetical Analogy",
+      "totalQs": 15,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "word-analogy",
+     "title": "WORD ANALOGY",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-WORD-ANALOGY",
+      "title": "Steno 2026 Word Analogy",
+      "totalQs": 9,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "coding-decoding",
+     "title": "CODING & DECODING",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-CODING-AND-DECODING",
+      "title": "Steno 2026 Coding & Decoding",
+      "totalQs": 26,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mathematical-operations",
+     "title": "MATHEMATICAL OPERATIONS",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-MATHEMATICAL-OPERATIONS",
+      "title": "Steno 2026 Mathematical Operations",
+      "totalQs": 23,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "odd-one-out",
+     "title": "ODD ONE OUT",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-ODD-ONE-OUT",
+      "title": "Steno 2026 Odd One Out",
+      "totalQs": 42,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "word-formation-letter-word-position",
+     "title": "WORD FORMATION & LETTER/WORD POSITION",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-WORD-FORMATION-AND-LETTER-WORD-POSITION",
+      "title": "Steno 2026 Word Formation & Letter/Word Position",
+      "totalQs": 21,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "address-sentence-matching",
+     "title": "ADDRESS/SENTENCE MATCHING",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-ADDRESS-SENTENCE-MATCHING",
+      "title": "Steno 2026 Address/Sentence Matching",
+      "totalQs": 23,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "seating-mixed-arrangement",
+     "title": "SEATING & MIXED ARRANGEMENT",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-SEATING-AND-MIXED-ARRANGEMENT",
+      "title": "Steno 2026 Seating & Mixed Arrangement",
+      "totalQs": 40,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "blood-relations",
+     "title": "BLOOD RELATIONS",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-BLOOD-RELATIONS",
+      "title": "Steno 2026 Blood Relations",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "direction-distance",
+     "title": "DIRECTION & DISTANCE",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-DIRECTION-AND-DISTANCE",
+      "title": "Steno 2026 Direction & Distance",
+      "totalQs": 15,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "order-ranking",
+     "title": "ORDER & RANKING",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-ORDER-AND-RANKING",
+      "title": "Steno 2026 Order & Ranking",
+      "totalQs": 11,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "clock-calendar",
+     "title": "CLOCK & CALENDAR",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-CLOCK-AND-CALENDAR",
+      "title": "Steno 2026 Clock & Calendar",
+      "totalQs": 6,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "age-problems",
+     "title": "AGE PROBLEMS",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-AGE-PROBLEMS",
+      "title": "Steno 2026 Age Problems",
+      "totalQs": 11,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "inequality",
+     "title": "INEQUALITY",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-INEQUALITY",
+      "title": "Steno 2026 Inequality",
+      "totalQs": 13,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "input-output",
+     "title": "INPUT-OUTPUT",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-INPUT-OUTPUT",
+      "title": "Steno 2026 Input-Output",
+      "totalQs": 9,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "syllogism",
+     "title": "SYLLOGISM",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-SYLLOGISM",
+      "title": "Steno 2026 Syllogism",
+      "totalQs": 17,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "venn-diagrams",
+     "title": "VENN DIAGRAMS",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-VENN-DIAGRAMS",
+      "title": "Steno 2026 Venn Diagrams",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "data-sufficiency",
+     "title": "DATA SUFFICIENCY",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-DATA-SUFFICIENCY",
+      "title": "Steno 2026 Data Sufficiency",
+      "totalQs": 5,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "statement-conclusion",
+     "title": "STATEMENT & CONCLUSION",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-STATEMENT-AND-CONCLUSION",
+      "title": "Steno 2026 Statement & Conclusion",
+      "totalQs": 48,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "statement-assumption-argument",
+     "title": "STATEMENT, ASSUMPTION & ARGUMENT",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT",
+      "title": "Steno 2026 Statement, Assumption & Argument",
+      "totalQs": 28,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "figure-series-figure-analogy",
+     "title": "FIGURE SERIES & FIGURE ANALOGY",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-FIGURE-SERIES-AND-FIGURE-ANALOGY",
+      "title": "Steno 2026 Figure Series & Figure Analogy",
+      "totalQs": 9,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "embedded-figures",
+     "title": "EMBEDDED FIGURES",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-EMBEDDED-FIGURES",
+      "title": "Steno 2026 Embedded Figures",
+      "totalQs": 6,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "counting-figures",
+     "title": "COUNTING FIGURES",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-COUNTING-FIGURES",
+      "title": "Steno 2026 Counting Figures",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "paper-folding-cutting-mirror-water-images",
+     "title": "PAPER FOLDING, CUTTING & MIRROR/WATER IMAGES",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-PAPER-FOLDING-CUTTING-AND-MIRROR-WATER-IMAGES",
+      "title": "Steno 2026 Paper Folding, Cutting & Mirror/Water Images",
+      "totalQs": 9,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "figure-completing",
+     "title": "FIGURE COMPLETING",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-FIGURE-COMPLETING",
+      "title": "Steno 2026 Figure Completing",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "miscellaneous",
+     "title": "MISCELLANEOUS",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-MISCELLANEOUS",
+      "title": "Steno 2026 Miscellaneous",
+      "totalQs": 28,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "situational-judgement",
+     "title": "SITUATIONAL JUDGEMENT",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-SITUATIONAL-JUDGEMENT",
+      "title": "Steno 2026 Situational Judgement",
+      "totalQs": 54,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "eligibility",
+     "title": "ELIGIBILITY",
+     "items": {
+      "id": "SSC-SUB-26-STENO-REASONING-ELIGIBILITY",
+      "title": "Steno 2026 Eligibility",
+      "totalQs": 2,
+      "type": "paid"
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "english",
+   "title": "English",
+   "view": "chips",
+   "children": [
+    {
+     "id": "synonym",
+     "title": "SYNONYM",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-SYNONYM",
+      "title": "Steno 2026 Synonym",
+      "totalQs": 69,
+      "type": "free"
+     }
+    },
+    {
+     "id": "antonym",
+     "title": "ANTONYM",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-ANTONYM",
+      "title": "Steno 2026 Antonym",
+      "totalQs": 61,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "one-word-substitution",
+     "title": "ONE WORD SUBSTITUTION",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-ONE-WORD-SUBSTITUTION",
+      "title": "Steno 2026 One Word Substitution",
+      "totalQs": 60,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "idioms-and-phrases",
+     "title": "IDIOMS AND PHRASES",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-IDIOMS-AND-PHRASES",
+      "title": "Steno 2026 Idioms and Phrases",
+      "totalQs": 71,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "homophones-and-homonyms",
+     "title": "HOMOPHONES AND HOMONYMS",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-HOMOPHONES-AND-HOMONYMS",
+      "title": "Steno 2026 Homophones and Homonyms",
+      "totalQs": 24,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "spelling-check",
+     "title": "SPELLING CHECK",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-SPELLING-CHECK",
+      "title": "Steno 2026 Spelling Check",
+      "totalQs": 112,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "active-passive-voice",
+     "title": "ACTIVE PASSIVE VOICE",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-ACTIVE-PASSIVE-VOICE",
+      "title": "Steno 2026 Active Passive Voice",
+      "totalQs": 104,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "direct-indirect-narration",
+     "title": "DIRECT INDIRECT (NARRATION)",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-DIRECT-INDIRECT-NARRATION",
+      "title": "Steno 2026 Direct Indirect (Narration)",
+      "totalQs": 102,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "fill-in-the-blanks",
+     "title": "FILL IN THE BLANKS",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-FILL-IN-THE-BLANKS",
+      "title": "Steno 2026 Fill in the Blanks",
+      "totalQs": 63,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "sentence-improvement",
+     "title": "SENTENCE IMPROVEMENT",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-SENTENCE-IMPROVEMENT",
+      "title": "Steno 2026 Sentence Improvement",
+      "totalQs": 62,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "sentence-rearrangement",
+     "title": "SENTENCE REARRANGEMENT",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-SENTENCE-REARRANGEMENT",
+      "title": "Steno 2026 Sentence Rearrangement",
+      "totalQs": 61,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "spotting-errors",
+     "title": "SPOTTING ERRORS",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-SPOTTING-ERRORS",
+      "title": "Steno 2026 Spotting Errors",
+      "totalQs": 56,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "para-jumbles-pqrs",
+     "title": "Para Jumbles (PQRS)",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-PARA-JUMBLES-PQRS",
+      "title": "Steno 2026 Para Jumbles (PQRS)",
+      "totalQs": 45,
+      "type": "paid",
+      "parts": [
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 20,
+        "time": "24 Min"
+       }
+      ]
+     }
+    },
+    {
+     "id": "cloze-test",
+     "title": "Cloze Test",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-CLOZE-TEST",
+      "title": "Steno 2026 Cloze Test",
+      "totalQs": 110,
+      "type": "paid",
+      "parts": [
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 10,
+        "time": "12 Min"
+       }
+      ]
+     }
+    },
+    {
+     "id": "passage",
+     "title": "PASSAGE",
+     "items": {
+      "id": "SSC-SUB-26-STENO-ENGLISH-PASSAGE",
+      "title": "Steno 2026 Passage",
+      "totalQs": 100,
+      "type": "paid",
+      "parts": [
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       }
+      ]
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "general-awareness",
+   "title": "General Awareness",
+   "view": "chips",
+   "children": [
+    {
+     "id": "static-gk",
+     "title": "Static GK",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-STG-ALL",
+        "title": "Steno 2026 All Mixed (Static GK)",
+        "totalQs": 149,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "sports-static-current",
+       "title": "Sports(Static & Current)",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-STG-SPORTS-STATIC-AND-CURRENT",
+        "title": "Steno 2026 Sports(Static & Current) (Static GK)",
+        "totalQs": 50,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "music-and-musical-instruments",
+       "title": "Music and Musical Instruments",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-STG-MUSIC-AND-MUSICAL-INSTRUMENTS",
+        "title": "Steno 2026 Music and Musical Instruments (Static GK)",
+        "totalQs": 22,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "classical-dance",
+       "title": "Classical Dance",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-STG-CLASSICAL-DANCE",
+        "title": "Steno 2026 Classical Dance (Static GK)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "folk-dances-and-festivals",
+       "title": "Folk Dances and Festivals",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-STG-FOLK-DANCES-AND-FESTIVALS",
+        "title": "Steno 2026 Folk Dances and Festivals (Static GK)",
+        "totalQs": 37,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "books-and-authors",
+       "title": "Books and Authors",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-STG-BOOKS-AND-AUTHORS",
+        "title": "Steno 2026 Books and Authors (Static GK)",
+        "totalQs": 14,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "international-organisations",
+       "title": "International Organisations",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-STG-INTERNATIONAL-ORGANISATIONS",
+        "title": "Steno 2026 International Organisations (Static GK)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "awards-and-honours",
+       "title": "Awards and Honours",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-STG-AWARDS-AND-HONOURS",
+        "title": "Steno 2026 Awards and Honours (Static GK)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "government-schemes",
+       "title": "Government Schemes",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-STG-GOVERNMENT-SCHEMES",
+        "title": "Steno 2026 Government Schemes (Static GK)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-STG-MISCELLANEOUS",
+        "title": "Steno 2026 Miscellaneous (Static GK)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ancient-history",
+     "title": "Ancient History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ANH-ALL",
+        "title": "Steno 2026 All Mixed (Ancient History)",
+        "totalQs": 20,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "stone-age",
+       "title": "Stone Age",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ANH-STONE-AGE",
+        "title": "Steno 2026 Stone Age (Ancient History)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "indus-valley-civilization",
+       "title": "Indus Valley Civilization",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ANH-INDUS-VALLEY-CIVILIZATION",
+        "title": "Steno 2026 Indus Valley Civilization (Ancient History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "vedic-age",
+       "title": "Vedic Age",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ANH-VEDIC-AGE",
+        "title": "Steno 2026 Vedic Age (Ancient History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "jainism-and-buddhism",
+       "title": "Jainism and Buddhism",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ANH-JAINISM-AND-BUDDHISM",
+        "title": "Steno 2026 Jainism and Buddhism (Ancient History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "post-maurya-dynasties",
+       "title": "Post-Maurya Dynasties",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ANH-POST-MAURYA-DYNASTIES",
+        "title": "Steno 2026 Post-Maurya Dynasties (Ancient History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gupta-dynasty",
+       "title": "Gupta Dynasty",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ANH-GUPTA-DYNASTY",
+        "title": "Steno 2026 Gupta Dynasty (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "tripartite-struggle-and-cholas",
+       "title": "Tripartite Struggle and Cholas",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ANH-TRIPARTITE-STRUGGLE-AND-CHOLAS",
+        "title": "Steno 2026 Tripartite Struggle and Cholas (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ANH-MISCELLANEOUS",
+        "title": "Steno 2026 Miscellaneous (Ancient History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "medieval-history",
+     "title": "Medieval History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDH-ALL",
+        "title": "Steno 2026 All Mixed (Medieval History)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "delhi-sultanate",
+       "title": "Delhi Sultanate",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDH-DELHI-SULTANATE",
+        "title": "Steno 2026 Delhi Sultanate (Medieval History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "vijayanagara-and-bahmani-kingdom",
+       "title": "Vijayanagara and Bahmani Kingdom",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDH-VIJAYANAGARA-AND-BAHMANI-KINGDOM",
+        "title": "Steno 2026 Vijayanagara and Bahmani Kingdom (Medieval History)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "the-mughal-empire",
+       "title": "The Mughal Empire",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDH-THE-MUGHAL-EMPIRE",
+        "title": "Steno 2026 The Mughal Empire (Medieval History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "marathas",
+       "title": "Marathas",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDH-MARATHAS",
+        "title": "Steno 2026 Marathas (Medieval History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDH-MISCELLANEOUS",
+        "title": "Steno 2026 Miscellaneous (Medieval History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "modern-history",
+     "title": "Modern History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDN-ALL",
+        "title": "Steno 2026 All Mixed (Modern History)",
+        "totalQs": 23,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "socio-religious-reforms",
+       "title": "Socio Religious Reforms",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDN-SOCIO-RELIGIOUS-REFORMS",
+        "title": "Steno 2026 Socio Religious Reforms (Modern History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "revolt-of-1857",
+       "title": "Revolt of 1857",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDN-REVOLT-OF-1857",
+        "title": "Steno 2026 Revolt of 1857 (Modern History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "governor-general-and-viceroy",
+       "title": "Governor-General and Viceroy",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDN-GOVERNOR-GENERAL-AND-VICEROY",
+        "title": "Steno 2026 Governor-General and Viceroy (Modern History)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-MDN-MISCELLANEOUS",
+        "title": "Steno 2026 Miscellaneous (Modern History)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "economics",
+     "title": "Economics",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-ALL",
+        "title": "Steno 2026 All Mixed (Economics)",
+        "totalQs": 76,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-income",
+       "title": "National Income",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-NATIONAL-INCOME",
+        "title": "Steno 2026 National Income (Economics)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "budget-and-taxation",
+       "title": "Budget and Taxation",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-BUDGET-AND-TAXATION",
+        "title": "Steno 2026 Budget and Taxation (Economics)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "inflation-and-unemployment",
+       "title": "Inflation and Unemployment",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-INFLATION-AND-UNEMPLOYMENT",
+        "title": "Steno 2026 Inflation and Unemployment (Economics)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "banking",
+       "title": "Banking",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-BANKING",
+        "title": "Steno 2026 Banking (Economics)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "monetary-policy",
+       "title": "Monetary Policy",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-MONETARY-POLICY",
+        "title": "Steno 2026 Monetary Policy (Economics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "poverty-and-balance-of-payment",
+       "title": "Poverty and Balance of Payment",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-POVERTY-AND-BALANCE-OF-PAYMENT",
+        "title": "Steno 2026 Poverty and Balance of Payment (Economics)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "1991-reforms-and-industrial-policy",
+       "title": "1991 Reforms And Industrial policy",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-1991-REFORMS-AND-INDUSTRIAL-POLICY",
+        "title": "Steno 2026 1991 Reforms and Industrial Policy (Economics)",
+        "totalQs": 20,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "five-year-plan-and-industrial-policy-resolution",
+       "title": "Five Year Plan and Industrial Policy Resolution",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-FIVE-YEAR-PLAN-AND-INDUSTRIAL-POLICY-RESOLUTION",
+        "title": "Steno 2026 Five Year Plan and Industrial Policy Resolution (Economics)",
+        "totalQs": 23,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reports-and-indices",
+       "title": "Reports and Indices",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-REPORTS-AND-INDICES",
+        "title": "Steno 2026 Reports and Indices (Economics)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ECO-MISCELLANEOUS",
+        "title": "Steno 2026 Miscellaneous (Economics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "polity",
+     "title": "Polity",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-ALL",
+        "title": "Steno 2026 All Mixed (Polity)",
+        "totalQs": 58,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "making-of-constitution",
+       "title": "Making of Constitution",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-MAKING-OF-CONSTITUTION",
+        "title": "Steno 2026 Making of Constitution (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "salient-features-of-the-constitution",
+       "title": "Salient Features of the Constitution",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-SALIENT-FEATURES-OF-THE-CONSTITUTION",
+        "title": "Steno 2026 Salient Features of the Constitution (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "preamble",
+       "title": "Preamble",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-PREAMBLE",
+        "title": "Steno 2026 Preamble (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "fundamental-rights",
+       "title": "Fundamental Rights",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-FUNDAMENTAL-RIGHTS",
+        "title": "Steno 2026 Fundamental Rights (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "dpsp-and-fundamental-duties",
+       "title": "DPSP and Fundamental Duties",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-DPSP-AND-FUNDAMENTAL-DUTIES",
+        "title": "Steno 2026 DPSP and Fundamental Duties (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "president-and-vice-president-of-india",
+       "title": "President and Vice President of India",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-PRESIDENT-AND-VICE-PRESIDENT-OF-INDIA",
+        "title": "Steno 2026 President and Vice President of India (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "prime-minister-and-council-of-ministers",
+       "title": "Prime Minister and Council of Ministers",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-PRIME-MINISTER-AND-COUNCIL-OF-MINISTERS",
+        "title": "Steno 2026 Prime Minister and Council of Ministers (Polity)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "parliament",
+       "title": "Parliament",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-PARLIAMENT",
+        "title": "Steno 2026 Parliament (Polity)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "centre-state-relations",
+       "title": "Centre-State Relations",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-CENTRE-STATE-RELATIONS",
+        "title": "Steno 2026 Centre-State Relations (Polity)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "emergency-constitutional-amendment",
+       "title": "Emergency & Constitutional Amendment",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-EMERGENCY-AND-CONSTITUTIONAL-AMENDMENT",
+        "title": "Steno 2026 Emergency & Constitutional Amendment (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "supreme-court-and-high-court",
+       "title": "Supreme Court and High Court",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-SUPREME-COURT-AND-HIGH-COURT",
+        "title": "Steno 2026 Supreme Court and High Court (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "constitutional-and-non-constitutional-bodies",
+       "title": "Constitutional and Non-Constitutional Bodies",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-CONSTITUTIONAL-AND-NON-CONSTITUTIONAL-BODIES",
+        "title": "Steno 2026 Constitutional and Non-Constitutional Bodies (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "new-criminal-laws-2023",
+       "title": "New Criminal Laws 2023",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-NEW-CRIMINAL-LAWS-2023",
+        "title": "Steno 2026 New Criminal Laws 2023 (Polity)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "important-acts",
+       "title": "Important Acts",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-IMPORTANT-ACTS",
+        "title": "Steno 2026 Important Acts (Polity)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "sources-of-the-indian-constitution",
+       "title": "Sources of the Indian Constitution",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-SOURCES-OF-THE-INDIAN-CONSTITUTION",
+        "title": "Steno 2026 Sources of the Indian Constitution (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-POL-MISCELLANEOUS",
+        "title": "Steno 2026 Miscellaneous (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "geography",
+     "title": "Geography",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-ALL",
+        "title": "Steno 2026 All Mixed (Geography)",
+        "totalQs": 70,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "solar-system",
+       "title": "Solar System",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-SOLAR-SYSTEM",
+        "title": "Steno 2026 Solar System (Geography)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "earth-s-interior-and-plate-tectonics-latitude-and-longitude",
+       "title": "Earth's Interior and Plate Tectonics & Latitude and Longitude",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-EARTH-S-INTERIOR-AND-PLATE-TECTONICS-AND-LATITUDE-AND-LONGITUDE",
+        "title": "Steno 2026 Earth's Interior and Plate Tectonics & Latitude and Longitude (Geography)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "landforms",
+       "title": "Landforms",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-LANDFORMS",
+        "title": "Steno 2026 Landforms (Geography)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "atmosphere",
+       "title": "Atmosphere",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-ATMOSPHERE",
+        "title": "Steno 2026 Atmosphere (Geography)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "wind-ocean-current-and-cyclone",
+       "title": "Wind, Ocean Current, and Cyclone",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-WIND-OCEAN-CURRENT-AND-CYCLONE",
+        "title": "Steno 2026 Wind, Ocean Current, and Cyclone (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "india-and-its-location",
+       "title": "India and Its Location",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-INDIA-AND-ITS-LOCATION",
+        "title": "Steno 2026 India and Its Location (Geography)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "himalayas",
+       "title": "Himalayas",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-HIMALAYAS",
+        "title": "Steno 2026 Himalayas (Geography)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "peninsular-plateau",
+       "title": "Peninsular Plateau",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-PENINSULAR-PLATEAU",
+        "title": "Steno 2026 Peninsular Plateau (Geography)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "northern-plains-and-islands",
+       "title": "Northern Plains and Islands",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-NORTHERN-PLAINS-AND-ISLANDS",
+        "title": "Steno 2026 Northern Plains and Islands (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "himalayan-river-system",
+       "title": "Himalayan River System",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-HIMALAYAN-RIVER-SYSTEM",
+        "title": "Steno 2026 Himalayan River System (Geography)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "peninsular-rivers",
+       "title": "Peninsular Rivers",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-PENINSULAR-RIVERS",
+        "title": "Steno 2026 Peninsular Rivers (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "dams-lakes-and-waterfall",
+       "title": "Dams, Lakes and Waterfall",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-DAMS-LAKES-AND-WATERFALL",
+        "title": "Steno 2026 Dams, Lakes and Waterfall (Geography)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "soil",
+       "title": "Soil",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-SOIL",
+        "title": "Steno 2026 Soil (Geography)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "agriculture",
+       "title": "Agriculture",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-AGRICULTURE",
+        "title": "Steno 2026 Agriculture (Geography)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "minerals",
+       "title": "Minerals",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-MINERALS",
+        "title": "Steno 2026 Minerals (Geography)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "world-map",
+       "title": "World Map",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-WORLD-MAP",
+        "title": "Steno 2026 World Map (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "human-geography",
+       "title": "Human Geography",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-HUMAN-GEOGRAPHY",
+        "title": "Steno 2026 Human Geography (Geography)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "transport",
+       "title": "Transport",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-TRANSPORT",
+        "title": "Steno 2026 Transport (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "monsoon",
+       "title": "Monsoon",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-MONSOON",
+        "title": "Steno 2026 Monsoon (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-GEO-MISCELLANEOUS",
+        "title": "Steno 2026 Miscellaneous (Geography)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "physics",
+     "title": "Physics",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-PHY-ALL",
+        "title": "Steno 2026 All Mixed (Physics)",
+        "totalQs": 24,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "force-and-laws-of-motion",
+       "title": "Force and Laws of Motion",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-PHY-FORCE-AND-LAWS-OF-MOTION",
+        "title": "Steno 2026 Force and Laws of Motion (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gravitation-and-work-done",
+       "title": "Gravitation and Work Done",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-PHY-GRAVITATION-AND-WORK-DONE",
+        "title": "Steno 2026 Gravitation and Work Done (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "electricity",
+       "title": "Electricity",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-PHY-ELECTRICITY",
+        "title": "Steno 2026 Electricity (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "magnetic-effect-of-electric-current",
+       "title": "Magnetic Effect of Electric Current",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-PHY-MAGNETIC-EFFECT-OF-ELECTRIC-CURRENT",
+        "title": "Steno 2026 Magnetic Effect of Electric Current (Physics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "nuclear-technology",
+       "title": "Nuclear Technology",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-PHY-NUCLEAR-TECHNOLOGY",
+        "title": "Steno 2026 Nuclear Technology (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "radioactivity",
+       "title": "Radioactivity",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-PHY-RADIOACTIVITY",
+        "title": "Steno 2026 Radioactivity (Physics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-PHY-MISCELLANEOUS",
+        "title": "Steno 2026 Miscellaneous (Physics)",
+        "totalQs": 14,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "chemistry",
+     "title": "Chemistry",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CHE-ALL",
+        "title": "Steno 2026 All Mixed (Chemistry)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "matter",
+       "title": "Matter",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CHE-MATTER",
+        "title": "Steno 2026 Matter (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "metals-and-non-metals",
+       "title": "Metals and Non-Metals",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CHE-METALS-AND-NON-METALS",
+        "title": "Steno 2026 Metals and Non-Metals (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "acid-base-and-salt",
+       "title": "Acid, Base and Salt",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CHE-ACID-BASE-AND-SALT",
+        "title": "Steno 2026 Acid, Base and Salt (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CHE-MISCELLANEOUS",
+        "title": "Steno 2026 Miscellaneous (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "biology",
+     "title": "Biology",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-BIO-ALL",
+        "title": "Steno 2026 All Mixed (Biology)",
+        "totalQs": 18,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "cell",
+       "title": "Cell",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-BIO-CELL",
+        "title": "Steno 2026 Cell (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "plant-tissue-and-animal-tissue",
+       "title": "Plant Tissue and Animal Tissue",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-BIO-PLANT-TISSUE-AND-ANIMAL-TISSUE",
+        "title": "Steno 2026 Plant Tissue and Animal Tissue (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "plant-and-animal-kingdom",
+       "title": "Plant and Animal Kingdom",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-BIO-PLANT-AND-ANIMAL-KINGDOM",
+        "title": "Steno 2026 Plant and Animal Kingdom (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "nervous-system",
+       "title": "Nervous System",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-BIO-NERVOUS-SYSTEM",
+        "title": "Steno 2026 Nervous System (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "hormones-and-plant-movement",
+       "title": "Hormones and Plant Movement",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-BIO-HORMONES-AND-PLANT-MOVEMENT",
+        "title": "Steno 2026 Hormones and Plant Movement (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reproduction",
+       "title": "Reproduction",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-BIO-REPRODUCTION",
+        "title": "Steno 2026 Reproduction (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "diseases",
+       "title": "Diseases",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-BIO-DISEASES",
+        "title": "Steno 2026 Diseases (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "nutrients",
+       "title": "Nutrients",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-BIO-NUTRIENTS",
+        "title": "Steno 2026 Nutrients (Biology)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "heredity-and-evolution",
+       "title": "Heredity and Evolution",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-BIO-HEREDITY-AND-EVOLUTION",
+        "title": "Steno 2026 Heredity and Evolution (Biology)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "science-and-technology",
+     "title": "Science and Technology",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-SNT-ALL",
+        "title": "Steno 2026 All Mixed (Science and Technology)",
+        "totalQs": 34,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "science-and-technology",
+       "title": "Science and Technology",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-SNT-SCIENCE-AND-TECHNOLOGY",
+        "title": "Steno 2026 Science and Technology (Science and Technology)",
+        "totalQs": 34,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "environment",
+     "title": "Environment",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ENV-ALL",
+        "title": "Steno 2026 All Mixed (Environment)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "basics-of-environmental-sciences",
+       "title": "Basics of Environmental Sciences",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ENV-BASICS-OF-ENVIRONMENTAL-SCIENCES",
+        "title": "Steno 2026 Basics of Environmental Sciences (Environment)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "ecosystem",
+       "title": "Ecosystem",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ENV-ECOSYSTEM",
+        "title": "Steno 2026 Ecosystem (Environment)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-parks",
+       "title": "National Parks",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ENV-NATIONAL-PARKS",
+        "title": "Steno 2026 National Parks (Environment)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-ENV-MISCELLANEOUS",
+        "title": "Steno 2026 Miscellaneous (Environment)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "current-affairs",
+     "title": "Current Affairs",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CUR-ALL",
+        "title": "Steno 2026 All Mixed (Current Affairs)",
+        "totalQs": 51,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-news",
+       "title": "National News",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CUR-NATIONAL-NEWS",
+        "title": "Steno 2026 National News (Current Affairs)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "international-news",
+       "title": "International News",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CUR-INTERNATIONAL-NEWS",
+        "title": "Steno 2026 International News (Current Affairs)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "appointments-and-resignations",
+       "title": "Appointments and Resignations",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CUR-APPOINTMENTS-AND-RESIGNATIONS",
+        "title": "Steno 2026 Appointments and Resignations (Current Affairs)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "awards-and-honours-current",
+       "title": "Awards and Honours (Current)",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CUR-AWARDS-AND-HONOURS-CURRENT",
+        "title": "Steno 2026 Awards and Honours (Current) (Current Affairs)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reports-and-indices-current",
+       "title": "Reports and Indices (Current)",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CUR-REPORTS-AND-INDICES-CURRENT",
+        "title": "Steno 2026 Reports and Indices (Current) (Current Affairs)",
+        "totalQs": 23,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "government-schemes-and-policies-current",
+       "title": "Government Schemes and Policies (Current)",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CUR-GOVERNMENT-SCHEMES-AND-POLICIES-CURRENT",
+        "title": "Steno 2026 Government Schemes and Policies (Current) (Current Affairs)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "mous-and-agreements",
+       "title": "MoUs and Agreements",
+       "items": {
+        "id": "SSC-SUB-26-STENO-GA-CUR-MOUS-AND-AGREEMENTS",
+        "title": "Steno 2026 MoUs and Agreements (Current Affairs)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  }
+ ]
+}

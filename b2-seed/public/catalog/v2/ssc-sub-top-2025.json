@@ -1,0 +1,1129 @@
+{
+ "pkg": "ssc",
+ "view": "cards",
+ "unit": "subjects",
+ "config": {
+  "full_link": "test.html",
+  "subject_link": "test.html"
+ },
+ "children": [
+  {
+   "id": "math",
+   "title": "Math",
+   "view": "chips",
+   "children": [
+    {
+     "id": "partnership-top-35",
+     "title": "Partnership Top 35",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-PARTNERSHIP-TOP-35-part-1",
+       "linkStr": "SSC-SUB-25-MATH-PARTNERSHIP-TOP-35&section=PART-1",
+       "title": "SSC 2025 PARTNERSHIP TOP 35 PART-1",
+       "type": "free",
+       "releaseDate": "",
+       "qs": 35,
+       "time": "21 Min",
+       "marks": 70
+      }
+     ]
+    },
+    {
+     "id": "number-system-top-50",
+     "title": "Number System Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-NUMBER-SYSTEM-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-MATH-NUMBER-SYSTEM-TOP-50&section=PART-1",
+       "title": "SSC 2025 NUMBER SYSTEM TOP 50 PART-1",
+       "type": "free",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-NUMBER-SYSTEM-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-MATH-NUMBER-SYSTEM-TOP-50&section=PART-2",
+       "title": "SSC 2025 NUMBER SYSTEM TOP 50 PART-2",
+       "type": "free",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "algebra-top-50",
+     "title": "Algebra Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-ALGEBRA-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-MATH-ALGEBRA-TOP-50&section=PART-1",
+       "title": "SSC 2025 ALGEBRA TOP 50 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-ALGEBRA-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-MATH-ALGEBRA-TOP-50&section=PART-2",
+       "title": "SSC 2025 ALGEBRA TOP 50 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "trigonometry-top-50",
+     "title": "Trigonometry Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-TRIGONOMETRY-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-MATH-TRIGONOMETRY-TOP-50&section=PART-1",
+       "title": "SSC 2025 TRIGONOMETRY TOP 50 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-TRIGONOMETRY-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-MATH-TRIGONOMETRY-TOP-50&section=PART-2",
+       "title": "SSC 2025 TRIGONOMETRY TOP 50 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "height-and-distance-top-25",
+     "title": "Height and Distance Top 25",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-HEIGHT-AND-DISTANCE-TOP-25-part-1",
+       "linkStr": "SSC-SUB-25-MATH-HEIGHT-AND-DISTANCE-TOP-25&section=PART-1",
+       "title": "SSC 2025 HEIGHT AND DISTANCE TOP 25 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "mensuration-2d-top-100",
+     "title": "Mensuration (2D) Top 100",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-MENSURATION-2D-TOP-100-part-1",
+       "linkStr": "SSC-SUB-25-MATH-MENSURATION-2D-TOP-100&section=PART-1",
+       "title": "SSC 2025 MENSURATION (2D) TOP 100 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-MENSURATION-2D-TOP-100-part-2",
+       "linkStr": "SSC-SUB-25-MATH-MENSURATION-2D-TOP-100&section=PART-2",
+       "title": "SSC 2025 MENSURATION (2D) TOP 100 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-MENSURATION-2D-TOP-100-part-3",
+       "linkStr": "SSC-SUB-25-MATH-MENSURATION-2D-TOP-100&section=PART-3",
+       "title": "SSC 2025 MENSURATION (2D) TOP 100 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-MENSURATION-2D-TOP-100-part-4",
+       "linkStr": "SSC-SUB-25-MATH-MENSURATION-2D-TOP-100&section=PART-4",
+       "title": "SSC 2025 MENSURATION (2D) TOP 100 PART-4",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "mensuration-3d-top-125",
+     "title": "Mensuration (3D) Top 125",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-MENSURATION-3D-TOP-125-part-1",
+       "linkStr": "SSC-SUB-25-MATH-MENSURATION-3D-TOP-125&section=PART-1",
+       "title": "SSC 2025 MENSURATION (3D) TOP 125 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-MENSURATION-3D-TOP-125-part-2",
+       "linkStr": "SSC-SUB-25-MATH-MENSURATION-3D-TOP-125&section=PART-2",
+       "title": "SSC 2025 MENSURATION (3D) TOP 125 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-MENSURATION-3D-TOP-125-part-3",
+       "linkStr": "SSC-SUB-25-MATH-MENSURATION-3D-TOP-125&section=PART-3",
+       "title": "SSC 2025 MENSURATION (3D) TOP 125 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-MENSURATION-3D-TOP-125-part-4",
+       "linkStr": "SSC-SUB-25-MATH-MENSURATION-3D-TOP-125&section=PART-4",
+       "title": "SSC 2025 MENSURATION (3D) TOP 125 PART-4",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-MENSURATION-3D-TOP-125-part-5",
+       "linkStr": "SSC-SUB-25-MATH-MENSURATION-3D-TOP-125&section=PART-5",
+       "title": "SSC 2025 MENSURATION (3D) TOP 125 PART-5",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "geometry-top-125",
+     "title": "Geometry Top 125",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-GEOMETRY-TOP-125-part-1",
+       "linkStr": "SSC-SUB-25-MATH-GEOMETRY-TOP-125&section=PART-1",
+       "title": "SSC 2025 GEOMETRY TOP 125 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-GEOMETRY-TOP-125-part-2",
+       "linkStr": "SSC-SUB-25-MATH-GEOMETRY-TOP-125&section=PART-2",
+       "title": "SSC 2025 GEOMETRY TOP 125 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-GEOMETRY-TOP-125-part-3",
+       "linkStr": "SSC-SUB-25-MATH-GEOMETRY-TOP-125&section=PART-3",
+       "title": "SSC 2025 GEOMETRY TOP 125 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-GEOMETRY-TOP-125-part-4",
+       "linkStr": "SSC-SUB-25-MATH-GEOMETRY-TOP-125&section=PART-4",
+       "title": "SSC 2025 GEOMETRY TOP 125 PART-4",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-GEOMETRY-TOP-125-part-5",
+       "linkStr": "SSC-SUB-25-MATH-GEOMETRY-TOP-125&section=PART-5",
+       "title": "SSC 2025 GEOMETRY TOP 125 PART-5",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "coordinate-geometry-top-30",
+     "title": "Coordinate Geometry Top 30",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-COORDINATE-GEOMETRY-TOP-30-part-1",
+       "linkStr": "SSC-SUB-25-MATH-COORDINATE-GEOMETRY-TOP-30&section=PART-1",
+       "title": "SSC 2025 COORDINATE GEOMETRY TOP 30 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 30,
+       "time": "30 Min",
+       "marks": 60
+      }
+     ]
+    },
+    {
+     "id": "average-top-60",
+     "title": "Average Top 60",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-AVERAGE-TOP-60-part-1",
+       "linkStr": "SSC-SUB-25-MATH-AVERAGE-TOP-60&section=PART-1",
+       "title": "SSC 2025 AVERAGE TOP 60 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-AVERAGE-TOP-60-part-2",
+       "linkStr": "SSC-SUB-25-MATH-AVERAGE-TOP-60&section=PART-2",
+       "title": "SSC 2025 AVERAGE TOP 60 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 35,
+       "time": "35 Min",
+       "marks": 70
+      }
+     ]
+    },
+    {
+     "id": "compound-interest-ci-top-40",
+     "title": "Compound Interest (CI) Top 40",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-COMPOUND-INTEREST-CI-TOP-40-part-1",
+       "linkStr": "SSC-SUB-25-MATH-COMPOUND-INTEREST-CI-TOP-40&section=PART-1",
+       "title": "SSC 2025 COMPOUND INTEREST (CI) TOP 40 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-COMPOUND-INTEREST-CI-TOP-40-part-2",
+       "linkStr": "SSC-SUB-25-MATH-COMPOUND-INTEREST-CI-TOP-40&section=PART-2",
+       "title": "SSC 2025 COMPOUND INTEREST (CI) TOP 40 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "15 Min",
+       "marks": 30
+      }
+     ]
+    },
+    {
+     "id": "discount-top-60",
+     "title": "Discount Top 60",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-DISCOUNT-TOP-60-part-1",
+       "linkStr": "SSC-SUB-25-MATH-DISCOUNT-TOP-60&section=PART-1",
+       "title": "SSC 2025 DISCOUNT TOP 60 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-DISCOUNT-TOP-60-part-2",
+       "linkStr": "SSC-SUB-25-MATH-DISCOUNT-TOP-60&section=PART-2",
+       "title": "SSC 2025 DISCOUNT TOP 60 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 35,
+       "time": "35 Min",
+       "marks": 70
+      }
+     ]
+    },
+    {
+     "id": "lcm-and-hcf-top-25",
+     "title": "LCM and HCF Top 25",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-LCM-AND-HCF-TOP-25-part-1",
+       "linkStr": "SSC-SUB-25-MATH-LCM-AND-HCF-TOP-25&section=PART-1",
+       "title": "SSC 2025 LCM AND HCF TOP 25 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "mixture-and-alligation-top-50",
+     "title": "Mixture and Alligation Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-MIXTURE-AND-ALLIGATION-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-MATH-MIXTURE-AND-ALLIGATION-TOP-50&section=PART-1",
+       "title": "SSC 2025 MIXTURE AND ALLIGATION TOP 50 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-MIXTURE-AND-ALLIGATION-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-MATH-MIXTURE-AND-ALLIGATION-TOP-50&section=PART-2",
+       "title": "SSC 2025 MIXTURE AND ALLIGATION TOP 50 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "percentage-top-60",
+     "title": "Percentage Top 60",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-PERCENTAGE-TOP-60-part-1",
+       "linkStr": "SSC-SUB-25-MATH-PERCENTAGE-TOP-60&section=PART-1",
+       "title": "SSC 2025 PERCENTAGE TOP 60 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-PERCENTAGE-TOP-60-part-2",
+       "linkStr": "SSC-SUB-25-MATH-PERCENTAGE-TOP-60&section=PART-2",
+       "title": "SSC 2025 PERCENTAGE TOP 60 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 35,
+       "time": "35 Min",
+       "marks": 70
+      }
+     ]
+    },
+    {
+     "id": "profit-and-loss-top-60",
+     "title": "Profit and Loss Top 60",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-PROFIT-AND-LOSS-TOP-60-part-1",
+       "linkStr": "SSC-SUB-25-MATH-PROFIT-AND-LOSS-TOP-60&section=PART-1",
+       "title": "SSC 2025 PROFIT AND LOSS TOP 60 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-PROFIT-AND-LOSS-TOP-60-part-2",
+       "linkStr": "SSC-SUB-25-MATH-PROFIT-AND-LOSS-TOP-60&section=PART-2",
+       "title": "SSC 2025 PROFIT AND LOSS TOP 60 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 35,
+       "time": "35 Min",
+       "marks": 70
+      }
+     ]
+    },
+    {
+     "id": "ratio-and-proportion-top-50",
+     "title": "Ratio and Proportion Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-RATIO-AND-PROPORTION-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-MATH-RATIO-AND-PROPORTION-TOP-50&section=PART-1",
+       "title": "SSC 2025 RATIO AND PROPORTION TOP 50 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-RATIO-AND-PROPORTION-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-MATH-RATIO-AND-PROPORTION-TOP-50&section=PART-2",
+       "title": "SSC 2025 RATIO AND PROPORTION TOP 50 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "simple-interest-si-top-45",
+     "title": "Simple Interest (SI) Top 45",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-SIMPLE-INTEREST-SI-TOP-45-part-1",
+       "linkStr": "SSC-SUB-25-MATH-SIMPLE-INTEREST-SI-TOP-45&section=PART-1",
+       "title": "SSC 2025 SIMPLE INTEREST (SI) TOP 45 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-SIMPLE-INTEREST-SI-TOP-45-part-2",
+       "linkStr": "SSC-SUB-25-MATH-SIMPLE-INTEREST-SI-TOP-45&section=PART-2",
+       "title": "SSC 2025 SIMPLE INTEREST (SI) TOP 45 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 20,
+       "time": "20 Min",
+       "marks": 40
+      }
+     ]
+    },
+    {
+     "id": "simplification-and-approximation-top-50",
+     "title": "Simplification and Approximation Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-SIMPLIFICATION-AND-APPROXIMATION-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-MATH-SIMPLIFICATION-AND-APPROXIMATION-TOP-50&section=PART-1",
+       "title": "SIMPLIFICATION AND APPROXIMATION PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-SIMPLIFICATION-AND-APPROXIMATION-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-MATH-SIMPLIFICATION-AND-APPROXIMATION-TOP-50&section=PART-2",
+       "title": "SIMPLIFICATION AND APPROXIMATION PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "time-and-work-pipe-and-cistern-top-60",
+     "title": "Time And Work & Pipe and Cistern Top 60",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-TIME-AND-WORK-AND-PIPE-AND-CISTERN-TOP-60-part-1",
+       "linkStr": "SSC-SUB-25-MATH-TIME-AND-WORK-AND-PIPE-AND-CISTERN-TOP-60&section=PART-1",
+       "title": "SSC 2025 TIME AND WORK & PIPE AND CISTERN TOP 60 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-TIME-AND-WORK-AND-PIPE-AND-CISTERN-TOP-60-part-2",
+       "linkStr": "SSC-SUB-25-MATH-TIME-AND-WORK-AND-PIPE-AND-CISTERN-TOP-60&section=PART-2",
+       "title": "SSC 2025 TIME AND WORK & PIPE AND CISTERN TOP 60 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 35,
+       "time": "35 Min",
+       "marks": 70
+      }
+     ]
+    },
+    {
+     "id": "time-speed-and-distance-and-train-top-65",
+     "title": "Time Speed and Distance And Train Top 65",
+     "items": [
+      {
+       "id": "SSC-SUB-25-MATH-TIME-SPEED-AND-DISTANCE-AND-TRAIN-TOP-65-part-1",
+       "linkStr": "SSC-SUB-25-MATH-TIME-SPEED-AND-DISTANCE-AND-TRAIN-TOP-65&section=PART-1",
+       "title": "TIME SPEED AND DISTANCE AND TRAIN PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-TIME-SPEED-AND-DISTANCE-AND-TRAIN-TOP-65-part-2",
+       "linkStr": "SSC-SUB-25-MATH-TIME-SPEED-AND-DISTANCE-AND-TRAIN-TOP-65&section=PART-2",
+       "title": "TIME SPEED AND DISTANCE AND TRAIN PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-MATH-TIME-SPEED-AND-DISTANCE-AND-TRAIN-TOP-65-part-3",
+       "linkStr": "SSC-SUB-25-MATH-TIME-SPEED-AND-DISTANCE-AND-TRAIN-TOP-65&section=PART-3",
+       "title": "TIME SPEED AND DISTANCE AND TRAIN PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "15 Min",
+       "marks": 30
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "reasoning",
+   "title": "Reasoning",
+   "view": "chips",
+   "children": [
+    {
+     "id": "blood-relation-top-50",
+     "title": "Blood Relation Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-BLOOD-RELATION-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-BLOOD-RELATION-TOP-50&section=PART-1",
+       "title": "SSC 2025 BLOOD RELATION TOP 50 PART-1",
+       "type": "free",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-BLOOD-RELATION-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-BLOOD-RELATION-TOP-50&section=PART-2",
+       "title": "SSC 2025 BLOOD RELATION TOP 50 PART-2",
+       "type": "free",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "calendar-top-75",
+     "title": "Calendar Top 75",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-CALENDAR-TOP-75-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-CALENDAR-TOP-75&section=PART-1",
+       "title": "SSC 2025 CALENDAR TOP 75 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-CALENDAR-TOP-75-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-CALENDAR-TOP-75&section=PART-2",
+       "title": "SSC 2025 CALENDAR TOP 75 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-CALENDAR-TOP-75-part-3",
+       "linkStr": "SSC-SUB-25-REASONING-CALENDAR-TOP-75&section=PART-3",
+       "title": "SSC 2025 CALENDAR TOP 75 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "coding-decoding-top-75",
+     "title": "Coding Decoding Top 75",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-CODING-DECODING-TOP-75-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-CODING-DECODING-TOP-75&section=PART-1",
+       "title": "SSC 2025 CODING DECODING TOP 75 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-CODING-DECODING-TOP-75-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-CODING-DECODING-TOP-75&section=PART-2",
+       "title": "SSC 2025 CODING DECODING TOP 75 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-CODING-DECODING-TOP-75-part-3",
+       "linkStr": "SSC-SUB-25-REASONING-CODING-DECODING-TOP-75&section=PART-3",
+       "title": "SSC 2025 CODING DECODING TOP 75 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "decision-making-top-75",
+     "title": "Decision Making Top 75",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-DECISION-MAKING-TOP-75-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-DECISION-MAKING-TOP-75&section=PART-1",
+       "title": "SSC 2025 DECISION MAKING TOP 75 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-DECISION-MAKING-TOP-75-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-DECISION-MAKING-TOP-75&section=PART-2",
+       "title": "SSC 2025 DECISION MAKING TOP 75 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-DECISION-MAKING-TOP-75-part-3",
+       "linkStr": "SSC-SUB-25-REASONING-DECISION-MAKING-TOP-75&section=PART-3",
+       "title": "SSC 2025 DECISION MAKING TOP 75 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "letter-series-top-75",
+     "title": "Letter Series Top 75",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-LETTER-SERIES-TOP-75-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-LETTER-SERIES-TOP-75&section=PART-1",
+       "title": "SSC 2025 LETTER SERIES TOP 75 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-LETTER-SERIES-TOP-75-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-LETTER-SERIES-TOP-75&section=PART-2",
+       "title": "SSC 2025 LETTER SERIES TOP 75 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-LETTER-SERIES-TOP-75-part-3",
+       "linkStr": "SSC-SUB-25-REASONING-LETTER-SERIES-TOP-75&section=PART-3",
+       "title": "SSC 2025 LETTER SERIES TOP 75 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "letter-alphabetical-analogy-top-50",
+     "title": "Letter/Alphabetical Analogy Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-LETTER-ALPHABETICAL-ANALOGY-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-LETTER-ALPHABETICAL-ANALOGY-TOP-50&section=PART-1",
+       "title": "SSC 2025 LETTER/ALPHABETICAL ANALOGY TOP 50 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-LETTER-ALPHABETICAL-ANALOGY-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-LETTER-ALPHABETICAL-ANALOGY-TOP-50&section=PART-2",
+       "title": "SSC 2025 LETTER/ALPHABETICAL ANALOGY TOP 50 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "mathematical-operations-top-75",
+     "title": "Mathematical Operations Top 75",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-MATHEMATICAL-OPERATIONS-TOP-75-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-MATHEMATICAL-OPERATIONS-TOP-75&section=PART-1",
+       "title": "SSC 2025 MATHEMATICAL OPERATIONS TOP 75 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-MATHEMATICAL-OPERATIONS-TOP-75-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-MATHEMATICAL-OPERATIONS-TOP-75&section=PART-2",
+       "title": "SSC 2025 MATHEMATICAL OPERATIONS TOP 75 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-MATHEMATICAL-OPERATIONS-TOP-75-part-3",
+       "linkStr": "SSC-SUB-25-REASONING-MATHEMATICAL-OPERATIONS-TOP-75&section=PART-3",
+       "title": "SSC 2025 MATHEMATICAL OPERATIONS TOP 75 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "number-analogy-top-50",
+     "title": "Number Analogy Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-NUMBER-ANALOGY-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-NUMBER-ANALOGY-TOP-50&section=PART-1",
+       "title": "SSC 2025 NUMBER ANALOGY TOP 50 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-NUMBER-ANALOGY-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-NUMBER-ANALOGY-TOP-50&section=PART-2",
+       "title": "SSC 2025 NUMBER ANALOGY TOP 50 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "number-series-top-80",
+     "title": "Number Series Top 80",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-NUMBER-SERIES-TOP-80-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-NUMBER-SERIES-TOP-80&section=PART-1",
+       "title": "SSC 2025 NUMBER SERIES TOP 80 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-NUMBER-SERIES-TOP-80-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-NUMBER-SERIES-TOP-80&section=PART-2",
+       "title": "SSC 2025 NUMBER SERIES TOP 80 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-NUMBER-SERIES-TOP-80-part-3",
+       "linkStr": "SSC-SUB-25-REASONING-NUMBER-SERIES-TOP-80&section=PART-3",
+       "title": "SSC 2025 NUMBER SERIES TOP 80 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 30,
+       "time": "30 Min",
+       "marks": 60
+      }
+     ]
+    },
+    {
+     "id": "odd-one-out-top-75",
+     "title": "Odd One Out Top 75",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-ODD-ONE-OUT-TOP-75-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-ODD-ONE-OUT-TOP-75&section=PART-1",
+       "title": "SSC 2025 ODD ONE OUT TOP 75 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-ODD-ONE-OUT-TOP-75-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-ODD-ONE-OUT-TOP-75&section=PART-2",
+       "title": "SSC 2025 ODD ONE OUT TOP 75 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-ODD-ONE-OUT-TOP-75-part-3",
+       "linkStr": "SSC-SUB-25-REASONING-ODD-ONE-OUT-TOP-75&section=PART-3",
+       "title": "SSC 2025 ODD ONE OUT TOP 75 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "order-ranking-top-75",
+     "title": "Order & Ranking Top 75",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-ORDER-AND-RANKING-TOP-75-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-ORDER-AND-RANKING-TOP-75&section=PART-1",
+       "title": "SSC 2025 ORDER & RANKING TOP 75 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-ORDER-AND-RANKING-TOP-75-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-ORDER-AND-RANKING-TOP-75&section=PART-2",
+       "title": "SSC 2025 ORDER & RANKING TOP 75 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-ORDER-AND-RANKING-TOP-75-part-3",
+       "linkStr": "SSC-SUB-25-REASONING-ORDER-AND-RANKING-TOP-75&section=PART-3",
+       "title": "SSC 2025 ORDER & RANKING TOP 75 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "seating-arrangement-top-50",
+     "title": "Seating Arrangement Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-SEATING-ARRANGEMENT-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-SEATING-ARRANGEMENT-TOP-50&section=PART-1",
+       "title": "SSC 2025 SEATING ARRANGEMENT TOP 50 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-SEATING-ARRANGEMENT-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-SEATING-ARRANGEMENT-TOP-50&section=PART-2",
+       "title": "SSC 2025 SEATING ARRANGEMENT TOP 50 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "statement-conclusion-top-65",
+     "title": "Statement & Conclusion Top 65",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-STATEMENT-AND-CONCLUSION-TOP-65-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-STATEMENT-AND-CONCLUSION-TOP-65&section=PART-1",
+       "title": "SSC 2025 STATEMENT & CONCLUSION TOP 65 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-STATEMENT-AND-CONCLUSION-TOP-65-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-STATEMENT-AND-CONCLUSION-TOP-65&section=PART-2",
+       "title": "SSC 2025 STATEMENT & CONCLUSION TOP 65 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-STATEMENT-AND-CONCLUSION-TOP-65-part-3",
+       "linkStr": "SSC-SUB-25-REASONING-STATEMENT-AND-CONCLUSION-TOP-65&section=PART-3",
+       "title": "SSC 2025 STATEMENT & CONCLUSION TOP 65 PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "15 Min",
+       "marks": 30
+      }
+     ]
+    },
+    {
+     "id": "syllogism-top-50",
+     "title": "Syllogism Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-SYLLOGISM-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-SYLLOGISM-TOP-50&section=PART-1",
+       "title": "SSC 2025 SYLLOGISM TOP 50 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-SYLLOGISM-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-SYLLOGISM-TOP-50&section=PART-2",
+       "title": "SSC 2025 SYLLOGISM TOP 50 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "word-analogy-top-50",
+     "title": "Word Analogy Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-WORD-ANALOGY-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-WORD-ANALOGY-TOP-50&section=PART-1",
+       "title": "SSC 2025 WORD ANALOGY TOP 50 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-WORD-ANALOGY-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-WORD-ANALOGY-TOP-50&section=PART-2",
+       "title": "SSC 2025 WORD ANALOGY TOP 50 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "word-formation-top-50",
+     "title": "Word Formation Top 50",
+     "items": [
+      {
+       "id": "SSC-SUB-25-REASONING-WORD-FORMATION-TOP-50-part-1",
+       "linkStr": "SSC-SUB-25-REASONING-WORD-FORMATION-TOP-50&section=PART-1",
+       "title": "SSC 2025 WORD FORMATION TOP 50 PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-25-REASONING-WORD-FORMATION-TOP-50-part-2",
+       "linkStr": "SSC-SUB-25-REASONING-WORD-FORMATION-TOP-50&section=PART-2",
+       "title": "SSC 2025 WORD FORMATION TOP 50 PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  }
+ ]
+}

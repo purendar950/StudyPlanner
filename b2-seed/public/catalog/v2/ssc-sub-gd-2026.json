@@ -1,1 +1,2362 @@
-{"pkg":"ssc","view":"cards","unit":"subjects","config":{"partQs":25,"marksPerQ":2,"mergeLast":true,"mergeThreshold":15,"partSuffixId":"-part-","partSuffixLink":"&section=PART-","partSuffixTitle":" PART-","full_link":"test.html","subject_link":"test.html"},"children":[{"id":"math","title":"Math","view":"chips","unit":"topics","children":[{"id":"algebra","title":"Algebra","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-ALGEBRA","title":"SSC GD 2026 · Algebra","parts":[25,25,25],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"average","title":"Average","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-AVERAGE","title":"SSC GD 2026 · Average","parts":[25,25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"geometry","title":"Geometry","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-GEOMETRY","title":"SSC GD 2026 · Geometry","parts":[7],"type":"free","pkg":"ssc"}}]},{"id":"mensuration-2d","title":"Mensuration (2D)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-MENSURATION-2D-","title":"SSC GD 2026 · Mensuration (2D)","parts":[25,25,25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"mixture-and-alligation","title":"Mixture and Alligation","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-MIXTURE-AND-ALLIGATION","title":"SSC GD 2026 · Mixture and Alligation","parts":[7],"type":"free","pkg":"ssc"}}]},{"id":"number-system","title":"Number System","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-NUMBER-SYSTEM","title":"SSC GD 2026 · Number System","parts":[25,25,25,25,25,25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"percentage","title":"Percentage","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-PERCENTAGE","title":"SSC GD 2026 · Percentage","parts":[25,25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"profit-and-loss","title":"Profit and Loss","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-PROFIT-AND-LOSS","title":"SSC GD 2026 · Profit and Loss","parts":[25,25,25,25,25,25,25,3],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"progression","title":"Progression","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-PROGRESSION","title":"SSC GD 2026 · Progression","parts":[25,16],"type":"free","pkg":"ssc"}}]},{"id":"ratio-and-proportion","title":"Ratio and Proportion","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-RATIO-AND-PROPORTION","title":"SSC GD 2026 · Ratio and Proportion","parts":[25,13],"type":"free","pkg":"ssc"}}]},{"id":"simplification-and-approximation","title":"Simplification and Approximation","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-SIMPLIFICATION-AND-APPROXIMATION","title":"SSC GD 2026 · Simplification and Approximation","parts":[25,25,25,25,25,25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"time-speed-and-distance","title":"Time Speed and Distance","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-TIME-SPEED-AND-DISTANCE","title":"SSC GD 2026 · Time Speed and Distance","parts":[25,25,25,21],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"time-and-work","title":"Time and Work","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-TIME-AND-WORK","title":"SSC GD 2026 · Time and Work","parts":[25,25,25,25,14],"type":"free","freeParts":2,"pkg":"ssc"}}]}]},{"id":"reasoning","title":"Reasoning","view":"chips","unit":"topics","children":[{"id":"blood-relations","title":"BLOOD RELATIONS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-BLOOD-RELATIONS","title":"SSC GD 2026 · BLOOD RELATIONS","parts":[5],"type":"free","pkg":"ssc"}}]},{"id":"clock-calendar","title":"CLOCK & CALENDAR","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-CLOCK-CALENDAR","title":"SSC GD 2026 · CLOCK & CALENDAR","parts":[25,25,25,25,20],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"coding-decoding","title":"CODING & DECODING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-CODING-DECODING","title":"SSC GD 2026 · CODING & DECODING","parts":[25,25,21],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"figure-series","title":"FIGURE SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-FIGURE-SERIES","title":"SSC GD 2026 · FIGURE SERIES","parts":[25,25,25,17],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"inequality","title":"INEQUALITY","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-INEQUALITY","title":"SSC GD 2026 · INEQUALITY","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"letter-alphanumeric-series","title":"LETTER & ALPHANUMERIC SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-LETTER-ALPHANUMERIC-SERIES","title":"SSC GD 2026 · LETTER & ALPHANUMERIC SERIES","parts":[25,25,25,21],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"letter-series","title":"LETTER SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-LETTER-SERIES","title":"SSC GD 2026 · LETTER SERIES","parts":[25,25,25,25,4],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"letter-alphabetical-analogy","title":"LETTER/ALPHABETICAL ANALOGY","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-LETTER-ALPHABETICAL-ANALOGY","title":"SSC GD 2026 · LETTER/ALPHABETICAL ANALOGY","parts":[25,25,25,17],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"letter-word-position-analysis","title":"LETTER/WORD POSITION ANALYSIS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-LETTER-WORD-POSITION-ANALYSIS","title":"SSC GD 2026 · LETTER/WORD POSITION ANALYSIS","parts":[25,18],"type":"free","pkg":"ssc"}}]},{"id":"mixed-arrangement","title":"MIXED ARRANGEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-MIXED-ARRANGEMENT","title":"SSC GD 2026 · MIXED ARRANGEMENT","parts":[25,19],"type":"free","pkg":"ssc"}}]},{"id":"number-analogy","title":"NUMBER ANALOGY","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-NUMBER-ANALOGY","title":"SSC GD 2026 · NUMBER ANALOGY","parts":[25,25,25,25,25,25,25,22],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"number-series","title":"NUMBER SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-NUMBER-SERIES","title":"SSC GD 2026 · NUMBER SERIES","parts":[25,25,25,25,14],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"odd-one-out","title":"ODD ONE OUT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-ODD-ONE-OUT","title":"SSC GD 2026 · ODD ONE OUT","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"order-ranking","title":"ORDER & RANKING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-ORDER-RANKING","title":"SSC GD 2026 · ORDER & RANKING","parts":[25,13],"type":"free","pkg":"ssc"}}]},{"id":"seating-arrangement","title":"SEATING ARRANGEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-SEATING-ARRANGEMENT","title":"SSC GD 2026 · SEATING ARRANGEMENT","parts":[25,25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"syllogism","title":"SYLLOGISM","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-SYLLOGISM","title":"SSC GD 2026 · SYLLOGISM","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"word-analogy","title":"WORD ANALOGY","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-WORD-ANALOGY","title":"SSC GD 2026 · WORD ANALOGY","parts":[25,25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}}]}]},{"id":"english","title":"English","view":"chips","unit":"topics","children":[{"id":"active-passive-voice","title":"ACTIVE PASSIVE VOICE","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-ACTIVE-PASSIVE-VOICE","title":"SSC GD 2026 · ACTIVE PASSIVE VOICE","parts":[25,25,25,25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"antonym","title":"ANTONYM","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-ANTONYM","title":"SSC GD 2026 · ANTONYM","parts":[25,25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"cloze-test","title":"CLOZE TEST","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-CLOZE-TEST","title":"SSC GD 2026 · CLOZE TEST","parts":[25,25,25,25,20],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"fill-in-the-blanks","title":"FILL IN THE BLANKS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-FILL-IN-THE-BLANKS","title":"SSC GD 2026 · FILL IN THE BLANKS","parts":[25,25,25,25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"homophones-and-homonyms","title":"HOMOPHONES AND HOMONYMS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-HOMOPHONES-AND-HOMONYMS","title":"SSC GD 2026 · HOMOPHONES AND HOMONYMS","parts":[2],"type":"free","pkg":"ssc"}}]},{"id":"idioms-and-phrases","title":"IDIOMS AND PHRASES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-IDIOMS-AND-PHRASES","title":"SSC GD 2026 · IDIOMS AND PHRASES","parts":[25,25,16],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"miscellaneous","title":"MISCELLANEOUS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-MISCELLANEOUS","title":"SSC GD 2026 · MISCELLANEOUS","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"one-word-substitution","title":"ONE WORD SUBSTITUTION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-ONE-WORD-SUBSTITUTION","title":"SSC GD 2026 · ONE WORD SUBSTITUTION","parts":[25,25,25,9],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"para-jumbles-pqrs","title":"PARA JUMBLES (PQRS)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-PARA-JUMBLES-PQRS-","title":"SSC GD 2026 · PARA JUMBLES (PQRS)","parts":[25,25,25,18],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"reading-comprehension","title":"READING COMPREHENSION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-READING-COMPREHENSION","title":"SSC GD 2026 · READING COMPREHENSION","parts":[25,25,25,25,25,25,24],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"sentence-improvement","title":"SENTENCE IMPROVEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-SENTENCE-IMPROVEMENT","title":"SSC GD 2026 · SENTENCE IMPROVEMENT","parts":[25,25,25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"spelling-check","title":"SPELLING CHECK","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-SPELLING-CHECK","title":"SSC GD 2026 · SPELLING CHECK","parts":[25,25,25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"spotting-errors","title":"SPOTTING ERRORS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-SPOTTING-ERRORS","title":"SSC GD 2026 · SPOTTING ERRORS","parts":[25,13],"type":"free","pkg":"ssc"}}]},{"id":"synonym","title":"SYNONYM","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-SYNONYM","title":"SSC GD 2026 · SYNONYM","parts":[25,25,14],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"word-usage","title":"WORD USAGE","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-WORD-USAGE","title":"SSC GD 2026 · WORD USAGE","parts":[3],"type":"free","pkg":"ssc"}}]}]},{"id":"general-awareness","title":"General Awareness","view":"chips","unit":"topics","children":[{"id":"ancient-history","title":"Ancient History","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-ANCIENT-HISTORY","title":"SSC GD 2026 · Ancient History","parts":[25,6],"type":"free","pkg":"ssc"}}]},{"id":"art-and-culture","title":"Art and Culture","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-ART-AND-CULTURE","title":"SSC GD 2026 · Art and Culture","parts":[25,25,25,25,20],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"biology","title":"Biology","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-BIOLOGY","title":"SSC GD 2026 · Biology","parts":[25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"chemistry","title":"Chemistry","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-CHEMISTRY","title":"SSC GD 2026 · Chemistry","parts":[16],"type":"free","pkg":"ssc"}}]},{"id":"current-affairs","title":"Current Affairs","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-CURRENT-AFFAIRS","title":"SSC GD 2026 · Current Affairs","parts":[25,25,25,25,25,25,25,25,25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"economics","title":"Economics","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-ECONOMICS","title":"SSC GD 2026 · Economics","parts":[25,25,25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"environment","title":"Environment","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-ENVIRONMENT","title":"SSC GD 2026 · Environment","parts":[25],"type":"free","pkg":"ssc"}}]},{"id":"geography","title":"Geography","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-GEOGRAPHY","title":"SSC GD 2026 · Geography","parts":[25,25,25,25,25,20],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"medieval-history","title":"Medieval History","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-MEDIEVAL-HISTORY","title":"SSC GD 2026 · Medieval History","parts":[25,14],"type":"free","pkg":"ssc"}}]},{"id":"modern-history","title":"Modern History","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-MODERN-HISTORY","title":"SSC GD 2026 · Modern History","parts":[25,25],"type":"free","pkg":"ssc"}}]},{"id":"physics","title":"Physics","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-PHYSICS","title":"SSC GD 2026 · Physics","parts":[25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"polity","title":"Polity","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-POLITY","title":"SSC GD 2026 · Polity","parts":[25,25,25,25,13],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"science-and-technology","title":"Science and Technology","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-SCIENCE-AND-TECHNOLOGY","title":"SSC GD 2026 · Science and Technology","parts":[21],"type":"free","pkg":"ssc"}}]},{"id":"static-gk","title":"Static GK","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-GD-2026-STATIC-GK","title":"SSC GD 2026 · Static GK","parts":[25,25,25,25,25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]}]}]}
+{
+ "pkg": "ssc",
+ "view": "cards",
+ "unit": "subjects",
+ "config": {
+  "partQs": 25,
+  "marksPerQ": 2,
+  "partSuffixId": "-part-",
+  "partSuffixLink": "&section=PART-",
+  "partSuffixTitle": " PART-",
+  "mergeLast": false,
+  "mergeThreshold": 15,
+  "full_link": "test.html",
+  "subject_link": "test.html"
+ },
+ "children": [
+  {
+   "id": "math",
+   "title": "Math",
+   "view": "chips",
+   "children": [
+    {
+     "id": "simplification-and-approximation",
+     "title": "Simplification and Approximation",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-SIMPLIFICATION-AND-APPROXIMATION",
+      "title": "GD 2026 Simplification and Approximation",
+      "totalQs": 286,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "number-system",
+     "title": "Number System",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-NUMBER-SYSTEM",
+      "title": "GD 2026 Number System",
+      "totalQs": 76,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "lcm-and-hcf",
+     "title": "LCM and HCF",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-LCM-AND-HCF",
+      "title": "GD 2026 LCM and HCF",
+      "totalQs": 92,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "average",
+     "title": "Average",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-AVERAGE",
+      "title": "GD 2026 Average",
+      "totalQs": 67,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "percentage",
+     "title": "Percentage",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-PERCENTAGE",
+      "title": "GD 2026 Percentage",
+      "totalQs": 92,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "ratio-and-proportion",
+     "title": "Ratio and Proportion",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-RATIO-AND-PROPORTION",
+      "title": "GD 2026 Ratio and Proportion",
+      "totalQs": 29,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "profit-and-loss",
+     "title": "Profit and Loss",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-PROFIT-AND-LOSS",
+      "title": "GD 2026 Profit and Loss",
+      "totalQs": 104,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "discount",
+     "title": "Discount",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-DISCOUNT",
+      "title": "GD 2026 Discount",
+      "totalQs": 76,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mixture-and-alligation",
+     "title": "Mixture and Alligation",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-MIXTURE-AND-ALLIGATION",
+      "title": "GD 2026 Mixture and Alligation",
+      "totalQs": 9,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "time-and-work",
+     "title": "Time and Work",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-TIME-AND-WORK",
+      "title": "GD 2026 Time and Work",
+      "totalQs": 108,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "time-speed-and-distance",
+     "title": "Time Speed and Distance",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-TIME-SPEED-AND-DISTANCE",
+      "title": "GD 2026 Time Speed and Distance",
+      "totalQs": 53,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "boat-and-stream",
+     "title": "Boat and Stream",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-BOAT-AND-STREAM",
+      "title": "GD 2026 Boat and Stream",
+      "totalQs": 13,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "problems-on-trains",
+     "title": "Problems on Trains",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-PROBLEMS-ON-TRAINS",
+      "title": "GD 2026 Problems on Trains",
+      "totalQs": 39,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "pipe-and-cistern",
+     "title": "Pipe and Cistern",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-PIPE-AND-CISTERN",
+      "title": "GD 2026 Pipe and Cistern",
+      "totalQs": 12,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "algebra",
+     "title": "Algebra",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-ALGEBRA",
+      "title": "GD 2026 Algebra",
+      "totalQs": 2,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "progression",
+     "title": "Progression",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-PROGRESSION",
+      "title": "GD 2026 Progression",
+      "totalQs": 24,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "geometry",
+     "title": "Geometry",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-GEOMETRY",
+      "title": "GD 2026 Geometry",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mensuration-2d",
+     "title": "Mensuration (2D)",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-MENSURATION-2D",
+      "title": "GD 2026 Mensuration (2D)",
+      "totalQs": 109,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mensuration-3d",
+     "title": "Mensuration (3D)",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-MENSURATION-3D",
+      "title": "GD 2026 Mensuration (3D)",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "height-and-distance",
+     "title": "Height and Distance",
+     "items": {
+      "id": "SSC-SUB-26-GD-MATH-HEIGHT-AND-DISTANCE",
+      "title": "GD 2026 Height and Distance",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "reasoning",
+   "title": "Reasoning",
+   "view": "chips",
+   "children": [
+    {
+     "id": "number-series",
+     "title": "Number Series",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-NUMBER-SERIES",
+      "title": "GD 2026 Number Series",
+      "totalQs": 115,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "letter-alphanumeric-series",
+     "title": "Letter & Alphanumeric Series",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-LETTER-AND-ALPHANUMERIC-SERIES",
+      "title": "GD 2026 Letter & Alphanumeric Series",
+      "totalQs": 200,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "number-analogy",
+     "title": "Number Analogy",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-NUMBER-ANALOGY",
+      "title": "GD 2026 Number Analogy",
+      "totalQs": 104,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "letter-alphabetical-analogy",
+     "title": "Letter/Alphabetical Analogy",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-LETTER-ALPHABETICAL-ANALOGY",
+      "title": "GD 2026 Letter/Alphabetical Analogy",
+      "totalQs": 188,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "coding-decoding",
+     "title": "Coding & Decoding",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-CODING-AND-DECODING",
+      "title": "GD 2026 Coding & Decoding",
+      "totalQs": 71,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "word-formation-letter-word-position",
+     "title": "Word Formation & Letter/Word Position",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-WORD-FORMATION-AND-LETTER-WORD-POSITION",
+      "title": "GD 2026 Word Formation & Letter/Word Position",
+      "totalQs": 20,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "dictionary-alphabetical-order",
+     "title": "Dictionary / Alphabetical Order",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-DICTIONARY-ALPHABETICAL-ORDER",
+      "title": "GD 2026 Dictionary / Alphabetical Order",
+      "totalQs": 27,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "seating-mixed-arrangement",
+     "title": "Seating & Mixed Arrangement",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-SEATING-AND-MIXED-ARRANGEMENT",
+      "title": "GD 2026 Seating & Mixed Arrangement",
+      "totalQs": 81,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "blood-relations",
+     "title": "Blood Relations",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-BLOOD-RELATIONS",
+      "title": "GD 2026 Blood Relations",
+      "totalQs": 5,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "order-ranking",
+     "title": "Order & Ranking",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-ORDER-AND-RANKING",
+      "title": "GD 2026 Order & Ranking",
+      "totalQs": 40,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "clock-calendar",
+     "title": "Clock & Calendar",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-CLOCK-AND-CALENDAR",
+      "title": "GD 2026 Clock & Calendar",
+      "totalQs": 119,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "age-problems",
+     "title": "Age Problems",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-AGE-PROBLEMS",
+      "title": "GD 2026 Age Problems",
+      "totalQs": 20,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "inequality",
+     "title": "Inequality",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-INEQUALITY",
+      "title": "GD 2026 Inequality",
+      "totalQs": 2,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "syllogism",
+     "title": "Syllogism",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-SYLLOGISM",
+      "title": "GD 2026 Syllogism",
+      "totalQs": 3,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "figure-series-figure-analogy",
+     "title": "Figure Series & Figure Analogy",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-FIGURE-SERIES-AND-FIGURE-ANALOGY",
+      "title": "GD 2026 Figure Series & Figure Analogy",
+      "totalQs": 183,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "paper-folding-cutting-mirror-water-images",
+     "title": "Paper Folding, Cutting & Mirror/Water Images",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-PAPER-FOLDING-CUTTING-AND-MIRROR-WATER-IMAGES",
+      "title": "GD 2026 Paper Folding, Cutting & Mirror/Water Images",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "miscellaneous",
+     "title": "Miscellaneous",
+     "items": {
+      "id": "SSC-SUB-26-GD-REASONING-MISCELLANEOUS",
+      "title": "GD 2026 Miscellaneous",
+      "totalQs": 21,
+      "type": "paid"
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "english",
+   "title": "English",
+   "view": "chips",
+   "children": [
+    {
+     "id": "synonym",
+     "title": "Synonym",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-SYNONYM",
+      "title": "GD 2026 Synonym",
+      "totalQs": 64,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "antonym",
+     "title": "Antonym",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-ANTONYM",
+      "title": "GD 2026 Antonym",
+      "totalQs": 76,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "one-word-substitution",
+     "title": "One Word Substitution",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-ONE-WORD-SUBSTITUTION",
+      "title": "GD 2026 One Word Substitution",
+      "totalQs": 82,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "idioms-and-phrases",
+     "title": "Idioms and Phrases",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-IDIOMS-AND-PHRASES",
+      "title": "GD 2026 Idioms and Phrases",
+      "totalQs": 104,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "homophones-and-homonyms",
+     "title": "Homophones and Homonyms",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-HOMOPHONES-AND-HOMONYMS",
+      "title": "GD 2026 Homophones and Homonyms",
+      "totalQs": 13,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "spelling-check",
+     "title": "Spelling Check",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-SPELLING-CHECK",
+      "title": "GD 2026 Spelling Check",
+      "totalQs": 101,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "fill-in-the-blanks",
+     "title": "Fill in the Blanks",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-FILL-IN-THE-BLANKS",
+      "title": "GD 2026 Fill in the Blanks",
+      "totalQs": 107,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "spotting-errors",
+     "title": "Spotting Errors",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-SPOTTING-ERRORS",
+      "title": "GD 2026 Spotting Errors",
+      "totalQs": 38,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "sentence-improvement",
+     "title": "Sentence Improvement",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-SENTENCE-IMPROVEMENT",
+      "title": "GD 2026 Sentence Improvement",
+      "totalQs": 86,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "active-passive-voice",
+     "title": "Active Passive Voice",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-ACTIVE-PASSIVE-VOICE",
+      "title": "GD 2026 Active Passive Voice",
+      "totalQs": 136,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "para-jumbles-pqrs",
+     "title": "Para Jumbles (PQRS)",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-PARA-JUMBLES-PQRS",
+      "title": "GD 2026 Para Jumbles (PQRS)",
+      "totalQs": 93,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "cloze-test",
+     "title": "Cloze Test",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-CLOZE-TEST",
+      "title": "GD 2026 Cloze Test",
+      "totalQs": 115,
+      "type": "paid",
+      "parts": [
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 15,
+        "time": "18 Min"
+       }
+      ]
+     }
+    },
+    {
+     "id": "passage",
+     "title": "Passage",
+     "items": {
+      "id": "SSC-SUB-26-GD-ENGLISH-PASSAGE",
+      "title": "GD 2026 Passage",
+      "totalQs": 185,
+      "type": "paid",
+      "parts": [
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 10,
+        "time": "12 Min"
+       }
+      ]
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "hindi",
+   "title": "Hindi",
+   "view": "chips",
+   "children": [
+    {
+     "id": "x",
+     "title": "संधि",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-SANDHI",
+      "title": "GD 2026 संधि",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "x-2",
+     "title": "उपसर्ग और प्रत्यय",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-UPSARG-AUR-PRATYAY",
+      "title": "GD 2026 उपसर्ग और प्रत्यय",
+      "totalQs": 13,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "x-3",
+     "title": "तत्सम-तद्भव एवं देशज-विदेशज",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-TATSAM-TADBHAV-DESHAJ-VIDESHAJ",
+      "title": "GD 2026 तत्सम-तद्भव एवं देशज-विदेशज",
+      "totalQs": 14,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "x-4",
+     "title": "पर्यायवाची शब्द",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-PARYAYVACHI-SHABD",
+      "title": "GD 2026 पर्यायवाची शब्द",
+      "totalQs": 24,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "x-5",
+     "title": "विलोम शब्द",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-VILOM-SHABD",
+      "title": "GD 2026 विलोम शब्द",
+      "totalQs": 28,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "x-6",
+     "title": "वर्तनी शुद्धि",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-VARTANI-SHUDDHI",
+      "title": "GD 2026 वर्तनी शुद्धि",
+      "totalQs": 155,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "x-7",
+     "title": "वाक्य शुद्धि",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-VAKYA-SHUDDHI",
+      "title": "GD 2026 वाक्य शुद्धि",
+      "totalQs": 41,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "x-8",
+     "title": "विराम चिह्न",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-VIRAM-CHIHN",
+      "title": "GD 2026 विराम चिह्न",
+      "totalQs": 18,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "x-9",
+     "title": "पारिभाषिक शब्दावली",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-PARIBHASHIK-SHABDAVALI",
+      "title": "GD 2026 पारिभाषिक शब्दावली",
+      "totalQs": 106,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "x-10",
+     "title": "शब्दार्थ एवं शब्द प्रयोग",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-SHABDARTH-EVAM-SHABD-PRAYOG",
+      "title": "GD 2026 शब्दार्थ एवं शब्द प्रयोग",
+      "totalQs": 492,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "x-11",
+     "title": "गद्यांश",
+     "items": {
+      "id": "SSC-SUB-26-GD-HINDI-GADYANSH",
+      "title": "GD 2026 गद्यांश",
+      "totalQs": 300,
+      "type": "paid",
+      "parts": [
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       }
+      ]
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "general-awareness",
+   "title": "General Awareness",
+   "view": "chips",
+   "children": [
+    {
+     "id": "static-gk",
+     "title": "Static GK",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Static GK)",
+        "totalQs": 335,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "sports-static-current",
+       "title": "Sports(Static & Current)",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-SPORTS-STATIC-AND-CURRENT",
+        "title": "GD 2026 Sports(Static & Current) (Static GK)",
+        "totalQs": 133,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "music-and-musical-instruments",
+       "title": "Music and Musical Instruments",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-MUSIC-AND-MUSICAL-INSTRUMENTS",
+        "title": "GD 2026 Music and Musical Instruments (Static GK)",
+        "totalQs": 22,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "classical-dance",
+       "title": "Classical Dance",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-CLASSICAL-DANCE",
+        "title": "GD 2026 Classical Dance (Static GK)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "folk-dances-and-festivals",
+       "title": "Folk Dances and Festivals",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-FOLK-DANCES-AND-FESTIVALS",
+        "title": "GD 2026 Folk Dances and Festivals (Static GK)",
+        "totalQs": 70,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "books-and-authors",
+       "title": "Books and Authors",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-BOOKS-AND-AUTHORS",
+        "title": "GD 2026 Books and Authors (Static GK)",
+        "totalQs": 31,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "international-organisations",
+       "title": "International Organisations",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-INTERNATIONAL-ORGANISATIONS",
+        "title": "GD 2026 International Organisations (Static GK)",
+        "totalQs": 19,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "government-schemes",
+       "title": "Government Schemes",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-GOVERNMENT-SCHEMES",
+        "title": "GD 2026 Government Schemes (Static GK)",
+        "totalQs": 14,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "census",
+       "title": "Census",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-CENSUS",
+        "title": "GD 2026 Census (Static GK)",
+        "totalQs": 19,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-organisations",
+       "title": "National Organisations",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-NATIONAL-ORGANISATIONS",
+        "title": "GD 2026 National Organisations (Static GK)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "awards-and-honours",
+       "title": "Awards and Honours",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-AWARDS-AND-HONOURS",
+        "title": "GD 2026 Awards and Honours (Static GK)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-STG-MISCELLANEOUS",
+        "title": "GD 2026 Miscellaneous (Static GK)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "art-and-culture",
+     "title": "Art and Culture",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ART-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Art and Culture)",
+        "totalQs": 14,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "architecture-and-temples",
+       "title": "Architecture and Temples",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ART-ARCHITECTURE-AND-TEMPLES",
+        "title": "GD 2026 Architecture and Temples (Art and Culture)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "painting",
+       "title": "Painting",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ART-PAINTING",
+        "title": "GD 2026 Painting (Art and Culture)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ancient-history",
+     "title": "Ancient History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ANH-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Ancient History)",
+        "totalQs": 37,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "indus-valley-civilization",
+       "title": "Indus Valley Civilization",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ANH-INDUS-VALLEY-CIVILIZATION",
+        "title": "GD 2026 Indus Valley Civilization (Ancient History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "vedic-age",
+       "title": "Vedic Age",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ANH-VEDIC-AGE",
+        "title": "GD 2026 Vedic Age (Ancient History)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "jainism-and-buddhism",
+       "title": "Jainism and Buddhism",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ANH-JAINISM-AND-BUDDHISM",
+        "title": "GD 2026 Jainism and Buddhism (Ancient History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "mahajanapadas",
+       "title": "Mahajanapadas",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ANH-MAHAJANAPADAS",
+        "title": "GD 2026 Mahajanapadas (Ancient History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "maurya-dynasty",
+       "title": "Maurya Dynasty",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ANH-MAURYA-DYNASTY",
+        "title": "GD 2026 Maurya Dynasty (Ancient History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "post-maurya-dynasties",
+       "title": "Post-Maurya Dynasties",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ANH-POST-MAURYA-DYNASTIES",
+        "title": "GD 2026 Post-Maurya Dynasties (Ancient History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gupta-dynasty",
+       "title": "Gupta Dynasty",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ANH-GUPTA-DYNASTY",
+        "title": "GD 2026 Gupta Dynasty (Ancient History)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "post-gupta-dynasties",
+       "title": "Post-Gupta Dynasties",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ANH-POST-GUPTA-DYNASTIES",
+        "title": "GD 2026 Post-Gupta Dynasties (Ancient History)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "south-indian-history-tripartite-struggle-and-cholas",
+       "title": "South Indian History & Tripartite Struggle and Cholas",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ANH-SOUTH-INDIAN-HISTORY-AND-TRIPARTITE-STRUGGLE-AND-CHOLAS",
+        "title": "GD 2026 South Indian History & Tripartite Struggle and Cholas (Ancient History)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "medieval-history",
+     "title": "Medieval History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDH-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Medieval History)",
+        "totalQs": 30,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "delhi-sultanate",
+       "title": "Delhi Sultanate",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDH-DELHI-SULTANATE",
+        "title": "GD 2026 Delhi Sultanate (Medieval History)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "the-mughal-empire",
+       "title": "The Mughal Empire",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDH-THE-MUGHAL-EMPIRE",
+        "title": "GD 2026 The Mughal Empire (Medieval History)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "marathas",
+       "title": "Marathas",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDH-MARATHAS",
+        "title": "GD 2026 Marathas (Medieval History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "bhakti-and-sufi-movements",
+       "title": "Bhakti and Sufi Movements",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDH-BHAKTI-AND-SUFI-MOVEMENTS",
+        "title": "GD 2026 Bhakti and Sufi Movements (Medieval History)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDH-MISCELLANEOUS",
+        "title": "GD 2026 Miscellaneous (Medieval History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "modern-history",
+     "title": "Modern History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Modern History)",
+        "totalQs": 46,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "governor-general-and-viceroy",
+       "title": "Governor-General and Viceroy",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-GOVERNOR-GENERAL-AND-VICEROY",
+        "title": "GD 2026 Governor-General and Viceroy (Modern History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "advent-of-europeans",
+       "title": "Advent of Europeans",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-ADVENT-OF-EUROPEANS",
+        "title": "GD 2026 Advent of Europeans (Modern History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gandhian-era",
+       "title": "Gandhian Era",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-GANDHIAN-ERA",
+        "title": "GD 2026 Gandhian Era (Modern History)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "indian-national-congress",
+       "title": "Indian National Congress",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-INDIAN-NATIONAL-CONGRESS",
+        "title": "GD 2026 Indian National Congress (Modern History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "socio-religious-reforms",
+       "title": "Socio Religious Reforms",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-SOCIO-RELIGIOUS-REFORMS",
+        "title": "GD 2026 Socio Religious Reforms (Modern History)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "revolt-of-1857",
+       "title": "Revolt of 1857",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-REVOLT-OF-1857",
+        "title": "GD 2026 Revolt of 1857 (Modern History)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "british-rule-and-its-impact",
+       "title": "British Rule and Its Impact",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-BRITISH-RULE-AND-ITS-IMPACT",
+        "title": "GD 2026 British Rule and Its Impact (Modern History)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "princely-states",
+       "title": "Princely States",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-PRINCELY-STATES",
+        "title": "GD 2026 Princely States (Modern History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "bengal-partition",
+       "title": "Bengal Partition",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-BENGAL-PARTITION",
+        "title": "GD 2026 Bengal Partition (Modern History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "tribal-and-peasant-revolts",
+       "title": "Tribal and Peasant Revolts",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-TRIBAL-AND-PEASANT-REVOLTS",
+        "title": "GD 2026 Tribal and Peasant Revolts (Modern History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-MDN-MISCELLANEOUS",
+        "title": "GD 2026 Miscellaneous (Modern History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "economics",
+     "title": "Economics",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Economics)",
+        "totalQs": 104,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-income",
+       "title": "National Income",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-NATIONAL-INCOME",
+        "title": "GD 2026 National Income (Economics)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "budget-and-taxation",
+       "title": "Budget and Taxation",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-BUDGET-AND-TAXATION",
+        "title": "GD 2026 Budget and Taxation (Economics)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "inflation-and-unemployment",
+       "title": "Inflation and Unemployment",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-INFLATION-AND-UNEMPLOYMENT",
+        "title": "GD 2026 Inflation and Unemployment (Economics)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "1991-reforms-and-industrial-policy",
+       "title": "1991 Reforms And Industrial policy",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-1991-REFORMS-AND-INDUSTRIAL-POLICY",
+        "title": "GD 2026 1991 Reforms And Industrial policy (Economics)",
+        "totalQs": 17,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "five-year-plan-and-industrial-policy-resolution",
+       "title": "Five Year Plan and Industrial Policy Resolution",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-FIVE-YEAR-PLAN-AND-INDUSTRIAL-POLICY-RESOLUTION",
+        "title": "GD 2026 Five Year Plan and Industrial Policy Resolution (Economics)",
+        "totalQs": 24,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reports-and-indices",
+       "title": "Reports and Indices",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-REPORTS-AND-INDICES",
+        "title": "GD 2026 Reports and Indices (Economics)",
+        "totalQs": 18,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "basics-of-economy",
+       "title": "Basics of Economy",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-BASICS-OF-ECONOMY",
+        "title": "GD 2026 Basics of Economy (Economics)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "banking",
+       "title": "Banking",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-BANKING",
+        "title": "GD 2026 Banking (Economics)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "monetary-policy",
+       "title": "Monetary Policy",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-MONETARY-POLICY",
+        "title": "GD 2026 Monetary Policy (Economics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "poverty-and-balance-of-payment",
+       "title": "Poverty and Balance of Payment",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-POVERTY-AND-BALANCE-OF-PAYMENT",
+        "title": "GD 2026 Poverty and Balance of Payment (Economics)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ECO-MISCELLANEOUS",
+        "title": "GD 2026 Miscellaneous (Economics)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "polity",
+     "title": "Polity",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Polity)",
+        "totalQs": 101,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "salient-features-of-the-constitution",
+       "title": "Salient Features of the Constitution",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-SALIENT-FEATURES-OF-THE-CONSTITUTION",
+        "title": "GD 2026 Salient Features of the Constitution (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "fundamental-rights",
+       "title": "Fundamental Rights",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-FUNDAMENTAL-RIGHTS",
+        "title": "GD 2026 Fundamental Rights (Polity)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "dpsp-and-fundamental-duties",
+       "title": "DPSP and Fundamental Duties",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-DPSP-AND-FUNDAMENTAL-DUTIES",
+        "title": "GD 2026 DPSP and Fundamental Duties (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "president-and-vice-president-of-india",
+       "title": "President and Vice President of India",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-PRESIDENT-AND-VICE-PRESIDENT-OF-INDIA",
+        "title": "GD 2026 President and Vice President of India (Polity)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "parliament",
+       "title": "Parliament",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-PARLIAMENT",
+        "title": "GD 2026 Parliament (Polity)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "centre-state-relations",
+       "title": "Centre-State Relations",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-CENTRE-STATE-RELATIONS",
+        "title": "GD 2026 Centre-State Relations (Polity)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "emergency-constitutional-amendment",
+       "title": "Emergency & Constitutional Amendment",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-EMERGENCY-AND-CONSTITUTIONAL-AMENDMENT",
+        "title": "GD 2026 Emergency & Constitutional Amendment (Polity)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "supreme-court-and-high-court",
+       "title": "Supreme Court and High Court",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-SUPREME-COURT-AND-HIGH-COURT",
+        "title": "GD 2026 Supreme Court and High Court (Polity)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "constitutional-and-non-constitutional-bodies",
+       "title": "Constitutional and Non-Constitutional Bodies",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-CONSTITUTIONAL-AND-NON-CONSTITUTIONAL-BODIES",
+        "title": "GD 2026 Constitutional and Non-Constitutional Bodies (Polity)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "new-criminal-laws-2023",
+       "title": "New Criminal Laws 2023",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-NEW-CRIMINAL-LAWS-2023",
+        "title": "GD 2026 New Criminal Laws 2023 (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "important-acts",
+       "title": "Important Acts",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-IMPORTANT-ACTS",
+        "title": "GD 2026 Important Acts (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "sources-of-the-indian-constitution",
+       "title": "Sources of the Indian Constitution",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-SOURCES-OF-THE-INDIAN-CONSTITUTION",
+        "title": "GD 2026 Sources of the Indian Constitution (Polity)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "local-government",
+       "title": "Local Government",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-LOCAL-GOVERNMENT",
+        "title": "GD 2026 Local Government (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "making-of-constitution",
+       "title": "Making of Constitution",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-MAKING-OF-CONSTITUTION",
+        "title": "GD 2026 Making of Constitution (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "part-1-and-part-2-of-the-constitution",
+       "title": "Part 1 and Part 2 of the Constitution",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-PART-1-AND-PART-2-OF-THE-CONSTITUTION",
+        "title": "GD 2026 Part 1 and Part 2 of the Constitution (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "prime-minister-and-council-of-ministers",
+       "title": "Prime Minister and Council of Ministers",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-PRIME-MINISTER-AND-COUNCIL-OF-MINISTERS",
+        "title": "GD 2026 Prime Minister and Council of Ministers (Polity)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "state-legislature",
+       "title": "State Legislature",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-STATE-LEGISLATURE",
+        "title": "GD 2026 State Legislature (Polity)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-POL-MISCELLANEOUS",
+        "title": "GD 2026 Miscellaneous (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "geography",
+     "title": "Geography",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Geography)",
+        "totalQs": 128,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "solar-system",
+       "title": "Solar System",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-SOLAR-SYSTEM",
+        "title": "GD 2026 Solar System (Geography)",
+        "totalQs": 20,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "earth-s-interior-and-plate-tectonics-latitude-and-longitude",
+       "title": "Earth's Interior and Plate Tectonics & Latitude and Longitude",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-EARTH-S-INTERIOR-AND-PLATE-TECTONICS-AND-LATITUDE-AND-LONGITUDE",
+        "title": "GD 2026 Earth's Interior and Plate Tectonics & Latitude and Longitude (Geography)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "landforms",
+       "title": "Landforms",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-LANDFORMS",
+        "title": "GD 2026 Landforms (Geography)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "atmosphere",
+       "title": "Atmosphere",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-ATMOSPHERE",
+        "title": "GD 2026 Atmosphere (Geography)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "wind-ocean-current-and-cyclone",
+       "title": "Wind, Ocean Current, and Cyclone",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-WIND-OCEAN-CURRENT-AND-CYCLONE",
+        "title": "GD 2026 Wind, Ocean Current, and Cyclone (Geography)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "india-and-its-location",
+       "title": "India and Its Location",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-INDIA-AND-ITS-LOCATION",
+        "title": "GD 2026 India and Its Location (Geography)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "himalayas",
+       "title": "Himalayas",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-HIMALAYAS",
+        "title": "GD 2026 Himalayas (Geography)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "peninsular-plateau",
+       "title": "Peninsular Plateau",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-PENINSULAR-PLATEAU",
+        "title": "GD 2026 Peninsular Plateau (Geography)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "northern-plains-and-islands",
+       "title": "Northern Plains and Islands",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-NORTHERN-PLAINS-AND-ISLANDS",
+        "title": "GD 2026 Northern Plains and Islands (Geography)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "himalayan-river-system",
+       "title": "Himalayan River System",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-HIMALAYAN-RIVER-SYSTEM",
+        "title": "GD 2026 Himalayan River System (Geography)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "agriculture",
+       "title": "Agriculture",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-AGRICULTURE",
+        "title": "GD 2026 Agriculture (Geography)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "minerals",
+       "title": "Minerals",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-MINERALS",
+        "title": "GD 2026 Minerals (Geography)",
+        "totalQs": 15,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "human-geography",
+       "title": "Human Geography",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-HUMAN-GEOGRAPHY",
+        "title": "GD 2026 Human Geography (Geography)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "transport",
+       "title": "Transport",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-TRANSPORT",
+        "title": "GD 2026 Transport (Geography)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "dams-lakes-and-waterfall",
+       "title": "Dams, Lakes and Waterfall",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-DAMS-LAKES-AND-WATERFALL",
+        "title": "GD 2026 Dams, Lakes and Waterfall (Geography)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "forest-and-grassland",
+       "title": "Forest and Grassland",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-FOREST-AND-GRASSLAND",
+        "title": "GD 2026 Forest and Grassland (Geography)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "soil",
+       "title": "Soil",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-SOIL",
+        "title": "GD 2026 Soil (Geography)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "monsoon",
+       "title": "Monsoon",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-MONSOON",
+        "title": "GD 2026 Monsoon (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "peninsular-rivers",
+       "title": "Peninsular Rivers",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-PENINSULAR-RIVERS",
+        "title": "GD 2026 Peninsular Rivers (Geography)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "world-map",
+       "title": "World Map",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-GEO-WORLD-MAP",
+        "title": "GD 2026 World Map (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "physics",
+     "title": "Physics",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Physics)",
+        "totalQs": 53,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "force-and-laws-of-motion",
+       "title": "Force and Laws of Motion",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-FORCE-AND-LAWS-OF-MOTION",
+        "title": "GD 2026 Force and Laws of Motion (Physics)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gravitation-and-work-done",
+       "title": "Gravitation and Work Done",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-GRAVITATION-AND-WORK-DONE",
+        "title": "GD 2026 Gravitation and Work Done (Physics)",
+        "totalQs": 16,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "electricity",
+       "title": "Electricity",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-ELECTRICITY",
+        "title": "GD 2026 Electricity (Physics)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "human-eye-and-vision",
+       "title": "Human Eye and Vision",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-HUMAN-EYE-AND-VISION",
+        "title": "GD 2026 Human Eye and Vision (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reflection-and-refraction",
+       "title": "Reflection and Refraction",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-REFLECTION-AND-REFRACTION",
+        "title": "GD 2026 Reflection and Refraction (Physics)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "magnetic-effect-of-electric-current",
+       "title": "Magnetic Effect of Electric Current",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-MAGNETIC-EFFECT-OF-ELECTRIC-CURRENT",
+        "title": "GD 2026 Magnetic Effect of Electric Current (Physics)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "motion",
+       "title": "Motion",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-MOTION",
+        "title": "GD 2026 Motion (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "sound",
+       "title": "Sound",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-SOUND",
+        "title": "GD 2026 Sound (Physics)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "pressure-and-fluids",
+       "title": "Pressure and Fluids",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-PRESSURE-AND-FLUIDS",
+        "title": "GD 2026 Pressure and Fluids (Physics)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "modern-physics-and-energy-sources",
+       "title": "Modern Physics and Energy Sources",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-PHY-MODERN-PHYSICS-AND-ENERGY-SOURCES",
+        "title": "GD 2026 Modern Physics and Energy Sources (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "chemistry",
+     "title": "Chemistry",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CHE-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Chemistry)",
+        "totalQs": 17,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "chemical-reactions",
+       "title": "Chemical Reactions",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CHE-CHEMICAL-REACTIONS",
+        "title": "GD 2026 Chemical Reactions (Chemistry)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "periodic-table",
+       "title": "Periodic Table",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CHE-PERIODIC-TABLE",
+        "title": "GD 2026 Periodic Table (Chemistry)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "metals-and-non-metals",
+       "title": "Metals and Non-Metals",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CHE-METALS-AND-NON-METALS",
+        "title": "GD 2026 Metals and Non-Metals (Chemistry)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "atom-and-its-structure",
+       "title": "Atom and Its Structure",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CHE-ATOM-AND-ITS-STRUCTURE",
+        "title": "GD 2026 Atom and Its Structure (Chemistry)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "matter-and-its-states",
+       "title": "Matter and Its States",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CHE-MATTER-AND-ITS-STATES",
+        "title": "GD 2026 Matter and Its States (Chemistry)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "carbon-and-its-compounds",
+       "title": "Carbon and Its Compounds",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CHE-CARBON-AND-ITS-COMPOUNDS",
+        "title": "GD 2026 Carbon and Its Compounds (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "mixtures-solutions-and-colloids",
+       "title": "Mixtures, Solutions and Colloids",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CHE-MIXTURES-SOLUTIONS-AND-COLLOIDS",
+        "title": "GD 2026 Mixtures, Solutions and Colloids (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "biology",
+     "title": "Biology",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Biology)",
+        "totalQs": 52,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "cell",
+       "title": "Cell",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-CELL",
+        "title": "GD 2026 Cell (Biology)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "plant-and-animal-kingdom",
+       "title": "Plant and Animal Kingdom",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-PLANT-AND-ANIMAL-KINGDOM",
+        "title": "GD 2026 Plant and Animal Kingdom (Biology)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "nervous-system",
+       "title": "Nervous System",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-NERVOUS-SYSTEM",
+        "title": "GD 2026 Nervous System (Biology)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "nutrients",
+       "title": "Nutrients",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-NUTRIENTS",
+        "title": "GD 2026 Nutrients (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "heredity-and-evolution",
+       "title": "Heredity and Evolution",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-HEREDITY-AND-EVOLUTION",
+        "title": "GD 2026 Heredity and Evolution (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "circulatory-system-and-excretory-system",
+       "title": "Circulatory System and Excretory System",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-CIRCULATORY-SYSTEM-AND-EXCRETORY-SYSTEM",
+        "title": "GD 2026 Circulatory System and Excretory System (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "digestion-and-respiration",
+       "title": "Digestion and Respiration",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-DIGESTION-AND-RESPIRATION",
+        "title": "GD 2026 Digestion and Respiration (Biology)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "plant-tissue-and-animal-tissue",
+       "title": "Plant Tissue and Animal Tissue",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-PLANT-TISSUE-AND-ANIMAL-TISSUE",
+        "title": "GD 2026 Plant Tissue and Animal Tissue (Biology)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reproduction",
+       "title": "Reproduction",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-REPRODUCTION",
+        "title": "GD 2026 Reproduction (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "hormones-enzymes-and-plant-movement",
+       "title": "Hormones, Enzymes and Plant Movement",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-HORMONES-ENZYMES-AND-PLANT-MOVEMENT",
+        "title": "GD 2026 Hormones, Enzymes and Plant Movement (Biology)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "skeletal-and-muscular-system",
+       "title": "Skeletal and Muscular System",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-SKELETAL-AND-MUSCULAR-SYSTEM",
+        "title": "GD 2026 Skeletal and Muscular System (Biology)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "photosynthesis",
+       "title": "Photosynthesis",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-PHOTOSYNTHESIS",
+        "title": "GD 2026 Photosynthesis (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "improvement-in-food-resources",
+       "title": "Improvement in Food Resources",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-BIO-IMPROVEMENT-IN-FOOD-RESOURCES",
+        "title": "GD 2026 Improvement in Food Resources (Biology)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "science-and-technology",
+     "title": "Science and Technology",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-SNT-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Science and Technology)",
+        "totalQs": 58,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "science-and-technology",
+       "title": "Science and Technology",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-SNT-SCIENCE-AND-TECHNOLOGY",
+        "title": "GD 2026 Science and Technology (Science and Technology)",
+        "totalQs": 58,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "environment",
+     "title": "Environment",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ENV-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Environment)",
+        "totalQs": 36,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "basics-of-environmental-sciences",
+       "title": "Basics of Environmental Sciences",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ENV-BASICS-OF-ENVIRONMENTAL-SCIENCES",
+        "title": "GD 2026 Basics of Environmental Sciences (Environment)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "environmental-conventions",
+       "title": "Environmental Conventions",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ENV-ENVIRONMENTAL-CONVENTIONS",
+        "title": "GD 2026 Environmental Conventions (Environment)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-parks",
+       "title": "National Parks",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ENV-NATIONAL-PARKS",
+        "title": "GD 2026 National Parks (Environment)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "ecosystem",
+       "title": "Ecosystem",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ENV-ECOSYSTEM",
+        "title": "GD 2026 Ecosystem (Environment)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "wildlife-conservation-and-movements",
+       "title": "Wildlife Conservation and Movements",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ENV-WILDLIFE-CONSERVATION-AND-MOVEMENTS",
+        "title": "GD 2026 Wildlife Conservation and Movements (Environment)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "pollution-and-waste-management",
+       "title": "Pollution and Waste Management",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ENV-POLLUTION-AND-WASTE-MANAGEMENT",
+        "title": "GD 2026 Pollution and Waste Management (Environment)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "biogeochemical-cycles",
+       "title": "Biogeochemical Cycles",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-ENV-BIOGEOCHEMICAL-CYCLES",
+        "title": "GD 2026 Biogeochemical Cycles (Environment)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "current-affairs",
+     "title": "Current Affairs",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-ALL-MIXED",
+        "title": "GD 2026 All Mixed (Current Affairs)",
+        "totalQs": 189,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-news",
+       "title": "National News",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-NATIONAL-NEWS",
+        "title": "GD 2026 National News (Current Affairs)",
+        "totalQs": 22,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "international-news",
+       "title": "International News",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-INTERNATIONAL-NEWS",
+        "title": "GD 2026 International News (Current Affairs)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "appointments-and-resignations",
+       "title": "Appointments and Resignations",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-APPOINTMENTS-AND-RESIGNATIONS",
+        "title": "GD 2026 Appointments and Resignations (Current Affairs)",
+        "totalQs": 21,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "awards-and-honours-current",
+       "title": "Awards and Honours (Current)",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-AWARDS-AND-HONOURS-CURRENT",
+        "title": "GD 2026 Awards and Honours (Current) (Current Affairs)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reports-and-indices-current",
+       "title": "Reports and Indices (Current)",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-REPORTS-AND-INDICES-CURRENT",
+        "title": "GD 2026 Reports and Indices (Current) (Current Affairs)",
+        "totalQs": 47,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "government-schemes-and-policies-current",
+       "title": "Government Schemes and Policies (Current)",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-GOVERNMENT-SCHEMES-AND-POLICIES-CURRENT",
+        "title": "GD 2026 Government Schemes and Policies (Current) (Current Affairs)",
+        "totalQs": 64,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "mous-and-agreements",
+       "title": "MoUs and Agreements",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-MOUS-AND-AGREEMENTS",
+        "title": "GD 2026 MoUs and Agreements (Current Affairs)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "state-news",
+       "title": "State News",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-STATE-NEWS",
+        "title": "GD 2026 State News (Current Affairs)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "summits-and-conferences",
+       "title": "Summits and Conferences",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-SUMMITS-AND-CONFERENCES",
+        "title": "GD 2026 Summits and Conferences (Current Affairs)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "defence-news",
+       "title": "Defence News",
+       "items": {
+        "id": "SSC-SUB-26-GD-GA-CUR-DEFENCE-NEWS",
+        "title": "GD 2026 Defence News (Current Affairs)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  }
+ ]
+}

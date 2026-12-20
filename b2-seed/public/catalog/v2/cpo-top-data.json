@@ -1,0 +1,81 @@
+{
+ "pkg": "ssc",
+ "view": "cards",
+ "unit": "years",
+ "config": {
+  "full_link": "test.html",
+  "subject_link": "test.html",
+  "partQs": 25,
+  "marksPerQ": 1,
+  "partSuffixId": "-part-",
+  "partSuffixLink": "&section=PART-",
+  "partSuffixTitle": " PART-"
+ },
+ "introSub": "Pick a year to begin",
+ "children": [
+  {
+   "id": "2026",
+   "title": "2026",
+   "view": "chips",
+   "unit": "subjects",
+   "children": [
+    {
+     "id": "math",
+     "title": "Maths",
+     "items": [
+      {
+       "id": "CPO-2026-MATH-TOP",
+       "linkStr": "CPO-2026-MATH-TOP",
+       "title": "CPO 2026 MATH TOP",
+       "totalQs": 90,
+       "timePerQ": 1.0,
+       "type": "paid"
+      }
+     ]
+    },
+    {
+     "id": "reasoning",
+     "title": "Reasoning",
+     "items": [
+      {
+       "id": "CPO-2026-REASONING-TOP",
+       "linkStr": "CPO-2026-REASONING-TOP",
+       "title": "CPO 2026 REASONING TOP",
+       "totalQs": 75,
+       "timePerQ": 0.8,
+       "type": "paid"
+      }
+     ]
+    },
+    {
+     "id": "english",
+     "title": "English",
+     "items": [
+      {
+       "id": "CPO-2026-ENGLISH-TOP",
+       "linkStr": "CPO-2026-ENGLISH-TOP",
+       "title": "CPO 2026 ENGLISH TOP",
+       "totalQs": 90,
+       "timePerQ": 0.8,
+       "type": "paid"
+      }
+     ]
+    },
+    {
+     "id": "general-awareness",
+     "title": "General Awareness",
+     "items": [
+      {
+       "id": "CPO-2026-GA-TOP",
+       "linkStr": "CPO-2026-GA-TOP",
+       "title": "CPO 2026 GA TOP",
+       "totalQs": 90,
+       "timePerQ": 0.6,
+       "type": "paid"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

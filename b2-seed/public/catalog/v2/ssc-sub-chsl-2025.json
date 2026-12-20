@@ -1,1 +1,2206 @@
-{"pkg":"ssc","view":"cards","unit":"subjects","config":{"partQs":25,"marksPerQ":2,"mergeLast":true,"mergeThreshold":15,"partSuffixId":"-part-","partSuffixLink":"&section=PART-","partSuffixTitle":" PART-","full_link":"test.html","subject_link":"test.html"},"children":[{"id":"math","title":"Math","view":"chips","unit":"topics","children":[{"id":"simplification-and-approximation","title":"Simplification and Approximation","view":"chips","children":[{"id":"simplification-and-approximation","title":"Simplification and Approximation","items":{"id":"SSC-SUB-25-CHSL-MATH-SIMPLIFICATION-AND-APPROXIMATION","title":"CHSL 2025 Simplification and Approximation","parts":[25,25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-SIMPLIFICATION-AND-APPROXIMATION","title":"SSC CHSL 2025 · Simplification and Approximation","parts":[25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"number-system","title":"Number System","view":"chips","children":[{"id":"number-system","title":"Number System","items":{"id":"SSC-SUB-25-CHSL-MATH-NUMBER-SYSTEM","title":"CHSL 2025 Number System","parts":[25,15],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-NUMBER-SYSTEM","title":"SSC CHSL 2025 · Number System","parts":[25,25,24],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"lcm-and-hcf","title":"LCM and HCF","view":"chips","children":[{"id":"lcm-and-hcf","title":"LCM and HCF","items":{"id":"SSC-SUB-25-CHSL-MATH-LCM-AND-HCF","title":"CHSL 2025 LCM and HCF","parts":[19],"type":"free","pkg":"ssc"}}]},{"id":"average","title":"Average","view":"chips","children":[{"id":"average","title":"Average","items":{"id":"SSC-SUB-25-CHSL-MATH-AVERAGE","title":"CHSL 2025 Average","parts":[25,25,25,3],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-AVERAGE","title":"SSC CHSL 2025 · Average","parts":[25,25,22],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"percentage","title":"Percentage","view":"chips","children":[{"id":"percentage","title":"Percentage","items":{"id":"SSC-SUB-25-CHSL-MATH-PERCENTAGE","title":"CHSL 2025 Percentage","parts":[25,22],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-PERCENTAGE","title":"SSC CHSL 2025 · Percentage","parts":[25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"ratio-and-proportion","title":"Ratio and Proportion","view":"chips","children":[{"id":"ratio-and-proportion","title":"Ratio and Proportion","items":{"id":"SSC-SUB-25-CHSL-MATH-RATIO-AND-PROPORTION","title":"CHSL 2025 Ratio and Proportion","parts":[25,24],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-RATIO-AND-PROPORTION","title":"SSC CHSL 2025 · Ratio and Proportion","parts":[25,18],"type":"free","pkg":"ssc"}}]},{"id":"profit-and-loss","title":"Profit and Loss","view":"chips","children":[{"id":"profit-and-loss","title":"Profit and Loss","items":{"id":"SSC-SUB-25-CHSL-MATH-PROFIT-AND-LOSS","title":"CHSL 2025 Profit and Loss","parts":[25,21],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-PROFIT-AND-LOSS","title":"SSC CHSL 2025 · Profit and Loss","parts":[25,25,25,25,25,25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"discount","title":"Discount","view":"chips","children":[{"id":"discount","title":"Discount","items":{"id":"SSC-SUB-25-CHSL-MATH-DISCOUNT","title":"CHSL 2025 Discount","parts":[25,25,25],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"simple-interest-si","title":"Simple Interest (SI)","view":"chips","children":[{"id":"simple-interest-si","title":"Simple Interest (SI)","items":{"id":"SSC-SUB-25-CHSL-MATH-SIMPLE-INTEREST-SI","title":"CHSL 2025 Simple Interest (SI)","parts":[25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-SIMPLE-INTEREST-SI-","title":"SSC CHSL 2025 · Simple Interest (SI)","parts":[25,25,4],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"compound-interest-ci","title":"Compound Interest (CI)","view":"chips","children":[{"id":"compound-interest-ci","title":"Compound Interest (CI)","items":{"id":"SSC-SUB-25-CHSL-MATH-COMPOUND-INTEREST-CI","title":"CHSL 2025 Compound Interest (CI)","parts":[25,19],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-COMPOUND-INTEREST-CI-","title":"SSC CHSL 2025 · Compound Interest (CI)","parts":[25,20],"type":"free","pkg":"ssc"}}]},{"id":"partnership","title":"Partnership","view":"chips","children":[{"id":"partnership","title":"Partnership","items":{"id":"SSC-SUB-25-CHSL-MATH-PARTNERSHIP","title":"CHSL 2025 Partnership","parts":[25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"mixture-and-alligation","title":"Mixture and Alligation","view":"chips","children":[{"id":"mixture-and-alligation","title":"Mixture and Alligation","items":{"id":"SSC-SUB-25-CHSL-MATH-MIXTURE-AND-ALLIGATION","title":"CHSL 2025 Mixture and Alligation","parts":[25,25,4],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-MIXTURE-AND-ALLIGATION","title":"SSC CHSL 2025 · Mixture and Alligation","parts":[25,25],"type":"free","pkg":"ssc"}}]},{"id":"time-and-work","title":"Time and Work","view":"chips","children":[{"id":"time-and-work","title":"Time and Work","items":{"id":"SSC-SUB-25-CHSL-MATH-TIME-AND-WORK","title":"CHSL 2025 Time and Work","parts":[25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-TIME-AND-WORK","title":"SSC CHSL 2025 · Time and Work","parts":[25,25,10],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"algebra","title":"Algebra","view":"chips","children":[{"id":"algebra","title":"Algebra","items":{"id":"SSC-SUB-25-CHSL-MATH-ALGEBRA","title":"CHSL 2025 Algebra","parts":[25,22],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-ALGEBRA","title":"SSC CHSL 2025 · Algebra","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"pipe-and-cistern","title":"Pipe and Cistern","view":"chips","children":[{"id":"pipe-and-cistern","title":"Pipe and Cistern","items":{"id":"SSC-SUB-25-CHSL-MATH-PIPE-AND-CISTERN","title":"CHSL 2025 Pipe and Cistern","parts":[5],"type":"free","pkg":"ssc"}}]},{"id":"progression","title":"Progression","view":"chips","children":[{"id":"progression","title":"Progression","items":{"id":"SSC-SUB-25-CHSL-MATH-PROGRESSION","title":"CHSL 2025 Progression","parts":[2],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-PROGRESSION","title":"SSC CHSL 2025 · Progression","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"time-speed-and-distance","title":"Time Speed and Distance","view":"chips","children":[{"id":"time-speed-and-distance","title":"Time Speed and Distance","items":{"id":"SSC-SUB-25-CHSL-MATH-TIME-SPEED-AND-DISTANCE","title":"CHSL 2025 Time Speed and Distance","parts":[25,18],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-TIME-SPEED-AND-DISTANCE","title":"SSC CHSL 2025 · Time Speed and Distance","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"problems-on-trains","title":"Problems on Trains","view":"chips","children":[{"id":"problems-on-trains","title":"Problems on Trains","items":{"id":"SSC-SUB-25-CHSL-MATH-PROBLEMS-ON-TRAINS","title":"CHSL 2025 Problems on Trains","parts":[11],"type":"free","pkg":"ssc"}}]},{"id":"geometry","title":"Geometry","view":"chips","children":[{"id":"geometry","title":"Geometry","items":{"id":"SSC-SUB-25-CHSL-MATH-GEOMETRY","title":"CHSL 2025 Geometry","parts":[25,25,25,25,25,25,11],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-GEOMETRY","title":"SSC CHSL 2025 · Geometry","parts":[25,25,25,25,25,25,15],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"mensuration-2d","title":"Mensuration (2D)","view":"chips","children":[{"id":"mensuration-2d","title":"Mensuration (2D)","items":{"id":"SSC-SUB-25-CHSL-MATH-MENSURATION-2D","title":"CHSL 2025 Mensuration (2D)","parts":[25,18],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-MENSURATION-2D-","title":"SSC CHSL 2025 · Mensuration (2D)","parts":[25,25,15],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"mensuration-3d","title":"Mensuration (3D)","view":"chips","children":[{"id":"mensuration-3d","title":"Mensuration (3D)","items":{"id":"SSC-SUB-25-CHSL-MATH-MENSURATION-3D","title":"CHSL 2025 Mensuration (3D)","parts":[25,25,25,25,25],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-MENSURATION-3D-","title":"SSC CHSL 2025 · Mensuration (3D)","parts":[25,25,25,25,13],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"trigonometry","title":"Trigonometry","view":"chips","children":[{"id":"trigonometry","title":"Trigonometry","items":{"id":"SSC-SUB-25-CHSL-MATH-TRIGONOMETRY","title":"CHSL 2025 Trigonometry","parts":[25,25,25,23],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-TRIGONOMETRY","title":"SSC CHSL 2025 · Trigonometry","parts":[25,25,25,16],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"elementary-statistics","title":"Elementary Statistics","view":"chips","children":[{"id":"elementary-statistics","title":"Elementary Statistics","items":{"id":"SSC-SUB-25-CHSL-MATH-ELEMENTARY-STATISTICS","title":"CHSL 2025 Elementary Statistics","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"height-and-distance","title":"Height and Distance","view":"chips","children":[{"id":"height-and-distance","title":"Height and Distance","items":{"id":"SSC-SUB-25-CHSL-MATH-HEIGHT-AND-DISTANCE","title":"CHSL 2025 Height and Distance","parts":[12],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-HEIGHT-AND-DISTANCE","title":"SSC CHSL 2025 · Height and Distance","parts":[11],"type":"free","pkg":"ssc"}}]},{"id":"probability","title":"Probability","view":"chips","children":[{"id":"probability","title":"Probability","items":{"id":"SSC-SUB-25-CHSL-MATH-PROBABILITY","title":"CHSL 2025 Probability","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"age-problems","title":"Age Problems","view":"chips","children":[{"id":"age-problems","title":"Age Problems","items":{"id":"SSC-SUB-25-CHSL-MATH-AGE-PROBLEMS","title":"CHSL 2025 Age Problems","parts":[3],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-AGE-PROBLEMS","title":"SSC CHSL 2025 · Age Problems","parts":[4],"type":"free","pkg":"ssc"}}]},{"id":"coordinate-geometry","title":"Coordinate Geometry","view":"chips","children":[{"id":"coordinate-geometry","title":"Coordinate Geometry","items":{"id":"SSC-SUB-25-CHSL-MATH-COORDINATE-GEOMETRY","title":"CHSL 2025 Coordinate Geometry","parts":[25,6],"type":"free","pkg":"ssc"}}]}]},{"id":"reasoning","title":"Reasoning","view":"chips","unit":"topics","children":[{"id":"number-series","title":"Number Series","view":"chips","children":[{"id":"number-series","title":"Number Series","items":{"id":"SSC-SUB-25-CHSL-REASONING-NUMBER-SERIES","title":"CHSL 2025 Number Series","parts":[25,25,25,25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"letter-alphanumeric-series","title":"Letter & Alphanumeric Series","view":"chips","children":[{"id":"letter-alphanumeric-series","title":"Letter & Alphanumeric Series","items":{"id":"SSC-SUB-25-CHSL-REASONING-LETTER-AND-ALPHANUMERIC-SERIES","title":"CHSL 2025 Letter & Alphanumeric Series","parts":[25,25,25,25,19],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"number-analogy","title":"Number Analogy","view":"chips","children":[{"id":"number-analogy","title":"Number Analogy","items":{"id":"SSC-SUB-25-CHSL-REASONING-NUMBER-ANALOGY","title":"CHSL 2025 Number Analogy","parts":[25,25,3],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"missing-number","title":"Missing Number","view":"chips","children":[{"id":"missing-number","title":"Missing Number","items":{"id":"SSC-SUB-25-CHSL-REASONING-MISSING-NUMBER","title":"CHSL 2025 Missing Number","parts":[25,9],"type":"free","pkg":"ssc"}}]},{"id":"letter-alphabetical-analogy","title":"Letter/Alphabetical Analogy","view":"chips","children":[{"id":"letter-alphabetical-analogy","title":"Letter/Alphabetical Analogy","items":{"id":"SSC-SUB-25-CHSL-REASONING-LETTER-ALPHABETICAL-ANALOGY","title":"CHSL 2025 Letter/Alphabetical Analogy","parts":[25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"word-analogy","title":"Word Analogy","view":"chips","children":[{"id":"word-analogy","title":"Word Analogy","items":{"id":"SSC-SUB-25-CHSL-REASONING-WORD-ANALOGY","title":"CHSL 2025 Word Analogy","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"coding-decoding","title":"Coding & Decoding","view":"chips","children":[{"id":"coding-decoding","title":"Coding & Decoding","items":{"id":"SSC-SUB-25-CHSL-REASONING-CODING-AND-DECODING","title":"CHSL 2025 Coding & Decoding","parts":[25,25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"mathematical-operations","title":"Mathematical Operations","view":"chips","children":[{"id":"mathematical-operations","title":"Mathematical Operations","items":{"id":"SSC-SUB-25-CHSL-REASONING-MATHEMATICAL-OPERATIONS","title":"CHSL 2025 Mathematical Operations","parts":[25,25,25,19],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"odd-one-out","title":"Odd One Out","view":"chips","children":[{"id":"odd-one-out","title":"Odd One Out","items":{"id":"SSC-SUB-25-CHSL-REASONING-ODD-ONE-OUT","title":"CHSL 2025 Odd One Out","parts":[25,25,25,19],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"address-sentence-matching","title":"Address/Sentence Matching","view":"chips","children":[{"id":"address-sentence-matching","title":"Address/Sentence Matching","items":{"id":"SSC-SUB-25-CHSL-REASONING-ADDRESS-SENTENCE-MATCHING","title":"CHSL 2025 Address/Sentence Matching","parts":[25,10],"type":"free","pkg":"ssc"}}]},{"id":"word-formation-letter-word-position","title":"Word Formation & Letter/Word Position","view":"chips","children":[{"id":"word-formation-letter-word-position","title":"Word Formation & Letter/Word Position","items":{"id":"SSC-SUB-25-CHSL-REASONING-WORD-FORMATION-AND-LETTER-WORD-POSITION","title":"CHSL 2025 Word Formation & Letter/Word Position","parts":[25,16],"type":"free","pkg":"ssc"}}]},{"id":"dictionary-alphabetical-order","title":"Dictionary / Alphabetical Order","view":"chips","children":[{"id":"dictionary-alphabetical-order","title":"Dictionary / Alphabetical Order","items":{"id":"SSC-SUB-25-CHSL-REASONING-DICTIONARY-ALPHABETICAL-ORDER","title":"CHSL 2025 Dictionary / Alphabetical Order","parts":[16],"type":"free","pkg":"ssc"}}]},{"id":"seating-mixed-arrangement","title":"Seating & Mixed Arrangement","view":"chips","children":[{"id":"seating-mixed-arrangement","title":"Seating & Mixed Arrangement","items":{"id":"SSC-SUB-25-CHSL-REASONING-SEATING-AND-MIXED-ARRANGEMENT","title":"CHSL 2025 Seating & Mixed Arrangement","parts":[25,8],"type":"free","pkg":"ssc"}}]},{"id":"blood-relations","title":"Blood Relations","view":"chips","children":[{"id":"blood-relations","title":"Blood Relations","items":{"id":"SSC-SUB-25-CHSL-REASONING-BLOOD-RELATIONS","title":"CHSL 2025 Blood Relations","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"direction-distance","title":"Direction & Distance","view":"chips","children":[{"id":"direction-distance","title":"Direction & Distance","items":{"id":"SSC-SUB-25-CHSL-REASONING-DIRECTION-AND-DISTANCE","title":"CHSL 2025 Direction & Distance","parts":[25,23],"type":"free","pkg":"ssc"}}]},{"id":"order-ranking","title":"Order & Ranking","view":"chips","children":[{"id":"order-ranking","title":"Order & Ranking","items":{"id":"SSC-SUB-25-CHSL-REASONING-ORDER-AND-RANKING","title":"CHSL 2025 Order & Ranking","parts":[25,25,24],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"age-problems","title":"Age Problems","view":"chips","children":[{"id":"age-problems","title":"Age Problems","items":{"id":"SSC-SUB-25-CHSL-REASONING-AGE-PROBLEMS","title":"CHSL 2025 Age Problems","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"inequality","title":"Inequality","view":"chips","children":[{"id":"inequality","title":"Inequality","items":{"id":"SSC-SUB-25-CHSL-REASONING-INEQUALITY","title":"CHSL 2025 Inequality","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"statement-conclusion","title":"Statement & Conclusion","view":"chips","children":[{"id":"statement-conclusion","title":"Statement & Conclusion","items":{"id":"SSC-SUB-25-CHSL-REASONING-STATEMENT-AND-CONCLUSION","title":"CHSL 2025 Statement & Conclusion","parts":[25,4],"type":"free","pkg":"ssc"}}]},{"id":"clock-calendar","title":"Clock & Calendar","view":"chips","children":[{"id":"clock-calendar","title":"Clock & Calendar","items":{"id":"SSC-SUB-25-CHSL-REASONING-CLOCK-AND-CALENDAR","title":"CHSL 2025 Clock & Calendar","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"venn-diagrams","title":"Venn Diagrams","view":"chips","children":[{"id":"venn-diagrams","title":"Venn Diagrams","items":{"id":"SSC-SUB-25-CHSL-REASONING-VENN-DIAGRAMS","title":"CHSL 2025 Venn Diagrams","parts":[20],"type":"free","pkg":"ssc"}}]},{"id":"statement-assumption-argument","title":"Statement, Assumption & Argument","view":"chips","children":[{"id":"statement-assumption-argument","title":"Statement, Assumption & Argument","items":{"id":"SSC-SUB-25-CHSL-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT","title":"CHSL 2025 Statement, Assumption & Argument","parts":[8],"type":"free","pkg":"ssc"}}]},{"id":"statement-course-of-action","title":"Statement & Course of Action","view":"chips","children":[{"id":"statement-course-of-action","title":"Statement & Course of Action","items":{"id":"SSC-SUB-25-CHSL-REASONING-STATEMENT-AND-COURSE-OF-ACTION","title":"CHSL 2025 Statement & Course of Action","parts":[9],"type":"free","pkg":"ssc"}}]},{"id":"cause-and-effect","title":"Cause and Effect","view":"chips","children":[{"id":"cause-and-effect","title":"Cause and Effect","items":{"id":"SSC-SUB-25-CHSL-REASONING-CAUSE-AND-EFFECT","title":"CHSL 2025 Cause and Effect","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"figure-series-figure-analogy","title":"Figure Series & Figure Analogy","view":"chips","children":[{"id":"figure-series-figure-analogy","title":"Figure Series & Figure Analogy","items":{"id":"SSC-SUB-25-CHSL-REASONING-FIGURE-SERIES-AND-FIGURE-ANALOGY","title":"CHSL 2025 Figure Series & Figure Analogy","parts":[25,12],"type":"free","pkg":"ssc"}}]},{"id":"syllogism","title":"Syllogism","view":"chips","children":[{"id":"syllogism","title":"Syllogism","items":{"id":"SSC-SUB-25-CHSL-REASONING-SYLLOGISM","title":"CHSL 2025 Syllogism","parts":[19],"type":"free","pkg":"ssc"}}]},{"id":"embedded-figures","title":"Embedded Figures","view":"chips","children":[{"id":"embedded-figures","title":"Embedded Figures","items":{"id":"SSC-SUB-25-CHSL-REASONING-EMBEDDED-FIGURES","title":"CHSL 2025 Embedded Figures","parts":[10],"type":"free","pkg":"ssc"}}]},{"id":"paper-folding-cutting-mirror-water-images","title":"Paper Folding, Cutting & Mirror/Water Images","view":"chips","children":[{"id":"paper-folding-cutting-mirror-water-images","title":"Paper Folding, Cutting & Mirror/Water Images","items":{"id":"SSC-SUB-25-CHSL-REASONING-PAPER-FOLDING-CUTTING-AND-MIRROR-WATER-IMAGES","title":"CHSL 2025 Paper Folding, Cutting & Mirror/Water Images","parts":[25,10],"type":"free","pkg":"ssc"}}]},{"id":"counting-figures","title":"Counting Figures","view":"chips","children":[{"id":"counting-figures","title":"Counting Figures","items":{"id":"SSC-SUB-25-CHSL-REASONING-COUNTING-FIGURES","title":"CHSL 2025 Counting Figures","parts":[25,6],"type":"free","pkg":"ssc"}}]},{"id":"figure-completing","title":"Figure Completing","view":"chips","children":[{"id":"figure-completing","title":"Figure Completing","items":{"id":"SSC-SUB-25-CHSL-REASONING-FIGURE-COMPLETING","title":"CHSL 2025 Figure Completing","parts":[13],"type":"free","pkg":"ssc"}}]},{"id":"miscellaneous","title":"Miscellaneous","view":"chips","children":[{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-25-CHSL-REASONING-MISCELLANEOUS","title":"CHSL 2025 Miscellaneous","parts":[25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"situational-judgement","title":"Situational Judgement","view":"chips","children":[{"id":"situational-judgement","title":"Situational Judgement","items":{"id":"SSC-SUB-25-CHSL-REASONING-SITUATIONAL-JUDGEMENT","title":"CHSL 2025 Situational Judgement","parts":[25,25,17],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"blood-relations","title":"BLOOD RELATIONS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-BLOOD-RELATIONS","title":"SSC CHSL 2025 · BLOOD RELATIONS","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"cause-and-effect","title":"CAUSE AND EFFECT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-CAUSE-AND-EFFECT","title":"SSC CHSL 2025 · CAUSE AND EFFECT","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"clock-calendar","title":"CLOCK & CALENDAR","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-CLOCK-CALENDAR","title":"SSC CHSL 2025 · CLOCK & CALENDAR","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"coding-decoding","title":"CODING & DECODING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-CODING-DECODING","title":"SSC CHSL 2025 · CODING & DECODING","parts":[25,25,25,4],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"critical-reasoning","title":"CRITICAL REASONING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-CRITICAL-REASONING","title":"SSC CHSL 2025 · CRITICAL REASONING","parts":[22],"type":"free","pkg":"ssc"}}]},{"id":"direction-distance","title":"DIRECTION & DISTANCE","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-DIRECTION-DISTANCE","title":"SSC CHSL 2025 · DIRECTION & DISTANCE","parts":[25,18],"type":"free","pkg":"ssc"}}]},{"id":"figure-completing","title":"FIGURE COMPLETING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-FIGURE-COMPLETING","title":"SSC CHSL 2025 · FIGURE COMPLETING","parts":[7],"type":"free","pkg":"ssc"}}]},{"id":"figure-series","title":"FIGURE SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-FIGURE-SERIES","title":"SSC CHSL 2025 · FIGURE SERIES","parts":[25],"type":"free","pkg":"ssc"}}]},{"id":"inequality","title":"INEQUALITY","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-INEQUALITY","title":"SSC CHSL 2025 · INEQUALITY","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"letter-alphanumeric-series","title":"LETTER & ALPHANUMERIC SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-LETTER-ALPHANUMERIC-SERIES","title":"SSC CHSL 2025 · LETTER & ALPHANUMERIC SERIES","parts":[25,10],"type":"free","pkg":"ssc"}}]},{"id":"letter-series","title":"LETTER SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-LETTER-SERIES","title":"SSC CHSL 2025 · LETTER SERIES","parts":[25,25,25],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"letter-alphabetical-analogy","title":"LETTER/ALPHABETICAL ANALOGY","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-LETTER-ALPHABETICAL-ANALOGY","title":"SSC CHSL 2025 · LETTER/ALPHABETICAL ANALOGY","parts":[25,9],"type":"free","pkg":"ssc"}}]},{"id":"letter-word-position-analysis","title":"LETTER/WORD POSITION ANALYSIS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-LETTER-WORD-POSITION-ANALYSIS","title":"SSC CHSL 2025 · LETTER/WORD POSITION ANALYSIS","parts":[25,15],"type":"free","pkg":"ssc"}}]},{"id":"miscellaneous","title":"MISCELLANEOUS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-MISCELLANEOUS","title":"SSC CHSL 2025 · MISCELLANEOUS","parts":[25,18],"type":"free","pkg":"ssc"}}]},{"id":"missing-number","title":"MISSING NUMBER","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-MISSING-NUMBER","title":"SSC CHSL 2025 · MISSING NUMBER","parts":[21],"type":"free","pkg":"ssc"}}]},{"id":"mixed-arrangement","title":"MIXED ARRANGEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-MIXED-ARRANGEMENT","title":"SSC CHSL 2025 · MIXED ARRANGEMENT","parts":[25,25,25,25,25,25,10],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"non-verbal-counting-figures","title":"NON-VERBAL: COUNTING FIGURES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-NON-VERBAL-COUNTING-FIGURES","title":"SSC CHSL 2025 · NON-VERBAL: COUNTING FIGURES","parts":[25,6],"type":"free","pkg":"ssc"}}]},{"id":"non-verbal-embedded-figures","title":"NON-VERBAL: EMBEDDED FIGURES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-NON-VERBAL-EMBEDDED-FIGURES","title":"SSC CHSL 2025 · NON-VERBAL: EMBEDDED FIGURES","parts":[4],"type":"free","pkg":"ssc"}}]},{"id":"non-verbal-mirror-water-images","title":"NON-VERBAL: MIRROR & WATER IMAGES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-NON-VERBAL-MIRROR-WATER-IMAGES","title":"SSC CHSL 2025 · NON-VERBAL: MIRROR & WATER IMAGES","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"non-verbal-paper-folding-cutting","title":"NON-VERBAL: PAPER FOLDING & CUTTING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-NON-VERBAL-PAPER-FOLDING-CUTTING","title":"SSC CHSL 2025 · NON-VERBAL: PAPER FOLDING & CUTTING","parts":[22],"type":"free","pkg":"ssc"}}]},{"id":"number-analogy","title":"NUMBER ANALOGY","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-NUMBER-ANALOGY","title":"SSC CHSL 2025 · NUMBER ANALOGY","parts":[25,21],"type":"free","pkg":"ssc"}}]},{"id":"number-series","title":"NUMBER SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-NUMBER-SERIES","title":"SSC CHSL 2025 · NUMBER SERIES","parts":[25,25,25,25,25,9],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"odd-one-out","title":"ODD ONE OUT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-ODD-ONE-OUT","title":"SSC CHSL 2025 · ODD ONE OUT","parts":[25,25,25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"order-ranking","title":"ORDER & RANKING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-ORDER-RANKING","title":"SSC CHSL 2025 · ORDER & RANKING","parts":[25,25,15],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"seating-arrangement","title":"SEATING ARRANGEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-SEATING-ARRANGEMENT","title":"SSC CHSL 2025 · SEATING ARRANGEMENT","parts":[23],"type":"free","pkg":"ssc"}}]},{"id":"situational-judgement","title":"SITUATIONAL JUDGEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-SITUATIONAL-JUDGEMENT","title":"SSC CHSL 2025 · SITUATIONAL JUDGEMENT","parts":[17],"type":"free","pkg":"ssc"}}]},{"id":"statement-argument","title":"STATEMENT & ARGUMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-STATEMENT-ARGUMENT","title":"SSC CHSL 2025 · STATEMENT & ARGUMENT","parts":[4],"type":"free","pkg":"ssc"}}]},{"id":"statement-conclusion","title":"STATEMENT & CONCLUSION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-STATEMENT-CONCLUSION","title":"SSC CHSL 2025 · STATEMENT & CONCLUSION","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"statement-course-of-action","title":"STATEMENT & COURSE OF ACTION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-STATEMENT-COURSE-OF-ACTION","title":"SSC CHSL 2025 · STATEMENT & COURSE OF ACTION","parts":[16],"type":"free","pkg":"ssc"}}]},{"id":"syllogism","title":"SYLLOGISM","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-SYLLOGISM","title":"SSC CHSL 2025 · SYLLOGISM","parts":[25,1],"type":"free","pkg":"ssc"}}]},{"id":"venn-diagrams","title":"VENN DIAGRAMS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-VENN-DIAGRAMS","title":"SSC CHSL 2025 · VENN DIAGRAMS","parts":[16],"type":"free","pkg":"ssc"}}]},{"id":"word-analogy","title":"WORD ANALOGY","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-WORD-ANALOGY","title":"SSC CHSL 2025 · WORD ANALOGY","parts":[25,25,25,4],"type":"free","freeParts":2,"pkg":"ssc"}}]}]},{"id":"english","title":"English","view":"chips","unit":"topics","children":[{"id":"synonym","title":"Synonym","view":"chips","children":[{"id":"synonym","title":"Synonym","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-SYNONYM","title":"CHSL 2025 Synonym","parts":[25,25,19],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"antonym","title":"Antonym","view":"chips","children":[{"id":"antonym","title":"Antonym","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-ANTONYM","title":"CHSL 2025 Antonym","parts":[25,25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"one-word-substitution","title":"One Word Substitution","view":"chips","children":[{"id":"one-word-substitution","title":"One Word Substitution","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-ONE-WORD-SUBSTITUTION","title":"CHSL 2025 One Word Substitution","parts":[25,25,25,14],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"idioms-and-phrases","title":"Idioms and Phrases","view":"chips","children":[{"id":"idioms-and-phrases","title":"Idioms and Phrases","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-IDIOMS-AND-PHRASES","title":"CHSL 2025 Idioms and Phrases","parts":[25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"phrasal-verbs","title":"Phrasal Verbs","view":"chips","children":[{"id":"phrasal-verbs","title":"Phrasal Verbs","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-PHRASAL-VERBS","title":"CHSL 2025 Phrasal Verbs","parts":[8],"type":"free","pkg":"ssc"}}]},{"id":"homophones-and-homonyms","title":"Homophones and Homonyms","view":"chips","children":[{"id":"homophones-and-homonyms","title":"Homophones and Homonyms","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-HOMOPHONES-AND-HOMONYMS","title":"CHSL 2025 Homophones and Homonyms","parts":[25,25,15],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"spelling-check","title":"Spelling Check","view":"chips","children":[{"id":"spelling-check","title":"Spelling Check","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-SPELLING-CHECK","title":"CHSL 2025 Spelling Check","parts":[25,25,25,25,25],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"fill-in-the-blanks","title":"Fill in the Blanks","view":"chips","children":[{"id":"fill-in-the-blanks","title":"Fill in the Blanks","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-FILL-IN-THE-BLANKS","title":"CHSL 2025 Fill in the Blanks","parts":[25,25,13],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"spotting-errors","title":"Spotting Errors","view":"chips","children":[{"id":"spotting-errors","title":"Spotting Errors","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-SPOTTING-ERRORS","title":"CHSL 2025 Spotting Errors","parts":[25,25,25,2],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"sentence-improvement","title":"Sentence Improvement","view":"chips","children":[{"id":"sentence-improvement","title":"Sentence Improvement","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-SENTENCE-IMPROVEMENT","title":"CHSL 2025 Sentence Improvement","parts":[25,25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"active-passive-voice","title":"Active Passive Voice","view":"chips","children":[{"id":"active-passive-voice","title":"Active Passive Voice","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-ACTIVE-PASSIVE-VOICE","title":"CHSL 2025 Active Passive Voice","parts":[25,25,25,25,25,8],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"direct-indirect-narration","title":"Direct Indirect (Narration)","view":"chips","children":[{"id":"direct-indirect-narration","title":"Direct Indirect (Narration)","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-DIRECT-INDIRECT-NARRATION","title":"CHSL 2025 Direct Indirect (Narration)","parts":[25,25,25,25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"cloze-test","title":"Cloze Test","view":"chips","children":[{"id":"cloze-test","title":"Cloze Test","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-CLOZE-TEST","title":"CHSL 2025 Cloze Test","parts":[20],"type":"free","pkg":"ssc"}}]},{"id":"passage","title":"Passage","view":"chips","children":[{"id":"passage","title":"Passage","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-PASSAGE","title":"CHSL 2025 Passage","parts":[25,25,25,25,25,25,25,25,25,21],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"para-jumbles-pqrs","title":"Para Jumbles (PQRS)","view":"chips","children":[{"id":"para-jumbles-pqrs","title":"Para Jumbles (PQRS)","items":{"id":"SSC-SUB-25-CHSL-ENGLISH-PARA-JUMBLES-PQRS","title":"CHSL 2025 Para Jumbles (PQRS)","parts":[25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"active-passive-voice","title":"ACTIVE PASSIVE VOICE","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-ACTIVE-PASSIVE-VOICE","title":"SSC CHSL 2025 · ACTIVE PASSIVE VOICE","parts":[25,25,25,25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"antonym","title":"ANTONYM","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-ANTONYM","title":"SSC CHSL 2025 · ANTONYM","parts":[25,25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"cloze-test","title":"CLOZE TEST","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-CLOZE-TEST","title":"SSC CHSL 2025 · CLOZE TEST","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"direct-indirect-narration","title":"DIRECT INDIRECT (NARRATION)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-DIRECT-INDIRECT-NARRATION-","title":"SSC CHSL 2025 · DIRECT INDIRECT (NARRATION)","parts":[25,25,25,25,22],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"fill-in-the-blanks","title":"FILL IN THE BLANKS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-FILL-IN-THE-BLANKS","title":"SSC CHSL 2025 · FILL IN THE BLANKS","parts":[25,25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"homophones-and-homonyms","title":"HOMOPHONES AND HOMONYMS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-HOMOPHONES-AND-HOMONYMS","title":"SSC CHSL 2025 · HOMOPHONES AND HOMONYMS","parts":[25,12],"type":"free","pkg":"ssc"}}]},{"id":"idioms-and-phrases","title":"IDIOMS AND PHRASES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-IDIOMS-AND-PHRASES","title":"SSC CHSL 2025 · IDIOMS AND PHRASES","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"miscellaneous","title":"MISCELLANEOUS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-MISCELLANEOUS","title":"SSC CHSL 2025 · MISCELLANEOUS","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"one-word-substitution","title":"ONE WORD SUBSTITUTION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-ONE-WORD-SUBSTITUTION","title":"SSC CHSL 2025 · ONE WORD SUBSTITUTION","parts":[25,25,25,10],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"para-jumbles-pqrs","title":"PARA JUMBLES (PQRS)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-PARA-JUMBLES-PQRS-","title":"SSC CHSL 2025 · PARA JUMBLES (PQRS)","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"reading-comprehension","title":"READING COMPREHENSION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-READING-COMPREHENSION","title":"SSC CHSL 2025 · READING COMPREHENSION","parts":[25,25,25,25,25,25,25,25,25,11],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"sentence-improvement","title":"SENTENCE IMPROVEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-SENTENCE-IMPROVEMENT","title":"SSC CHSL 2025 · SENTENCE IMPROVEMENT","parts":[25,25,25,20],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"spelling-check","title":"SPELLING CHECK","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-SPELLING-CHECK","title":"SSC CHSL 2025 · SPELLING CHECK","parts":[25,25,25,25,22],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"spotting-errors","title":"SPOTTING ERRORS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-SPOTTING-ERRORS","title":"SSC CHSL 2025 · SPOTTING ERRORS","parts":[25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"synonym","title":"SYNONYM","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-SYNONYM","title":"SSC CHSL 2025 · SYNONYM","parts":[25,25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"word-usage","title":"WORD USAGE","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-WORD-USAGE","title":"SSC CHSL 2025 · WORD USAGE","parts":[4],"type":"free","pkg":"ssc"}}]}]},{"id":"general-awareness","title":"General Awareness","view":"chips","unit":"topics","children":[{"id":"static-gk","title":"Static GK","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-STG-ALL-MIXED","title":"CHSL 2025 All Mixed (Static GK)","parts":[25,25,25,25,25,25,25,25,25,25,25,25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"sports-static-current","title":"Sports(Static & Current)","items":{"id":"SSC-SUB-25-CHSL-GA-STG-SPORTS-STATIC-AND-CURRENT","title":"CHSL 2025 Sports(Static & Current) (Static GK)","parts":[25,25,25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"classical-dance","title":"Classical Dance","items":{"id":"SSC-SUB-25-CHSL-GA-STG-CLASSICAL-DANCE","title":"CHSL 2025 Classical Dance (Static GK)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"music-and-musical-instruments","title":"Music and Musical Instruments","items":{"id":"SSC-SUB-25-CHSL-GA-STG-MUSIC-AND-MUSICAL-INSTRUMENTS","title":"CHSL 2025 Music and Musical Instruments (Static GK)","parts":[22],"type":"free","pkg":"ssc"}},{"id":"folk-dances-and-festivals","title":"Folk Dances and Festivals","items":{"id":"SSC-SUB-25-CHSL-GA-STG-FOLK-DANCES-AND-FESTIVALS","title":"CHSL 2025 Folk Dances and Festivals (Static GK)","parts":[25,25,13],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"international-organisations","title":"International Organisations","items":{"id":"SSC-SUB-25-CHSL-GA-STG-INTERNATIONAL-ORGANISATIONS","title":"CHSL 2025 International Organisations (Static GK)","parts":[25,4],"type":"free","pkg":"ssc"}},{"id":"government-schemes","title":"Government Schemes","items":{"id":"SSC-SUB-25-CHSL-GA-STG-GOVERNMENT-SCHEMES","title":"CHSL 2025 Government Schemes (Static GK)","parts":[25],"type":"free","pkg":"ssc"}},{"id":"national-organisations","title":"National Organisations","items":{"id":"SSC-SUB-25-CHSL-GA-STG-NATIONAL-ORGANISATIONS","title":"CHSL 2025 National Organisations (Static GK)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"census","title":"Census","items":{"id":"SSC-SUB-25-CHSL-GA-STG-CENSUS","title":"CHSL 2025 Census (Static GK)","parts":[18],"type":"free","pkg":"ssc"}},{"id":"books-and-authors","title":"Books and Authors","items":{"id":"SSC-SUB-25-CHSL-GA-STG-BOOKS-AND-AUTHORS","title":"CHSL 2025 Books and Authors (Static GK)","parts":[25,17],"type":"free","pkg":"ssc"}},{"id":"important-days","title":"Important Days","items":{"id":"SSC-SUB-25-CHSL-GA-STG-IMPORTANT-DAYS","title":"CHSL 2025 Important Days (Static GK)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-25-CHSL-GA-STG-MISCELLANEOUS","title":"CHSL 2025 Miscellaneous (Static GK)","parts":[11],"type":"free","pkg":"ssc"}},{"id":"awards-and-honours","title":"Awards and Honours","items":{"id":"SSC-SUB-25-CHSL-GA-STG-AWARDS-AND-HONOURS","title":"CHSL 2025 Awards and Honours (Static GK)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-STATIC-GK","title":"SSC CHSL 2025 · Static GK","parts":[25,25,25,25,25,25,9],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"art-and-culture","title":"Art and Culture","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-ART-ALL-MIXED","title":"CHSL 2025 All Mixed (Art and Culture)","parts":[25,5],"type":"free","pkg":"ssc"}},{"id":"architecture-and-temples","title":"Architecture and Temples","items":{"id":"SSC-SUB-25-CHSL-GA-ART-ARCHITECTURE-AND-TEMPLES","title":"CHSL 2025 Architecture and Temples (Art and Culture)","parts":[25,4],"type":"free","pkg":"ssc"}},{"id":"painting","title":"Painting","items":{"id":"SSC-SUB-25-CHSL-GA-ART-PAINTING","title":"CHSL 2025 Painting (Art and Culture)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-ART-AND-CULTURE","title":"SSC CHSL 2025 · Art and Culture","parts":[25,25,25,25],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"ancient-history","title":"Ancient History","view":"chips","children":[{"id":"stone-age","title":"Stone Age","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-STONE-AGE","title":"CHSL 2025 Stone Age (Ancient History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"indus-valley-civilization","title":"Indus Valley Civilization","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-INDUS-VALLEY-CIVILIZATION","title":"CHSL 2025 Indus Valley Civilization (Ancient History)","parts":[12],"type":"free","pkg":"ssc"}},{"id":"vedic-age","title":"Vedic Age","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-VEDIC-AGE","title":"CHSL 2025 Vedic Age (Ancient History)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-ALL-MIXED","title":"CHSL 2025 All Mixed (Ancient History)","parts":[25,25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"mahajanapadas","title":"Mahajanapadas","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-MAHAJANAPADAS","title":"CHSL 2025 Mahajanapadas (Ancient History)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"post-maurya-dynasties","title":"Post-Maurya Dynasties","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-POST-MAURYA-DYNASTIES","title":"CHSL 2025 Post-Maurya Dynasties (Ancient History)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"jainism-and-buddhism","title":"Jainism and Buddhism","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-JAINISM-AND-BUDDHISM","title":"CHSL 2025 Jainism and Buddhism (Ancient History)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"maurya-dynasty","title":"Maurya Dynasty","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-MAURYA-DYNASTY","title":"CHSL 2025 Maurya Dynasty (Ancient History)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"south-indian-history-tripartite-struggle-and-cholas","title":"South Indian History & Tripartite Struggle and Cholas","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-SOUTH-INDIAN-HISTORY-AND-TRIPARTITE-STRUGGLE-AND-CHOLAS","title":"CHSL 2025 South Indian History & Tripartite Struggle and Cholas (Ancient History)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-MISCELLANEOUS","title":"CHSL 2025 Miscellaneous (Ancient History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"gupta-dynasty","title":"Gupta Dynasty","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-GUPTA-DYNASTY","title":"CHSL 2025 Gupta Dynasty (Ancient History)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"post-gupta-dynasties","title":"Post-Gupta Dynasties","items":{"id":"SSC-SUB-25-CHSL-GA-ANH-POST-GUPTA-DYNASTIES","title":"CHSL 2025 Post-Gupta Dynasties (Ancient History)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-ANCIENT-HISTORY","title":"SSC CHSL 2025 · Ancient History","parts":[25,25,17],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"medieval-history","title":"Medieval History","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-MDH-ALL-MIXED","title":"CHSL 2025 All Mixed (Medieval History)","parts":[25,25,16],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"the-mughal-empire","title":"The Mughal Empire","items":{"id":"SSC-SUB-25-CHSL-GA-MDH-THE-MUGHAL-EMPIRE","title":"CHSL 2025 The Mughal Empire (Medieval History)","parts":[25,1],"type":"free","pkg":"ssc"}},{"id":"delhi-sultanate","title":"Delhi Sultanate","items":{"id":"SSC-SUB-25-CHSL-GA-MDH-DELHI-SULTANATE","title":"CHSL 2025 Delhi Sultanate (Medieval History)","parts":[15],"type":"free","pkg":"ssc"}},{"id":"bhakti-and-sufi-movements","title":"Bhakti and Sufi Movements","items":{"id":"SSC-SUB-25-CHSL-GA-MDH-BHAKTI-AND-SUFI-MOVEMENTS","title":"CHSL 2025 Bhakti and Sufi Movements (Medieval History)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"marathas","title":"Marathas","items":{"id":"SSC-SUB-25-CHSL-GA-MDH-MARATHAS","title":"CHSL 2025 Marathas (Medieval History)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-25-CHSL-GA-MDH-MISCELLANEOUS","title":"CHSL 2025 Miscellaneous (Medieval History)","parts":[8],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-MEDIEVAL-HISTORY","title":"SSC CHSL 2025 · Medieval History","parts":[25,25,19],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"modern-history","title":"Modern History","view":"chips","children":[{"id":"governor-general-and-viceroy","title":"Governor-General and Viceroy","items":{"id":"SSC-SUB-25-CHSL-GA-MDN-GOVERNOR-GENERAL-AND-VICEROY","title":"CHSL 2025 Governor-General and Viceroy (Modern History)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-MDN-ALL-MIXED","title":"CHSL 2025 All Mixed (Modern History)","parts":[25,15],"type":"free","pkg":"ssc"}},{"id":"indian-national-congress","title":"Indian National Congress","items":{"id":"SSC-SUB-25-CHSL-GA-MDN-INDIAN-NATIONAL-CONGRESS","title":"CHSL 2025 Indian National Congress (Modern History)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-25-CHSL-GA-MDN-MISCELLANEOUS","title":"CHSL 2025 Miscellaneous (Modern History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"socio-religious-reforms","title":"Socio Religious Reforms","items":{"id":"SSC-SUB-25-CHSL-GA-MDN-SOCIO-RELIGIOUS-REFORMS","title":"CHSL 2025 Socio Religious Reforms (Modern History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"gandhian-era","title":"Gandhian Era","items":{"id":"SSC-SUB-25-CHSL-GA-MDN-GANDHIAN-ERA","title":"CHSL 2025 Gandhian Era (Modern History)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"revolt-of-1857","title":"Revolt of 1857","items":{"id":"SSC-SUB-25-CHSL-GA-MDN-REVOLT-OF-1857","title":"CHSL 2025 Revolt of 1857 (Modern History)","parts":[5],"type":"free","pkg":"ssc"}},{"id":"tribal-and-peasant-revolts","title":"Tribal and Peasant Revolts","items":{"id":"SSC-SUB-25-CHSL-GA-MDN-TRIBAL-AND-PEASANT-REVOLTS","title":"CHSL 2025 Tribal and Peasant Revolts (Modern History)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"british-rule-and-its-impact","title":"British Rule and Its Impact","items":{"id":"SSC-SUB-25-CHSL-GA-MDN-BRITISH-RULE-AND-ITS-IMPACT","title":"CHSL 2025 British Rule and Its Impact (Modern History)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"advent-of-europeans","title":"Advent of Europeans","items":{"id":"SSC-SUB-25-CHSL-GA-MDN-ADVENT-OF-EUROPEANS","title":"CHSL 2025 Advent of Europeans (Modern History)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-MODERN-HISTORY","title":"SSC CHSL 2025 · Modern History","parts":[25,19],"type":"free","pkg":"ssc"}}]},{"id":"economics","title":"Economics","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-ALL-MIXED","title":"CHSL 2025 All Mixed (Economics)","parts":[25,25,25,25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"national-income","title":"National Income","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-NATIONAL-INCOME","title":"CHSL 2025 National Income (Economics)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"budget-and-taxation","title":"Budget and Taxation","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-BUDGET-AND-TAXATION","title":"CHSL 2025 Budget and Taxation (Economics)","parts":[25,6],"type":"free","pkg":"ssc"}},{"id":"inflation-and-unemployment","title":"Inflation and Unemployment","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-INFLATION-AND-UNEMPLOYMENT","title":"CHSL 2025 Inflation and Unemployment (Economics)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"five-year-plan-and-industrial-policy-resolution","title":"Five Year Plan and Industrial Policy Resolution","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-FIVE-YEAR-PLAN-AND-INDUSTRIAL-POLICY-RESOLUTION","title":"CHSL 2025 Five Year Plan and Industrial Policy Resolution (Economics)","parts":[25,8],"type":"free","pkg":"ssc"}},{"id":"1991-reforms-and-industrial-policy","title":"1991 Reforms And Industrial policy","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-1991-REFORMS-AND-INDUSTRIAL-POLICY","title":"CHSL 2025 1991 Reforms And Industrial policy (Economics)","parts":[23],"type":"free","pkg":"ssc"}},{"id":"reports-and-indices","title":"Reports and Indices","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-REPORTS-AND-INDICES","title":"CHSL 2025 Reports and Indices (Economics)","parts":[8],"type":"free","pkg":"ssc"}},{"id":"microeconomics","title":"Microeconomics","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-MICROECONOMICS","title":"CHSL 2025 Microeconomics (Economics)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"banking","title":"Banking","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-BANKING","title":"CHSL 2025 Banking (Economics)","parts":[9],"type":"free","pkg":"ssc"}},{"id":"monetary-policy","title":"Monetary Policy","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-MONETARY-POLICY","title":"CHSL 2025 Monetary Policy (Economics)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"poverty-and-balance-of-payment","title":"Poverty and Balance of Payment","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-POVERTY-AND-BALANCE-OF-PAYMENT","title":"CHSL 2025 Poverty and Balance of Payment (Economics)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"basics-of-economy","title":"Basics of Economy","items":{"id":"SSC-SUB-25-CHSL-GA-ECO-BASICS-OF-ECONOMY","title":"CHSL 2025 Basics of Economy (Economics)","parts":[11],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-ECONOMICS","title":"SSC CHSL 2025 · Economics","parts":[25,25,25,25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"polity","title":"Polity","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-POL-ALL-MIXED","title":"CHSL 2025 All Mixed (Polity)","parts":[25,25,25,14],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"salient-features-of-the-constitution","title":"Salient Features of the Constitution","items":{"id":"SSC-SUB-25-CHSL-GA-POL-SALIENT-FEATURES-OF-THE-CONSTITUTION","title":"CHSL 2025 Salient Features of the Constitution (Polity)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"president-and-vice-president-of-india","title":"President and Vice President of India","items":{"id":"SSC-SUB-25-CHSL-GA-POL-PRESIDENT-AND-VICE-PRESIDENT-OF-INDIA","title":"CHSL 2025 President and Vice President of India (Polity)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"fundamental-rights","title":"Fundamental Rights","items":{"id":"SSC-SUB-25-CHSL-GA-POL-FUNDAMENTAL-RIGHTS","title":"CHSL 2025 Fundamental Rights (Polity)","parts":[5],"type":"free","pkg":"ssc"}},{"id":"emergency-constitutional-amendment","title":"Emergency & Constitutional Amendment","items":{"id":"SSC-SUB-25-CHSL-GA-POL-EMERGENCY-AND-CONSTITUTIONAL-AMENDMENT","title":"CHSL 2025 Emergency & Constitutional Amendment (Polity)","parts":[8],"type":"free","pkg":"ssc"}},{"id":"parliament","title":"Parliament","items":{"id":"SSC-SUB-25-CHSL-GA-POL-PARLIAMENT","title":"CHSL 2025 Parliament (Polity)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"dpsp-and-fundamental-duties","title":"DPSP and Fundamental Duties","items":{"id":"SSC-SUB-25-CHSL-GA-POL-DPSP-AND-FUNDAMENTAL-DUTIES","title":"CHSL 2025 DPSP and Fundamental Duties (Polity)","parts":[11],"type":"free","pkg":"ssc"}},{"id":"supreme-court-and-high-court","title":"Supreme Court and High Court","items":{"id":"SSC-SUB-25-CHSL-GA-POL-SUPREME-COURT-AND-HIGH-COURT","title":"CHSL 2025 Supreme Court and High Court (Polity)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"new-criminal-laws-2023","title":"New Criminal Laws 2023","items":{"id":"SSC-SUB-25-CHSL-GA-POL-NEW-CRIMINAL-LAWS-2023","title":"CHSL 2025 New Criminal Laws 2023 (Polity)","parts":[5],"type":"free","pkg":"ssc"}},{"id":"important-acts","title":"Important Acts","items":{"id":"SSC-SUB-25-CHSL-GA-POL-IMPORTANT-ACTS","title":"CHSL 2025 Important Acts (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"centre-state-relations","title":"Centre-State Relations","items":{"id":"SSC-SUB-25-CHSL-GA-POL-CENTRE-STATE-RELATIONS","title":"CHSL 2025 Centre-State Relations (Polity)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"constitutional-and-non-constitutional-bodies","title":"Constitutional and Non-Constitutional Bodies","items":{"id":"SSC-SUB-25-CHSL-GA-POL-CONSTITUTIONAL-AND-NON-CONSTITUTIONAL-BODIES","title":"CHSL 2025 Constitutional and Non-Constitutional Bodies (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"sources-of-the-indian-constitution","title":"Sources of the Indian Constitution","items":{"id":"SSC-SUB-25-CHSL-GA-POL-SOURCES-OF-THE-INDIAN-CONSTITUTION","title":"CHSL 2025 Sources of the Indian Constitution (Polity)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"making-of-constitution","title":"Making of Constitution","items":{"id":"SSC-SUB-25-CHSL-GA-POL-MAKING-OF-CONSTITUTION","title":"CHSL 2025 Making of Constitution (Polity)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"preamble","title":"Preamble","items":{"id":"SSC-SUB-25-CHSL-GA-POL-PREAMBLE","title":"CHSL 2025 Preamble (Polity)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"part-1-and-part-2-of-the-constitution","title":"Part 1 and Part 2 of the Constitution","items":{"id":"SSC-SUB-25-CHSL-GA-POL-PART-1-AND-PART-2-OF-THE-CONSTITUTION","title":"CHSL 2025 Part 1 and Part 2 of the Constitution (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"local-government","title":"Local Government","items":{"id":"SSC-SUB-25-CHSL-GA-POL-LOCAL-GOVERNMENT","title":"CHSL 2025 Local Government (Polity)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"state-legislature","title":"State Legislature","items":{"id":"SSC-SUB-25-CHSL-GA-POL-STATE-LEGISLATURE","title":"CHSL 2025 State Legislature (Polity)","parts":[8],"type":"free","pkg":"ssc"}},{"id":"prime-minister-and-council-of-ministers","title":"Prime Minister and Council of Ministers","items":{"id":"SSC-SUB-25-CHSL-GA-POL-PRIME-MINISTER-AND-COUNCIL-OF-MINISTERS","title":"CHSL 2025 Prime Minister and Council of Ministers (Polity)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-POLITY","title":"SSC CHSL 2025 · Polity","parts":[25,25,25,25],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"geography","title":"Geography","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-ALL-MIXED","title":"CHSL 2025 All Mixed (Geography)","parts":[25,25,11],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"solar-system","title":"Solar System","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-SOLAR-SYSTEM","title":"CHSL 2025 Solar System (Geography)","parts":[8],"type":"free","pkg":"ssc"}},{"id":"atmosphere","title":"Atmosphere","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-ATMOSPHERE","title":"CHSL 2025 Atmosphere (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"peninsular-plateau","title":"Peninsular Plateau","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-PENINSULAR-PLATEAU","title":"CHSL 2025 Peninsular Plateau (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"india-and-its-location","title":"India and Its Location","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-INDIA-AND-ITS-LOCATION","title":"CHSL 2025 India and Its Location (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"agriculture","title":"Agriculture","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-AGRICULTURE","title":"CHSL 2025 Agriculture (Geography)","parts":[9],"type":"free","pkg":"ssc"}},{"id":"minerals","title":"Minerals","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-MINERALS","title":"CHSL 2025 Minerals (Geography)","parts":[9],"type":"free","pkg":"ssc"}},{"id":"human-geography","title":"Human Geography","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-HUMAN-GEOGRAPHY","title":"CHSL 2025 Human Geography (Geography)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"peninsular-rivers","title":"Peninsular Rivers","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-PENINSULAR-RIVERS","title":"CHSL 2025 Peninsular Rivers (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"dams-lakes-and-waterfall","title":"Dams, Lakes and Waterfall","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-DAMS-LAKES-AND-WATERFALL","title":"CHSL 2025 Dams, Lakes and Waterfall (Geography)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"transport","title":"Transport","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-TRANSPORT","title":"CHSL 2025 Transport (Geography)","parts":[12],"type":"free","pkg":"ssc"}},{"id":"forest-and-grassland","title":"Forest and Grassland","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-FOREST-AND-GRASSLAND","title":"CHSL 2025 Forest and Grassland (Geography)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-25-CHSL-GA-GEO-MISCELLANEOUS","title":"CHSL 2025 Miscellaneous (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-GEOGRAPHY","title":"SSC CHSL 2025 · Geography","parts":[25,25,24],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"physics","title":"Physics","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-PHY-ALL-MIXED","title":"CHSL 2025 All Mixed (Physics)","parts":[25,7],"type":"free","pkg":"ssc"}},{"id":"force-and-laws-of-motion","title":"Force and Laws of Motion","items":{"id":"SSC-SUB-25-CHSL-GA-PHY-FORCE-AND-LAWS-OF-MOTION","title":"CHSL 2025 Force and Laws of Motion (Physics)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"sound","title":"Sound","items":{"id":"SSC-SUB-25-CHSL-GA-PHY-SOUND","title":"CHSL 2025 Sound (Physics)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"motion","title":"Motion","items":{"id":"SSC-SUB-25-CHSL-GA-PHY-MOTION","title":"CHSL 2025 Motion (Physics)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"gravitation-and-work-done","title":"Gravitation and Work Done","items":{"id":"SSC-SUB-25-CHSL-GA-PHY-GRAVITATION-AND-WORK-DONE","title":"CHSL 2025 Gravitation and Work Done (Physics)","parts":[12],"type":"free","pkg":"ssc"}},{"id":"pressure-and-fluids","title":"Pressure and Fluids","items":{"id":"SSC-SUB-25-CHSL-GA-PHY-PRESSURE-AND-FLUIDS","title":"CHSL 2025 Pressure and Fluids (Physics)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-PHYSICS","title":"SSC CHSL 2025 · Physics","parts":[25,11],"type":"free","pkg":"ssc"}}]},{"id":"chemistry","title":"Chemistry","view":"chips","children":[{"id":"carbon-and-its-compounds","title":"Carbon and Its Compounds","items":{"id":"SSC-SUB-25-CHSL-GA-CHE-CARBON-AND-ITS-COMPOUNDS","title":"CHSL 2025 Carbon and Its Compounds (Chemistry)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"matter-and-its-states","title":"Matter and Its States","items":{"id":"SSC-SUB-25-CHSL-GA-CHE-MATTER-AND-ITS-STATES","title":"CHSL 2025 Matter and Its States (Chemistry)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-CHE-ALL-MIXED","title":"CHSL 2025 All Mixed (Chemistry)","parts":[11],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-CHEMISTRY","title":"SSC CHSL 2025 · Chemistry","parts":[10],"type":"free","pkg":"ssc"}}]},{"id":"biology","title":"Biology","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-ALL-MIXED","title":"CHSL 2025 All Mixed (Biology)","parts":[25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"plant-and-animal-kingdom","title":"Plant and Animal Kingdom","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-PLANT-AND-ANIMAL-KINGDOM","title":"CHSL 2025 Plant and Animal Kingdom (Biology)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"diseases","title":"Diseases","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-DISEASES","title":"CHSL 2025 Diseases (Biology)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"digestion-and-respiration","title":"Digestion and Respiration","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-DIGESTION-AND-RESPIRATION","title":"CHSL 2025 Digestion and Respiration (Biology)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"nervous-system","title":"Nervous System","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-NERVOUS-SYSTEM","title":"CHSL 2025 Nervous System (Biology)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"cell","title":"Cell","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-CELL","title":"CHSL 2025 Cell (Biology)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"circulatory-system-and-excretory-system","title":"Circulatory System and Excretory System","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-CIRCULATORY-SYSTEM-AND-EXCRETORY-SYSTEM","title":"CHSL 2025 Circulatory System and Excretory System (Biology)","parts":[14],"type":"free","pkg":"ssc"}},{"id":"plant-tissue-and-animal-tissue","title":"Plant Tissue and Animal Tissue","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-PLANT-TISSUE-AND-ANIMAL-TISSUE","title":"CHSL 2025 Plant Tissue and Animal Tissue (Biology)","parts":[5],"type":"free","pkg":"ssc"}},{"id":"skeletal-and-muscular-system","title":"Skeletal and Muscular System","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-SKELETAL-AND-MUSCULAR-SYSTEM","title":"CHSL 2025 Skeletal and Muscular System (Biology)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"hormones-enzymes-and-plant-movement","title":"Hormones, Enzymes and Plant Movement","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-HORMONES-ENZYMES-AND-PLANT-MOVEMENT","title":"CHSL 2025 Hormones, Enzymes and Plant Movement (Biology)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"photosynthesis","title":"Photosynthesis","items":{"id":"SSC-SUB-25-CHSL-GA-BIO-PHOTOSYNTHESIS","title":"CHSL 2025 Photosynthesis (Biology)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-BIOLOGY","title":"SSC CHSL 2025 · Biology","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"science-and-technology","title":"Science and Technology","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-SNT-ALL-MIXED","title":"CHSL 2025 All Mixed (Science and Technology)","parts":[25,25,8],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"science-and-technology","title":"Science and Technology","items":{"id":"SSC-SUB-25-CHSL-GA-SNT-SCIENCE-AND-TECHNOLOGY","title":"CHSL 2025 Science and Technology (Science and Technology)","parts":[25,25,8],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-SCIENCE-AND-TECHNOLOGY","title":"SSC CHSL 2025 · Science and Technology","parts":[17],"type":"free","pkg":"ssc"}}]},{"id":"environment","title":"Environment","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-ENV-ALL-MIXED","title":"CHSL 2025 All Mixed (Environment)","parts":[23],"type":"free","pkg":"ssc"}},{"id":"environmental-conventions","title":"Environmental Conventions","items":{"id":"SSC-SUB-25-CHSL-GA-ENV-ENVIRONMENTAL-CONVENTIONS","title":"CHSL 2025 Environmental Conventions (Environment)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"ecosystem","title":"Ecosystem","items":{"id":"SSC-SUB-25-CHSL-GA-ENV-ECOSYSTEM","title":"CHSL 2025 Ecosystem (Environment)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"national-parks","title":"National Parks","items":{"id":"SSC-SUB-25-CHSL-GA-ENV-NATIONAL-PARKS","title":"CHSL 2025 National Parks (Environment)","parts":[11],"type":"free","pkg":"ssc"}},{"id":"pollution-and-waste-management","title":"Pollution and Waste Management","items":{"id":"SSC-SUB-25-CHSL-GA-ENV-POLLUTION-AND-WASTE-MANAGEMENT","title":"CHSL 2025 Pollution and Waste Management (Environment)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"wildlife-conservation-and-movements","title":"Wildlife Conservation and Movements","items":{"id":"SSC-SUB-25-CHSL-GA-ENV-WILDLIFE-CONSERVATION-AND-MOVEMENTS","title":"CHSL 2025 Wildlife Conservation and Movements (Environment)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-ENVIRONMENT","title":"SSC CHSL 2025 · Environment","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"current-affairs","title":"Current Affairs","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-ALL-MIXED","title":"CHSL 2025 All Mixed (Current Affairs)","parts":[25,25,25,25,25,25,25,25,25,25,16],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"national-news","title":"National News","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-NATIONAL-NEWS","title":"CHSL 2025 National News (Current Affairs)","parts":[25,6],"type":"free","pkg":"ssc"}},{"id":"international-news","title":"International News","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-INTERNATIONAL-NEWS","title":"CHSL 2025 International News (Current Affairs)","parts":[12],"type":"free","pkg":"ssc"}},{"id":"appointments-and-resignations","title":"Appointments and Resignations","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-APPOINTMENTS-AND-RESIGNATIONS","title":"CHSL 2025 Appointments and Resignations (Current Affairs)","parts":[25,21],"type":"free","pkg":"ssc"}},{"id":"reports-and-indices-current","title":"Reports and Indices (Current)","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-REPORTS-AND-INDICES-CURRENT","title":"CHSL 2025 Reports and Indices (Current) (Current Affairs)","parts":[25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"government-schemes-and-policies-current","title":"Government Schemes and Policies (Current)","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-GOVERNMENT-SCHEMES-AND-POLICIES-CURRENT","title":"CHSL 2025 Government Schemes and Policies (Current) (Current Affairs)","parts":[25,25,23],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"awards-and-honours-current","title":"Awards and Honours (Current)","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-AWARDS-AND-HONOURS-CURRENT","title":"CHSL 2025 Awards and Honours (Current) (Current Affairs)","parts":[12],"type":"free","pkg":"ssc"}},{"id":"state-news","title":"State News","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-STATE-NEWS","title":"CHSL 2025 State News (Current Affairs)","parts":[20],"type":"free","pkg":"ssc"}},{"id":"defence-news","title":"Defence News","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-DEFENCE-NEWS","title":"CHSL 2025 Defence News (Current Affairs)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"mous-and-agreements","title":"MoUs and Agreements","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-MOUS-AND-AGREEMENTS","title":"CHSL 2025 MoUs and Agreements (Current Affairs)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"summits-and-conferences","title":"Summits and Conferences","items":{"id":"SSC-SUB-25-CHSL-GA-CUR-SUMMITS-AND-CONFERENCES","title":"CHSL 2025 Summits and Conferences (Current Affairs)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-CHSL-2025-CURRENT-AFFAIRS","title":"SSC CHSL 2025 · Current Affairs","parts":[25,25,25,25,25,25,25,25,25,25,25,25,25,25,18],"type":"free","freeParts":2,"pkg":"ssc"}}]}]}]}
+{
+ "pkg": "ssc",
+ "view": "cards",
+ "unit": "subjects",
+ "config": {
+  "partQs": 25,
+  "marksPerQ": 2,
+  "partSuffixId": "-part-",
+  "partSuffixLink": "&section=PART-",
+  "partSuffixTitle": " PART-",
+  "mergeLast": false,
+  "mergeThreshold": 15,
+  "full_link": "test.html",
+  "subject_link": "test.html"
+ },
+ "children": [
+  {
+   "id": "math",
+   "title": "Math",
+   "view": "chips",
+   "children": [
+    {
+     "id": "simplification-and-approximation",
+     "title": "Simplification and Approximation",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-SIMPLIFICATION-AND-APPROXIMATION",
+      "title": "CHSL 2025 Simplification and Approximation",
+      "totalQs": 77,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "number-system",
+     "title": "Number System",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-NUMBER-SYSTEM",
+      "title": "CHSL 2025 Number System",
+      "totalQs": 40,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "lcm-and-hcf",
+     "title": "LCM and HCF",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-LCM-AND-HCF",
+      "title": "CHSL 2025 LCM and HCF",
+      "totalQs": 19,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "average",
+     "title": "Average",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-AVERAGE",
+      "title": "CHSL 2025 Average",
+      "totalQs": 78,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "percentage",
+     "title": "Percentage",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-PERCENTAGE",
+      "title": "CHSL 2025 Percentage",
+      "totalQs": 47,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "ratio-and-proportion",
+     "title": "Ratio and Proportion",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-RATIO-AND-PROPORTION",
+      "title": "CHSL 2025 Ratio and Proportion",
+      "totalQs": 49,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "profit-and-loss",
+     "title": "Profit and Loss",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-PROFIT-AND-LOSS",
+      "title": "CHSL 2025 Profit and Loss",
+      "totalQs": 46,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "discount",
+     "title": "Discount",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-DISCOUNT",
+      "title": "CHSL 2025 Discount",
+      "totalQs": 75,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "simple-interest-si",
+     "title": "Simple Interest (SI)",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-SIMPLE-INTEREST-SI",
+      "title": "CHSL 2025 Simple Interest (SI)",
+      "totalQs": 57,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "compound-interest-ci",
+     "title": "Compound Interest (CI)",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-COMPOUND-INTEREST-CI",
+      "title": "CHSL 2025 Compound Interest (CI)",
+      "totalQs": 44,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "partnership",
+     "title": "Partnership",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-PARTNERSHIP",
+      "title": "CHSL 2025 Partnership",
+      "totalQs": 55,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mixture-and-alligation",
+     "title": "Mixture and Alligation",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-MIXTURE-AND-ALLIGATION",
+      "title": "CHSL 2025 Mixture and Alligation",
+      "totalQs": 54,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "time-and-work",
+     "title": "Time and Work",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-TIME-AND-WORK",
+      "title": "CHSL 2025 Time and Work",
+      "totalQs": 56,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "time-speed-and-distance",
+     "title": "Time Speed and Distance",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-TIME-SPEED-AND-DISTANCE",
+      "title": "CHSL 2025 Time Speed and Distance",
+      "totalQs": 43,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "problems-on-trains",
+     "title": "Problems on Trains",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-PROBLEMS-ON-TRAINS",
+      "title": "CHSL 2025 Problems on Trains",
+      "totalQs": 11,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "pipe-and-cistern",
+     "title": "Pipe and Cistern",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-PIPE-AND-CISTERN",
+      "title": "CHSL 2025 Pipe and Cistern",
+      "totalQs": 5,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "algebra",
+     "title": "Algebra",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-ALGEBRA",
+      "title": "CHSL 2025 Algebra",
+      "totalQs": 47,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "progression",
+     "title": "Progression",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-PROGRESSION",
+      "title": "CHSL 2025 Progression",
+      "totalQs": 2,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "geometry",
+     "title": "Geometry",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-GEOMETRY",
+      "title": "CHSL 2025 Geometry",
+      "totalQs": 161,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mensuration-2d",
+     "title": "Mensuration (2D)",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-MENSURATION-2D",
+      "title": "CHSL 2025 Mensuration (2D)",
+      "totalQs": 43,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mensuration-3d",
+     "title": "Mensuration (3D)",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-MENSURATION-3D",
+      "title": "CHSL 2025 Mensuration (3D)",
+      "totalQs": 125,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "trigonometry",
+     "title": "Trigonometry",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-TRIGONOMETRY",
+      "title": "CHSL 2025 Trigonometry",
+      "totalQs": 98,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "height-and-distance",
+     "title": "Height and Distance",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-HEIGHT-AND-DISTANCE",
+      "title": "CHSL 2025 Height and Distance",
+      "totalQs": 12,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "coordinate-geometry",
+     "title": "Coordinate Geometry",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-COORDINATE-GEOMETRY",
+      "title": "CHSL 2025 Coordinate Geometry",
+      "totalQs": 31,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "elementary-statistics",
+     "title": "Elementary Statistics",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-ELEMENTARY-STATISTICS",
+      "title": "CHSL 2025 Elementary Statistics",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "probability",
+     "title": "Probability",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-PROBABILITY",
+      "title": "CHSL 2025 Probability",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "age-problems",
+     "title": "Age Problems",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-MATH-AGE-PROBLEMS",
+      "title": "CHSL 2025 Age Problems",
+      "totalQs": 3,
+      "type": "paid"
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "reasoning",
+   "title": "Reasoning",
+   "view": "chips",
+   "children": [
+    {
+     "id": "number-series",
+     "title": "Number Series",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-NUMBER-SERIES",
+      "title": "CHSL 2025 Number Series",
+      "totalQs": 130,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "letter-alphanumeric-series",
+     "title": "Letter & Alphanumeric Series",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-LETTER-AND-ALPHANUMERIC-SERIES",
+      "title": "CHSL 2025 Letter & Alphanumeric Series",
+      "totalQs": 119,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "missing-number",
+     "title": "Missing Number",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-MISSING-NUMBER",
+      "title": "CHSL 2025 Missing Number",
+      "totalQs": 34,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "number-analogy",
+     "title": "Number Analogy",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-NUMBER-ANALOGY",
+      "title": "CHSL 2025 Number Analogy",
+      "totalQs": 53,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "letter-alphabetical-analogy",
+     "title": "Letter/Alphabetical Analogy",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-LETTER-ALPHABETICAL-ANALOGY",
+      "title": "CHSL 2025 Letter/Alphabetical Analogy",
+      "totalQs": 57,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "word-analogy",
+     "title": "Word Analogy",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-WORD-ANALOGY",
+      "title": "CHSL 2025 Word Analogy",
+      "totalQs": 15,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "coding-decoding",
+     "title": "Coding & Decoding",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-CODING-AND-DECODING",
+      "title": "CHSL 2025 Coding & Decoding",
+      "totalQs": 77,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mathematical-operations",
+     "title": "Mathematical Operations",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-MATHEMATICAL-OPERATIONS",
+      "title": "CHSL 2025 Mathematical Operations",
+      "totalQs": 94,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "odd-one-out",
+     "title": "Odd One Out",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-ODD-ONE-OUT",
+      "title": "CHSL 2025 Odd One Out",
+      "totalQs": 94,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "word-formation-letter-word-position",
+     "title": "Word Formation & Letter/Word Position",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-WORD-FORMATION-AND-LETTER-WORD-POSITION",
+      "title": "CHSL 2025 Word Formation & Letter/Word Position",
+      "totalQs": 41,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "address-sentence-matching",
+     "title": "Address/Sentence Matching",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-ADDRESS-SENTENCE-MATCHING",
+      "title": "CHSL 2025 Address/Sentence Matching",
+      "totalQs": 35,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "dictionary-alphabetical-order",
+     "title": "Dictionary / Alphabetical Order",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-DICTIONARY-ALPHABETICAL-ORDER",
+      "title": "CHSL 2025 Dictionary / Alphabetical Order",
+      "totalQs": 16,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "seating-mixed-arrangement",
+     "title": "Seating & Mixed Arrangement",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-SEATING-AND-MIXED-ARRANGEMENT",
+      "title": "CHSL 2025 Seating & Mixed Arrangement",
+      "totalQs": 33,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "blood-relations",
+     "title": "Blood Relations",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-BLOOD-RELATIONS",
+      "title": "CHSL 2025 Blood Relations",
+      "totalQs": 15,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "direction-distance",
+     "title": "Direction & Distance",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-DIRECTION-AND-DISTANCE",
+      "title": "CHSL 2025 Direction & Distance",
+      "totalQs": 48,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "order-ranking",
+     "title": "Order & Ranking",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-ORDER-AND-RANKING",
+      "title": "CHSL 2025 Order & Ranking",
+      "totalQs": 74,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "clock-calendar",
+     "title": "Clock & Calendar",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-CLOCK-AND-CALENDAR",
+      "title": "CHSL 2025 Clock & Calendar",
+      "totalQs": 3,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "age-problems",
+     "title": "Age Problems",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-AGE-PROBLEMS",
+      "title": "CHSL 2025 Age Problems",
+      "totalQs": 3,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "inequality",
+     "title": "Inequality",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-INEQUALITY",
+      "title": "CHSL 2025 Inequality",
+      "totalQs": 3,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "syllogism",
+     "title": "Syllogism",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-SYLLOGISM",
+      "title": "CHSL 2025 Syllogism",
+      "totalQs": 19,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "venn-diagrams",
+     "title": "Venn Diagrams",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-VENN-DIAGRAMS",
+      "title": "CHSL 2025 Venn Diagrams",
+      "totalQs": 20,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "statement-conclusion",
+     "title": "Statement & Conclusion",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-STATEMENT-AND-CONCLUSION",
+      "title": "CHSL 2025 Statement & Conclusion",
+      "totalQs": 29,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "statement-assumption-argument",
+     "title": "Statement, Assumption & Argument",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT",
+      "title": "CHSL 2025 Statement, Assumption & Argument",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "statement-course-of-action",
+     "title": "Statement & Course of Action",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-STATEMENT-AND-COURSE-OF-ACTION",
+      "title": "CHSL 2025 Statement & Course of Action",
+      "totalQs": 9,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "cause-and-effect",
+     "title": "Cause and Effect",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-CAUSE-AND-EFFECT",
+      "title": "CHSL 2025 Cause and Effect",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "figure-series-figure-analogy",
+     "title": "Figure Series & Figure Analogy",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-FIGURE-SERIES-AND-FIGURE-ANALOGY",
+      "title": "CHSL 2025 Figure Series & Figure Analogy",
+      "totalQs": 37,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "embedded-figures",
+     "title": "Embedded Figures",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-EMBEDDED-FIGURES",
+      "title": "CHSL 2025 Embedded Figures",
+      "totalQs": 10,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "counting-figures",
+     "title": "Counting Figures",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-COUNTING-FIGURES",
+      "title": "CHSL 2025 Counting Figures",
+      "totalQs": 31,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "paper-folding-cutting-mirror-water-images",
+     "title": "Paper Folding, Cutting & Mirror/Water Images",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-PAPER-FOLDING-CUTTING-AND-MIRROR-WATER-IMAGES",
+      "title": "CHSL 2025 Paper Folding, Cutting & Mirror/Water Images",
+      "totalQs": 35,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "figure-completing",
+     "title": "Figure Completing",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-FIGURE-COMPLETING",
+      "title": "CHSL 2025 Figure Completing",
+      "totalQs": 13,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "miscellaneous",
+     "title": "Miscellaneous",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-MISCELLANEOUS",
+      "title": "CHSL 2025 Miscellaneous",
+      "totalQs": 57,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "situational-judgement",
+     "title": "Situational Judgement",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-REASONING-SITUATIONAL-JUDGEMENT",
+      "title": "CHSL 2025 Situational Judgement",
+      "totalQs": 67,
+      "type": "paid"
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "english",
+   "title": "English",
+   "view": "chips",
+   "children": [
+    {
+     "id": "synonym",
+     "title": "Synonym",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-SYNONYM",
+      "title": "CHSL 2025 Synonym",
+      "totalQs": 69,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "antonym",
+     "title": "Antonym",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-ANTONYM",
+      "title": "CHSL 2025 Antonym",
+      "totalQs": 81,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "one-word-substitution",
+     "title": "One Word Substitution",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-ONE-WORD-SUBSTITUTION",
+      "title": "CHSL 2025 One Word Substitution",
+      "totalQs": 89,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "idioms-and-phrases",
+     "title": "Idioms and Phrases",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-IDIOMS-AND-PHRASES",
+      "title": "CHSL 2025 Idioms and Phrases",
+      "totalQs": 57,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "phrasal-verbs",
+     "title": "Phrasal Verbs",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-PHRASAL-VERBS",
+      "title": "CHSL 2025 Phrasal Verbs",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "homophones-and-homonyms",
+     "title": "Homophones and Homonyms",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-HOMOPHONES-AND-HOMONYMS",
+      "title": "CHSL 2025 Homophones and Homonyms",
+      "totalQs": 65,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "spelling-check",
+     "title": "Spelling Check",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-SPELLING-CHECK",
+      "title": "CHSL 2025 Spelling Check",
+      "totalQs": 125,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "fill-in-the-blanks",
+     "title": "Fill in the Blanks",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-FILL-IN-THE-BLANKS",
+      "title": "CHSL 2025 Fill in the Blanks",
+      "totalQs": 63,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "spotting-errors",
+     "title": "Spotting Errors",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-SPOTTING-ERRORS",
+      "title": "CHSL 2025 Spotting Errors",
+      "totalQs": 77,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "sentence-improvement",
+     "title": "Sentence Improvement",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-SENTENCE-IMPROVEMENT",
+      "title": "CHSL 2025 Sentence Improvement",
+      "totalQs": 76,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "active-passive-voice",
+     "title": "Active Passive Voice",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-ACTIVE-PASSIVE-VOICE",
+      "title": "CHSL 2025 Active Passive Voice",
+      "totalQs": 133,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "direct-indirect-narration",
+     "title": "Direct Indirect (Narration)",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-DIRECT-INDIRECT-NARRATION",
+      "title": "CHSL 2025 Direct Indirect (Narration)",
+      "totalQs": 126,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "para-jumbles-pqrs",
+     "title": "Para Jumbles (PQRS)",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-PARA-JUMBLES-PQRS",
+      "title": "CHSL 2025 Para Jumbles (PQRS)",
+      "totalQs": 55,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "cloze-test",
+     "title": "Cloze Test",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-CLOZE-TEST",
+      "title": "CHSL 2025 Cloze Test",
+      "totalQs": 20,
+      "type": "paid",
+      "parts": [
+       {
+        "qs": 20,
+        "time": "24 Min"
+       }
+      ]
+     }
+    },
+    {
+     "id": "passage",
+     "title": "Passage",
+     "items": {
+      "id": "SSC-SUB-25-CHSL-ENGLISH-PASSAGE",
+      "title": "CHSL 2025 Passage",
+      "totalQs": 246,
+      "type": "paid",
+      "parts": [
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 25,
+        "time": "30 Min"
+       },
+       {
+        "qs": 21,
+        "time": "25 Min"
+       }
+      ]
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "general-awareness",
+   "title": "General Awareness",
+   "view": "chips",
+   "children": [
+    {
+     "id": "static-gk",
+     "title": "Static GK",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Static GK)",
+        "totalQs": 332,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "sports-static-current",
+       "title": "Sports(Static & Current)",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-SPORTS-STATIC-AND-CURRENT",
+        "title": "CHSL 2025 Sports(Static & Current) (Static GK)",
+        "totalQs": 101,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "music-and-musical-instruments",
+       "title": "Music and Musical Instruments",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-MUSIC-AND-MUSICAL-INSTRUMENTS",
+        "title": "CHSL 2025 Music and Musical Instruments (Static GK)",
+        "totalQs": 22,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "classical-dance",
+       "title": "Classical Dance",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-CLASSICAL-DANCE",
+        "title": "CHSL 2025 Classical Dance (Static GK)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "folk-dances-and-festivals",
+       "title": "Folk Dances and Festivals",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-FOLK-DANCES-AND-FESTIVALS",
+        "title": "CHSL 2025 Folk Dances and Festivals (Static GK)",
+        "totalQs": 63,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "books-and-authors",
+       "title": "Books and Authors",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-BOOKS-AND-AUTHORS",
+        "title": "CHSL 2025 Books and Authors (Static GK)",
+        "totalQs": 42,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "international-organisations",
+       "title": "International Organisations",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-INTERNATIONAL-ORGANISATIONS",
+        "title": "CHSL 2025 International Organisations (Static GK)",
+        "totalQs": 29,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "government-schemes",
+       "title": "Government Schemes",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-GOVERNMENT-SCHEMES",
+        "title": "CHSL 2025 Government Schemes (Static GK)",
+        "totalQs": 25,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "census",
+       "title": "Census",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-CENSUS",
+        "title": "CHSL 2025 Census (Static GK)",
+        "totalQs": 18,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "important-days",
+       "title": "Important Days",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-IMPORTANT-DAYS",
+        "title": "CHSL 2025 Important Days (Static GK)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-organisations",
+       "title": "National Organisations",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-NATIONAL-ORGANISATIONS",
+        "title": "CHSL 2025 National Organisations (Static GK)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "awards-and-honours",
+       "title": "Awards and Honours",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-AWARDS-AND-HONOURS",
+        "title": "CHSL 2025 Awards and Honours (Static GK)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-STG-MISCELLANEOUS",
+        "title": "CHSL 2025 Miscellaneous (Static GK)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "art-and-culture",
+     "title": "Art and Culture",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ART-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Art and Culture)",
+        "totalQs": 30,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "architecture-and-temples",
+       "title": "Architecture and Temples",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ART-ARCHITECTURE-AND-TEMPLES",
+        "title": "CHSL 2025 Architecture and Temples (Art and Culture)",
+        "totalQs": 29,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "painting",
+       "title": "Painting",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ART-PAINTING",
+        "title": "CHSL 2025 Painting (Art and Culture)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ancient-history",
+     "title": "Ancient History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Ancient History)",
+        "totalQs": 76,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "stone-age",
+       "title": "Stone Age",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-STONE-AGE",
+        "title": "CHSL 2025 Stone Age (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "indus-valley-civilization",
+       "title": "Indus Valley Civilization",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-INDUS-VALLEY-CIVILIZATION",
+        "title": "CHSL 2025 Indus Valley Civilization (Ancient History)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "vedic-age",
+       "title": "Vedic Age",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-VEDIC-AGE",
+        "title": "CHSL 2025 Vedic Age (Ancient History)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "jainism-and-buddhism",
+       "title": "Jainism and Buddhism",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-JAINISM-AND-BUDDHISM",
+        "title": "CHSL 2025 Jainism and Buddhism (Ancient History)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "mahajanapadas",
+       "title": "Mahajanapadas",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-MAHAJANAPADAS",
+        "title": "CHSL 2025 Mahajanapadas (Ancient History)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "maurya-dynasty",
+       "title": "Maurya Dynasty",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-MAURYA-DYNASTY",
+        "title": "CHSL 2025 Maurya Dynasty (Ancient History)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "post-maurya-dynasties",
+       "title": "Post-Maurya Dynasties",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-POST-MAURYA-DYNASTIES",
+        "title": "CHSL 2025 Post-Maurya Dynasties (Ancient History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gupta-dynasty",
+       "title": "Gupta Dynasty",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-GUPTA-DYNASTY",
+        "title": "CHSL 2025 Gupta Dynasty (Ancient History)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "post-gupta-dynasties",
+       "title": "Post-Gupta Dynasties",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-POST-GUPTA-DYNASTIES",
+        "title": "CHSL 2025 Post-Gupta Dynasties (Ancient History)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "south-indian-history-tripartite-struggle-and-cholas",
+       "title": "South Indian History & Tripartite Struggle and Cholas",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-SOUTH-INDIAN-HISTORY-AND-TRIPARTITE-STRUGGLE-AND-CHOLAS",
+        "title": "CHSL 2025 South Indian History & Tripartite Struggle and Cholas (Ancient History)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ANH-MISCELLANEOUS",
+        "title": "CHSL 2025 Miscellaneous (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "medieval-history",
+     "title": "Medieval History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDH-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Medieval History)",
+        "totalQs": 66,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "delhi-sultanate",
+       "title": "Delhi Sultanate",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDH-DELHI-SULTANATE",
+        "title": "CHSL 2025 Delhi Sultanate (Medieval History)",
+        "totalQs": 15,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "the-mughal-empire",
+       "title": "The Mughal Empire",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDH-THE-MUGHAL-EMPIRE",
+        "title": "CHSL 2025 The Mughal Empire (Medieval History)",
+        "totalQs": 26,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "marathas",
+       "title": "Marathas",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDH-MARATHAS",
+        "title": "CHSL 2025 Marathas (Medieval History)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "bhakti-and-sufi-movements",
+       "title": "Bhakti and Sufi Movements",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDH-BHAKTI-AND-SUFI-MOVEMENTS",
+        "title": "CHSL 2025 Bhakti and Sufi Movements (Medieval History)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDH-MISCELLANEOUS",
+        "title": "CHSL 2025 Miscellaneous (Medieval History)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "modern-history",
+     "title": "Modern History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDN-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Modern History)",
+        "totalQs": 40,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "governor-general-and-viceroy",
+       "title": "Governor-General and Viceroy",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDN-GOVERNOR-GENERAL-AND-VICEROY",
+        "title": "CHSL 2025 Governor-General and Viceroy (Modern History)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "advent-of-europeans",
+       "title": "Advent of Europeans",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDN-ADVENT-OF-EUROPEANS",
+        "title": "CHSL 2025 Advent of Europeans (Modern History)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gandhian-era",
+       "title": "Gandhian Era",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDN-GANDHIAN-ERA",
+        "title": "CHSL 2025 Gandhian Era (Modern History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "indian-national-congress",
+       "title": "Indian National Congress",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDN-INDIAN-NATIONAL-CONGRESS",
+        "title": "CHSL 2025 Indian National Congress (Modern History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "socio-religious-reforms",
+       "title": "Socio Religious Reforms",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDN-SOCIO-RELIGIOUS-REFORMS",
+        "title": "CHSL 2025 Socio Religious Reforms (Modern History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "revolt-of-1857",
+       "title": "Revolt of 1857",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDN-REVOLT-OF-1857",
+        "title": "CHSL 2025 Revolt of 1857 (Modern History)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "british-rule-and-its-impact",
+       "title": "British Rule and Its Impact",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDN-BRITISH-RULE-AND-ITS-IMPACT",
+        "title": "CHSL 2025 British Rule and Its Impact (Modern History)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "tribal-and-peasant-revolts",
+       "title": "Tribal and Peasant Revolts",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDN-TRIBAL-AND-PEASANT-REVOLTS",
+        "title": "CHSL 2025 Tribal and Peasant Revolts (Modern History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-MDN-MISCELLANEOUS",
+        "title": "CHSL 2025 Miscellaneous (Modern History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "economics",
+     "title": "Economics",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Economics)",
+        "totalQs": 130,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-income",
+       "title": "National Income",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-NATIONAL-INCOME",
+        "title": "CHSL 2025 National Income (Economics)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "budget-and-taxation",
+       "title": "Budget and Taxation",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-BUDGET-AND-TAXATION",
+        "title": "CHSL 2025 Budget and Taxation (Economics)",
+        "totalQs": 31,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "inflation-and-unemployment",
+       "title": "Inflation and Unemployment",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-INFLATION-AND-UNEMPLOYMENT",
+        "title": "CHSL 2025 Inflation and Unemployment (Economics)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "1991-reforms-and-industrial-policy",
+       "title": "1991 Reforms And Industrial policy",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-1991-REFORMS-AND-INDUSTRIAL-POLICY",
+        "title": "CHSL 2025 1991 Reforms And Industrial policy (Economics)",
+        "totalQs": 23,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "five-year-plan-and-industrial-policy-resolution",
+       "title": "Five Year Plan and Industrial Policy Resolution",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-FIVE-YEAR-PLAN-AND-INDUSTRIAL-POLICY-RESOLUTION",
+        "title": "CHSL 2025 Five Year Plan and Industrial Policy Resolution (Economics)",
+        "totalQs": 33,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reports-and-indices",
+       "title": "Reports and Indices",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-REPORTS-AND-INDICES",
+        "title": "CHSL 2025 Reports and Indices (Economics)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "basics-of-economy",
+       "title": "Basics of Economy",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-BASICS-OF-ECONOMY",
+        "title": "CHSL 2025 Basics of Economy (Economics)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "microeconomics",
+       "title": "Microeconomics",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-MICROECONOMICS",
+        "title": "CHSL 2025 Microeconomics (Economics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "banking",
+       "title": "Banking",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-BANKING",
+        "title": "CHSL 2025 Banking (Economics)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "monetary-policy",
+       "title": "Monetary Policy",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-MONETARY-POLICY",
+        "title": "CHSL 2025 Monetary Policy (Economics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "poverty-and-balance-of-payment",
+       "title": "Poverty and Balance of Payment",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ECO-POVERTY-AND-BALANCE-OF-PAYMENT",
+        "title": "CHSL 2025 Poverty and Balance of Payment (Economics)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "polity",
+     "title": "Polity",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Polity)",
+        "totalQs": 89,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "salient-features-of-the-constitution",
+       "title": "Salient Features of the Constitution",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-SALIENT-FEATURES-OF-THE-CONSTITUTION",
+        "title": "CHSL 2025 Salient Features of the Constitution (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "fundamental-rights",
+       "title": "Fundamental Rights",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-FUNDAMENTAL-RIGHTS",
+        "title": "CHSL 2025 Fundamental Rights (Polity)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "dpsp-and-fundamental-duties",
+       "title": "DPSP and Fundamental Duties",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-DPSP-AND-FUNDAMENTAL-DUTIES",
+        "title": "CHSL 2025 DPSP and Fundamental Duties (Polity)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "president-and-vice-president-of-india",
+       "title": "President and Vice President of India",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-PRESIDENT-AND-VICE-PRESIDENT-OF-INDIA",
+        "title": "CHSL 2025 President and Vice President of India (Polity)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "parliament",
+       "title": "Parliament",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-PARLIAMENT",
+        "title": "CHSL 2025 Parliament (Polity)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "centre-state-relations",
+       "title": "Centre-State Relations",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-CENTRE-STATE-RELATIONS",
+        "title": "CHSL 2025 Centre-State Relations (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "emergency-constitutional-amendment",
+       "title": "Emergency & Constitutional Amendment",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-EMERGENCY-AND-CONSTITUTIONAL-AMENDMENT",
+        "title": "CHSL 2025 Emergency & Constitutional Amendment (Polity)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "supreme-court-and-high-court",
+       "title": "Supreme Court and High Court",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-SUPREME-COURT-AND-HIGH-COURT",
+        "title": "CHSL 2025 Supreme Court and High Court (Polity)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "constitutional-and-non-constitutional-bodies",
+       "title": "Constitutional and Non-Constitutional Bodies",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-CONSTITUTIONAL-AND-NON-CONSTITUTIONAL-BODIES",
+        "title": "CHSL 2025 Constitutional and Non-Constitutional Bodies (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "new-criminal-laws-2023",
+       "title": "New Criminal Laws 2023",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-NEW-CRIMINAL-LAWS-2023",
+        "title": "CHSL 2025 New Criminal Laws 2023 (Polity)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "important-acts",
+       "title": "Important Acts",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-IMPORTANT-ACTS",
+        "title": "CHSL 2025 Important Acts (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "sources-of-the-indian-constitution",
+       "title": "Sources of the Indian Constitution",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-SOURCES-OF-THE-INDIAN-CONSTITUTION",
+        "title": "CHSL 2025 Sources of the Indian Constitution (Polity)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "local-government",
+       "title": "Local Government",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-LOCAL-GOVERNMENT",
+        "title": "CHSL 2025 Local Government (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "making-of-constitution",
+       "title": "Making of Constitution",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-MAKING-OF-CONSTITUTION",
+        "title": "CHSL 2025 Making of Constitution (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "part-1-and-part-2-of-the-constitution",
+       "title": "Part 1 and Part 2 of the Constitution",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-PART-1-AND-PART-2-OF-THE-CONSTITUTION",
+        "title": "CHSL 2025 Part 1 and Part 2 of the Constitution (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "preamble",
+       "title": "Preamble",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-PREAMBLE",
+        "title": "CHSL 2025 Preamble (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "prime-minister-and-council-of-ministers",
+       "title": "Prime Minister and Council of Ministers",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-PRIME-MINISTER-AND-COUNCIL-OF-MINISTERS",
+        "title": "CHSL 2025 Prime Minister and Council of Ministers (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "state-legislature",
+       "title": "State Legislature",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-POL-STATE-LEGISLATURE",
+        "title": "CHSL 2025 State Legislature (Polity)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "geography",
+     "title": "Geography",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Geography)",
+        "totalQs": 61,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "solar-system",
+       "title": "Solar System",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-SOLAR-SYSTEM",
+        "title": "CHSL 2025 Solar System (Geography)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "atmosphere",
+       "title": "Atmosphere",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-ATMOSPHERE",
+        "title": "CHSL 2025 Atmosphere (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "india-and-its-location",
+       "title": "India and Its Location",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-INDIA-AND-ITS-LOCATION",
+        "title": "CHSL 2025 India and Its Location (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "peninsular-plateau",
+       "title": "Peninsular Plateau",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-PENINSULAR-PLATEAU",
+        "title": "CHSL 2025 Peninsular Plateau (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "agriculture",
+       "title": "Agriculture",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-AGRICULTURE",
+        "title": "CHSL 2025 Agriculture (Geography)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "minerals",
+       "title": "Minerals",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-MINERALS",
+        "title": "CHSL 2025 Minerals (Geography)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "human-geography",
+       "title": "Human Geography",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-HUMAN-GEOGRAPHY",
+        "title": "CHSL 2025 Human Geography (Geography)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "transport",
+       "title": "Transport",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-TRANSPORT",
+        "title": "CHSL 2025 Transport (Geography)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "dams-lakes-and-waterfall",
+       "title": "Dams, Lakes and Waterfall",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-DAMS-LAKES-AND-WATERFALL",
+        "title": "CHSL 2025 Dams, Lakes and Waterfall (Geography)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "forest-and-grassland",
+       "title": "Forest and Grassland",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-FOREST-AND-GRASSLAND",
+        "title": "CHSL 2025 Forest and Grassland (Geography)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "peninsular-rivers",
+       "title": "Peninsular Rivers",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-PENINSULAR-RIVERS",
+        "title": "CHSL 2025 Peninsular Rivers (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-GEO-MISCELLANEOUS",
+        "title": "CHSL 2025 Miscellaneous (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "physics",
+     "title": "Physics",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-PHY-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Physics)",
+        "totalQs": 32,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "force-and-laws-of-motion",
+       "title": "Force and Laws of Motion",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-PHY-FORCE-AND-LAWS-OF-MOTION",
+        "title": "CHSL 2025 Force and Laws of Motion (Physics)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gravitation-and-work-done",
+       "title": "Gravitation and Work Done",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-PHY-GRAVITATION-AND-WORK-DONE",
+        "title": "CHSL 2025 Gravitation and Work Done (Physics)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "motion",
+       "title": "Motion",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-PHY-MOTION",
+        "title": "CHSL 2025 Motion (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "sound",
+       "title": "Sound",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-PHY-SOUND",
+        "title": "CHSL 2025 Sound (Physics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "pressure-and-fluids",
+       "title": "Pressure and Fluids",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-PHY-PRESSURE-AND-FLUIDS",
+        "title": "CHSL 2025 Pressure and Fluids (Physics)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "chemistry",
+     "title": "Chemistry",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CHE-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Chemistry)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "matter-and-its-states",
+       "title": "Matter and Its States",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CHE-MATTER-AND-ITS-STATES",
+        "title": "CHSL 2025 Matter and Its States (Chemistry)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "carbon-and-its-compounds",
+       "title": "Carbon and Its Compounds",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CHE-CARBON-AND-ITS-COMPOUNDS",
+        "title": "CHSL 2025 Carbon and Its Compounds (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "biology",
+     "title": "Biology",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Biology)",
+        "totalQs": 56,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "cell",
+       "title": "Cell",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-CELL",
+        "title": "CHSL 2025 Cell (Biology)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "plant-and-animal-kingdom",
+       "title": "Plant and Animal Kingdom",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-PLANT-AND-ANIMAL-KINGDOM",
+        "title": "CHSL 2025 Plant and Animal Kingdom (Biology)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "nervous-system",
+       "title": "Nervous System",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-NERVOUS-SYSTEM",
+        "title": "CHSL 2025 Nervous System (Biology)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "diseases",
+       "title": "Diseases",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-DISEASES",
+        "title": "CHSL 2025 Diseases (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "circulatory-system-and-excretory-system",
+       "title": "Circulatory System and Excretory System",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-CIRCULATORY-SYSTEM-AND-EXCRETORY-SYSTEM",
+        "title": "CHSL 2025 Circulatory System and Excretory System (Biology)",
+        "totalQs": 14,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "digestion-and-respiration",
+       "title": "Digestion and Respiration",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-DIGESTION-AND-RESPIRATION",
+        "title": "CHSL 2025 Digestion and Respiration (Biology)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "plant-tissue-and-animal-tissue",
+       "title": "Plant Tissue and Animal Tissue",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-PLANT-TISSUE-AND-ANIMAL-TISSUE",
+        "title": "CHSL 2025 Plant Tissue and Animal Tissue (Biology)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "skeletal-and-muscular-system",
+       "title": "Skeletal and Muscular System",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-SKELETAL-AND-MUSCULAR-SYSTEM",
+        "title": "CHSL 2025 Skeletal and Muscular System (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "hormones-enzymes-and-plant-movement",
+       "title": "Hormones, Enzymes and Plant Movement",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-HORMONES-ENZYMES-AND-PLANT-MOVEMENT",
+        "title": "CHSL 2025 Hormones, Enzymes and Plant Movement (Biology)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "photosynthesis",
+       "title": "Photosynthesis",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-BIO-PHOTOSYNTHESIS",
+        "title": "CHSL 2025 Photosynthesis (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "science-and-technology",
+     "title": "Science and Technology",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-SNT-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Science and Technology)",
+        "totalQs": 58,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "science-and-technology",
+       "title": "Science and Technology",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-SNT-SCIENCE-AND-TECHNOLOGY",
+        "title": "CHSL 2025 Science and Technology (Science and Technology)",
+        "totalQs": 58,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "environment",
+     "title": "Environment",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ENV-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Environment)",
+        "totalQs": 23,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "environmental-conventions",
+       "title": "Environmental Conventions",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ENV-ENVIRONMENTAL-CONVENTIONS",
+        "title": "CHSL 2025 Environmental Conventions (Environment)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-parks",
+       "title": "National Parks",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ENV-NATIONAL-PARKS",
+        "title": "CHSL 2025 National Parks (Environment)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "ecosystem",
+       "title": "Ecosystem",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ENV-ECOSYSTEM",
+        "title": "CHSL 2025 Ecosystem (Environment)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "wildlife-conservation-and-movements",
+       "title": "Wildlife Conservation and Movements",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ENV-WILDLIFE-CONSERVATION-AND-MOVEMENTS",
+        "title": "CHSL 2025 Wildlife Conservation and Movements (Environment)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "pollution-and-waste-management",
+       "title": "Pollution and Waste Management",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-ENV-POLLUTION-AND-WASTE-MANAGEMENT",
+        "title": "CHSL 2025 Pollution and Waste Management (Environment)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "current-affairs",
+     "title": "Current Affairs",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-ALL-MIXED",
+        "title": "CHSL 2025 All Mixed (Current Affairs)",
+        "totalQs": 266,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-news",
+       "title": "National News",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-NATIONAL-NEWS",
+        "title": "CHSL 2025 National News (Current Affairs)",
+        "totalQs": 31,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "international-news",
+       "title": "International News",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-INTERNATIONAL-NEWS",
+        "title": "CHSL 2025 International News (Current Affairs)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "appointments-and-resignations",
+       "title": "Appointments and Resignations",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-APPOINTMENTS-AND-RESIGNATIONS",
+        "title": "CHSL 2025 Appointments and Resignations (Current Affairs)",
+        "totalQs": 46,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "awards-and-honours-current",
+       "title": "Awards and Honours (Current)",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-AWARDS-AND-HONOURS-CURRENT",
+        "title": "CHSL 2025 Awards and Honours (Current) (Current Affairs)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reports-and-indices-current",
+       "title": "Reports and Indices (Current)",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-REPORTS-AND-INDICES-CURRENT",
+        "title": "CHSL 2025 Reports and Indices (Current) (Current Affairs)",
+        "totalQs": 57,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "government-schemes-and-policies-current",
+       "title": "Government Schemes and Policies (Current)",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-GOVERNMENT-SCHEMES-AND-POLICIES-CURRENT",
+        "title": "CHSL 2025 Government Schemes and Policies (Current) (Current Affairs)",
+        "totalQs": 73,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "mous-and-agreements",
+       "title": "MoUs and Agreements",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-MOUS-AND-AGREEMENTS",
+        "title": "CHSL 2025 MoUs and Agreements (Current Affairs)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "state-news",
+       "title": "State News",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-STATE-NEWS",
+        "title": "CHSL 2025 State News (Current Affairs)",
+        "totalQs": 20,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "summits-and-conferences",
+       "title": "Summits and Conferences",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-SUMMITS-AND-CONFERENCES",
+        "title": "CHSL 2025 Summits and Conferences (Current Affairs)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "defence-news",
+       "title": "Defence News",
+       "items": {
+        "id": "SSC-SUB-25-CHSL-GA-CUR-DEFENCE-NEWS",
+        "title": "CHSL 2025 Defence News (Current Affairs)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  }
+ ]
+}

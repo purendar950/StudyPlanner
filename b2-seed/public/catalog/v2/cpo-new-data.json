@@ -1,0 +1,89 @@
+{
+ "view": "cards",
+ "unit": "tiers",
+ "children": [
+  {
+   "id": "tier1",
+   "title": "Tier I",
+   "view": "chips",
+   "children": [
+    {
+     "id": "2025",
+     "title": "2025",
+     "lists": {}
+    }
+   ],
+   "config": {
+    "full_link": "test.html",
+    "sectional_link": "test.html",
+    "subject_link": "test.html",
+    "sections": [
+     {
+      "id": "REASONING",
+      "name": "Reasoning",
+      "backendName": "REASONING",
+      "qs": 25,
+      "time": "15 Min",
+      "marks": 25
+     },
+     {
+      "id": "GK",
+      "name": "General Awareness",
+      "backendName": "GENERAL AWARENESS",
+      "qs": 25,
+      "time": "15 Min",
+      "marks": 25
+     },
+     {
+      "id": "MATHS",
+      "name": "Maths",
+      "backendName": "MATH",
+      "qs": 25,
+      "time": "15 Min",
+      "marks": 25
+     },
+     {
+      "id": "ENGLISH",
+      "name": "English",
+      "backendName": "ENGLISH",
+      "qs": 25,
+      "time": "15 Min",
+      "marks": 25
+     }
+    ]
+   }
+  },
+  {
+   "id": "tier2",
+   "title": "Tier II",
+   "view": "chips",
+   "children": [
+    {
+     "id": "2025",
+     "title": "2025",
+     "lists": {
+      "full_mocks": {
+       "items": [
+        {
+         "id": "CPO-2025-T2-MOCK-01",
+         "title": "CPO 2025 MAINS MOCK 01",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 200,
+         "time": "120 Min",
+         "marks": 200
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "config": {
+    "full_link": "test.html",
+    "sectional_link": "test.html",
+    "subject_link": "test.html",
+    "sections": []
+   }
+  }
+ ]
+}

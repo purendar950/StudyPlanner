@@ -1,0 +1,1537 @@
+{
+ "pkg": "ssc",
+ "view": "cards",
+ "unit": "subjects",
+ "config": {
+  "full_link": "test.html",
+  "subject_link": "test.html"
+ },
+ "children": [
+  {
+   "id": "math",
+   "title": "Math",
+   "view": "chips",
+   "children": [
+    {
+     "id": "algebra-top",
+     "title": "ALGEBRA TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-ALGEBRA-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-ALGEBRA&section=PART-1",
+       "title": "SSC 2026 ALGEBRA TOP PART-1",
+       "type": "free",
+       "releaseDate": "",
+       "qs": 14,
+       "time": "14 Min",
+       "marks": 28
+      }
+     ]
+    },
+    {
+     "id": "average-top",
+     "title": "AVERAGE TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-AVERAGE-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-AVERAGE&section=PART-1",
+       "title": "SSC 2026 AVERAGE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 8,
+       "time": "8 Min",
+       "marks": 16
+      }
+     ]
+    },
+    {
+     "id": "boat-and-stream-top",
+     "title": "BOAT AND STREAM TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-BOAT-AND-STREAM-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-BOAT-AND-STREAM&section=PART-1",
+       "title": "SSC 2026 BOAT AND STREAM TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 1,
+       "time": "1 Min",
+       "marks": 2
+      }
+     ]
+    },
+    {
+     "id": "compound-interest-ci-top",
+     "title": "COMPOUND INTEREST (CI) TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-COMPOUND-INTEREST-CI-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-COMPOUND-INTEREST-CI&section=PART-1",
+       "title": "SSC 2026 COMPOUND INTEREST (CI) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-MATH-TOP-COMPOUND-INTEREST-CI-part-2",
+       "linkStr": "SSC-SUB-26-MATH-TOP-COMPOUND-INTEREST-CI&section=PART-2",
+       "title": "SSC 2026 COMPOUND INTEREST (CI) TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 1,
+       "time": "1 Min",
+       "marks": 2
+      }
+     ]
+    },
+    {
+     "id": "coordinate-geometry-top",
+     "title": "COORDINATE GEOMETRY TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-COORDINATE-GEOMETRY-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-COORDINATE-GEOMETRY&section=PART-1",
+       "title": "SSC 2026 COORDINATE GEOMETRY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "15 Min",
+       "marks": 30
+      }
+     ]
+    },
+    {
+     "id": "data-interpretation-di-top",
+     "title": "DATA INTERPRETATION (DI) TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-DATA-INTERPRETATION-DI-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-DATA-INTERPRETATION-DI&section=PART-1",
+       "title": "SSC 2026 DATA INTERPRETATION (DI) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-MATH-TOP-DATA-INTERPRETATION-DI-part-2",
+       "linkStr": "SSC-SUB-26-MATH-TOP-DATA-INTERPRETATION-DI&section=PART-2",
+       "title": "SSC 2026 DATA INTERPRETATION (DI) TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 6,
+       "time": "6 Min",
+       "marks": 12
+      }
+     ]
+    },
+    {
+     "id": "discount-top",
+     "title": "DISCOUNT TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-DISCOUNT-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-DISCOUNT&section=PART-1",
+       "title": "SSC 2026 DISCOUNT TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 8,
+       "time": "8 Min",
+       "marks": 16
+      }
+     ]
+    },
+    {
+     "id": "elementary-statistics-top",
+     "title": "ELEMENTARY STATISTICS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-ELEMENTARY-STATISTICS-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-ELEMENTARY-STATISTICS&section=PART-1",
+       "title": "SSC 2026 ELEMENTARY STATISTICS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 23,
+       "time": "23 Min",
+       "marks": 46
+      }
+     ]
+    },
+    {
+     "id": "geometry-top",
+     "title": "GEOMETRY TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-GEOMETRY-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-GEOMETRY&section=PART-1",
+       "title": "SSC 2026 GEOMETRY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-MATH-TOP-GEOMETRY-part-2",
+       "linkStr": "SSC-SUB-26-MATH-TOP-GEOMETRY&section=PART-2",
+       "title": "SSC 2026 GEOMETRY TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 24,
+       "time": "24 Min",
+       "marks": 48
+      }
+     ]
+    },
+    {
+     "id": "height-and-distance-top",
+     "title": "HEIGHT AND DISTANCE TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-HEIGHT-AND-DISTANCE-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-HEIGHT-AND-DISTANCE&section=PART-1",
+       "title": "SSC 2026 HEIGHT AND DISTANCE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "15 Min",
+       "marks": 30
+      }
+     ]
+    },
+    {
+     "id": "lcm-and-hcf-top",
+     "title": "LCM AND HCF TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-LCM-AND-HCF-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-LCM-AND-HCF&section=PART-1",
+       "title": "SSC 2026 LCM AND HCF TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 2,
+       "time": "2 Min",
+       "marks": 4
+      }
+     ]
+    },
+    {
+     "id": "mensuration-2d-top",
+     "title": "MENSURATION (2D) TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-MENSURATION-2D-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-MENSURATION-2D&section=PART-1",
+       "title": "SSC 2026 MENSURATION (2D) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "15 Min",
+       "marks": 30
+      }
+     ]
+    },
+    {
+     "id": "mensuration-3d-top",
+     "title": "MENSURATION (3D) TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-MENSURATION-3D-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-MENSURATION-3D&section=PART-1",
+       "title": "SSC 2026 MENSURATION (3D) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-MATH-TOP-MENSURATION-3D-part-2",
+       "linkStr": "SSC-SUB-26-MATH-TOP-MENSURATION-3D&section=PART-2",
+       "title": "SSC 2026 MENSURATION (3D) TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 21,
+       "time": "21 Min",
+       "marks": 42
+      }
+     ]
+    },
+    {
+     "id": "mixture-and-alligation-top",
+     "title": "MIXTURE AND ALLIGATION TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-MIXTURE-AND-ALLIGATION-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-MIXTURE-AND-ALLIGATION&section=PART-1",
+       "title": "SSC 2026 MIXTURE AND ALLIGATION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-MATH-TOP-MIXTURE-AND-ALLIGATION-part-2",
+       "linkStr": "SSC-SUB-26-MATH-TOP-MIXTURE-AND-ALLIGATION&section=PART-2",
+       "title": "SSC 2026 MIXTURE AND ALLIGATION TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 12,
+       "time": "12 Min",
+       "marks": 24
+      }
+     ]
+    },
+    {
+     "id": "number-system-top",
+     "title": "NUMBER SYSTEM TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-NUMBER-SYSTEM-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-NUMBER-SYSTEM&section=PART-1",
+       "title": "SSC 2026 NUMBER SYSTEM TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 12,
+       "time": "12 Min",
+       "marks": 24
+      }
+     ]
+    },
+    {
+     "id": "partnership-top",
+     "title": "PARTNERSHIP TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-PARTNERSHIP-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-PARTNERSHIP&section=PART-1",
+       "title": "SSC 2026 PARTNERSHIP TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 17,
+       "time": "17 Min",
+       "marks": 34
+      }
+     ]
+    },
+    {
+     "id": "percentage-top",
+     "title": "PERCENTAGE TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-PERCENTAGE-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-PERCENTAGE&section=PART-1",
+       "title": "SSC 2026 PERCENTAGE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 19,
+       "time": "19 Min",
+       "marks": 38
+      }
+     ]
+    },
+    {
+     "id": "pipe-and-cistern-top",
+     "title": "PIPE AND CISTERN TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-PIPE-AND-CISTERN-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-PIPE-AND-CISTERN&section=PART-1",
+       "title": "SSC 2026 PIPE AND CISTERN TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 8,
+       "time": "8 Min",
+       "marks": 16
+      }
+     ]
+    },
+    {
+     "id": "probability-top",
+     "title": "PROBABILITY TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-PROBABILITY-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-PROBABILITY&section=PART-1",
+       "title": "SSC 2026 PROBABILITY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 2,
+       "time": "2 Min",
+       "marks": 4
+      }
+     ]
+    },
+    {
+     "id": "problems-on-trains-top",
+     "title": "PROBLEMS ON TRAINS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-PROBLEMS-ON-TRAINS-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-PROBLEMS-ON-TRAINS&section=PART-1",
+       "title": "SSC 2026 PROBLEMS ON TRAINS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 1,
+       "time": "1 Min",
+       "marks": 2
+      }
+     ]
+    },
+    {
+     "id": "profit-and-loss-top",
+     "title": "PROFIT AND LOSS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-PROFIT-AND-LOSS-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-PROFIT-AND-LOSS&section=PART-1",
+       "title": "SSC 2026 PROFIT AND LOSS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 9,
+       "time": "9 Min",
+       "marks": 18
+      }
+     ]
+    },
+    {
+     "id": "progression-top",
+     "title": "PROGRESSION TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-PROGRESSION-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-PROGRESSION&section=PART-1",
+       "title": "SSC 2026 PROGRESSION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 4,
+       "time": "4 Min",
+       "marks": 8
+      }
+     ]
+    },
+    {
+     "id": "ratio-and-proportion-top",
+     "title": "RATIO AND PROPORTION TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-RATIO-AND-PROPORTION-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-RATIO-AND-PROPORTION&section=PART-1",
+       "title": "SSC 2026 RATIO AND PROPORTION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 19,
+       "time": "19 Min",
+       "marks": 38
+      }
+     ]
+    },
+    {
+     "id": "set-relation-and-function-top",
+     "title": "SET RELATION AND FUNCTION TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-SET-RELATION-AND-FUNCTION-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-SET-RELATION-AND-FUNCTION&section=PART-1",
+       "title": "SSC 2026 SET RELATION AND FUNCTION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 10,
+       "time": "10 Min",
+       "marks": 20
+      }
+     ]
+    },
+    {
+     "id": "simple-interest-si-top",
+     "title": "SIMPLE INTEREST (SI) TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-SIMPLE-INTEREST-SI-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-SIMPLE-INTEREST-SI&section=PART-1",
+       "title": "SSC 2026 SIMPLE INTEREST (SI) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 18,
+       "time": "18 Min",
+       "marks": 36
+      }
+     ]
+    },
+    {
+     "id": "simplification-and-approximation-top",
+     "title": "SIMPLIFICATION AND APPROXIMATION TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-SIMPLIFICATION-AND-APPROXIMATION-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-SIMPLIFICATION-AND-APPROXIMATION&section=PART-1",
+       "title": "SSC 2026 SIMPLIFICATION AND APPROXIMATION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 8,
+       "time": "8 Min",
+       "marks": 16
+      }
+     ]
+    },
+    {
+     "id": "time-and-work-top",
+     "title": "TIME AND WORK TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-TIME-AND-WORK-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-TIME-AND-WORK&section=PART-1",
+       "title": "SSC 2026 TIME AND WORK TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-MATH-TOP-TIME-AND-WORK-part-2",
+       "linkStr": "SSC-SUB-26-MATH-TOP-TIME-AND-WORK&section=PART-2",
+       "title": "SSC 2026 TIME AND WORK TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 16,
+       "time": "16 Min",
+       "marks": 32
+      }
+     ]
+    },
+    {
+     "id": "time-speed-and-distance-top",
+     "title": "TIME SPEED AND DISTANCE TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-TIME-SPEED-AND-DISTANCE-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-TIME-SPEED-AND-DISTANCE&section=PART-1",
+       "title": "SSC 2026 TIME SPEED AND DISTANCE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 14,
+       "time": "14 Min",
+       "marks": 28
+      }
+     ]
+    },
+    {
+     "id": "trigonometry-top",
+     "title": "TRIGONOMETRY TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-MATH-TOP-TRIGONOMETRY-part-1",
+       "linkStr": "SSC-SUB-26-MATH-TOP-TRIGONOMETRY&section=PART-1",
+       "title": "SSC 2026 TRIGONOMETRY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-MATH-TOP-TRIGONOMETRY-part-2",
+       "linkStr": "SSC-SUB-26-MATH-TOP-TRIGONOMETRY&section=PART-2",
+       "title": "SSC 2026 TRIGONOMETRY TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 3,
+       "time": "3 Min",
+       "marks": 6
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "reasoning",
+   "title": "Reasoning",
+   "view": "chips",
+   "children": [
+    {
+     "id": "number-series-top",
+     "title": "NUMBER SERIES TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-NUMBER-SERIES-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-NUMBER-SERIES-TOP&section=PART-1",
+       "title": "SSC 2026 NUMBER SERIES TOP PART-1",
+       "type": "free",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-NUMBER-SERIES-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-NUMBER-SERIES-TOP&section=PART-2",
+       "title": "SSC 2026 NUMBER SERIES TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 1,
+       "time": "1 Min",
+       "marks": 2
+      }
+     ]
+    },
+    {
+     "id": "missing-number-top",
+     "title": "MISSING NUMBER TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-MISSING-NUMBER-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-MISSING-NUMBER-TOP&section=PART-1",
+       "title": "SSC 2026 MISSING NUMBER TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-MISSING-NUMBER-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-MISSING-NUMBER-TOP&section=PART-2",
+       "title": "SSC 2026 MISSING NUMBER TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 1,
+       "time": "1 Min",
+       "marks": 2
+      }
+     ]
+    },
+    {
+     "id": "word-analogy-top",
+     "title": "WORD ANALOGY TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-WORD-ANALOGY-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-WORD-ANALOGY-TOP&section=PART-1",
+       "title": "SSC 2026 WORD ANALOGY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 24,
+       "time": "20 Min",
+       "marks": 48
+      }
+     ]
+    },
+    {
+     "id": "coding-decoding-top",
+     "title": "CODING & DECODING TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-CODING-AND-DECODING-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-CODING-AND-DECODING-TOP&section=PART-1",
+       "title": "SSC 2026 CODING & DECODING TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 16,
+       "time": "13 Min",
+       "marks": 32
+      }
+     ]
+    },
+    {
+     "id": "mathematical-operations-top",
+     "title": "MATHEMATICAL OPERATIONS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-MATHEMATICAL-OPERATIONS-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-MATHEMATICAL-OPERATIONS-TOP&section=PART-1",
+       "title": "SSC 2026 MATHEMATICAL OPERATIONS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-MATHEMATICAL-OPERATIONS-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-MATHEMATICAL-OPERATIONS-TOP&section=PART-2",
+       "title": "SSC 2026 MATHEMATICAL OPERATIONS TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 3,
+       "time": "3 Min",
+       "marks": 6
+      }
+     ]
+    },
+    {
+     "id": "odd-one-out-top",
+     "title": "ODD ONE OUT TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-ODD-ONE-OUT-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-ODD-ONE-OUT-TOP&section=PART-1",
+       "title": "SSC 2026 ODD ONE OUT TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-ODD-ONE-OUT-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-ODD-ONE-OUT-TOP&section=PART-2",
+       "title": "SSC 2026 ODD ONE OUT TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 14,
+       "time": "12 Min",
+       "marks": 28
+      }
+     ]
+    },
+    {
+     "id": "word-formation-letter-word-position-top",
+     "title": "WORD FORMATION & LETTER/WORD POSITION TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-WORD-FORMATION-AND-LETTER-WORD-POSITION-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-WORD-FORMATION-AND-LETTER-WORD-POSITION-TOP&section=PART-1",
+       "title": "SSC 2026 WORD FORMATION & LETTER/WORD POSITION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 18,
+       "time": "15 Min",
+       "marks": 36
+      }
+     ]
+    },
+    {
+     "id": "seating-mixed-arrangement-top",
+     "title": "SEATING & MIXED ARRANGEMENT TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-SEATING-AND-MIXED-ARRANGEMENT-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-SEATING-AND-MIXED-ARRANGEMENT-TOP&section=PART-1",
+       "title": "SSC 2026 SEATING & MIXED ARRANGEMENT TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-SEATING-AND-MIXED-ARRANGEMENT-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-SEATING-AND-MIXED-ARRANGEMENT-TOP&section=PART-2",
+       "title": "SSC 2026 SEATING & MIXED ARRANGEMENT TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 19,
+       "time": "16 Min",
+       "marks": 38
+      }
+     ]
+    },
+    {
+     "id": "blood-relations-top",
+     "title": "BLOOD RELATIONS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-BLOOD-RELATIONS-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-BLOOD-RELATIONS-TOP&section=PART-1",
+       "title": "SSC 2026 BLOOD RELATIONS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 20,
+       "time": "16 Min",
+       "marks": 40
+      }
+     ]
+    },
+    {
+     "id": "clock-calendar-top",
+     "title": "CLOCK & CALENDAR TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-CLOCK-AND-CALENDAR-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-CLOCK-AND-CALENDAR-TOP&section=PART-1",
+       "title": "SSC 2026 CLOCK & CALENDAR TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-CLOCK-AND-CALENDAR-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-CLOCK-AND-CALENDAR-TOP&section=PART-2",
+       "title": "SSC 2026 CLOCK & CALENDAR TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 6,
+       "time": "5 Min",
+       "marks": 12
+      }
+     ]
+    },
+    {
+     "id": "age-problems-top",
+     "title": "AGE PROBLEMS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-AGE-PROBLEMS-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-AGE-PROBLEMS-TOP&section=PART-1",
+       "title": "SSC 2026 AGE PROBLEMS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 12,
+       "time": "10 Min",
+       "marks": 24
+      }
+     ]
+    },
+    {
+     "id": "syllogism-top",
+     "title": "SYLLOGISM TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-SYLLOGISM-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-SYLLOGISM-TOP&section=PART-1",
+       "title": "SSC 2026 SYLLOGISM TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-SYLLOGISM-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-SYLLOGISM-TOP&section=PART-2",
+       "title": "SSC 2026 SYLLOGISM TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 7,
+       "time": "6 Min",
+       "marks": 14
+      }
+     ]
+    },
+    {
+     "id": "venn-diagrams-top",
+     "title": "VENN DIAGRAMS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-VENN-DIAGRAMS-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-VENN-DIAGRAMS-TOP&section=PART-1",
+       "title": "SSC 2026 VENN DIAGRAMS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 23,
+       "time": "19 Min",
+       "marks": 46
+      }
+     ]
+    },
+    {
+     "id": "statement-conclusion-top",
+     "title": "STATEMENT & CONCLUSION TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-STATEMENT-AND-CONCLUSION-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-STATEMENT-AND-CONCLUSION-TOP&section=PART-1",
+       "title": "SSC 2026 STATEMENT & CONCLUSION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-STATEMENT-AND-CONCLUSION-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-STATEMENT-AND-CONCLUSION-TOP&section=PART-2",
+       "title": "SSC 2026 STATEMENT & CONCLUSION TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-STATEMENT-AND-CONCLUSION-TOP-part-3",
+       "linkStr": "SSC-SUB-26-REASONING-STATEMENT-AND-CONCLUSION-TOP&section=PART-3",
+       "title": "SSC 2026 STATEMENT & CONCLUSION TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 1,
+       "time": "1 Min",
+       "marks": 2
+      }
+     ]
+    },
+    {
+     "id": "statement-assumption-argument-top",
+     "title": "STATEMENT, ASSUMPTION & ARGUMENT TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT-TOP&section=PART-1",
+       "title": "SSC 2026 STATEMENT, ASSUMPTION & ARGUMENT TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT-TOP&section=PART-2",
+       "title": "SSC 2026 STATEMENT, ASSUMPTION & ARGUMENT TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT-TOP-part-3",
+       "linkStr": "SSC-SUB-26-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT-TOP&section=PART-3",
+       "title": "SSC 2026 STATEMENT, ASSUMPTION & ARGUMENT TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 13,
+       "time": "11 Min",
+       "marks": 26
+      }
+     ]
+    },
+    {
+     "id": "figure-series-figure-analogy-top",
+     "title": "FIGURE SERIES & FIGURE ANALOGY TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-FIGURE-SERIES-AND-FIGURE-ANALOGY-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-FIGURE-SERIES-AND-FIGURE-ANALOGY-TOP&section=PART-1",
+       "title": "SSC 2026 FIGURE SERIES & FIGURE ANALOGY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 20,
+       "time": "16 Min",
+       "marks": 40
+      }
+     ]
+    },
+    {
+     "id": "counting-figures-top",
+     "title": "COUNTING FIGURES TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-COUNTING-FIGURES-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-COUNTING-FIGURES-TOP&section=PART-1",
+       "title": "SSC 2026 COUNTING FIGURES TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "matrix-top",
+     "title": "MATRIX TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-MATRIX-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-MATRIX-TOP&section=PART-1",
+       "title": "SSC 2026 MATRIX TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 13,
+       "time": "11 Min",
+       "marks": 26
+      }
+     ]
+    },
+    {
+     "id": "miscellaneous-top",
+     "title": "MISCELLANEOUS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-MISCELLANEOUS-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-MISCELLANEOUS-TOP&section=PART-1",
+       "title": "SSC 2026 MISCELLANEOUS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-MISCELLANEOUS-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-MISCELLANEOUS-TOP&section=PART-2",
+       "title": "SSC 2026 MISCELLANEOUS TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 12,
+       "time": "10 Min",
+       "marks": 24
+      }
+     ]
+    },
+    {
+     "id": "situational-judgement-top",
+     "title": "SITUATIONAL JUDGEMENT TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-SITUATIONAL-JUDGEMENT-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-SITUATIONAL-JUDGEMENT-TOP&section=PART-1",
+       "title": "SSC 2026 SITUATIONAL JUDGEMENT TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-REASONING-SITUATIONAL-JUDGEMENT-TOP-part-2",
+       "linkStr": "SSC-SUB-26-REASONING-SITUATIONAL-JUDGEMENT-TOP&section=PART-2",
+       "title": "SSC 2026 SITUATIONAL JUDGEMENT TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 11,
+       "time": "9 Min",
+       "marks": 22
+      }
+     ]
+    },
+    {
+     "id": "eligibility-top",
+     "title": "ELIGIBILITY TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-ELIGIBILITY-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-ELIGIBILITY-TOP&section=PART-1",
+       "title": "SSC 2026 ELIGIBILITY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "20 Min",
+       "marks": 50
+      }
+     ]
+    },
+    {
+     "id": "paper-folding-cutting-mirror-water-images-top",
+     "title": "PAPER FOLDING, CUTTING & MIRROR/WATER IMAGES TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-REASONING-PAPER-FOLDING-CUTTING-AND-MIRROR-WATER-IMAGES-TOP-part-1",
+       "linkStr": "SSC-SUB-26-REASONING-PAPER-FOLDING-CUTTING-AND-MIRROR-WATER-IMAGES-TOP&section=PART-1",
+       "title": "SSC 2026 PAPER FOLDING, CUTTING & MIRROR/WATER IMAGES TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 4,
+       "time": "4 Min",
+       "marks": 8
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "english",
+   "title": "English",
+   "view": "chips",
+   "children": [
+    {
+     "id": "synonym-top",
+     "title": "SYNONYM TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SYNONYM-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SYNONYM&section=PART-1",
+       "title": "SSC 2026 SYNONYM TOP PART-1",
+       "type": "free",
+       "releaseDate": "",
+       "qs": 23,
+       "time": "14 Min",
+       "marks": 46
+      }
+     ]
+    },
+    {
+     "id": "antonym-top",
+     "title": "ANTONYM TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-ANTONYM-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-ANTONYM&section=PART-1",
+       "title": "SSC 2026 ANTONYM TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 20,
+       "time": "12 Min",
+       "marks": 40
+      }
+     ]
+    },
+    {
+     "id": "one-word-substitution-top",
+     "title": "ONE WORD SUBSTITUTION TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-ONE-WORD-SUBSTITUTION-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-ONE-WORD-SUBSTITUTION&section=PART-1",
+       "title": "SSC 2026 ONE WORD SUBSTITUTION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 23,
+       "time": "14 Min",
+       "marks": 46
+      }
+     ]
+    },
+    {
+     "id": "spelling-check-top",
+     "title": "SPELLING CHECK TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SPELLING-CHECK-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SPELLING-CHECK&section=PART-1",
+       "title": "SSC 2026 SPELLING CHECK TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SPELLING-CHECK-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SPELLING-CHECK&section=PART-2",
+       "title": "SSC 2026 SPELLING CHECK TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SPELLING-CHECK-part-3",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SPELLING-CHECK&section=PART-3",
+       "title": "SSC 2026 SPELLING CHECK TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 1,
+       "time": "1 Min",
+       "marks": 2
+      }
+     ]
+    },
+    {
+     "id": "idioms-and-phrases-top",
+     "title": "IDIOMS AND PHRASES TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-IDIOMS-AND-PHRASES-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-IDIOMS-AND-PHRASES&section=PART-1",
+       "title": "SSC 2026 IDIOMS AND PHRASES TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-IDIOMS-AND-PHRASES-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-IDIOMS-AND-PHRASES&section=PART-2",
+       "title": "SSC 2026 IDIOMS AND PHRASES TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 2,
+       "time": "2 Min",
+       "marks": 4
+      }
+     ]
+    },
+    {
+     "id": "phrasal-verbs-top",
+     "title": "PHRASAL VERBS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-PHRASAL-VERBS-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-PHRASAL-VERBS&section=PART-1",
+       "title": "SSC 2026 PHRASAL VERBS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 20,
+       "time": "12 Min",
+       "marks": 40
+      }
+     ]
+    },
+    {
+     "id": "homophones-and-homonyms-top",
+     "title": "HOMOPHONES AND HOMONYMS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-HOMOPHONES-AND-HOMONYMS-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-HOMOPHONES-AND-HOMONYMS&section=PART-1",
+       "title": "SSC 2026 HOMOPHONES AND HOMONYMS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-HOMOPHONES-AND-HOMONYMS-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-HOMOPHONES-AND-HOMONYMS&section=PART-2",
+       "title": "SSC 2026 HOMOPHONES AND HOMONYMS TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 24,
+       "time": "15 Min",
+       "marks": 48
+      }
+     ]
+    },
+    {
+     "id": "spotting-errors-top",
+     "title": "SPOTTING ERRORS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SPOTTING-ERRORS-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SPOTTING-ERRORS&section=PART-1",
+       "title": "SSC 2026 SPOTTING ERRORS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SPOTTING-ERRORS-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SPOTTING-ERRORS&section=PART-2",
+       "title": "SSC 2026 SPOTTING ERRORS TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SPOTTING-ERRORS-part-3",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SPOTTING-ERRORS&section=PART-3",
+       "title": "SSC 2026 SPOTTING ERRORS TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SPOTTING-ERRORS-part-4",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SPOTTING-ERRORS&section=PART-4",
+       "title": "SSC 2026 SPOTTING ERRORS TOP PART-4",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 14,
+       "time": "9 Min",
+       "marks": 28
+      }
+     ]
+    },
+    {
+     "id": "fill-in-the-blanks-top",
+     "title": "FILL IN THE BLANKS TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-FILL-IN-THE-BLANKS-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-FILL-IN-THE-BLANKS&section=PART-1",
+       "title": "SSC 2026 FILL IN THE BLANKS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-FILL-IN-THE-BLANKS-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-FILL-IN-THE-BLANKS&section=PART-2",
+       "title": "SSC 2026 FILL IN THE BLANKS TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-FILL-IN-THE-BLANKS-part-3",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-FILL-IN-THE-BLANKS&section=PART-3",
+       "title": "SSC 2026 FILL IN THE BLANKS TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 20,
+       "time": "12 Min",
+       "marks": 40
+      }
+     ]
+    },
+    {
+     "id": "sentence-improvement-top",
+     "title": "SENTENCE IMPROVEMENT TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SENTENCE-IMPROVEMENT-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SENTENCE-IMPROVEMENT&section=PART-1",
+       "title": "SSC 2026 SENTENCE IMPROVEMENT TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SENTENCE-IMPROVEMENT-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SENTENCE-IMPROVEMENT&section=PART-2",
+       "title": "SSC 2026 SENTENCE IMPROVEMENT TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SENTENCE-IMPROVEMENT-part-3",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SENTENCE-IMPROVEMENT&section=PART-3",
+       "title": "SSC 2026 SENTENCE IMPROVEMENT TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "9 Min",
+       "marks": 30
+      }
+     ]
+    },
+    {
+     "id": "active-passive-voice-top",
+     "title": "ACTIVE PASSIVE VOICE TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-ACTIVE-PASSIVE-VOICE-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-ACTIVE-PASSIVE-VOICE&section=PART-1",
+       "title": "SSC 2026 ACTIVE PASSIVE VOICE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-ACTIVE-PASSIVE-VOICE-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-ACTIVE-PASSIVE-VOICE&section=PART-2",
+       "title": "SSC 2026 ACTIVE PASSIVE VOICE TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 12,
+       "time": "8 Min",
+       "marks": 24
+      }
+     ]
+    },
+    {
+     "id": "direct-indirect-narration-top",
+     "title": "DIRECT INDIRECT (NARRATION) TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-DIRECT-INDIRECT-NARRATION-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-DIRECT-INDIRECT-NARRATION&section=PART-1",
+       "title": "SSC 2026 DIRECT INDIRECT (NARRATION) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-DIRECT-INDIRECT-NARRATION-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-DIRECT-INDIRECT-NARRATION&section=PART-2",
+       "title": "SSC 2026 DIRECT INDIRECT (NARRATION) TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "15 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-DIRECT-INDIRECT-NARRATION-part-3",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-DIRECT-INDIRECT-NARRATION&section=PART-3",
+       "title": "SSC 2026 DIRECT INDIRECT (NARRATION) TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 5,
+       "time": "3 Min",
+       "marks": 10
+      }
+     ]
+    },
+    {
+     "id": "para-jumbles-pqrs-top",
+     "title": "PARA JUMBLES (PQRS) TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-PARA-JUMBLES-PQRS-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-PARA-JUMBLES-PQRS&section=PART-1",
+       "title": "SSC 2026 PARA JUMBLES (PQRS) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-PARA-JUMBLES-PQRS-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-PARA-JUMBLES-PQRS&section=PART-2",
+       "title": "SSC 2026 PARA JUMBLES (PQRS) TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-PARA-JUMBLES-PQRS-part-3",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-PARA-JUMBLES-PQRS&section=PART-3",
+       "title": "SSC 2026 PARA JUMBLES (PQRS) TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-PARA-JUMBLES-PQRS-part-4",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-PARA-JUMBLES-PQRS&section=PART-4",
+       "title": "SSC 2026 PARA JUMBLES (PQRS) TOP PART-4",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-PARA-JUMBLES-PQRS-part-5",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-PARA-JUMBLES-PQRS&section=PART-5",
+       "title": "SSC 2026 PARA JUMBLES (PQRS) TOP PART-5",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 6,
+       "time": "6 Min",
+       "marks": 12
+      }
+     ]
+    },
+    {
+     "id": "sentence-rearrangement-top",
+     "title": "SENTENCE REARRANGEMENT TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-SENTENCE-REARRANGEMENT-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-SENTENCE-REARRANGEMENT&section=PART-1",
+       "title": "SSC 2026 SENTENCE REARRANGEMENT TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 10,
+       "time": "6 Min",
+       "marks": 20
+      }
+     ]
+    },
+    {
+     "id": "passage-top",
+     "title": "PASSAGE TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-PASSAGE-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-PASSAGE&section=PART-1",
+       "title": "SSC 2026 PASSAGE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-PASSAGE-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-PASSAGE&section=PART-2",
+       "title": "SSC 2026 PASSAGE TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "18 Min",
+       "marks": 30
+      }
+     ]
+    },
+    {
+     "id": "cloze-test-top",
+     "title": "CLOZE TEST TOP",
+     "items": [
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-CLOZE-TEST-part-1",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-CLOZE-TEST&section=PART-1",
+       "title": "SSC 2026 CLOZE TEST TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-CLOZE-TEST-part-2",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-CLOZE-TEST&section=PART-2",
+       "title": "SSC 2026 CLOZE TEST TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-CLOZE-TEST-part-3",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-CLOZE-TEST&section=PART-3",
+       "title": "SSC 2026 CLOZE TEST TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-CLOZE-TEST-part-4",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-CLOZE-TEST&section=PART-4",
+       "title": "SSC 2026 CLOZE TEST TOP PART-4",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 50
+      },
+      {
+       "id": "SSC-SUB-26-ENGLISH-TOP-CLOZE-TEST-part-5",
+       "linkStr": "SSC-SUB-26-ENGLISH-TOP-CLOZE-TEST&section=PART-5",
+       "title": "SSC 2026 CLOZE TEST TOP PART-5",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 50
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  }
+ ]
+}

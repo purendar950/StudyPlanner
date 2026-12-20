@@ -1,0 +1,1798 @@
+{
+ "pkg": "ssc",
+ "view": "cards",
+ "unit": "subjects",
+ "config": {
+  "partQs": 25,
+  "marksPerQ": 2,
+  "partSuffixId": "-part-",
+  "partSuffixLink": "&section=PART-",
+  "partSuffixTitle": " PART-",
+  "mergeLast": false,
+  "mergeThreshold": 15,
+  "full_link": "test.html",
+  "subject_link": "test.html"
+ },
+ "children": [
+  {
+   "id": "math",
+   "title": "Math",
+   "view": "chips",
+   "unit": "topics",
+   "children": [
+    {
+     "id": "number-system",
+     "title": "Number System",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-NUMBER-SYSTEM",
+      "title": "CPO 2026 Number System",
+      "totalQs": 17,
+      "type": "free"
+     }
+    },
+    {
+     "id": "simplification-and-approximation",
+     "title": "Simplification and Approximation",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-SIMPLIFICATION-AND-APPROXIMATION",
+      "title": "CPO 2026 Simplification and Approximation",
+      "totalQs": 11,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "average",
+     "title": "Average",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-AVERAGE",
+      "title": "CPO 2026 Average",
+      "totalQs": 4,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "percentage",
+     "title": "Percentage",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-PERCENTAGE",
+      "title": "CPO 2026 Percentage",
+      "totalQs": 3,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "ratio-and-proportion",
+     "title": "Ratio and Proportion",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-RATIO-AND-PROPORTION",
+      "title": "CPO 2026 Ratio and Proportion",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "profit-and-loss",
+     "title": "Profit and Loss",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-PROFIT-AND-LOSS",
+      "title": "CPO 2026 Profit and Loss",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "discount",
+     "title": "Discount",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-DISCOUNT",
+      "title": "CPO 2026 Discount",
+      "totalQs": 9,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "simple-interest-si",
+     "title": "Simple Interest (SI)",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-SIMPLE-INTEREST-SI",
+      "title": "CPO 2026 Simple Interest (SI)",
+      "totalQs": 3,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "compound-interest-ci",
+     "title": "Compound Interest (CI)",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-COMPOUND-INTEREST-CI",
+      "title": "CPO 2026 Compound Interest (CI)",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "partnership",
+     "title": "Partnership",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-PARTNERSHIP",
+      "title": "CPO 2026 Partnership",
+      "totalQs": 10,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mixture-and-alligation",
+     "title": "Mixture and Alligation",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-MIXTURE-AND-ALLIGATION",
+      "title": "CPO 2026 Mixture and Alligation",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "time-and-work",
+     "title": "Time and Work",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-TIME-AND-WORK",
+      "title": "CPO 2026 Time and Work",
+      "totalQs": 10,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "time-speed-and-distance",
+     "title": "Time Speed and Distance",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-TIME-SPEED-AND-DISTANCE",
+      "title": "CPO 2026 Time Speed and Distance",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "pipe-and-cistern",
+     "title": "Pipe and Cistern",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-PIPE-AND-CISTERN",
+      "title": "CPO 2026 Pipe and Cistern",
+      "totalQs": 2,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "algebra",
+     "title": "Algebra",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-ALGEBRA",
+      "title": "CPO 2026 Algebra",
+      "totalQs": 11,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "geometry",
+     "title": "Geometry",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-GEOMETRY",
+      "title": "CPO 2026 Geometry",
+      "totalQs": 52,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mensuration-2d",
+     "title": "Mensuration (2D)",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-MENSURATION-2D",
+      "title": "CPO 2026 Mensuration (2D)",
+      "totalQs": 23,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mensuration-3d",
+     "title": "Mensuration (3D)",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-MENSURATION-3D",
+      "title": "CPO 2026 Mensuration (3D)",
+      "totalQs": 41,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "trigonometry",
+     "title": "Trigonometry",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-TRIGONOMETRY",
+      "title": "CPO 2026 Trigonometry",
+      "totalQs": 21,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "height-and-distance",
+     "title": "Height and Distance",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-HEIGHT-AND-DISTANCE",
+      "title": "CPO 2026 Height and Distance",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "coordinate-geometry",
+     "title": "Coordinate Geometry",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-COORDINATE-GEOMETRY",
+      "title": "CPO 2026 Coordinate Geometry",
+      "totalQs": 13,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "data-interpretation-di",
+     "title": "Data Interpretation (DI)",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-DATA-INTERPRETATION-DI",
+      "title": "CPO 2026 Data Interpretation (DI)",
+      "totalQs": 17,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "elementary-statistics",
+     "title": "Elementary Statistics",
+     "items": {
+      "id": "SSC-SUB-26-CPO-MATH-ELEMENTARY-STATISTICS",
+      "title": "CPO 2026 Elementary Statistics",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    }
+   ]
+  },
+  {
+   "id": "reasoning",
+   "title": "Reasoning",
+   "view": "chips",
+   "unit": "topics",
+   "children": [
+    {
+     "id": "number-series",
+     "title": "Number Series",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-NUMBER-SERIES",
+      "title": "CPO 2026 Number Series",
+      "totalQs": 13,
+      "type": "free"
+     }
+    },
+    {
+     "id": "letter-alphanumeric-series",
+     "title": "Letter & Alphanumeric Series",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-LETTER-AND-ALPHANUMERIC-SERIES",
+      "title": "CPO 2026 Letter & Alphanumeric Series",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "missing-number",
+     "title": "Missing Number",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-MISSING-NUMBER",
+      "title": "CPO 2026 Missing Number",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "number-analogy",
+     "title": "Number Analogy",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-NUMBER-ANALOGY",
+      "title": "CPO 2026 Number Analogy",
+      "totalQs": 5,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "letter-alphabetical-analogy",
+     "title": "Letter/Alphabetical Analogy",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-LETTER-ALPHABETICAL-ANALOGY",
+      "title": "CPO 2026 Letter/Alphabetical Analogy",
+      "totalQs": 12,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "word-analogy",
+     "title": "Word Analogy",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-WORD-ANALOGY",
+      "title": "CPO 2026 Word Analogy",
+      "totalQs": 17,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "coding-decoding",
+     "title": "Coding & Decoding",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-CODING-AND-DECODING",
+      "title": "CPO 2026 Coding & Decoding",
+      "totalQs": 13,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mathematical-operations",
+     "title": "Mathematical Operations",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-MATHEMATICAL-OPERATIONS",
+      "title": "CPO 2026 Mathematical Operations",
+      "totalQs": 15,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "odd-one-out",
+     "title": "Odd One Out",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-ODD-ONE-OUT",
+      "title": "CPO 2026 Odd One Out",
+      "totalQs": 24,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "word-formation-letter-word-position",
+     "title": "Word Formation & Letter/Word Position",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-WORD-FORMATION-AND-LETTER-WORD-POSITION",
+      "title": "CPO 2026 Word Formation & Letter/Word Position",
+      "totalQs": 4,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "address-sentence-matching",
+     "title": "Address/Sentence Matching",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-ADDRESS-SENTENCE-MATCHING",
+      "title": "CPO 2026 Address/Sentence Matching",
+      "totalQs": 2,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "dictionary-alphabetical-order",
+     "title": "Dictionary / Alphabetical Order",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-DICTIONARY-ALPHABETICAL-ORDER",
+      "title": "CPO 2026 Dictionary / Alphabetical Order",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "seating-mixed-arrangement",
+     "title": "Seating & Mixed Arrangement",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-SEATING-AND-MIXED-ARRANGEMENT",
+      "title": "CPO 2026 Seating & Mixed Arrangement",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "blood-relations",
+     "title": "Blood Relations",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-BLOOD-RELATIONS",
+      "title": "CPO 2026 Blood Relations",
+      "totalQs": 9,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "order-ranking",
+     "title": "Order & Ranking",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-ORDER-AND-RANKING",
+      "title": "CPO 2026 Order & Ranking",
+      "totalQs": 4,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "syllogism",
+     "title": "Syllogism",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-SYLLOGISM",
+      "title": "CPO 2026 Syllogism",
+      "totalQs": 11,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "venn-diagrams",
+     "title": "Venn Diagrams",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-VENN-DIAGRAMS",
+      "title": "CPO 2026 Venn Diagrams",
+      "totalQs": 13,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "statement-conclusion",
+     "title": "Statement & Conclusion",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-STATEMENT-AND-CONCLUSION",
+      "title": "CPO 2026 Statement & Conclusion",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "statement-assumption-argument",
+     "title": "Statement, Assumption & Argument",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT",
+      "title": "CPO 2026 Statement, Assumption & Argument",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "statement-course-of-action",
+     "title": "Statement & Course of Action",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-STATEMENT-AND-COURSE-OF-ACTION",
+      "title": "CPO 2026 Statement & Course of Action",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "figure-series-figure-analogy",
+     "title": "Figure Series & Figure Analogy",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-FIGURE-SERIES-AND-FIGURE-ANALOGY",
+      "title": "CPO 2026 Figure Series & Figure Analogy",
+      "totalQs": 24,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "embedded-figures",
+     "title": "Embedded Figures",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-EMBEDDED-FIGURES",
+      "title": "CPO 2026 Embedded Figures",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "counting-figures",
+     "title": "Counting Figures",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-COUNTING-FIGURES",
+      "title": "CPO 2026 Counting Figures",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "paper-folding-cutting-mirror-water-images",
+     "title": "Paper Folding, Cutting & Mirror/Water Images",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-PAPER-FOLDING-CUTTING-AND-MIRROR-WATER-IMAGES",
+      "title": "CPO 2026 Paper Folding, Cutting & Mirror/Water Images",
+      "totalQs": 16,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "matrix",
+     "title": "Matrix",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-MATRIX",
+      "title": "CPO 2026 Matrix",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "dice-cube",
+     "title": "Dice & Cube",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-DICE-AND-CUBE",
+      "title": "CPO 2026 Dice & Cube",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "figure-completing",
+     "title": "Figure Completing",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-FIGURE-COMPLETING",
+      "title": "CPO 2026 Figure Completing",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "miscellaneous",
+     "title": "Miscellaneous",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-MISCELLANEOUS",
+      "title": "CPO 2026 Miscellaneous",
+      "totalQs": 12,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "situational-judgement",
+     "title": "Situational Judgement",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-SITUATIONAL-JUDGEMENT",
+      "title": "CPO 2026 Situational Judgement",
+      "totalQs": 27,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "eligibility",
+     "title": "Eligibility",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-ELIGIBILITY",
+      "title": "CPO 2026 Eligibility",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "cause-and-effect",
+     "title": "Cause and Effect",
+     "items": {
+      "id": "SSC-SUB-26-CPO-REASONING-CAUSE-AND-EFFECT",
+      "title": "CPO 2026 Cause and Effect",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    }
+   ]
+  },
+  {
+   "id": "english",
+   "title": "English",
+   "view": "chips",
+   "unit": "topics",
+   "children": [
+    {
+     "id": "synonym",
+     "title": "Synonym",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-SYNONYM",
+      "title": "CPO 2026 Synonym",
+      "totalQs": 23,
+      "type": "free"
+     }
+    },
+    {
+     "id": "antonym",
+     "title": "Antonym",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-ANTONYM",
+      "title": "CPO 2026 Antonym",
+      "totalQs": 15,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "one-word-substitution",
+     "title": "One Word Substitution",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-ONE-WORD-SUBSTITUTION",
+      "title": "CPO 2026 One Word Substitution",
+      "totalQs": 5,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "idioms-and-phrases",
+     "title": "Idioms and Phrases",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-IDIOMS-AND-PHRASES",
+      "title": "CPO 2026 Idioms and Phrases",
+      "totalQs": 15,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "phrasal-verbs",
+     "title": "Phrasal Verbs",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-PHRASAL-VERBS",
+      "title": "CPO 2026 Phrasal Verbs",
+      "totalQs": 10,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "homophones-and-homonyms",
+     "title": "Homophones and Homonyms",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-HOMOPHONES-AND-HOMONYMS",
+      "title": "CPO 2026 Homophones and Homonyms",
+      "totalQs": 11,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "spelling-check",
+     "title": "Spelling Check",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-SPELLING-CHECK",
+      "title": "CPO 2026 Spelling Check",
+      "totalQs": 33,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "spotting-errors",
+     "title": "Spotting Errors",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-SPOTTING-ERRORS",
+      "title": "CPO 2026 Spotting Errors",
+      "totalQs": 22,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "sentence-improvement",
+     "title": "Sentence Improvement",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-SENTENCE-IMPROVEMENT",
+      "title": "CPO 2026 Sentence Improvement",
+      "totalQs": 11,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "active-passive-voice",
+     "title": "Active Passive Voice",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-ACTIVE-PASSIVE-VOICE",
+      "title": "CPO 2026 Active Passive Voice",
+      "totalQs": 16,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "direct-indirect-narration",
+     "title": "Direct Indirect (Narration)",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-DIRECT-INDIRECT-NARRATION",
+      "title": "CPO 2026 Direct Indirect (Narration)",
+      "totalQs": 23,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "fill-in-the-blanks",
+     "title": "Fill in the Blanks",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-FILL-IN-THE-BLANKS",
+      "title": "CPO 2026 Fill in the Blanks",
+      "totalQs": 16,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "para-jumbles-pqrs",
+     "title": "Para Jumbles (PQRS)",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-PARA-JUMBLES-PQRS",
+      "title": "CPO 2026 Para Jumbles (PQRS)",
+      "totalQs": 40,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "cloze-test",
+     "title": "Cloze Test",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-CLOZE-TEST",
+      "title": "CPO 2026 Cloze Test",
+      "totalQs": 30,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "passage",
+     "title": "Passage",
+     "items": {
+      "id": "SSC-SUB-26-CPO-ENGLISH-PASSAGE",
+      "title": "CPO 2026 Passage",
+      "totalQs": 30,
+      "type": "paid"
+     }
+    }
+   ]
+  },
+  {
+   "id": "general-awareness",
+   "title": "General Awareness",
+   "view": "chips",
+   "unit": "topics",
+   "children": [
+    {
+     "id": "static-gk",
+     "title": "Static GK",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-ALL",
+        "title": "CPO 2026 All Mixed (Static GK)",
+        "totalQs": 82,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "sports-static-current",
+       "title": "Sports(Static & Current)",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-SPORTS-STATIC-AND-CURRENT",
+        "title": "CPO 2026 Sports(Static & Current) (Static GK)",
+        "totalQs": 33,
+        "type": "free"
+       }
+      },
+      {
+       "id": "music-and-musical-instruments",
+       "title": "Music and Musical Instruments",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-MUSIC-AND-MUSICAL-INSTRUMENTS",
+        "title": "CPO 2026 Music and Musical Instruments (Static GK)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "folk-dances-and-festivals",
+       "title": "Folk Dances and Festivals",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-FOLK-DANCES-AND-FESTIVALS",
+        "title": "CPO 2026 Folk Dances and Festivals (Static GK)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "books-and-authors",
+       "title": "Books and Authors",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-BOOKS-AND-AUTHORS",
+        "title": "CPO 2026 Books and Authors (Static GK)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "international-organisations",
+       "title": "International Organisations",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-INTERNATIONAL-ORGANISATIONS",
+        "title": "CPO 2026 International Organisations (Static GK)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "government-schemes",
+       "title": "Government Schemes",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-GOVERNMENT-SCHEMES",
+        "title": "CPO 2026 Government Schemes (Static GK)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "census",
+       "title": "Census",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-CENSUS",
+        "title": "CPO 2026 Census (Static GK)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-organisations",
+       "title": "National Organisations",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-NATIONAL-ORGANISATIONS",
+        "title": "CPO 2026 National Organisations (Static GK)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "awards-and-honours",
+       "title": "Awards and Honours",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-AWARDS-AND-HONOURS",
+        "title": "CPO 2026 Awards and Honours (Static GK)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "classical-dance",
+       "title": "Classical Dance",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-CLASSICAL-DANCE",
+        "title": "CPO 2026 Classical Dance (Static GK)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-STG-MISCELLANEOUS",
+        "title": "CPO 2026 Miscellaneous (Static GK)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ancient-history",
+     "title": "Ancient History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ANH-ALL",
+        "title": "CPO 2026 All Mixed (Ancient History)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "indus-valley-civilization",
+       "title": "Indus Valley Civilization",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ANH-INDUS-VALLEY-CIVILIZATION",
+        "title": "CPO 2026 Indus Valley Civilization (Ancient History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "vedic-age",
+       "title": "Vedic Age",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ANH-VEDIC-AGE",
+        "title": "CPO 2026 Vedic Age (Ancient History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "jainism-and-buddhism",
+       "title": "Jainism and Buddhism",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ANH-JAINISM-AND-BUDDHISM",
+        "title": "CPO 2026 Jainism and Buddhism (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "mahajanapadas",
+       "title": "Mahajanapadas",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ANH-MAHAJANAPADAS",
+        "title": "CPO 2026 Mahajanapadas (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "post-maurya-dynasties",
+       "title": "Post-Maurya Dynasties",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ANH-POST-MAURYA-DYNASTIES",
+        "title": "CPO 2026 Post-Maurya Dynasties (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "medieval-history",
+     "title": "Medieval History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-MDH-ALL",
+        "title": "CPO 2026 All Mixed (Medieval History)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "delhi-sultanate",
+       "title": "Delhi Sultanate",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-MDH-DELHI-SULTANATE",
+        "title": "CPO 2026 Delhi Sultanate (Medieval History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "vijayanagara-and-bahmani-kingdom",
+       "title": "Vijayanagara and Bahmani Kingdom",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-MDH-VIJAYANAGARA-AND-BAHMANI-KINGDOM",
+        "title": "CPO 2026 Vijayanagara and Bahmani Kingdom (Medieval History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "the-mughal-empire",
+       "title": "The Mughal Empire",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-MDH-THE-MUGHAL-EMPIRE",
+        "title": "CPO 2026 The Mughal Empire (Medieval History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "marathas",
+       "title": "Marathas",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-MDH-MARATHAS",
+        "title": "CPO 2026 Marathas (Medieval History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "modern-history",
+     "title": "Modern History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-MDN-ALL",
+        "title": "CPO 2026 All Mixed (Modern History)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "governor-general-and-viceroy",
+       "title": "Governor-General and Viceroy",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-MDN-GOVERNOR-GENERAL-AND-VICEROY",
+        "title": "CPO 2026 Governor-General and Viceroy (Modern History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "advent-of-europeans",
+       "title": "Advent of Europeans",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-MDN-ADVENT-OF-EUROPEANS",
+        "title": "CPO 2026 Advent of Europeans (Modern History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "socio-religious-reforms",
+       "title": "Socio Religious Reforms",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-MDN-SOCIO-RELIGIOUS-REFORMS",
+        "title": "CPO 2026 Socio Religious Reforms (Modern History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "british-rule-and-its-impact",
+       "title": "British Rule and Its Impact",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-MDN-BRITISH-RULE-AND-ITS-IMPACT",
+        "title": "CPO 2026 British Rule and Its Impact (Modern History)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "economics",
+     "title": "Economics",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ECO-ALL",
+        "title": "CPO 2026 All Mixed (Economics)",
+        "totalQs": 35,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "budget-and-taxation",
+       "title": "Budget and Taxation",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ECO-BUDGET-AND-TAXATION",
+        "title": "CPO 2026 Budget and Taxation (Economics)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "1991-reforms-and-industrial-policy",
+       "title": "1991 Reforms And Industrial policy",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ECO-1991-REFORMS-AND-INDUSTRIAL-POLICY",
+        "title": "CPO 2026 1991 Reforms And Industrial policy (Economics)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "five-year-plan-and-industrial-policy-resolution",
+       "title": "Five Year Plan and Industrial Policy Resolution",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ECO-FIVE-YEAR-PLAN-AND-INDUSTRIAL-POLICY-RESOLUTION",
+        "title": "CPO 2026 Five Year Plan and Industrial Policy Resolution (Economics)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reports-and-indices",
+       "title": "Reports and Indices",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ECO-REPORTS-AND-INDICES",
+        "title": "CPO 2026 Reports and Indices (Economics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "basics-of-economy",
+       "title": "Basics of Economy",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ECO-BASICS-OF-ECONOMY",
+        "title": "CPO 2026 Basics of Economy (Economics)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "microeconomics",
+       "title": "Microeconomics",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ECO-MICROECONOMICS",
+        "title": "CPO 2026 Microeconomics (Economics)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "banking",
+       "title": "Banking",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ECO-BANKING",
+        "title": "CPO 2026 Banking (Economics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "polity",
+     "title": "Polity",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-ALL",
+        "title": "CPO 2026 All Mixed (Polity)",
+        "totalQs": 40,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "salient-features-of-the-constitution",
+       "title": "Salient Features of the Constitution",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-SALIENT-FEATURES-OF-THE-CONSTITUTION",
+        "title": "CPO 2026 Salient Features of the Constitution (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "fundamental-rights",
+       "title": "Fundamental Rights",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-FUNDAMENTAL-RIGHTS",
+        "title": "CPO 2026 Fundamental Rights (Polity)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "dpsp-and-fundamental-duties",
+       "title": "DPSP and Fundamental Duties",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-DPSP-AND-FUNDAMENTAL-DUTIES",
+        "title": "CPO 2026 DPSP and Fundamental Duties (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "president-and-vice-president-of-india",
+       "title": "President and Vice President of India",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-PRESIDENT-AND-VICE-PRESIDENT-OF-INDIA",
+        "title": "CPO 2026 President and Vice President of India (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "parliament",
+       "title": "Parliament",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-PARLIAMENT",
+        "title": "CPO 2026 Parliament (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "centre-state-relations",
+       "title": "Centre-State Relations",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-CENTRE-STATE-RELATIONS",
+        "title": "CPO 2026 Centre-State Relations (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "emergency-constitutional-amendment",
+       "title": "Emergency & Constitutional Amendment",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-EMERGENCY-AND-CONSTITUTIONAL-AMENDMENT",
+        "title": "CPO 2026 Emergency & Constitutional Amendment (Polity)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "supreme-court-and-high-court",
+       "title": "Supreme Court and High Court",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-SUPREME-COURT-AND-HIGH-COURT",
+        "title": "CPO 2026 Supreme Court and High Court (Polity)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "constitutional-and-non-constitutional-bodies",
+       "title": "Constitutional and Non-Constitutional Bodies",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-CONSTITUTIONAL-AND-NON-CONSTITUTIONAL-BODIES",
+        "title": "CPO 2026 Constitutional and Non-Constitutional Bodies (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "new-criminal-laws-2023",
+       "title": "New Criminal Laws 2023",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-NEW-CRIMINAL-LAWS-2023",
+        "title": "CPO 2026 New Criminal Laws 2023 (Polity)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "important-acts",
+       "title": "Important Acts",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-IMPORTANT-ACTS",
+        "title": "CPO 2026 Important Acts (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "local-government",
+       "title": "Local Government",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-LOCAL-GOVERNMENT",
+        "title": "CPO 2026 Local Government (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "making-of-constitution",
+       "title": "Making of Constitution",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-MAKING-OF-CONSTITUTION",
+        "title": "CPO 2026 Making of Constitution (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "prime-minister-and-council-of-ministers",
+       "title": "Prime Minister and Council of Ministers",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-PRIME-MINISTER-AND-COUNCIL-OF-MINISTERS",
+        "title": "CPO 2026 Prime Minister and Council of Ministers (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "state-legislature",
+       "title": "State Legislature",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-STATE-LEGISLATURE",
+        "title": "CPO 2026 State Legislature (Polity)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-POL-MISCELLANEOUS",
+        "title": "CPO 2026 Miscellaneous (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "geography",
+     "title": "Geography",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-GEO-ALL",
+        "title": "CPO 2026 All Mixed (Geography)",
+        "totalQs": 27,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "solar-system",
+       "title": "Solar System",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-GEO-SOLAR-SYSTEM",
+        "title": "CPO 2026 Solar System (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "atmosphere",
+       "title": "Atmosphere",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-GEO-ATMOSPHERE",
+        "title": "CPO 2026 Atmosphere (Geography)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "himalayas",
+       "title": "Himalayas",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-GEO-HIMALAYAS",
+        "title": "CPO 2026 Himalayas (Geography)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "northern-plains-and-islands",
+       "title": "Northern Plains and Islands",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-GEO-NORTHERN-PLAINS-AND-ISLANDS",
+        "title": "CPO 2026 Northern Plains and Islands (Geography)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "agriculture",
+       "title": "Agriculture",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-GEO-AGRICULTURE",
+        "title": "CPO 2026 Agriculture (Geography)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "minerals",
+       "title": "Minerals",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-GEO-MINERALS",
+        "title": "CPO 2026 Minerals (Geography)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "human-geography",
+       "title": "Human Geography",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-GEO-HUMAN-GEOGRAPHY",
+        "title": "CPO 2026 Human Geography (Geography)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "transport",
+       "title": "Transport",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-GEO-TRANSPORT",
+        "title": "CPO 2026 Transport (Geography)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "monsoon",
+       "title": "Monsoon",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-GEO-MONSOON",
+        "title": "CPO 2026 Monsoon (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "physics",
+     "title": "Physics",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-PHY-ALL",
+        "title": "CPO 2026 All Mixed (Physics)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gravitation-and-work-done",
+       "title": "Gravitation and Work Done",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-PHY-GRAVITATION-AND-WORK-DONE",
+        "title": "CPO 2026 Gravitation and Work Done (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "electricity",
+       "title": "Electricity",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-PHY-ELECTRICITY",
+        "title": "CPO 2026 Electricity (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reflection-and-refraction",
+       "title": "Reflection and Refraction",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-PHY-REFLECTION-AND-REFRACTION",
+        "title": "CPO 2026 Reflection and Refraction (Physics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "magnetic-effect-of-electric-current",
+       "title": "Magnetic Effect of Electric Current",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-PHY-MAGNETIC-EFFECT-OF-ELECTRIC-CURRENT",
+        "title": "CPO 2026 Magnetic Effect of Electric Current (Physics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-PHY-MISCELLANEOUS",
+        "title": "CPO 2026 Miscellaneous (Physics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "chemistry",
+     "title": "Chemistry",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CHE-ALL",
+        "title": "CPO 2026 All Mixed (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "metals-and-non-metals",
+       "title": "Metals and Non-Metals",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CHE-METALS-AND-NON-METALS",
+        "title": "CPO 2026 Metals and Non-Metals (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "biology",
+     "title": "Biology",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-BIO-ALL",
+        "title": "CPO 2026 All Mixed (Biology)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "cell",
+       "title": "Cell",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-BIO-CELL",
+        "title": "CPO 2026 Cell (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "plant-and-animal-kingdom",
+       "title": "Plant and Animal Kingdom",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-BIO-PLANT-AND-ANIMAL-KINGDOM",
+        "title": "CPO 2026 Plant and Animal Kingdom (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "heredity-and-evolution",
+       "title": "Heredity and Evolution",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-BIO-HEREDITY-AND-EVOLUTION",
+        "title": "CPO 2026 Heredity and Evolution (Biology)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-BIO-MISCELLANEOUS",
+        "title": "CPO 2026 Miscellaneous (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "skeletal-and-muscular-system",
+       "title": "Skeletal and Muscular System",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-BIO-SKELETAL-AND-MUSCULAR-SYSTEM",
+        "title": "CPO 2026 Skeletal and Muscular System (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "science-and-technology",
+     "title": "Science and Technology",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-SNT-ALL",
+        "title": "CPO 2026 All Mixed (Science and Technology)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "science-and-technology",
+       "title": "Science and Technology",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-SNT-SCIENCE-AND-TECHNOLOGY",
+        "title": "CPO 2026 Science and Technology (Science and Technology)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "environment",
+     "title": "Environment",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ENV-ALL",
+        "title": "CPO 2026 All Mixed (Environment)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "basics-of-environmental-sciences",
+       "title": "Basics of Environmental Sciences",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ENV-BASICS-OF-ENVIRONMENTAL-SCIENCES",
+        "title": "CPO 2026 Basics of Environmental Sciences (Environment)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-parks",
+       "title": "National Parks",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ENV-NATIONAL-PARKS",
+        "title": "CPO 2026 National Parks (Environment)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "ecosystem",
+       "title": "Ecosystem",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ENV-ECOSYSTEM",
+        "title": "CPO 2026 Ecosystem (Environment)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "wildlife-conservation-and-movements",
+       "title": "Wildlife Conservation and Movements",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ENV-WILDLIFE-CONSERVATION-AND-MOVEMENTS",
+        "title": "CPO 2026 Wildlife Conservation and Movements (Environment)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "current-affairs",
+     "title": "Current Affairs",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CUR-ALL",
+        "title": "CPO 2026 All Mixed (Current Affairs)",
+        "totalQs": 43,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-news",
+       "title": "National News",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CUR-NATIONAL-NEWS",
+        "title": "CPO 2026 National News (Current Affairs)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "international-news",
+       "title": "International News",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CUR-INTERNATIONAL-NEWS",
+        "title": "CPO 2026 International News (Current Affairs)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "appointments-and-resignations",
+       "title": "Appointments and Resignations",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CUR-APPOINTMENTS-AND-RESIGNATIONS",
+        "title": "CPO 2026 Appointments and Resignations (Current Affairs)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "awards-and-honours-current",
+       "title": "Awards and Honours (Current)",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CUR-AWARDS-AND-HONOURS-CURRENT",
+        "title": "CPO 2026 Awards and Honours (Current) (Current Affairs)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reports-and-indices-current",
+       "title": "Reports and Indices (Current)",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CUR-REPORTS-AND-INDICES-CURRENT",
+        "title": "CPO 2026 Reports and Indices (Current) (Current Affairs)",
+        "totalQs": 16,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "government-schemes-and-policies-current",
+       "title": "Government Schemes and Policies (Current)",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CUR-GOVERNMENT-SCHEMES-AND-POLICIES-CURRENT",
+        "title": "CPO 2026 Government Schemes and Policies (Current) (Current Affairs)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "mous-and-agreements",
+       "title": "MoUs and Agreements",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CUR-MOUS-AND-AGREEMENTS",
+        "title": "CPO 2026 MoUs and Agreements (Current Affairs)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "summits-and-conferences",
+       "title": "Summits and Conferences",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CUR-SUMMITS-AND-CONFERENCES",
+        "title": "CPO 2026 Summits and Conferences (Current Affairs)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "defence-news",
+       "title": "Defence News",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-CUR-DEFENCE-NEWS",
+        "title": "CPO 2026 Defence News (Current Affairs)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "art-and-culture",
+     "title": "Art and Culture",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "All Mixed",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ART-ALL",
+        "title": "CPO 2026 All Mixed (Art and Culture)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "architecture-and-temples",
+       "title": "Architecture and Temples",
+       "items": {
+        "id": "SSC-SUB-26-CPO-GA-ART-ARCHITECTURE-AND-TEMPLES",
+        "title": "CPO 2026 Architecture and Temples (Art and Culture)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

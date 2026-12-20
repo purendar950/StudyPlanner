@@ -1,1 +1,1949 @@
-{"pkg":"ssc","view":"cards","unit":"subjects","config":{"partQs":25,"marksPerQ":2,"mergeLast":true,"mergeThreshold":15,"partSuffixId":"-part-","partSuffixLink":"&section=PART-","partSuffixTitle":" PART-","full_link":"test.html","subject_link":"test.html"},"children":[{"id":"math","title":"Math","view":"chips","unit":"topics","children":[{"id":"simplification-and-approximation","title":"SIMPLIFICATION AND APPROXIMATION","view":"chips","children":[{"id":"simplification-and-approximation","title":"SIMPLIFICATION AND APPROXIMATION","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-SIMPLIFICATION-AND-APPROXIMATION","title":"Selection Post 2026 Simplification and Approximation","parts":[25,23],"type":"free","pkg":"ssc"}}]},{"id":"number-system","title":"NUMBER SYSTEM","view":"chips","children":[{"id":"number-system","title":"NUMBER SYSTEM","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-NUMBER-SYSTEM","title":"Selection Post 2026 Number System","parts":[25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"lcm-and-hcf","title":"LCM AND HCF","view":"chips","children":[{"id":"lcm-and-hcf","title":"LCM AND HCF","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-LCM-AND-HCF","title":"Selection Post 2026 LCM and HCF","parts":[5],"type":"free","pkg":"ssc"}}]},{"id":"percentage","title":"PERCENTAGE","view":"chips","children":[{"id":"percentage","title":"PERCENTAGE","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-PERCENTAGE","title":"Selection Post 2026 Percentage","parts":[18],"type":"free","pkg":"ssc"}}]},{"id":"average","title":"AVERAGE","view":"chips","children":[{"id":"average","title":"AVERAGE","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-AVERAGE","title":"Selection Post 2026 Average","parts":[21],"type":"free","pkg":"ssc"}}]},{"id":"profit-and-loss","title":"PROFIT AND LOSS","view":"chips","children":[{"id":"profit-and-loss","title":"PROFIT AND LOSS","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-PROFIT-AND-LOSS","title":"Selection Post 2026 Profit and Loss","parts":[25],"type":"free","pkg":"ssc"}}]},{"id":"discount","title":"DISCOUNT","view":"chips","children":[{"id":"discount","title":"DISCOUNT","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-DISCOUNT","title":"Selection Post 2026 Discount","parts":[25,6],"type":"free","pkg":"ssc"}}]},{"id":"partnership","title":"PARTNERSHIP","view":"chips","children":[{"id":"partnership","title":"PARTNERSHIP","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-PARTNERSHIP","title":"Selection Post 2026 Partnership","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"mixture-and-alligation","title":"MIXTURE AND ALLIGATION","view":"chips","children":[{"id":"mixture-and-alligation","title":"MIXTURE AND ALLIGATION","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-MIXTURE-AND-ALLIGATION","title":"Selection Post 2026 Mixture and Alligation","parts":[25,4],"type":"free","pkg":"ssc"}}]},{"id":"time-and-work","title":"TIME AND WORK","view":"chips","children":[{"id":"time-and-work","title":"TIME AND WORK","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-TIME-AND-WORK","title":"Selection Post 2026 Time and Work","parts":[25,13],"type":"free","pkg":"ssc"}}]},{"id":"simple-interest-si","title":"SIMPLE INTEREST (SI)","view":"chips","children":[{"id":"simple-interest-si","title":"SIMPLE INTEREST (SI)","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-SIMPLE-INTEREST-SI","title":"Selection Post 2026 Simple Interest (SI)","parts":[16],"type":"free","pkg":"ssc"}}]},{"id":"boat-and-stream","title":"BOAT AND STREAM","view":"chips","children":[{"id":"boat-and-stream","title":"BOAT AND STREAM","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-BOAT-AND-STREAM","title":"Selection Post 2026 Boat and Stream","parts":[2],"type":"free","pkg":"ssc"}}]},{"id":"ratio-and-proportion","title":"RATIO AND PROPORTION","view":"chips","children":[{"id":"ratio-and-proportion","title":"RATIO AND PROPORTION","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-RATIO-AND-PROPORTION","title":"Selection Post 2026 Ratio and Proportion","parts":[19],"type":"free","pkg":"ssc"}}]},{"id":"compound-interest-ci","title":"COMPOUND INTEREST (CI)","view":"chips","children":[{"id":"compound-interest-ci","title":"COMPOUND INTEREST (CI)","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-COMPOUND-INTEREST-CI","title":"Selection Post 2026 Compound Interest (CI)","parts":[18],"type":"free","pkg":"ssc"}}]},{"id":"pipe-and-cistern","title":"PIPE AND CISTERN","view":"chips","children":[{"id":"pipe-and-cistern","title":"PIPE AND CISTERN","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-PIPE-AND-CISTERN","title":"Selection Post 2026 Pipe and Cistern","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"time-speed-and-distance","title":"TIME SPEED AND DISTANCE","view":"chips","children":[{"id":"time-speed-and-distance","title":"TIME SPEED AND DISTANCE","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-TIME-SPEED-AND-DISTANCE","title":"Selection Post 2026 Time Speed and Distance","parts":[24],"type":"free","pkg":"ssc"}}]},{"id":"problems-on-trains","title":"PROBLEMS ON TRAINS","view":"chips","children":[{"id":"problems-on-trains","title":"PROBLEMS ON TRAINS","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-PROBLEMS-ON-TRAINS","title":"Selection Post 2026 Problems on Trains","parts":[2],"type":"free","pkg":"ssc"}}]},{"id":"algebra","title":"ALGEBRA","view":"chips","children":[{"id":"algebra","title":"ALGEBRA","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-ALGEBRA","title":"Selection Post 2026 Algebra","parts":[25,25,3],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"progression","title":"PROGRESSION","view":"chips","children":[{"id":"progression","title":"PROGRESSION","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-PROGRESSION","title":"Selection Post 2026 Progression","parts":[5],"type":"free","pkg":"ssc"}}]},{"id":"geometry","title":"GEOMETRY","view":"chips","children":[{"id":"geometry","title":"GEOMETRY","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-GEOMETRY","title":"Selection Post 2026 Geometry","parts":[25,25,9],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"mensuration-2d","title":"MENSURATION (2D)","view":"chips","children":[{"id":"mensuration-2d","title":"MENSURATION (2D)","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-MENSURATION-2D","title":"Selection Post 2026 Mensuration (2D)","parts":[25,25,9],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"mensuration-3d","title":"MENSURATION (3D)","view":"chips","children":[{"id":"mensuration-3d","title":"MENSURATION (3D)","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-MENSURATION-3D","title":"Selection Post 2026 Mensuration (3D)","parts":[25,25,25,3],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"coordinate-geometry","title":"COORDINATE GEOMETRY","view":"chips","children":[{"id":"coordinate-geometry","title":"COORDINATE GEOMETRY","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-COORDINATE-GEOMETRY","title":"Selection Post 2026 Coordinate Geometry","parts":[4],"type":"free","pkg":"ssc"}}]},{"id":"height-and-distance","title":"HEIGHT AND DISTANCE","view":"chips","children":[{"id":"height-and-distance","title":"HEIGHT AND DISTANCE","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-HEIGHT-AND-DISTANCE","title":"Selection Post 2026 Height and Distance","parts":[10],"type":"free","pkg":"ssc"}}]},{"id":"trigonometry","title":"TRIGONOMETRY","view":"chips","children":[{"id":"trigonometry","title":"TRIGONOMETRY","items":{"id":"SSC-SUB-26-SELECTION-POST-MATH-TRIGONOMETRY","title":"Selection Post 2026 Trigonometry","parts":[25,13],"type":"free","pkg":"ssc"}}]},{"id":"algebra","title":"Algebra","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-ALGEBRA","title":"SSC Selection Post 2026 · Algebra","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"average","title":"Average","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-AVERAGE","title":"SSC Selection Post 2026 · Average","parts":[22],"type":"free","pkg":"ssc"}}]},{"id":"compound-interest-ci","title":"Compound Interest (CI)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-COMPOUND-INTEREST-CI-","title":"SSC Selection Post 2026 · Compound Interest (CI)","parts":[18],"type":"free","pkg":"ssc"}}]},{"id":"data-interpretation-di","title":"Data Interpretation (DI)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-DATA-INTERPRETATION-DI-","title":"SSC Selection Post 2026 · Data Interpretation (DI)","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"geometry","title":"Geometry","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-GEOMETRY","title":"SSC Selection Post 2026 · Geometry","parts":[25,25,16],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"height-and-distance","title":"Height and Distance","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-HEIGHT-AND-DISTANCE","title":"SSC Selection Post 2026 · Height and Distance","parts":[7],"type":"free","pkg":"ssc"}}]},{"id":"mensuration-2d","title":"Mensuration (2D)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-MENSURATION-2D-","title":"SSC Selection Post 2026 · Mensuration (2D)","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"mensuration-3d","title":"Mensuration (3D)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-MENSURATION-3D-","title":"SSC Selection Post 2026 · Mensuration (3D)","parts":[25,25,25,3],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"mixture-and-alligation","title":"Mixture and Alligation","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-MIXTURE-AND-ALLIGATION","title":"SSC Selection Post 2026 · Mixture and Alligation","parts":[25,3],"type":"free","pkg":"ssc"}}]},{"id":"number-system","title":"Number System","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-NUMBER-SYSTEM","title":"SSC Selection Post 2026 · Number System","parts":[25,20],"type":"free","pkg":"ssc"}}]},{"id":"percentage","title":"Percentage","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-PERCENTAGE","title":"SSC Selection Post 2026 · Percentage","parts":[18],"type":"free","pkg":"ssc"}}]},{"id":"profit-and-loss","title":"Profit and Loss","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-PROFIT-AND-LOSS","title":"SSC Selection Post 2026 · Profit and Loss","parts":[25,25,21],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"progression","title":"Progression","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-PROGRESSION","title":"SSC Selection Post 2026 · Progression","parts":[5],"type":"free","pkg":"ssc"}}]},{"id":"ratio-and-proportion","title":"Ratio and Proportion","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-RATIO-AND-PROPORTION","title":"SSC Selection Post 2026 · Ratio and Proportion","parts":[17],"type":"free","pkg":"ssc"}}]},{"id":"simple-interest-si","title":"Simple Interest (SI)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SIMPLE-INTEREST-SI-","title":"SSC Selection Post 2026 · Simple Interest (SI)","parts":[16],"type":"free","pkg":"ssc"}}]},{"id":"simplification-and-approximation","title":"Simplification and Approximation","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SIMPLIFICATION-AND-APPROXIMATION","title":"SSC Selection Post 2026 · Simplification and Approximation","parts":[25,25,20],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"time-speed-and-distance","title":"Time Speed and Distance","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-TIME-SPEED-AND-DISTANCE","title":"SSC Selection Post 2026 · Time Speed and Distance","parts":[25,1],"type":"free","pkg":"ssc"}}]},{"id":"time-and-work","title":"Time and Work","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-TIME-AND-WORK","title":"SSC Selection Post 2026 · Time and Work","parts":[25,15],"type":"free","pkg":"ssc"}}]},{"id":"trigonometry","title":"Trigonometry","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-TRIGONOMETRY","title":"SSC Selection Post 2026 · Trigonometry","parts":[25,14],"type":"free","pkg":"ssc"}}]}]},{"id":"reasoning","title":"Reasoning","view":"chips","unit":"topics","children":[{"id":"number-series","title":"NUMBER SERIES","view":"chips","children":[{"id":"number-series","title":"NUMBER SERIES","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-NUMBER-SERIES","title":"Selection Post 2026 Number Series","parts":[25,9],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-NUMBER-SERIES","title":"SSC Selection Post 2026 · NUMBER SERIES","parts":[25,9],"type":"free","pkg":"ssc"}}]},{"id":"missing-number","title":"MISSING NUMBER","view":"chips","children":[{"id":"missing-number","title":"MISSING NUMBER","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-MISSING-NUMBER","title":"Selection Post 2026 Missing Number","parts":[24],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-MISSING-NUMBER","title":"SSC Selection Post 2026 · MISSING NUMBER","parts":[25,2],"type":"free","pkg":"ssc"}}]},{"id":"number-analogy","title":"NUMBER ANALOGY","view":"chips","children":[{"id":"number-analogy","title":"NUMBER ANALOGY","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-NUMBER-ANALOGY","title":"Selection Post 2026 Number Analogy","parts":[6],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-NUMBER-ANALOGY","title":"SSC Selection Post 2026 · NUMBER ANALOGY","parts":[8],"type":"free","pkg":"ssc"}}]},{"id":"letter-alphanumeric-series","title":"LETTER & ALPHANUMERIC SERIES","view":"chips","children":[{"id":"letter-alphanumeric-series","title":"LETTER & ALPHANUMERIC SERIES","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-LETTER-AND-ALPHANUMERIC-SERIES","title":"Selection Post 2026 Letter & Alphanumeric Series","parts":[25,14],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-LETTER-ALPHANUMERIC-SERIES","title":"SSC Selection Post 2026 · LETTER & ALPHANUMERIC SERIES","parts":[7],"type":"free","pkg":"ssc"}}]},{"id":"letter-alphabetical-analogy","title":"LETTER/ALPHABETICAL ANALOGY","view":"chips","children":[{"id":"letter-alphabetical-analogy","title":"LETTER/ALPHABETICAL ANALOGY","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-LETTER-ALPHABETICAL-ANALOGY","title":"Selection Post 2026 Letter/Alphabetical Analogy","parts":[25,2],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-LETTER-ALPHABETICAL-ANALOGY","title":"SSC Selection Post 2026 · LETTER/ALPHABETICAL ANALOGY","parts":[25,7],"type":"free","pkg":"ssc"}}]},{"id":"coding-decoding","title":"CODING & DECODING","view":"chips","children":[{"id":"coding-decoding","title":"CODING & DECODING","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-CODING-AND-DECODING","title":"Selection Post 2026 Coding & Decoding","parts":[25,25,25,10],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-CODING-DECODING","title":"SSC Selection Post 2026 · CODING & DECODING","parts":[25,25,12],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"word-analogy","title":"WORD ANALOGY","view":"chips","children":[{"id":"word-analogy","title":"WORD ANALOGY","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-WORD-ANALOGY","title":"Selection Post 2026 Word Analogy","parts":[25,1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-WORD-ANALOGY","title":"SSC Selection Post 2026 · WORD ANALOGY","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"mathematical-operations","title":"MATHEMATICAL OPERATIONS","view":"chips","children":[{"id":"mathematical-operations","title":"MATHEMATICAL OPERATIONS","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-MATHEMATICAL-OPERATIONS","title":"Selection Post 2026 Mathematical Operations","parts":[25,25,25,11],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"dictionary-alphabetical-order","title":"DICTIONARY / ALPHABETICAL ORDER","view":"chips","children":[{"id":"dictionary-alphabetical-order","title":"DICTIONARY / ALPHABETICAL ORDER","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-DICTIONARY-ALPHABETICAL-ORDER","title":"Selection Post 2026 Dictionary / Alphabetical Order","parts":[7],"type":"free","pkg":"ssc"}}]},{"id":"address-sentence-matching","title":"ADDRESS/SENTENCE MATCHING","view":"chips","children":[{"id":"address-sentence-matching","title":"ADDRESS/SENTENCE MATCHING","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-ADDRESS-SENTENCE-MATCHING","title":"Selection Post 2026 Address/Sentence Matching","parts":[8],"type":"free","pkg":"ssc"}}]},{"id":"seating-mixed-arrangement","title":"SEATING & MIXED ARRANGEMENT","view":"chips","children":[{"id":"seating-mixed-arrangement","title":"SEATING & MIXED ARRANGEMENT","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-SEATING-AND-MIXED-ARRANGEMENT","title":"Selection Post 2026 Seating & Mixed Arrangement","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"word-formation-letter-word-position","title":"WORD FORMATION & LETTER/WORD POSITION","view":"chips","children":[{"id":"word-formation-letter-word-position","title":"WORD FORMATION & LETTER/WORD POSITION","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-WORD-FORMATION-AND-LETTER-WORD-POSITION","title":"Selection Post 2026 Word Formation & Letter/Word Position","parts":[20],"type":"free","pkg":"ssc"}}]},{"id":"blood-relations","title":"BLOOD RELATIONS","view":"chips","children":[{"id":"blood-relations","title":"BLOOD RELATIONS","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-BLOOD-RELATIONS","title":"Selection Post 2026 Blood Relations","parts":[25,20],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-BLOOD-RELATIONS","title":"SSC Selection Post 2026 · BLOOD RELATIONS","parts":[25,19],"type":"free","pkg":"ssc"}}]},{"id":"direction-distance","title":"DIRECTION & DISTANCE","view":"chips","children":[{"id":"direction-distance","title":"DIRECTION & DISTANCE","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-DIRECTION-AND-DISTANCE","title":"Selection Post 2026 Direction & Distance","parts":[12],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-DIRECTION-DISTANCE","title":"SSC Selection Post 2026 · DIRECTION & DISTANCE","parts":[12],"type":"free","pkg":"ssc"}}]},{"id":"clock-calendar","title":"CLOCK & CALENDAR","view":"chips","children":[{"id":"clock-calendar","title":"CLOCK & CALENDAR","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-CLOCK-AND-CALENDAR","title":"Selection Post 2026 Clock & Calendar","parts":[25,14],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-CLOCK-CALENDAR","title":"SSC Selection Post 2026 · CLOCK & CALENDAR","parts":[25,12],"type":"free","pkg":"ssc"}}]},{"id":"order-ranking","title":"ORDER & RANKING","view":"chips","children":[{"id":"order-ranking","title":"ORDER & RANKING","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-ORDER-AND-RANKING","title":"Selection Post 2026 Order & Ranking","parts":[3],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-ORDER-RANKING","title":"SSC Selection Post 2026 · ORDER & RANKING","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"age-problems","title":"AGE PROBLEMS","view":"chips","children":[{"id":"age-problems","title":"AGE PROBLEMS","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-AGE-PROBLEMS","title":"Selection Post 2026 Age Problems","parts":[19],"type":"free","pkg":"ssc"}}]},{"id":"odd-one-out","title":"ODD ONE OUT","view":"chips","children":[{"id":"odd-one-out","title":"ODD ONE OUT","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-ODD-ONE-OUT","title":"Selection Post 2026 Odd One Out","parts":[25],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-ODD-ONE-OUT","title":"SSC Selection Post 2026 · ODD ONE OUT","parts":[25,7],"type":"free","pkg":"ssc"}}]},{"id":"inequality","title":"INEQUALITY","view":"chips","children":[{"id":"inequality","title":"INEQUALITY","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-INEQUALITY","title":"Selection Post 2026 Inequality","parts":[6],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-INEQUALITY","title":"SSC Selection Post 2026 · INEQUALITY","parts":[6],"type":"free","pkg":"ssc"}}]},{"id":"syllogism","title":"SYLLOGISM","view":"chips","children":[{"id":"syllogism","title":"SYLLOGISM","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-SYLLOGISM","title":"Selection Post 2026 Syllogism","parts":[25,9],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SYLLOGISM","title":"SSC Selection Post 2026 · SYLLOGISM","parts":[25,9],"type":"free","pkg":"ssc"}}]},{"id":"statement-conclusion","title":"STATEMENT & CONCLUSION","view":"chips","children":[{"id":"statement-conclusion","title":"STATEMENT & CONCLUSION","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-STATEMENT-AND-CONCLUSION","title":"Selection Post 2026 Statement & Conclusion","parts":[25,2],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-STATEMENT-CONCLUSION","title":"SSC Selection Post 2026 · STATEMENT & CONCLUSION","parts":[25,4],"type":"free","pkg":"ssc"}}]},{"id":"data-sufficiency","title":"DATA SUFFICIENCY","view":"chips","children":[{"id":"data-sufficiency","title":"DATA SUFFICIENCY","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-DATA-SUFFICIENCY","title":"Selection Post 2026 Data Sufficiency","parts":[3],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-DATA-SUFFICIENCY","title":"SSC Selection Post 2026 · DATA SUFFICIENCY","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"paper-folding-cutting-mirror-water-images","title":"PAPER FOLDING, CUTTING & MIRROR/WATER IMAGES","view":"chips","children":[{"id":"paper-folding-cutting-mirror-water-images","title":"PAPER FOLDING, CUTTING & MIRROR/WATER IMAGES","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-PAPER-FOLDING-CUTTING-AND-MIRROR-WATER-IMAGES","title":"Selection Post 2026 Paper Folding, Cutting & Mirror/Water Images","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"matrix","title":"MATRIX","view":"chips","children":[{"id":"matrix","title":"MATRIX","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-MATRIX","title":"Selection Post 2026 Matrix","parts":[4],"type":"free","pkg":"ssc"}}]},{"id":"statement-assumption-argument","title":"STATEMENT, ASSUMPTION & ARGUMENT","view":"chips","children":[{"id":"statement-assumption-argument","title":"STATEMENT, ASSUMPTION & ARGUMENT","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT","title":"Selection Post 2026 Statement, Assumption & Argument","parts":[23],"type":"free","pkg":"ssc"}}]},{"id":"miscellaneous","title":"MISCELLANEOUS","view":"chips","children":[{"id":"miscellaneous","title":"MISCELLANEOUS","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-MISCELLANEOUS","title":"Selection Post 2026 Miscellaneous","parts":[8],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-MISCELLANEOUS","title":"SSC Selection Post 2026 · MISCELLANEOUS","parts":[1],"type":"free","pkg":"ssc"}}]},{"id":"eligibility","title":"ELIGIBILITY","view":"chips","children":[{"id":"eligibility","title":"ELIGIBILITY","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-ELIGIBILITY","title":"Selection Post 2026 Eligibility","parts":[21],"type":"free","pkg":"ssc"}}]},{"id":"situational-judgement","title":"SITUATIONAL JUDGEMENT","view":"chips","children":[{"id":"situational-judgement","title":"SITUATIONAL JUDGEMENT","items":{"id":"SSC-SUB-26-SELECTION-POST-REASONING-SITUATIONAL-JUDGEMENT","title":"Selection Post 2026 Situational Judgement","parts":[25,3],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SITUATIONAL-JUDGEMENT","title":"SSC Selection Post 2026 · SITUATIONAL JUDGEMENT","parts":[12],"type":"free","pkg":"ssc"}}]},{"id":"cause-and-effect","title":"CAUSE AND EFFECT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-CAUSE-AND-EFFECT","title":"SSC Selection Post 2026 · CAUSE AND EFFECT","parts":[6],"type":"free","pkg":"ssc"}}]},{"id":"critical-reasoning","title":"CRITICAL REASONING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-CRITICAL-REASONING","title":"SSC Selection Post 2026 · CRITICAL REASONING","parts":[6],"type":"free","pkg":"ssc"}}]},{"id":"decision-making","title":"DECISION MAKING","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-DECISION-MAKING","title":"SSC Selection Post 2026 · DECISION MAKING","parts":[22],"type":"free","pkg":"ssc"}}]},{"id":"letter-series","title":"LETTER SERIES","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-LETTER-SERIES","title":"SSC Selection Post 2026 · LETTER SERIES","parts":[25,10],"type":"free","pkg":"ssc"}}]},{"id":"letter-word-position-analysis","title":"LETTER/WORD POSITION ANALYSIS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-LETTER-WORD-POSITION-ANALYSIS","title":"SSC Selection Post 2026 · LETTER/WORD POSITION ANALYSIS","parts":[25,6],"type":"free","pkg":"ssc"}}]},{"id":"mixed-arrangement","title":"MIXED ARRANGEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-MIXED-ARRANGEMENT","title":"SSC Selection Post 2026 · MIXED ARRANGEMENT","parts":[25,25,25,25,25,11],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"seating-arrangement","title":"SEATING ARRANGEMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SEATING-ARRANGEMENT","title":"SSC Selection Post 2026 · SEATING ARRANGEMENT","parts":[14],"type":"free","pkg":"ssc"}}]},{"id":"statement-argument","title":"STATEMENT & ARGUMENT","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-STATEMENT-ARGUMENT","title":"SSC Selection Post 2026 · STATEMENT & ARGUMENT","parts":[2],"type":"free","pkg":"ssc"}}]},{"id":"statement-assumption","title":"STATEMENT & ASSUMPTION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-STATEMENT-ASSUMPTION","title":"SSC Selection Post 2026 · STATEMENT & ASSUMPTION","parts":[6],"type":"free","pkg":"ssc"}}]},{"id":"statement-course-of-action","title":"STATEMENT & COURSE OF ACTION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-STATEMENT-COURSE-OF-ACTION","title":"SSC Selection Post 2026 · STATEMENT & COURSE OF ACTION","parts":[9],"type":"free","pkg":"ssc"}}]}]},{"id":"english","title":"English","view":"chips","unit":"topics","children":[{"id":"antonym","title":"ANTONYM","view":"chips","children":[{"id":"antonym","title":"ANTONYM","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-ANTONYM","title":"Selection Post 2026 Antonym","parts":[25,22],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-ANTONYM","title":"SSC Selection Post 2026 · ANTONYM","parts":[25,22],"type":"free","pkg":"ssc"}}]},{"id":"one-word-substitution","title":"ONE WORD SUBSTITUTION","view":"chips","children":[{"id":"one-word-substitution","title":"ONE WORD SUBSTITUTION","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-ONE-WORD-SUBSTITUTION","title":"Selection Post 2026 One Word Substitution","parts":[25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-ONE-WORD-SUBSTITUTION","title":"SSC Selection Post 2026 · ONE WORD SUBSTITUTION","parts":[25,25,10],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"synonym","title":"SYNONYM","view":"chips","children":[{"id":"synonym","title":"SYNONYM","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-SYNONYM","title":"Selection Post 2026 Synonym","parts":[25,25],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SYNONYM","title":"SSC Selection Post 2026 · SYNONYM","parts":[25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"idioms-and-phrases","title":"IDIOMS AND PHRASES","view":"chips","children":[{"id":"idioms-and-phrases","title":"IDIOMS AND PHRASES","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-IDIOMS-AND-PHRASES","title":"Selection Post 2026 Idioms and Phrases","parts":[25,21],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-IDIOMS-AND-PHRASES","title":"SSC Selection Post 2026 · IDIOMS AND PHRASES","parts":[25,23],"type":"free","pkg":"ssc"}}]},{"id":"homophones-and-homonyms","title":"HOMOPHONES AND HOMONYMS","view":"chips","children":[{"id":"homophones-and-homonyms","title":"HOMOPHONES AND HOMONYMS","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-HOMOPHONES-AND-HOMONYMS","title":"Selection Post 2026 Homophones and Homonyms","parts":[18],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-HOMOPHONES-AND-HOMONYMS","title":"SSC Selection Post 2026 · HOMOPHONES AND HOMONYMS","parts":[5],"type":"free","pkg":"ssc"}}]},{"id":"spelling-check","title":"SPELLING CHECK","view":"chips","children":[{"id":"spelling-check","title":"SPELLING CHECK","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-SPELLING-CHECK","title":"Selection Post 2026 Spelling Check","parts":[25,25,17],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SPELLING-CHECK","title":"SSC Selection Post 2026 · SPELLING CHECK","parts":[25,25,17],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"active-passive-voice","title":"ACTIVE PASSIVE VOICE","view":"chips","children":[{"id":"active-passive-voice","title":"ACTIVE PASSIVE VOICE","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-ACTIVE-PASSIVE-VOICE","title":"Selection Post 2026 Active Passive Voice","parts":[22],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-ACTIVE-PASSIVE-VOICE","title":"SSC Selection Post 2026 · ACTIVE PASSIVE VOICE","parts":[22],"type":"free","pkg":"ssc"}}]},{"id":"direct-indirect-narration","title":"DIRECT INDIRECT (NARRATION)","view":"chips","children":[{"id":"direct-indirect-narration","title":"DIRECT INDIRECT (NARRATION)","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-DIRECT-INDIRECT-NARRATION","title":"Selection Post 2026 Direct Indirect (Narration)","parts":[25,3],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-DIRECT-INDIRECT-NARRATION-","title":"SSC Selection Post 2026 · DIRECT INDIRECT (NARRATION)","parts":[25,3],"type":"free","pkg":"ssc"}}]},{"id":"fill-in-the-blanks","title":"FILL IN THE BLANKS","view":"chips","children":[{"id":"fill-in-the-blanks","title":"FILL IN THE BLANKS","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-FILL-IN-THE-BLANKS","title":"Selection Post 2026 Fill in the Blanks","parts":[25,21],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-FILL-IN-THE-BLANKS","title":"SSC Selection Post 2026 · FILL IN THE BLANKS","parts":[25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"sentence-improvement","title":"SENTENCE IMPROVEMENT","view":"chips","children":[{"id":"sentence-improvement","title":"SENTENCE IMPROVEMENT","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-SENTENCE-IMPROVEMENT","title":"Selection Post 2026 Sentence Improvement","parts":[20],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SENTENCE-IMPROVEMENT","title":"SSC Selection Post 2026 · SENTENCE IMPROVEMENT","parts":[23],"type":"free","pkg":"ssc"}}]},{"id":"para-jumbles-pqrs","title":"Para Jumbles (PQRS)","view":"chips","children":[{"id":"para-jumbles-pqrs","title":"Para Jumbles (PQRS)","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-PARA-JUMBLES-PQRS","title":"Selection Post 2026 Para Jumbles (PQRS)","parts":[25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"spotting-errors","title":"SPOTTING ERRORS","view":"chips","children":[{"id":"spotting-errors","title":"SPOTTING ERRORS","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-SPOTTING-ERRORS","title":"Selection Post 2026 Spotting Errors","parts":[25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SPOTTING-ERRORS","title":"SSC Selection Post 2026 · SPOTTING ERRORS","parts":[25,25,7],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"sentence-rearrangement","title":"SENTENCE REARRANGEMENT","view":"chips","children":[{"id":"sentence-rearrangement","title":"SENTENCE REARRANGEMENT","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-SENTENCE-REARRANGEMENT","title":"Selection Post 2026 Sentence Rearrangement","parts":[12],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SENTENCE-REARRANGEMENT","title":"SSC Selection Post 2026 · SENTENCE REARRANGEMENT","parts":[10],"type":"free","pkg":"ssc"}}]},{"id":"cloze-test","title":"Cloze Test","view":"chips","children":[{"id":"cloze-test","title":"Cloze Test","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-CLOZE-TEST","title":"Selection Post 2026 Cloze Test","parts":[25,25,25,25,20],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"phrasal-verbs","title":"PHRASAL VERBS","view":"chips","children":[{"id":"phrasal-verbs","title":"PHRASAL VERBS","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-PHRASAL-VERBS","title":"Selection Post 2026 Phrasal Verbs","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"passage","title":"PASSAGE","view":"chips","children":[{"id":"passage","title":"PASSAGE","items":{"id":"SSC-SUB-26-SELECTION-POST-ENGLISH-PASSAGE","title":"Selection Post 2026 Passage","parts":[15],"type":"free","pkg":"ssc"}}]},{"id":"cloze-test","title":"CLOZE TEST","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-CLOZE-TEST","title":"SSC Selection Post 2026 · CLOZE TEST","parts":[25,25,25,20],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"confusing-words","title":"CONFUSING WORDS","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-CONFUSING-WORDS","title":"SSC Selection Post 2026 · CONFUSING WORDS","parts":[9],"type":"free","pkg":"ssc"}}]},{"id":"para-jumbles-pqrs","title":"PARA JUMBLES (PQRS)","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-PARA-JUMBLES-PQRS-","title":"SSC Selection Post 2026 · PARA JUMBLES (PQRS)","parts":[25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"reading-comprehension","title":"READING COMPREHENSION","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-READING-COMPREHENSION","title":"SSC Selection Post 2026 · READING COMPREHENSION","parts":[25,15],"type":"free","pkg":"ssc"}}]}]},{"id":"general-awareness","title":"General Awareness","view":"chips","unit":"topics","children":[{"id":"ancient-history","title":"Ancient History","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ANH-ALL","title":"Selection Post 2026 All Mixed (Ancient History)","parts":[25],"type":"free","pkg":"ssc"}},{"id":"gupta-dynasty","title":"Gupta Dynasty","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ANH-GUPTA-DYNASTY","title":"Selection Post 2026 Gupta Dynasty (Ancient History)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"indus-valley-civilization","title":"Indus Valley Civilization","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ANH-INDUS-VALLEY-CIVILIZATION","title":"Selection Post 2026 Indus Valley Civilization (Ancient History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"jainism-and-buddhism","title":"Jainism and Buddhism","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ANH-JAINISM-AND-BUDDHISM","title":"Selection Post 2026 Jainism and Buddhism (Ancient History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ANH-MISCELLANEOUS","title":"Selection Post 2026 Miscellaneous (Ancient History)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"post-gupta-dynasties","title":"Post-Gupta Dynasties","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ANH-POST-GUPTA-DYNASTIES","title":"Selection Post 2026 Post-Gupta Dynasties (Ancient History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"post-maurya-dynasties","title":"Post-Maurya Dynasties","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ANH-POST-MAURYA-DYNASTIES","title":"Selection Post 2026 Post-Maurya Dynasties (Ancient History)","parts":[11],"type":"free","pkg":"ssc"}},{"id":"south-indian-history-tripartite-struggle-and-cholas","title":"South Indian History & Tripartite Struggle and Cholas","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ANH-SOUTH-INDIAN-HISTORY-AND-TRIPARTITE-STRUGGLE-AND-CHOLAS","title":"Selection Post 2026 South Indian History & Tripartite Struggle and Cholas (Ancient History)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"stone-age","title":"Stone Age","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ANH-STONE-AGE","title":"Selection Post 2026 Stone Age (Ancient History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"vedic-age","title":"Vedic Age","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ANH-VEDIC-AGE","title":"Selection Post 2026 Vedic Age (Ancient History)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-ANCIENT-HISTORY","title":"SSC Selection Post 2026 · Ancient History","parts":[13],"type":"free","pkg":"ssc"}}]},{"id":"biology","title":"Biology","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-ALL","title":"Selection Post 2026 All Mixed (Biology)","parts":[25,9],"type":"free","pkg":"ssc"}},{"id":"cell","title":"Cell","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-CELL","title":"Selection Post 2026 Cell (Biology)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"circulatory-system-and-excretory-system","title":"Circulatory System and Excretory System","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-CIRCULATORY-SYSTEM-AND-EXCRETORY-SYSTEM","title":"Selection Post 2026 Circulatory System and Excretory System (Biology)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"digestion-and-respiration","title":"Digestion and Respiration","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-DIGESTION-AND-RESPIRATION","title":"Selection Post 2026 Digestion and Respiration (Biology)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"diseases","title":"Diseases","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-DISEASES","title":"Selection Post 2026 Diseases (Biology)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"heredity-and-evolution","title":"Heredity and Evolution","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-HEREDITY-AND-EVOLUTION","title":"Selection Post 2026 Heredity and Evolution (Biology)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"hormones-and-plant-movement","title":"Hormones and Plant Movement","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-HORMONES-AND-PLANT-MOVEMENT","title":"Selection Post 2026 Hormones and Plant Movement (Biology)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-MISCELLANEOUS","title":"Selection Post 2026 Miscellaneous (Biology)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"nervous-system","title":"Nervous System","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-NERVOUS-SYSTEM","title":"Selection Post 2026 Nervous System (Biology)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"nutrients","title":"Nutrients","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-NUTRIENTS","title":"Selection Post 2026 Nutrients (Biology)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"plant-and-animal-kingdom","title":"Plant and Animal Kingdom","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-BIO-PLANT-AND-ANIMAL-KINGDOM","title":"Selection Post 2026 Plant and Animal Kingdom (Biology)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-BIOLOGY","title":"SSC Selection Post 2026 · Biology","parts":[25,24],"type":"free","pkg":"ssc"}}]},{"id":"chemistry","title":"Chemistry","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CHE-ALL","title":"Selection Post 2026 All Mixed (Chemistry)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"metals-and-non-metals","title":"Metals and Non-Metals","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CHE-METALS-AND-NON-METALS","title":"Selection Post 2026 Metals and Non-Metals (Chemistry)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-CHEMISTRY","title":"SSC Selection Post 2026 · Chemistry","parts":[3],"type":"free","pkg":"ssc"}}]},{"id":"current-affairs","title":"Current Affairs","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-ALL","title":"Selection Post 2026 All Mixed (Current Affairs)","parts":[25,25,25,25,25,5],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"appointments-and-resignations","title":"Appointments and Resignations","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-APPOINTMENTS-AND-RESIGNATIONS","title":"Selection Post 2026 Appointments and Resignations (Current Affairs)","parts":[25,3],"type":"free","pkg":"ssc"}},{"id":"awards-and-honours-current","title":"Awards and Honours (Current)","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-AWARDS-AND-HONOURS-CURRENT","title":"Selection Post 2026 Awards and Honours (Current) (Current Affairs)","parts":[25,7],"type":"free","pkg":"ssc"}},{"id":"government-schemes-and-policies-current","title":"Government Schemes and Policies (Current)","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-GOVERNMENT-SCHEMES-AND-POLICIES-CURRENT","title":"Selection Post 2026 Government Schemes and Policies (Current) (Current Affairs)","parts":[24],"type":"free","pkg":"ssc"}},{"id":"international-news","title":"International News","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-INTERNATIONAL-NEWS","title":"Selection Post 2026 International News (Current Affairs)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-MISCELLANEOUS","title":"Selection Post 2026 Miscellaneous (Current Affairs)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"mous-and-agreements","title":"MoUs and Agreements","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-MOUS-AND-AGREEMENTS","title":"Selection Post 2026 MoUs and Agreements (Current Affairs)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"national-news","title":"National News","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-NATIONAL-NEWS","title":"Selection Post 2026 National News (Current Affairs)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"reports-and-indices-current","title":"Reports and Indices (Current)","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-REPORTS-AND-INDICES-CURRENT","title":"Selection Post 2026 Reports and Indices (Current) (Current Affairs)","parts":[25,2],"type":"free","pkg":"ssc"}},{"id":"state-news","title":"State News","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-STATE-NEWS","title":"Selection Post 2026 State News (Current Affairs)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"summits-and-conferences","title":"Summits and Conferences","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-CUR-SUMMITS-AND-CONFERENCES","title":"Selection Post 2026 Summits and Conferences (Current Affairs)","parts":[5],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-CURRENT-AFFAIRS","title":"SSC Selection Post 2026 · Current Affairs","parts":[25,25,25,25,25,24],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"economics","title":"Economics","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ECO-ALL","title":"Selection Post 2026 All Mixed (Economics)","parts":[25,25,21],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"1991-reforms-and-industrial-policy","title":"1991 Reforms And Industrial policy","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ECO-1991-REFORMS-AND-INDUSTRIAL-POLICY","title":"Selection Post 2026 1991 Reforms and Industrial Policy (Economics)","parts":[24],"type":"free","pkg":"ssc"}},{"id":"basics-of-economy","title":"Basics of Economy","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ECO-BASICS-OF-ECONOMY","title":"Selection Post 2026 Basics of Economy (Economics)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"budget-and-taxation","title":"Budget and Taxation","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ECO-BUDGET-AND-TAXATION","title":"Selection Post 2026 Budget and Taxation (Economics)","parts":[11],"type":"free","pkg":"ssc"}},{"id":"five-year-plan-and-industrial-policy-resolution","title":"Five Year Plan and Industrial Policy Resolution","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ECO-FIVE-YEAR-PLAN-AND-INDUSTRIAL-POLICY-RESOLUTION","title":"Selection Post 2026 Five Year Plan and Industrial Policy Resolution (Economics)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"inflation-and-unemployment","title":"Inflation and Unemployment","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ECO-INFLATION-AND-UNEMPLOYMENT","title":"Selection Post 2026 Inflation and Unemployment (Economics)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"microeconomics","title":"Microeconomics","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ECO-MICROECONOMICS","title":"Selection Post 2026 Microeconomics (Economics)","parts":[9],"type":"free","pkg":"ssc"}},{"id":"national-income","title":"National Income","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ECO-NATIONAL-INCOME","title":"Selection Post 2026 National Income (Economics)","parts":[6],"type":"free","pkg":"ssc"}},{"id":"poverty-and-balance-of-payment","title":"Poverty and Balance of Payment","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ECO-POVERTY-AND-BALANCE-OF-PAYMENT","title":"Selection Post 2026 Poverty and Balance of Payment (Economics)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"reports-and-indices","title":"Reports and Indices","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ECO-REPORTS-AND-INDICES","title":"Selection Post 2026 Reports and Indices (Economics)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-ECONOMICS","title":"SSC Selection Post 2026 · Economics","parts":[25,25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"environment","title":"Environment","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ENV-ALL","title":"Selection Post 2026 All Mixed (Environment)","parts":[18],"type":"free","pkg":"ssc"}},{"id":"basics-of-environmental-sciences","title":"Basics of Environmental Sciences","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ENV-BASICS-OF-ENVIRONMENTAL-SCIENCES","title":"Selection Post 2026 Basics of Environmental Sciences (Environment)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"environmental-conventions","title":"Environmental Conventions","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ENV-ENVIRONMENTAL-CONVENTIONS","title":"Selection Post 2026 Environmental Conventions (Environment)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"national-parks","title":"National Parks","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-ENV-NATIONAL-PARKS","title":"Selection Post 2026 National Parks (Environment)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-ENVIRONMENT","title":"SSC Selection Post 2026 · Environment","parts":[4],"type":"free","pkg":"ssc"}}]},{"id":"geography","title":"Geography","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-ALL","title":"Selection Post 2026 All Mixed (Geography)","parts":[25,25,25,9],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"agriculture","title":"Agriculture","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-AGRICULTURE","title":"Selection Post 2026 Agriculture (Geography)","parts":[14],"type":"free","pkg":"ssc"}},{"id":"atmosphere","title":"Atmosphere","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-ATMOSPHERE","title":"Selection Post 2026 Atmosphere (Geography)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"earth-s-interior-and-plate-tectonics-latitude-and-longitude","title":"Earth's Interior and Plate Tectonics & Latitude and Longitude","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-EARTH-S-INTERIOR-AND-PLATE-TECTONICS-AND-LATITUDE-AND-LONGITUDE","title":"Selection Post 2026 Earth's Interior and Plate Tectonics & Latitude and Longitude (Geography)","parts":[9],"type":"free","pkg":"ssc"}},{"id":"himalayan-river-system","title":"Himalayan River System","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-HIMALAYAN-RIVER-SYSTEM","title":"Selection Post 2026 Himalayan River System (Geography)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"himalayas","title":"Himalayas","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-HIMALAYAS","title":"Selection Post 2026 Himalayas (Geography)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"human-geography","title":"Human Geography","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-HUMAN-GEOGRAPHY","title":"Selection Post 2026 Human Geography (Geography)","parts":[12],"type":"free","pkg":"ssc"}},{"id":"india-and-its-location","title":"India and Its Location","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-INDIA-AND-ITS-LOCATION","title":"Selection Post 2026 India and Its Location (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"landforms","title":"Landforms","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-LANDFORMS","title":"Selection Post 2026 Landforms (Geography)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"minerals","title":"Minerals","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-MINERALS","title":"Selection Post 2026 Minerals (Geography)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"northern-plains-and-islands","title":"Northern Plains and Islands","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-NORTHERN-PLAINS-AND-ISLANDS","title":"Selection Post 2026 Northern Plains and Islands (Geography)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"peninsular-plateau","title":"Peninsular Plateau","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-PENINSULAR-PLATEAU","title":"Selection Post 2026 Peninsular Plateau (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"rocks-continents-and-oceans","title":"Rocks, Continents, and Oceans","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-ROCKS-CONTINENTS-AND-OCEANS","title":"Selection Post 2026 Rocks, Continents, and Oceans (Geography)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"solar-system","title":"Solar System","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-SOLAR-SYSTEM","title":"Selection Post 2026 Solar System (Geography)","parts":[14],"type":"free","pkg":"ssc"}},{"id":"transport","title":"Transport","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-TRANSPORT","title":"Selection Post 2026 Transport (Geography)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"wind-ocean-current-and-cyclone","title":"Wind, Ocean Current, and Cyclone","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-GEO-WIND-OCEAN-CURRENT-AND-CYCLONE","title":"Selection Post 2026 Wind, Ocean Current, and Cyclone (Geography)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-GEOGRAPHY","title":"SSC Selection Post 2026 · Geography","parts":[25,25,18],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"medieval-history","title":"Medieval History","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDH-ALL","title":"Selection Post 2026 All Mixed (Medieval History)","parts":[17],"type":"free","pkg":"ssc"}},{"id":"bhakti-and-sufi-movements","title":"Bhakti and Sufi Movements","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDH-BHAKTI-AND-SUFI-MOVEMENTS","title":"Selection Post 2026 Bhakti and Sufi Movements (Medieval History)","parts":[5],"type":"free","pkg":"ssc"}},{"id":"delhi-sultanate","title":"Delhi Sultanate","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDH-DELHI-SULTANATE","title":"Selection Post 2026 Delhi Sultanate (Medieval History)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"marathas","title":"Marathas","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDH-MARATHAS","title":"Selection Post 2026 Marathas (Medieval History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDH-MISCELLANEOUS","title":"Selection Post 2026 Miscellaneous (Medieval History)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"the-mughal-empire","title":"The Mughal Empire","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDH-THE-MUGHAL-EMPIRE","title":"Selection Post 2026 The Mughal Empire (Medieval History)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"vijayanagara-and-bahmani-kingdom","title":"Vijayanagara and Bahmani Kingdom","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDH-VIJAYANAGARA-AND-BAHMANI-KINGDOM","title":"Selection Post 2026 Vijayanagara and Bahmani Kingdom (Medieval History)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-MEDIEVAL-HISTORY","title":"SSC Selection Post 2026 · Medieval History","parts":[17],"type":"free","pkg":"ssc"}}]},{"id":"modern-history","title":"Modern History","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDN-ALL","title":"Selection Post 2026 All Mixed (Modern History)","parts":[16],"type":"free","pkg":"ssc"}},{"id":"governor-general-and-viceroy","title":"Governor-General and Viceroy","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDN-GOVERNOR-GENERAL-AND-VICEROY","title":"Selection Post 2026 Governor-General and Viceroy (Modern History)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDN-MISCELLANEOUS","title":"Selection Post 2026 Miscellaneous (Modern History)","parts":[8],"type":"free","pkg":"ssc"}},{"id":"revolt-of-1857","title":"Revolt of 1857","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-MDN-REVOLT-OF-1857","title":"Selection Post 2026 Revolt of 1857 (Modern History)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-MODERN-HISTORY","title":"SSC Selection Post 2026 · Modern History","parts":[19],"type":"free","pkg":"ssc"}}]},{"id":"physics","title":"Physics","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-PHY-ALL","title":"Selection Post 2026 All Mixed (Physics)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"electricity","title":"Electricity","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-PHY-ELECTRICITY","title":"Selection Post 2026 Electricity (Physics)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"force-and-laws-of-motion","title":"Force and Laws of Motion","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-PHY-FORCE-AND-LAWS-OF-MOTION","title":"Selection Post 2026 Force and Laws of Motion (Physics)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"gravitation-and-work-done","title":"Gravitation and Work Done","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-PHY-GRAVITATION-AND-WORK-DONE","title":"Selection Post 2026 Gravitation and Work Done (Physics)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"human-eye-and-vision","title":"Human Eye and Vision","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-PHY-HUMAN-EYE-AND-VISION","title":"Selection Post 2026 Human Eye and Vision (Physics)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"reflection-and-refraction","title":"Reflection and Refraction","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-PHY-REFLECTION-AND-REFRACTION","title":"Selection Post 2026 Reflection and Refraction (Physics)","parts":[5],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-PHYSICS","title":"SSC Selection Post 2026 · Physics","parts":[25,21],"type":"free","pkg":"ssc"}}]},{"id":"polity","title":"Polity","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-ALL","title":"Selection Post 2026 All Mixed (Polity)","parts":[25,25,25,6],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"centre-state-relations","title":"Centre-State Relations","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-CENTRE-STATE-RELATIONS","title":"Selection Post 2026 Centre-State Relations (Polity)","parts":[12],"type":"free","pkg":"ssc"}},{"id":"constitutional-and-non-constitutional-bodies","title":"Constitutional and Non-Constitutional Bodies","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-CONSTITUTIONAL-AND-NON-CONSTITUTIONAL-BODIES","title":"Selection Post 2026 Constitutional and Non-Constitutional Bodies (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"dpsp-and-fundamental-duties","title":"DPSP and Fundamental Duties","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-DPSP-AND-FUNDAMENTAL-DUTIES","title":"Selection Post 2026 DPSP and Fundamental Duties (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"emergency-constitutional-amendment","title":"Emergency & Constitutional Amendment","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-EMERGENCY-AND-CONSTITUTIONAL-AMENDMENT","title":"Selection Post 2026 Emergency & Constitutional Amendment (Polity)","parts":[7],"type":"free","pkg":"ssc"}},{"id":"fundamental-rights","title":"Fundamental Rights","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-FUNDAMENTAL-RIGHTS","title":"Selection Post 2026 Fundamental Rights (Polity)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"important-acts","title":"Important Acts","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-IMPORTANT-ACTS","title":"Selection Post 2026 Important Acts (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"local-government","title":"Local Government","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-LOCAL-GOVERNMENT","title":"Selection Post 2026 Local Government (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-MISCELLANEOUS","title":"Selection Post 2026 Miscellaneous (Polity)","parts":[3],"type":"free","pkg":"ssc"}},{"id":"new-criminal-laws-2023","title":"New Criminal Laws 2023","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-NEW-CRIMINAL-LAWS-2023","title":"Selection Post 2026 New Criminal Laws 2023 (Polity)","parts":[20],"type":"free","pkg":"ssc"}},{"id":"parliament","title":"Parliament","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-PARLIAMENT","title":"Selection Post 2026 Parliament (Polity)","parts":[9],"type":"free","pkg":"ssc"}},{"id":"president-and-vice-president-of-india","title":"President and Vice President of India","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-PRESIDENT-AND-VICE-PRESIDENT-OF-INDIA","title":"Selection Post 2026 President and Vice President of India (Polity)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"salient-features-of-the-constitution","title":"Salient Features of the Constitution","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-SALIENT-FEATURES-OF-THE-CONSTITUTION","title":"Selection Post 2026 Salient Features of the Constitution (Polity)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"supreme-court-and-high-court","title":"Supreme Court and High Court","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-POL-SUPREME-COURT-AND-HIGH-COURT","title":"Selection Post 2026 Supreme Court and High Court (Polity)","parts":[9],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-POLITY","title":"SSC Selection Post 2026 · Polity","parts":[25,25,25,11],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"science-and-technology","title":"Science and Technology","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-SNT-ALL","title":"Selection Post 2026 All Mixed (Science and Technology)","parts":[25,9],"type":"free","pkg":"ssc"}},{"id":"science-and-technology","title":"Science and Technology","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-SNT-SCIENCE-AND-TECHNOLOGY","title":"Selection Post 2026 Science and Technology (Science and Technology)","parts":[25,9],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-SCIENCE-AND-TECHNOLOGY","title":"SSC Selection Post 2026 · Science and Technology","parts":[6],"type":"free","pkg":"ssc"}}]},{"id":"static-gk","title":"Static GK","view":"chips","children":[{"id":"all-mixed","title":"All Mixed","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-ALL","title":"Selection Post 2026 All Mixed (Static GK)","parts":[25,25,25,25,25,25,1],"type":"free","freeParts":2,"pkg":"ssc"}},{"id":"books-and-authors","title":"Books and Authors","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-BOOKS-AND-AUTHORS","title":"Selection Post 2026 Books and Authors (Static GK)","parts":[4],"type":"free","pkg":"ssc"}},{"id":"census","title":"Census","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-CENSUS","title":"Selection Post 2026 Census (Static GK)","parts":[22],"type":"free","pkg":"ssc"}},{"id":"classical-dance","title":"Classical Dance","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-CLASSICAL-DANCE","title":"Selection Post 2026 Classical Dance (Static GK)","parts":[11],"type":"free","pkg":"ssc"}},{"id":"folk-dances-and-festivals","title":"Folk Dances and Festivals","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-FOLK-DANCES-AND-FESTIVALS","title":"Selection Post 2026 Folk Dances and Festivals (Static GK)","parts":[20],"type":"free","pkg":"ssc"}},{"id":"government-schemes","title":"Government Schemes","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-GOVERNMENT-SCHEMES","title":"Selection Post 2026 Government Schemes (Static GK)","parts":[8],"type":"free","pkg":"ssc"}},{"id":"important-days","title":"Important Days","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-IMPORTANT-DAYS","title":"Selection Post 2026 Important Days (Static GK)","parts":[2],"type":"free","pkg":"ssc"}},{"id":"international-organisations","title":"International Organisations","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-INTERNATIONAL-ORGANISATIONS","title":"Selection Post 2026 International Organisations (Static GK)","parts":[13],"type":"free","pkg":"ssc"}},{"id":"miscellaneous","title":"Miscellaneous","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-MISCELLANEOUS","title":"Selection Post 2026 Miscellaneous (Static GK)","parts":[17],"type":"free","pkg":"ssc"}},{"id":"music-and-musical-instruments","title":"Music and Musical Instruments","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-MUSIC-AND-MUSICAL-INSTRUMENTS","title":"Selection Post 2026 Music and Musical Instruments (Static GK)","parts":[10],"type":"free","pkg":"ssc"}},{"id":"national-organisations","title":"National Organisations","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-NATIONAL-ORGANISATIONS","title":"Selection Post 2026 National Organisations (Static GK)","parts":[1],"type":"free","pkg":"ssc"}},{"id":"sports-static-current","title":"Sports(Static & Current)","items":{"id":"SSC-SUB-26-SELECTION-POST-GA-STG-SPORTS-STATIC-AND-CURRENT","title":"Selection Post 2026 Sports(Static & Current) (Static GK)","parts":[25,18],"type":"free","pkg":"ssc"}},{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-STATIC-GK","title":"SSC Selection Post 2026 · Static GK","parts":[25,25,8],"type":"free","freeParts":2,"pkg":"ssc"}}]},{"id":"art-and-culture","title":"Art and Culture","view":"chips","children":[{"id":"all-topics","title":"All Topics","items":{"id":"TESTBOOK-SSC-SELECTION-POST-2026-ART-AND-CULTURE","title":"SSC Selection Post 2026 · Art and Culture","parts":[25,25,21],"type":"free","freeParts":2,"pkg":"ssc"}}]}]}]}
+{
+ "pkg": "ssc",
+ "view": "cards",
+ "unit": "subjects",
+ "config": {
+  "partQs": 25,
+  "marksPerQ": 2,
+  "partSuffixId": "-part-",
+  "partSuffixLink": "&section=PART-",
+  "partSuffixTitle": " PART-",
+  "mergeLast": false,
+  "mergeThreshold": 15,
+  "full_link": "test.html",
+  "subject_link": "test.html"
+ },
+ "children": [
+  {
+   "id": "math",
+   "title": "Math",
+   "view": "chips",
+   "children": [
+    {
+     "id": "simplification-and-approximation",
+     "title": "SIMPLIFICATION AND APPROXIMATION",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-SIMPLIFICATION-AND-APPROXIMATION",
+      "title": "Selection Post 2026 Simplification and Approximation",
+      "totalQs": 48,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "number-system",
+     "title": "NUMBER SYSTEM",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-NUMBER-SYSTEM",
+      "title": "Selection Post 2026 Number System",
+      "totalQs": 57,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "lcm-and-hcf",
+     "title": "LCM AND HCF",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-LCM-AND-HCF",
+      "title": "Selection Post 2026 LCM and HCF",
+      "totalQs": 5,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "average",
+     "title": "AVERAGE",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-AVERAGE",
+      "title": "Selection Post 2026 Average",
+      "totalQs": 21,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "percentage",
+     "title": "PERCENTAGE",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-PERCENTAGE",
+      "title": "Selection Post 2026 Percentage",
+      "totalQs": 18,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "ratio-and-proportion",
+     "title": "RATIO AND PROPORTION",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-RATIO-AND-PROPORTION",
+      "title": "Selection Post 2026 Ratio and Proportion",
+      "totalQs": 19,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "profit-and-loss",
+     "title": "PROFIT AND LOSS",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-PROFIT-AND-LOSS",
+      "title": "Selection Post 2026 Profit and Loss",
+      "totalQs": 25,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "discount",
+     "title": "DISCOUNT",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-DISCOUNT",
+      "title": "Selection Post 2026 Discount",
+      "totalQs": 31,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "simple-interest-si",
+     "title": "SIMPLE INTEREST (SI)",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-SIMPLE-INTEREST-SI",
+      "title": "Selection Post 2026 Simple Interest (SI)",
+      "totalQs": 16,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "compound-interest-ci",
+     "title": "COMPOUND INTEREST (CI)",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-COMPOUND-INTEREST-CI",
+      "title": "Selection Post 2026 Compound Interest (CI)",
+      "totalQs": 18,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "partnership",
+     "title": "PARTNERSHIP",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-PARTNERSHIP",
+      "title": "Selection Post 2026 Partnership",
+      "totalQs": 15,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mixture-and-alligation",
+     "title": "MIXTURE AND ALLIGATION",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-MIXTURE-AND-ALLIGATION",
+      "title": "Selection Post 2026 Mixture and Alligation",
+      "totalQs": 29,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "time-and-work",
+     "title": "TIME AND WORK",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-TIME-AND-WORK",
+      "title": "Selection Post 2026 Time and Work",
+      "totalQs": 38,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "time-speed-and-distance",
+     "title": "TIME SPEED AND DISTANCE",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-TIME-SPEED-AND-DISTANCE",
+      "title": "Selection Post 2026 Time Speed and Distance",
+      "totalQs": 24,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "boat-and-stream",
+     "title": "BOAT AND STREAM",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-BOAT-AND-STREAM",
+      "title": "Selection Post 2026 Boat and Stream",
+      "totalQs": 2,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "problems-on-trains",
+     "title": "PROBLEMS ON TRAINS",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-PROBLEMS-ON-TRAINS",
+      "title": "Selection Post 2026 Problems on Trains",
+      "totalQs": 2,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "pipe-and-cistern",
+     "title": "PIPE AND CISTERN",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-PIPE-AND-CISTERN",
+      "title": "Selection Post 2026 Pipe and Cistern",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "algebra",
+     "title": "ALGEBRA",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-ALGEBRA",
+      "title": "Selection Post 2026 Algebra",
+      "totalQs": 53,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "progression",
+     "title": "PROGRESSION",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-PROGRESSION",
+      "title": "Selection Post 2026 Progression",
+      "totalQs": 5,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "geometry",
+     "title": "GEOMETRY",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-GEOMETRY",
+      "title": "Selection Post 2026 Geometry",
+      "totalQs": 59,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mensuration-2d",
+     "title": "MENSURATION (2D)",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-MENSURATION-2D",
+      "title": "Selection Post 2026 Mensuration (2D)",
+      "totalQs": 59,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mensuration-3d",
+     "title": "MENSURATION (3D)",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-MENSURATION-3D",
+      "title": "Selection Post 2026 Mensuration (3D)",
+      "totalQs": 78,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "trigonometry",
+     "title": "TRIGONOMETRY",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-TRIGONOMETRY",
+      "title": "Selection Post 2026 Trigonometry",
+      "totalQs": 38,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "height-and-distance",
+     "title": "HEIGHT AND DISTANCE",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-HEIGHT-AND-DISTANCE",
+      "title": "Selection Post 2026 Height and Distance",
+      "totalQs": 10,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "coordinate-geometry",
+     "title": "COORDINATE GEOMETRY",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-MATH-COORDINATE-GEOMETRY",
+      "title": "Selection Post 2026 Coordinate Geometry",
+      "totalQs": 4,
+      "type": "paid"
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "reasoning",
+   "title": "Reasoning",
+   "view": "chips",
+   "children": [
+    {
+     "id": "number-series",
+     "title": "NUMBER SERIES",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-NUMBER-SERIES",
+      "title": "Selection Post 2026 Number Series",
+      "totalQs": 34,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "letter-alphanumeric-series",
+     "title": "LETTER & ALPHANUMERIC SERIES",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-LETTER-AND-ALPHANUMERIC-SERIES",
+      "title": "Selection Post 2026 Letter & Alphanumeric Series",
+      "totalQs": 39,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "missing-number",
+     "title": "MISSING NUMBER",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-MISSING-NUMBER",
+      "title": "Selection Post 2026 Missing Number",
+      "totalQs": 24,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "number-analogy",
+     "title": "NUMBER ANALOGY",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-NUMBER-ANALOGY",
+      "title": "Selection Post 2026 Number Analogy",
+      "totalQs": 6,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "letter-alphabetical-analogy",
+     "title": "LETTER/ALPHABETICAL ANALOGY",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-LETTER-ALPHABETICAL-ANALOGY",
+      "title": "Selection Post 2026 Letter/Alphabetical Analogy",
+      "totalQs": 27,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "word-analogy",
+     "title": "WORD ANALOGY",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-WORD-ANALOGY",
+      "title": "Selection Post 2026 Word Analogy",
+      "totalQs": 26,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "coding-decoding",
+     "title": "CODING & DECODING",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-CODING-AND-DECODING",
+      "title": "Selection Post 2026 Coding & Decoding",
+      "totalQs": 85,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "mathematical-operations",
+     "title": "MATHEMATICAL OPERATIONS",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-MATHEMATICAL-OPERATIONS",
+      "title": "Selection Post 2026 Mathematical Operations",
+      "totalQs": 86,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "odd-one-out",
+     "title": "ODD ONE OUT",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-ODD-ONE-OUT",
+      "title": "Selection Post 2026 Odd One Out",
+      "totalQs": 25,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "word-formation-letter-word-position",
+     "title": "WORD FORMATION & LETTER/WORD POSITION",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-WORD-FORMATION-AND-LETTER-WORD-POSITION",
+      "title": "Selection Post 2026 Word Formation & Letter/Word Position",
+      "totalQs": 20,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "address-sentence-matching",
+     "title": "ADDRESS/SENTENCE MATCHING",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-ADDRESS-SENTENCE-MATCHING",
+      "title": "Selection Post 2026 Address/Sentence Matching",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "dictionary-alphabetical-order",
+     "title": "DICTIONARY / ALPHABETICAL ORDER",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-DICTIONARY-ALPHABETICAL-ORDER",
+      "title": "Selection Post 2026 Dictionary / Alphabetical Order",
+      "totalQs": 7,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "seating-mixed-arrangement",
+     "title": "SEATING & MIXED ARRANGEMENT",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-SEATING-AND-MIXED-ARRANGEMENT",
+      "title": "Selection Post 2026 Seating & Mixed Arrangement",
+      "totalQs": 15,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "blood-relations",
+     "title": "BLOOD RELATIONS",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-BLOOD-RELATIONS",
+      "title": "Selection Post 2026 Blood Relations",
+      "totalQs": 45,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "direction-distance",
+     "title": "DIRECTION & DISTANCE",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-DIRECTION-AND-DISTANCE",
+      "title": "Selection Post 2026 Direction & Distance",
+      "totalQs": 12,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "order-ranking",
+     "title": "ORDER & RANKING",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-ORDER-AND-RANKING",
+      "title": "Selection Post 2026 Order & Ranking",
+      "totalQs": 3,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "clock-calendar",
+     "title": "CLOCK & CALENDAR",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-CLOCK-AND-CALENDAR",
+      "title": "Selection Post 2026 Clock & Calendar",
+      "totalQs": 39,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "age-problems",
+     "title": "AGE PROBLEMS",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-AGE-PROBLEMS",
+      "title": "Selection Post 2026 Age Problems",
+      "totalQs": 19,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "inequality",
+     "title": "INEQUALITY",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-INEQUALITY",
+      "title": "Selection Post 2026 Inequality",
+      "totalQs": 6,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "syllogism",
+     "title": "SYLLOGISM",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-SYLLOGISM",
+      "title": "Selection Post 2026 Syllogism",
+      "totalQs": 34,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "data-sufficiency",
+     "title": "DATA SUFFICIENCY",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-DATA-SUFFICIENCY",
+      "title": "Selection Post 2026 Data Sufficiency",
+      "totalQs": 3,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "statement-conclusion",
+     "title": "STATEMENT & CONCLUSION",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-STATEMENT-AND-CONCLUSION",
+      "title": "Selection Post 2026 Statement & Conclusion",
+      "totalQs": 27,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "statement-assumption-argument",
+     "title": "STATEMENT, ASSUMPTION & ARGUMENT",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-STATEMENT-ASSUMPTION-AND-ARGUMENT",
+      "title": "Selection Post 2026 Statement, Assumption & Argument",
+      "totalQs": 23,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "paper-folding-cutting-mirror-water-images",
+     "title": "PAPER FOLDING, CUTTING & MIRROR/WATER IMAGES",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-PAPER-FOLDING-CUTTING-AND-MIRROR-WATER-IMAGES",
+      "title": "Selection Post 2026 Paper Folding, Cutting & Mirror/Water Images",
+      "totalQs": 1,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "matrix",
+     "title": "MATRIX",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-MATRIX",
+      "title": "Selection Post 2026 Matrix",
+      "totalQs": 4,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "miscellaneous",
+     "title": "MISCELLANEOUS",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-MISCELLANEOUS",
+      "title": "Selection Post 2026 Miscellaneous",
+      "totalQs": 8,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "situational-judgement",
+     "title": "SITUATIONAL JUDGEMENT",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-SITUATIONAL-JUDGEMENT",
+      "title": "Selection Post 2026 Situational Judgement",
+      "totalQs": 28,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "eligibility",
+     "title": "ELIGIBILITY",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-REASONING-ELIGIBILITY",
+      "title": "Selection Post 2026 Eligibility",
+      "totalQs": 21,
+      "type": "paid"
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "english",
+   "title": "English",
+   "view": "chips",
+   "children": [
+    {
+     "id": "synonym",
+     "title": "SYNONYM",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-SYNONYM",
+      "title": "Selection Post 2026 Synonym",
+      "totalQs": 50,
+      "type": "free"
+     }
+    },
+    {
+     "id": "antonym",
+     "title": "ANTONYM",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-ANTONYM",
+      "title": "Selection Post 2026 Antonym",
+      "totalQs": 47,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "one-word-substitution",
+     "title": "ONE WORD SUBSTITUTION",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-ONE-WORD-SUBSTITUTION",
+      "title": "Selection Post 2026 One Word Substitution",
+      "totalQs": 57,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "idioms-and-phrases",
+     "title": "IDIOMS AND PHRASES",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-IDIOMS-AND-PHRASES",
+      "title": "Selection Post 2026 Idioms and Phrases",
+      "totalQs": 46,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "homophones-and-homonyms",
+     "title": "HOMOPHONES AND HOMONYMS",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-HOMOPHONES-AND-HOMONYMS",
+      "title": "Selection Post 2026 Homophones and Homonyms",
+      "totalQs": 18,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "spelling-check",
+     "title": "SPELLING CHECK",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-SPELLING-CHECK",
+      "title": "Selection Post 2026 Spelling Check",
+      "totalQs": 67,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "active-passive-voice",
+     "title": "ACTIVE PASSIVE VOICE",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-ACTIVE-PASSIVE-VOICE",
+      "title": "Selection Post 2026 Active Passive Voice",
+      "totalQs": 22,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "direct-indirect-narration",
+     "title": "DIRECT INDIRECT (NARRATION)",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-DIRECT-INDIRECT-NARRATION",
+      "title": "Selection Post 2026 Direct Indirect (Narration)",
+      "totalQs": 28,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "fill-in-the-blanks",
+     "title": "FILL IN THE BLANKS",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-FILL-IN-THE-BLANKS",
+      "title": "Selection Post 2026 Fill in the Blanks",
+      "totalQs": 46,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "sentence-improvement",
+     "title": "SENTENCE IMPROVEMENT",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-SENTENCE-IMPROVEMENT",
+      "title": "Selection Post 2026 Sentence Improvement",
+      "totalQs": 20,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "sentence-rearrangement",
+     "title": "SENTENCE REARRANGEMENT",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-SENTENCE-REARRANGEMENT",
+      "title": "Selection Post 2026 Sentence Rearrangement",
+      "totalQs": 12,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "spotting-errors",
+     "title": "SPOTTING ERRORS",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-SPOTTING-ERRORS",
+      "title": "Selection Post 2026 Spotting Errors",
+      "totalQs": 56,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "para-jumbles-pqrs",
+     "title": "Para Jumbles (PQRS)",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-PARA-JUMBLES-PQRS",
+      "title": "Selection Post 2026 Para Jumbles (PQRS)",
+      "totalQs": 56,
+      "type": "paid"
+     }
+    },
+    {
+     "id": "cloze-test",
+     "title": "Cloze Test",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-CLOZE-TEST",
+      "title": "Selection Post 2026 Cloze Test",
+      "totalQs": 120,
+      "type": "paid",
+      "parts": [
+       {
+        "qs": 25,
+        "time": "25 Min"
+       },
+       {
+        "qs": 25,
+        "time": "25 Min"
+       },
+       {
+        "qs": 25,
+        "time": "25 Min"
+       },
+       {
+        "qs": 25,
+        "time": "25 Min"
+       },
+       {
+        "qs": 20,
+        "time": "20 Min"
+       }
+      ]
+     }
+    },
+    {
+     "id": "passage",
+     "title": "PASSAGE",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-PASSAGE",
+      "title": "Selection Post 2026 Passage",
+      "totalQs": 15,
+      "type": "paid",
+      "parts": [
+       {
+        "qs": 15,
+        "time": "15 Min"
+       }
+      ]
+     }
+    },
+    {
+     "id": "phrasal-verbs",
+     "title": "PHRASAL VERBS",
+     "items": {
+      "id": "SSC-SUB-26-SELECTION-POST-ENGLISH-PHRASAL-VERBS",
+      "title": "Selection Post 2026 Phrasal Verbs",
+      "totalQs": 15,
+      "type": "paid"
+     }
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "general-awareness",
+   "title": "General Awareness",
+   "view": "chips",
+   "children": [
+    {
+     "id": "static-gk",
+     "title": "Static GK",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-ALL",
+        "title": "Selection Post 2026 All Mixed (Static GK)",
+        "totalQs": 151,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "sports-static-current",
+       "title": "Sports(Static & Current)",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-SPORTS-STATIC-AND-CURRENT",
+        "title": "Selection Post 2026 Sports(Static & Current) (Static GK)",
+        "totalQs": 43,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "music-and-musical-instruments",
+       "title": "Music and Musical Instruments",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-MUSIC-AND-MUSICAL-INSTRUMENTS",
+        "title": "Selection Post 2026 Music and Musical Instruments (Static GK)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "classical-dance",
+       "title": "Classical Dance",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-CLASSICAL-DANCE",
+        "title": "Selection Post 2026 Classical Dance (Static GK)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "folk-dances-and-festivals",
+       "title": "Folk Dances and Festivals",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-FOLK-DANCES-AND-FESTIVALS",
+        "title": "Selection Post 2026 Folk Dances and Festivals (Static GK)",
+        "totalQs": 20,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "books-and-authors",
+       "title": "Books and Authors",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-BOOKS-AND-AUTHORS",
+        "title": "Selection Post 2026 Books and Authors (Static GK)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "international-organisations",
+       "title": "International Organisations",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-INTERNATIONAL-ORGANISATIONS",
+        "title": "Selection Post 2026 International Organisations (Static GK)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "government-schemes",
+       "title": "Government Schemes",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-GOVERNMENT-SCHEMES",
+        "title": "Selection Post 2026 Government Schemes (Static GK)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "census",
+       "title": "Census",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-CENSUS",
+        "title": "Selection Post 2026 Census (Static GK)",
+        "totalQs": 22,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "important-days",
+       "title": "Important Days",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-IMPORTANT-DAYS",
+        "title": "Selection Post 2026 Important Days (Static GK)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-organisations",
+       "title": "National Organisations",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-NATIONAL-ORGANISATIONS",
+        "title": "Selection Post 2026 National Organisations (Static GK)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-STG-MISCELLANEOUS",
+        "title": "Selection Post 2026 Miscellaneous (Static GK)",
+        "totalQs": 17,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ancient-history",
+     "title": "Ancient History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ANH-ALL",
+        "title": "Selection Post 2026 All Mixed (Ancient History)",
+        "totalQs": 25,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "stone-age",
+       "title": "Stone Age",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ANH-STONE-AGE",
+        "title": "Selection Post 2026 Stone Age (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "indus-valley-civilization",
+       "title": "Indus Valley Civilization",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ANH-INDUS-VALLEY-CIVILIZATION",
+        "title": "Selection Post 2026 Indus Valley Civilization (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "vedic-age",
+       "title": "Vedic Age",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ANH-VEDIC-AGE",
+        "title": "Selection Post 2026 Vedic Age (Ancient History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "jainism-and-buddhism",
+       "title": "Jainism and Buddhism",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ANH-JAINISM-AND-BUDDHISM",
+        "title": "Selection Post 2026 Jainism and Buddhism (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "post-maurya-dynasties",
+       "title": "Post-Maurya Dynasties",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ANH-POST-MAURYA-DYNASTIES",
+        "title": "Selection Post 2026 Post-Maurya Dynasties (Ancient History)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gupta-dynasty",
+       "title": "Gupta Dynasty",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ANH-GUPTA-DYNASTY",
+        "title": "Selection Post 2026 Gupta Dynasty (Ancient History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "post-gupta-dynasties",
+       "title": "Post-Gupta Dynasties",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ANH-POST-GUPTA-DYNASTIES",
+        "title": "Selection Post 2026 Post-Gupta Dynasties (Ancient History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "south-indian-history-tripartite-struggle-and-cholas",
+       "title": "South Indian History & Tripartite Struggle and Cholas",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ANH-SOUTH-INDIAN-HISTORY-AND-TRIPARTITE-STRUGGLE-AND-CHOLAS",
+        "title": "Selection Post 2026 South Indian History & Tripartite Struggle and Cholas (Ancient History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ANH-MISCELLANEOUS",
+        "title": "Selection Post 2026 Miscellaneous (Ancient History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "medieval-history",
+     "title": "Medieval History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDH-ALL",
+        "title": "Selection Post 2026 All Mixed (Medieval History)",
+        "totalQs": 17,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "delhi-sultanate",
+       "title": "Delhi Sultanate",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDH-DELHI-SULTANATE",
+        "title": "Selection Post 2026 Delhi Sultanate (Medieval History)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "vijayanagara-and-bahmani-kingdom",
+       "title": "Vijayanagara and Bahmani Kingdom",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDH-VIJAYANAGARA-AND-BAHMANI-KINGDOM",
+        "title": "Selection Post 2026 Vijayanagara and Bahmani Kingdom (Medieval History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "the-mughal-empire",
+       "title": "The Mughal Empire",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDH-THE-MUGHAL-EMPIRE",
+        "title": "Selection Post 2026 The Mughal Empire (Medieval History)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "marathas",
+       "title": "Marathas",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDH-MARATHAS",
+        "title": "Selection Post 2026 Marathas (Medieval History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "bhakti-and-sufi-movements",
+       "title": "Bhakti and Sufi Movements",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDH-BHAKTI-AND-SUFI-MOVEMENTS",
+        "title": "Selection Post 2026 Bhakti and Sufi Movements (Medieval History)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDH-MISCELLANEOUS",
+        "title": "Selection Post 2026 Miscellaneous (Medieval History)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "modern-history",
+     "title": "Modern History",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDN-ALL",
+        "title": "Selection Post 2026 All Mixed (Modern History)",
+        "totalQs": 16,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "revolt-of-1857",
+       "title": "Revolt of 1857",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDN-REVOLT-OF-1857",
+        "title": "Selection Post 2026 Revolt of 1857 (Modern History)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "governor-general-and-viceroy",
+       "title": "Governor-General and Viceroy",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDN-GOVERNOR-GENERAL-AND-VICEROY",
+        "title": "Selection Post 2026 Governor-General and Viceroy (Modern History)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-MDN-MISCELLANEOUS",
+        "title": "Selection Post 2026 Miscellaneous (Modern History)",
+        "totalQs": 8,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "economics",
+     "title": "Economics",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ECO-ALL",
+        "title": "Selection Post 2026 All Mixed (Economics)",
+        "totalQs": 71,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-income",
+       "title": "National Income",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ECO-NATIONAL-INCOME",
+        "title": "Selection Post 2026 National Income (Economics)",
+        "totalQs": 6,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "budget-and-taxation",
+       "title": "Budget and Taxation",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ECO-BUDGET-AND-TAXATION",
+        "title": "Selection Post 2026 Budget and Taxation (Economics)",
+        "totalQs": 11,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "inflation-and-unemployment",
+       "title": "Inflation and Unemployment",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ECO-INFLATION-AND-UNEMPLOYMENT",
+        "title": "Selection Post 2026 Inflation and Unemployment (Economics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "poverty-and-balance-of-payment",
+       "title": "Poverty and Balance of Payment",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ECO-POVERTY-AND-BALANCE-OF-PAYMENT",
+        "title": "Selection Post 2026 Poverty and Balance of Payment (Economics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "1991-reforms-and-industrial-policy",
+       "title": "1991 Reforms And Industrial policy",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ECO-1991-REFORMS-AND-INDUSTRIAL-POLICY",
+        "title": "Selection Post 2026 1991 Reforms and Industrial Policy (Economics)",
+        "totalQs": 24,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "five-year-plan-and-industrial-policy-resolution",
+       "title": "Five Year Plan and Industrial Policy Resolution",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ECO-FIVE-YEAR-PLAN-AND-INDUSTRIAL-POLICY-RESOLUTION",
+        "title": "Selection Post 2026 Five Year Plan and Industrial Policy Resolution (Economics)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reports-and-indices",
+       "title": "Reports and Indices",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ECO-REPORTS-AND-INDICES",
+        "title": "Selection Post 2026 Reports and Indices (Economics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "basics-of-economy",
+       "title": "Basics of Economy",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ECO-BASICS-OF-ECONOMY",
+        "title": "Selection Post 2026 Basics of Economy (Economics)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "microeconomics",
+       "title": "Microeconomics",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ECO-MICROECONOMICS",
+        "title": "Selection Post 2026 Microeconomics (Economics)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "polity",
+     "title": "Polity",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-ALL",
+        "title": "Selection Post 2026 All Mixed (Polity)",
+        "totalQs": 81,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "salient-features-of-the-constitution",
+       "title": "Salient Features of the Constitution",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-SALIENT-FEATURES-OF-THE-CONSTITUTION",
+        "title": "Selection Post 2026 Salient Features of the Constitution (Polity)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "fundamental-rights",
+       "title": "Fundamental Rights",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-FUNDAMENTAL-RIGHTS",
+        "title": "Selection Post 2026 Fundamental Rights (Polity)",
+        "totalQs": 10,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "dpsp-and-fundamental-duties",
+       "title": "DPSP and Fundamental Duties",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-DPSP-AND-FUNDAMENTAL-DUTIES",
+        "title": "Selection Post 2026 DPSP and Fundamental Duties (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "president-and-vice-president-of-india",
+       "title": "President and Vice President of India",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-PRESIDENT-AND-VICE-PRESIDENT-OF-INDIA",
+        "title": "Selection Post 2026 President and Vice President of India (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "parliament",
+       "title": "Parliament",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-PARLIAMENT",
+        "title": "Selection Post 2026 Parliament (Polity)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "centre-state-relations",
+       "title": "Centre-State Relations",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-CENTRE-STATE-RELATIONS",
+        "title": "Selection Post 2026 Centre-State Relations (Polity)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "emergency-constitutional-amendment",
+       "title": "Emergency & Constitutional Amendment",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-EMERGENCY-AND-CONSTITUTIONAL-AMENDMENT",
+        "title": "Selection Post 2026 Emergency & Constitutional Amendment (Polity)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "supreme-court-and-high-court",
+       "title": "Supreme Court and High Court",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-SUPREME-COURT-AND-HIGH-COURT",
+        "title": "Selection Post 2026 Supreme Court and High Court (Polity)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "constitutional-and-non-constitutional-bodies",
+       "title": "Constitutional and Non-Constitutional Bodies",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-CONSTITUTIONAL-AND-NON-CONSTITUTIONAL-BODIES",
+        "title": "Selection Post 2026 Constitutional and Non-Constitutional Bodies (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "new-criminal-laws-2023",
+       "title": "New Criminal Laws 2023",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-NEW-CRIMINAL-LAWS-2023",
+        "title": "Selection Post 2026 New Criminal Laws 2023 (Polity)",
+        "totalQs": 20,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "important-acts",
+       "title": "Important Acts",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-IMPORTANT-ACTS",
+        "title": "Selection Post 2026 Important Acts (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "local-government",
+       "title": "Local Government",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-LOCAL-GOVERNMENT",
+        "title": "Selection Post 2026 Local Government (Polity)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-POL-MISCELLANEOUS",
+        "title": "Selection Post 2026 Miscellaneous (Polity)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "geography",
+     "title": "Geography",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-ALL",
+        "title": "Selection Post 2026 All Mixed (Geography)",
+        "totalQs": 84,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "solar-system",
+       "title": "Solar System",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-SOLAR-SYSTEM",
+        "title": "Selection Post 2026 Solar System (Geography)",
+        "totalQs": 14,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "earth-s-interior-and-plate-tectonics-latitude-and-longitude",
+       "title": "Earth's Interior and Plate Tectonics & Latitude and Longitude",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-EARTH-S-INTERIOR-AND-PLATE-TECTONICS-AND-LATITUDE-AND-LONGITUDE",
+        "title": "Selection Post 2026 Earth's Interior and Plate Tectonics & Latitude and Longitude (Geography)",
+        "totalQs": 9,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "landforms",
+       "title": "Landforms",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-LANDFORMS",
+        "title": "Selection Post 2026 Landforms (Geography)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "atmosphere",
+       "title": "Atmosphere",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-ATMOSPHERE",
+        "title": "Selection Post 2026 Atmosphere (Geography)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "wind-ocean-current-and-cyclone",
+       "title": "Wind, Ocean Current, and Cyclone",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-WIND-OCEAN-CURRENT-AND-CYCLONE",
+        "title": "Selection Post 2026 Wind, Ocean Current, and Cyclone (Geography)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "india-and-its-location",
+       "title": "India and Its Location",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-INDIA-AND-ITS-LOCATION",
+        "title": "Selection Post 2026 India and Its Location (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "himalayas",
+       "title": "Himalayas",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-HIMALAYAS",
+        "title": "Selection Post 2026 Himalayas (Geography)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "peninsular-plateau",
+       "title": "Peninsular Plateau",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-PENINSULAR-PLATEAU",
+        "title": "Selection Post 2026 Peninsular Plateau (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "northern-plains-and-islands",
+       "title": "Northern Plains and Islands",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-NORTHERN-PLAINS-AND-ISLANDS",
+        "title": "Selection Post 2026 Northern Plains and Islands (Geography)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "himalayan-river-system",
+       "title": "Himalayan River System",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-HIMALAYAN-RIVER-SYSTEM",
+        "title": "Selection Post 2026 Himalayan River System (Geography)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "agriculture",
+       "title": "Agriculture",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-AGRICULTURE",
+        "title": "Selection Post 2026 Agriculture (Geography)",
+        "totalQs": 14,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "minerals",
+       "title": "Minerals",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-MINERALS",
+        "title": "Selection Post 2026 Minerals (Geography)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "human-geography",
+       "title": "Human Geography",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-HUMAN-GEOGRAPHY",
+        "title": "Selection Post 2026 Human Geography (Geography)",
+        "totalQs": 12,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "transport",
+       "title": "Transport",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-TRANSPORT",
+        "title": "Selection Post 2026 Transport (Geography)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "rocks-continents-and-oceans",
+       "title": "Rocks, Continents, and Oceans",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-GEO-ROCKS-CONTINENTS-AND-OCEANS",
+        "title": "Selection Post 2026 Rocks, Continents, and Oceans (Geography)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "physics",
+     "title": "Physics",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-PHY-ALL",
+        "title": "Selection Post 2026 All Mixed (Physics)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "force-and-laws-of-motion",
+       "title": "Force and Laws of Motion",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-PHY-FORCE-AND-LAWS-OF-MOTION",
+        "title": "Selection Post 2026 Force and Laws of Motion (Physics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "gravitation-and-work-done",
+       "title": "Gravitation and Work Done",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-PHY-GRAVITATION-AND-WORK-DONE",
+        "title": "Selection Post 2026 Gravitation and Work Done (Physics)",
+        "totalQs": 4,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "electricity",
+       "title": "Electricity",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-PHY-ELECTRICITY",
+        "title": "Selection Post 2026 Electricity (Physics)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "human-eye-and-vision",
+       "title": "Human Eye and Vision",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-PHY-HUMAN-EYE-AND-VISION",
+        "title": "Selection Post 2026 Human Eye and Vision (Physics)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reflection-and-refraction",
+       "title": "Reflection and Refraction",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-PHY-REFLECTION-AND-REFRACTION",
+        "title": "Selection Post 2026 Reflection and Refraction (Physics)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "chemistry",
+     "title": "Chemistry",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CHE-ALL",
+        "title": "Selection Post 2026 All Mixed (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "metals-and-non-metals",
+       "title": "Metals and Non-Metals",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CHE-METALS-AND-NON-METALS",
+        "title": "Selection Post 2026 Metals and Non-Metals (Chemistry)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "biology",
+     "title": "Biology",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-ALL",
+        "title": "Selection Post 2026 All Mixed (Biology)",
+        "totalQs": 34,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "cell",
+       "title": "Cell",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-CELL",
+        "title": "Selection Post 2026 Cell (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "plant-and-animal-kingdom",
+       "title": "Plant and Animal Kingdom",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-PLANT-AND-ANIMAL-KINGDOM",
+        "title": "Selection Post 2026 Plant and Animal Kingdom (Biology)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "nervous-system",
+       "title": "Nervous System",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-NERVOUS-SYSTEM",
+        "title": "Selection Post 2026 Nervous System (Biology)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "hormones-and-plant-movement",
+       "title": "Hormones and Plant Movement",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-HORMONES-AND-PLANT-MOVEMENT",
+        "title": "Selection Post 2026 Hormones and Plant Movement (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "diseases",
+       "title": "Diseases",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-DISEASES",
+        "title": "Selection Post 2026 Diseases (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "nutrients",
+       "title": "Nutrients",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-NUTRIENTS",
+        "title": "Selection Post 2026 Nutrients (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "heredity-and-evolution",
+       "title": "Heredity and Evolution",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-HEREDITY-AND-EVOLUTION",
+        "title": "Selection Post 2026 Heredity and Evolution (Biology)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "circulatory-system-and-excretory-system",
+       "title": "Circulatory System and Excretory System",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-CIRCULATORY-SYSTEM-AND-EXCRETORY-SYSTEM",
+        "title": "Selection Post 2026 Circulatory System and Excretory System (Biology)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "digestion-and-respiration",
+       "title": "Digestion and Respiration",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-DIGESTION-AND-RESPIRATION",
+        "title": "Selection Post 2026 Digestion and Respiration (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-BIO-MISCELLANEOUS",
+        "title": "Selection Post 2026 Miscellaneous (Biology)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "science-and-technology",
+     "title": "Science and Technology",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-SNT-ALL",
+        "title": "Selection Post 2026 All Mixed (Science and Technology)",
+        "totalQs": 34,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "science-and-technology",
+       "title": "Science and Technology",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-SNT-SCIENCE-AND-TECHNOLOGY",
+        "title": "Selection Post 2026 Science and Technology (Science and Technology)",
+        "totalQs": 34,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "environment",
+     "title": "Environment",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ENV-ALL",
+        "title": "Selection Post 2026 All Mixed (Environment)",
+        "totalQs": 18,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "basics-of-environmental-sciences",
+       "title": "Basics of Environmental Sciences",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ENV-BASICS-OF-ENVIRONMENTAL-SCIENCES",
+        "title": "Selection Post 2026 Basics of Environmental Sciences (Environment)",
+        "totalQs": 13,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "environmental-conventions",
+       "title": "Environmental Conventions",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ENV-ENVIRONMENTAL-CONVENTIONS",
+        "title": "Selection Post 2026 Environmental Conventions (Environment)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-parks",
+       "title": "National Parks",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-ENV-NATIONAL-PARKS",
+        "title": "Selection Post 2026 National Parks (Environment)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      }
+     ]
+    },
+    {
+     "id": "current-affairs",
+     "title": "Current Affairs",
+     "view": "chips",
+     "children": [
+      {
+       "id": "all-mixed",
+       "title": "ALL MIXED",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-ALL",
+        "title": "Selection Post 2026 All Mixed (Current Affairs)",
+        "totalQs": 130,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "national-news",
+       "title": "National News",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-NATIONAL-NEWS",
+        "title": "Selection Post 2026 National News (Current Affairs)",
+        "totalQs": 2,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "international-news",
+       "title": "International News",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-INTERNATIONAL-NEWS",
+        "title": "Selection Post 2026 International News (Current Affairs)",
+        "totalQs": 7,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "appointments-and-resignations",
+       "title": "Appointments and Resignations",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-APPOINTMENTS-AND-RESIGNATIONS",
+        "title": "Selection Post 2026 Appointments and Resignations (Current Affairs)",
+        "totalQs": 28,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "awards-and-honours-current",
+       "title": "Awards and Honours (Current)",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-AWARDS-AND-HONOURS-CURRENT",
+        "title": "Selection Post 2026 Awards and Honours (Current) (Current Affairs)",
+        "totalQs": 32,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "reports-and-indices-current",
+       "title": "Reports and Indices (Current)",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-REPORTS-AND-INDICES-CURRENT",
+        "title": "Selection Post 2026 Reports and Indices (Current) (Current Affairs)",
+        "totalQs": 27,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "government-schemes-and-policies-current",
+       "title": "Government Schemes and Policies (Current)",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-GOVERNMENT-SCHEMES-AND-POLICIES-CURRENT",
+        "title": "Selection Post 2026 Government Schemes and Policies (Current) (Current Affairs)",
+        "totalQs": 24,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "mous-and-agreements",
+       "title": "MoUs and Agreements",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-MOUS-AND-AGREEMENTS",
+        "title": "Selection Post 2026 MoUs and Agreements (Current Affairs)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "state-news",
+       "title": "State News",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-STATE-NEWS",
+        "title": "Selection Post 2026 State News (Current Affairs)",
+        "totalQs": 3,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "summits-and-conferences",
+       "title": "Summits and Conferences",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-SUMMITS-AND-CONFERENCES",
+        "title": "Selection Post 2026 Summits and Conferences (Current Affairs)",
+        "totalQs": 5,
+        "type": "paid"
+       }
+      },
+      {
+       "id": "miscellaneous",
+       "title": "Miscellaneous",
+       "items": {
+        "id": "SSC-SUB-26-SELECTION-POST-GA-CUR-MISCELLANEOUS",
+        "title": "Selection Post 2026 Miscellaneous (Current Affairs)",
+        "totalQs": 1,
+        "type": "paid"
+       }
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  }
+ ]
+}

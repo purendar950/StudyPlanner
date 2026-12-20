@@ -1,1 +1,26 @@
-{"pkg":"ssc","attemptsKey":"ssc-sub-top","view":"cards","unit":"years","title":"SSC TOP QUESTIONS","pageTitle":"SSC Top Questions","introSub":"Tests coming soon","config":{"full_link":"test.html","subject_link":"test.html"},"children":[]}
+{
+ "pkg": "ssc",
+ "view": "cards",
+ "unit": "years",
+ "config": {
+  "full_link": "test.html",
+  "subject_link": "test.html"
+ },
+ "children": [
+  {
+   "id": "2026",
+   "title": "2026",
+   "src": "ssc-sub-top-2026.json",
+   "meta": "Explore subjects"
+  },
+  {
+   "id": "2025",
+   "title": "2025",
+   "src": "ssc-sub-top-2025.json",
+   "meta": "Explore subjects"
+  }
+ ],
+ "title": "SSC TOP QUESTIONS",
+ "pageTitle": "SSC Top Questions",
+ "introSub": "Pick an exam year to begin"
+}
