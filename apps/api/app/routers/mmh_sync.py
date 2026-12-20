@@ -73,7 +73,7 @@ def require_cron_secret(authorization: str = Header(default="")) -> None:
 async def load_feed() -> dict:
     try:
         data = await b2_storage.get_json("private", FEED_KEY, ttl=0)
-    except (FileNotFoundError, KeyError):
+    except Exception:      # missing file or B2 unavailable (cap, network)
         return {"last_check_at": "", "items": []}
     if not isinstance(data, dict):
         return {"last_check_at": "", "items": []}

@@ -15,6 +15,6 @@ beforeEach(() => vi.clearAllMocks());
 
 test("shows the MMH login form when disconnected", async () => {
   render(<AdminMmhTab />);
-  expect(await screen.findByText(/Sign in to MockMatrixHub/i)).toBeTruthy();
+  expect(await screen.findByRole("button", { name: /Sign in to MockMatrixHub/i })).toBeTruthy();
   expect(await screen.findByText(/Not connected/i)).toBeTruthy();
 });
