@@ -87,6 +87,7 @@ app.include_router(billing.admin_router)
 app.include_router(mistakes.router)
 app.include_router(builder.router)
 app.include_router(mmh_sync.mmh_router)
+app.include_router(mmh_import.mmh_import_router)
 
 
 @app.get("/ping")

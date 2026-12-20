@@ -5,14 +5,16 @@ import json
 import time
 
 import httpx
-from fastapi import Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.core.b2 import b2_storage
 from app.core.security import AuthUser, require_admin
 from app.routers.admin import _attach_quiz_to_exam_hub, _log_audit
-from app.routers.mmh_sync import load_feed, mmh_router, save_feed
+from app.routers.mmh_sync import load_feed, save_feed
 from app.services import mmh_session
+
+mmh_import_router = APIRouter(prefix="/api/admin/mmh", tags=["mmh-sync"])
 
 MMH_API = "https://mockmatrixhub.in/api/tests/"
 PACK_PREFIX = "qb/packs/ssc-mmh-qb-"
@@ -69,7 +71,7 @@ async def _free_pack_key() -> str:
     return f"{PACK_PREFIX}199.json"
 
 
-@mmh_router.post("/import")
+@mmh_import_router.post("/import")
 async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -> dict:
     if not body.items:
         raise HTTPException(status_code=400, detail="No mocks selected")
