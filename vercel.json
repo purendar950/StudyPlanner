@@ -13,11 +13,21 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": { "service": "backend" }
+      "destination": {
+        "service": "backend"
+      }
     },
     {
       "source": "/(.*)",
-      "destination": { "service": "frontend" }
+      "destination": {
+        "service": "frontend"
+      }
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/admin/mmh/cron-check",
+      "schedule": "0 3 * * *"
     }
   ]
 }

@@ -26,9 +26,10 @@ import { apiJson } from "@/lib/api";
 import type { AdminCatalogTestRow, ServerBoardSummary } from "@/lib/catalog-server";
 import { AdminCardsTab, type AdminCardsPayload } from "@/components/AdminCardsTab";
 import { AdminBillingTab } from "@/components/AdminBillingTab";
+import { AdminMmhTab } from "@/components/AdminMmhTab";
 import { getLocalProfile } from "@/lib/supabase";
 
-type AdminTab = "overview" | "cards" | "payments" | "reports" | "questions" | "users" | "catalog" | "flags";
+type AdminTab = "overview" | "cards" | "payments" | "reports" | "questions" | "users" | "catalog" | "mmh" | "flags";
 
 interface OverviewData {
   kpis: {
@@ -569,6 +570,7 @@ export function AdminClient({
             <span style={{ background: "#f59e0b", color: "#000" }}>{overview.kpis.pending_payments}</span>
           ) : null}
         </button>
+        <button type="button" className={`att-chip ${tab === "mmh" ? "is-on" : ""}`} onClick={() => setTab("mmh")}><Database size={13} /> MMH Sync</button>
         <button type="button" className={`att-chip ${tab === "flags" ? "is-on" : ""}`} onClick={() => setTab("flags")}><Megaphone size={13} /> Flags & Audit</button>
       </div>
 
@@ -1373,6 +1375,8 @@ export function AdminClient({
       )}
 
       {/* FLAGS & AUDIT LOG */}
+      {tab === "mmh" && <AdminMmhTab />}
+
       {tab === "flags" && (
         <div style={{ display: "grid", gap: 14 }}>
           <form
