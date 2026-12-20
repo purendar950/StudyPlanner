@@ -11,12 +11,15 @@ import time
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 
+from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.core.security import AuthUser, require_admin
 from app.routers.admin import _log_audit
-from app.services import mmh_session
+from app.services import mmh_catalog, mmh_session
 
 mmh_router = APIRouter(prefix="/api/admin/mmh", tags=["mmh-sync"])
+
+FEED_KEY = "catalog/mmh-new-mocks.json"
 
 
 class LoginReq(BaseModel):
@@ -65,3 +68,64 @@ def require_cron_secret(authorization: str = Header(default="")) -> None:
     secret = get_settings().cron_secret
     if not secret or authorization != f"Bearer {secret}":
         raise HTTPException(status_code=401, detail="Invalid cron secret")
+
+
+async def load_feed() -> dict:
+    try:
+        data = await b2_storage.get_json("private", FEED_KEY, ttl=0)
+    except (FileNotFoundError, KeyError):
+        return {"last_check_at": "", "items": []}
+    if not isinstance(data, dict):
+        return {"last_check_at": "", "items": []}
+    data.setdefault("items", [])
+    return data
+
+
+async def save_feed(feed: dict) -> None:
+    import json
+    raw = json.dumps(feed, ensure_ascii=False).encode("utf-8")
+    await b2_storage.upload_bytes("private", FEED_KEY, raw, "application/json")
+    b2_storage.purge_cache(FEED_KEY)
+
+
+async def _known_test_keys() -> set[str]:
+    """Tests already in the catalog: manifest ids in the private bucket."""
+    keys = await b2_storage.list_keys("private", "tests/", ttl=0)
+    return {k.split("/")[-1][:-5] for k in keys if k.endswith(".json")}
+
+
+async def run_check() -> dict:
+    import time
+    known = await _known_test_keys()
+    res = await mmh_catalog.check_for_new(known)
+    feed = await load_feed()
+    have = {(i.get("id"), i.get("section")): i for i in feed.get("items") or []}
+    added = 0
+    for it in res.get("items") or []:
+        key = (it.get("id"), it.get("section"))
+        if key in have:
+            continue
+        it["status"] = "new"
+        it["checked_at"] = int(time.time())
+        feed["items"].append(it)
+        added += 1
+    feed["last_check_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    await save_feed(feed)
+    return {"items": feed["items"], "errors": res.get("errors") or [], "total_new": added}
+
+
+@mmh_router.post("/check")
+async def mmh_check(user: AuthUser = Depends(require_admin)) -> dict:
+    out = await run_check()
+    await _log_audit(user, "mmh.check", "mmh", "", {"total_new": out["total_new"]})
+    return out
+
+
+@mmh_router.post("/cron-check")
+async def mmh_cron_check(_: None = Depends(require_cron_secret)) -> dict:
+    return await run_check()
+
+
+@mmh_router.get("/feed")
+async def mmh_feed(user: AuthUser = Depends(require_admin)) -> dict:
+    return await load_feed()
