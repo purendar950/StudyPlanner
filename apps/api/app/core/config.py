@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = "openai"
 
+    # MMH Sync: only the cron secret and MMH's public auth config live in env.
+    # The admin's MMH password is never stored; its session token lives in B2.
+    cron_secret: str = ""
+    mmh_auth_url: str = "https://auth.mockmatrixhub.in"
+    mmh_anon_key: str = ""
+
     upstash_redis_rest_url: str = ""
     upstash_redis_rest_token: str = ""
 
