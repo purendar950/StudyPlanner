@@ -8,7 +8,7 @@ import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.logging_utils import get_logger
-from app.core.rate_limit import is_key_marked, mark_key_ttl
+from app.core.rate_limit import enforce_rate_limit, is_key_marked, mark_key_ttl
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.routers.mistakes import _load_manifest_for_quiz
@@ -302,6 +302,8 @@ async def get_attempted_status(body: AttemptStatusReq, user: AuthUser = Depends(
 
 @router.post("/progress")
 async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_user)):
+    # Rate-limit progress syncs: a client can spam in_progress rows per quiz.
+    await enforce_rate_limit("attempts_progress", f"{user.id}:{body.quizId}", limit=30, window_sec=60.0)
     req_sid = str((body.resumeState or {}).get("sessionId") or "").strip()
     if await _is_session_completed(user.id, body.quizId, req_sid):
         raise HTTPException(status_code=409, detail="Attempt already submitted")
@@ -404,6 +406,8 @@ async def discard_progress(quiz_id: str = Query(...), user: AuthUser = Depends(r
 
 @router.post("/save")
 async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_user)):
+    # Rate-limit attempt saves: prevents spamming completed attempts per quiz.
+    await enforce_rate_limit("attempts_save", f"{user.id}:{body.quizId}", limit=30, window_sec=60.0)
     sid = body.sessionId
     prior = await _find_completed_attempt_by_session(user.id, body.quizId, sid)
     if prior is not None:
@@ -552,6 +556,8 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
 
 @router.put("/update")
 async def update_attempt(body: UpdateAttemptReq, user: AuthUser = Depends(require_user)):
+    # Rate-limit attempt rescoring: prevents spam rescores per quiz.
+    await enforce_rate_limit("attempts_update", f"{user.id}:{body.quizId}", limit=30, window_sec=60.0)
     existing_rows, _ = await db.select(
         "attempts",
         select="id,at_no,status,time_taken,response_stream,sections",
@@ -689,7 +695,41 @@ async def rank_and_toppers(
     at_no: int = Query(1, ge=1, le=10000),
     user: AuthUser = Depends(require_user),
 ):
-    return await _compute_rank_and_toppers(quiz_id, score, time_taken, total_marks, at_no=at_no)
+    # I1: rate-limit rank probing like every other write-heavy endpoint.
+    await enforce_rate_limit("attempts_rank", user.id, limit=30, window_sec=60.0)
+
+    # I2: use server-stored score/time_taken (authoritative), never client-supplied.
+    # The saved attempt's score/time_taken were computed server-side in save_attempt.
+    rows, _ = await db.select(
+        "attempts",
+        select="score,time_taken,total_marks,at_no",
+        filters={
+            "user_id": f"eq.{user.id}",
+            "quiz_id": f"eq.{quiz_id}",
+            "status": "eq.completed",
+            "at_no": "eq.1",
+        },
+        limit=1,
+    )
+    if rows:
+        server_score = float(rows[0].get("score") or 0)
+        server_time_taken = int(rows[0].get("time_taken") or 0)
+        server_total_marks = float(rows[0].get("total_marks") or 0) or total_marks
+        server_at_no = int(rows[0].get("at_no") or 1)
+    else:
+        # Fall back to client-supplied values when no stored attempt exists yet.
+        server_score = float(score or 0)
+        server_time_taken = max(0, int(time_taken or 0))
+        server_total_marks = float(total_marks or 0)
+        server_at_no = max(1, int(at_no or 1))
+
+    return await _compute_rank_and_toppers(
+        quiz_id,
+        server_score,
+        server_time_taken,
+        server_total_marks,
+        at_no=server_at_no,
+    )
 
 
 @router.get("/all")

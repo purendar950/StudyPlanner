@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
+from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.routers.ai import AiChatRequest, ChatMessage, CustomProviderConfig, ai_chat
@@ -718,6 +719,8 @@ async def get_builder_facets(user: AuthUser = Depends(require_user)):
 
 @router.post("/parse")
 async def parse_builder_prompt(body: ParsePromptReq, user: AuthUser = Depends(require_user)):
+    # Rate-limit AI prompt parsing: expensive LLM call.
+    await enforce_rate_limit("builder_parse", user.id, limit=20, window_sec=60.0)
     fallback = _deterministic_parse_prompt(body.prompt)
     used_ai = False
 
@@ -928,6 +931,8 @@ def _question_matches_section(q: dict[str, Any], q_sec_name: str, sec: Blueprint
 
 @router.post("/generate")
 async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_user)):
+    # Rate-limit AI mock generation: expensive LLM + catalog operation.
+    await enforce_rate_limit("builder_generate", user.id, limit=10, window_sec=60.0)
     if not bp.sections:
         raise HTTPException(status_code=400, detail="Add at least one section to generate a test.")
 
