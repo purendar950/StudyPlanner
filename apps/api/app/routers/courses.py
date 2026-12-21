@@ -624,7 +624,7 @@ _DATA_IMAGE_RE = re.compile(r"^data:image/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-
 _PYQ_STOPWORDS = {
     "the", "and", "for", "with", "from", "this", "that", "into", "one", "shot", "part", "lec", "lecture",
     "class", "series", "pyq", "pyqs", "complete", "full", "chapter", "unit", "rrb", "ntpc", "ssc", "cgl",
-    "chsl", "mts", "gd", "neet", "jee", "sir", "mam", "introduction", "intro", "overview", "part", "day",
+    "chsl", "mts", "gd", "neet", "jee", "sir", "mam", "introduction", "intro", "overview", "day",
     "grad", "2024", "2025", "2026", "2027",
 }
 
