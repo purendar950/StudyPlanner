@@ -1,26 +1,39 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, Check, ChevronDown, ListTree } from "lucide-react";
-import { formatHms, formatShortDur, type CourseChapter, type CourseVideo } from "@/lib/courses-client";
+import Link from "next/link";
+import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, Check, ChevronDown, ListTree, Loader2, Lock, Sparkles } from "lucide-react";
+import { extractOutlineTopics, formatHms, formatShortDur, type CourseChapter, type CourseVideo } from "@/lib/courses-client";
 
 export function CourseContentTab({
   videos,
   currentVideoId,
   currentTimeSec,
   chaptersMap,
+  descMap = {},
+  loadingChaptersMap = {},
+  aiChaptersBusy = {},
+  aiChaptersErr = {},
+  isPaid = false,
   onSelectVideo,
   onToggleComplete,
   onRequestChapters,
+  onGenerateAiChapters,
   onReorder,
 }: {
   videos: CourseVideo[];
   currentVideoId: string;
   currentTimeSec: number;
   chaptersMap: Record<string, CourseChapter[]>;
+  descMap?: Record<string, string>;
+  loadingChaptersMap?: Record<string, boolean>;
+  aiChaptersBusy?: Record<string, boolean>;
+  aiChaptersErr?: Record<string, string>;
+  isPaid?: boolean;
   onSelectVideo: (vid: string, seekSec?: number) => void;
   onToggleComplete: (vid: string, nextCompleted: boolean) => void;
   onRequestChapters: (vid: string) => void;
+  onGenerateAiChapters?: (vid: string) => void;
   onReorder: (videoIds: string[]) => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -326,6 +339,7 @@ export function CourseContentTab({
                           type="button"
                           onClick={() => onSelectVideo(v.youtube_video_id, ch.time)}
                           style={{
+                            flexShrink: 0,
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "space-between",
@@ -394,6 +408,107 @@ export function CourseContentTab({
                   </div>
                 </div>
               )}
+
+              {isOpen && chapters.length === 0 && (() => {
+                const isMetaLoading = Boolean(loadingChaptersMap[v.youtube_video_id]);
+                const isAiBusy = Boolean(aiChaptersBusy[v.youtube_video_id]);
+                const aiErr = aiChaptersErr[v.youtube_video_id] || "";
+                const outline = extractOutlineTopics(descMap[v.youtube_video_id] || v.description || "");
+                return (
+                  <div style={{ padding: "10px 12px", borderTop: "1px solid var(--border)", background: "var(--surface)", display: "flex", flexDirection: "column", gap: 8 }}>
+                    {isMetaLoading ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: "var(--muted)" }}>
+                        <Loader2 size={13} className="animate-spin" /> Loading subchapters &amp; topics...
+                      </div>
+                    ) : (
+                      <>
+                        {outline.length > 0 ? (
+                          <div>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>
+                              Topics Covered in This Lecture ({outline.length})
+                            </div>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                              {outline.map((topic, ti) => (
+                                <span
+                                  key={ti}
+                                  style={{
+                                    fontSize: 11,
+                                    padding: "3px 8px",
+                                    borderRadius: 7,
+                                    background: "var(--surface-2)",
+                                    border: "1px solid var(--border)",
+                                    color: "var(--text)",
+                                  }}
+                                >
+                                  {topic}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 11.5, color: "var(--muted)" }}>
+                            No creator timestamps found in this YouTube description.
+                          </div>
+                        )}
+
+                        {aiErr && <div style={{ fontSize: 11, color: "#f87171" }}>{aiErr}</div>}
+
+                        {onGenerateAiChapters && (
+                          isPaid ? (
+                            <button
+                              type="button"
+                              disabled={isAiBusy}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onGenerateAiChapters(v.youtube_video_id);
+                              }}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                gap: 6,
+                                padding: "7px 11px",
+                                borderRadius: 9,
+                                border: "1px solid rgba(16,185,129,0.35)",
+                                background: "rgba(16,185,129,0.14)",
+                                color: "#34d399",
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                cursor: isAiBusy ? "wait" : "pointer",
+                                opacity: isAiBusy ? 0.7 : 1,
+                              }}
+                            >
+                              {isAiBusy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                              {isAiBusy ? "Building Timestamped Subchapters..." : "Auto-Generate Subchapters from Transcript"}
+                            </button>
+                          ) : (
+                            <Link
+                              href="/my-passes"
+                              onClick={(e) => e.stopPropagation()}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                gap: 6,
+                                padding: "7px 11px",
+                                borderRadius: 9,
+                                border: "1px solid rgba(251,191,36,0.35)",
+                                background: "rgba(251,191,36,0.1)",
+                                color: "#fbbf24",
+                                fontSize: 11,
+                                fontWeight: 700,
+                                textDecoration: "none",
+                              }}
+                            >
+                              <Lock size={12} /> Unlock Pass for AI Subchapter Timestamps
+                            </Link>
+                          )
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           );
         })}

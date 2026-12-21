@@ -83,6 +83,35 @@ export function getActiveChapter(chapters: CourseChapter[], currentSec: number):
   return active;
 }
 
+export function extractOutlineTopics(description: string): string[] {
+  if (!description) return [];
+  const lines = description.split(/\r?\n/).map((l) => l.trim());
+  const topics: string[] = [];
+  let inSection = false;
+  for (const raw of lines) {
+    const low = raw.toLowerCase();
+    if (/topics?\s*covered|what you.?ll|in this (?:class|lecture|session)/i.test(low)) {
+      inSection = true;
+      continue;
+    }
+    if (!raw) {
+      if (inSection && topics.length > 0) break;
+      continue;
+    }
+    if (/https?:\/\/|subscribe|telegram|whatsapp|instagram|twitter|call us|contacts/i.test(low)) {
+      if (inSection && topics.length > 0) break;
+      continue;
+    }
+    const clean = raw.replace(/^[-*•📚🎯📌✅👉\d.)\s]+/, "").trim();
+    if (clean.length < 3 || clean.length > 85) continue;
+    if (inSection || /^[-*•]/.test(raw)) {
+      topics.push(clean);
+      if (topics.length >= 16) break;
+    }
+  }
+  return topics;
+}
+
 function activeProviderPayload() {
   try {
     const cfg = loadAiConfig();
@@ -217,4 +246,29 @@ export async function generateCourseQuiz(body: {
     method: "POST",
     body: JSON.stringify({ ...body, provider: activeProviderPayload() }),
   });
+}
+
+export async function syncCourseChapters(enrollmentId: string): Promise<{
+  updated: number;
+  videos: Array<{
+    youtube_video_id: string;
+    description: string;
+    chapters_json: CourseChapter[];
+    duration_sec: number;
+  }>;
+}> {
+  return apiJson(`/courses/${encodeURIComponent(enrollmentId)}/sync-chapters`, { method: "POST" });
+}
+
+export async function generateAiChapters(
+  enrollmentId: string,
+  videoId: string
+): Promise<{ chapters: CourseChapter[] }> {
+  return apiJson(
+    `/courses/${encodeURIComponent(enrollmentId)}/videos/${encodeURIComponent(videoId)}/ai-chapters`,
+    {
+      method: "POST",
+      body: JSON.stringify({ provider: activeProviderPayload() }),
+    }
+  );
 }

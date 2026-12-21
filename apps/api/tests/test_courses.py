@@ -113,6 +113,13 @@ class YouTubeCourseParserTests(unittest.TestCase):
         self.assertIn("[1:00:00]", tight)
         self.assertLessEqual(len(tight), 300)
 
+    def test_sample_transcript_for_chapters_even_spread(self):
+        lines = "\n".join(f"[{youtube_course._fmt_stamp(i * 15)}] Line number {i} content." for i in range(300))
+        sampled = youtube_course.sample_transcript_for_chapters(lines, max_chars=1200)
+        self.assertIn("[00:00]", sampled)
+        self.assertLessEqual(len(sampled), 1200)
+        self.assertGreater(len(sampled.splitlines()), 5)
+
 
 class AsyncTranscriptCascadeTests(unittest.IsolatedAsyncioTestCase):
     async def test_android_innertube_m4_cascade_with_json3(self):

@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CalendarDays,
@@ -17,11 +17,13 @@ import {
   Video,
 } from "lucide-react";
 import {
+  generateAiChapters,
   getActiveChapter,
   getCourse,
   getVideoMetadata,
   reorderCourseVideos,
   scheduleCourse,
+  syncCourseChapters,
   updateVideoProgress,
   type CourseChapter,
   type CourseEnrollment,
@@ -49,17 +51,21 @@ function toSec(ts: string): number {
 
 function CourseWorkspaceInner() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
   const sp = useSearchParams();
   const enrollmentId = String(params?.id || "");
-  const queryVideo = sp.get("video") || "";
+  const initialQueryVideoRef = useRef(sp.get("video") || "");
 
   const playerRef = useRef<CoursePlayerHandle | null>(null);
+  const syncedCoursesRef = useRef<Set<string>>(new Set());
   const [enrollment, setEnrollment] = useState<CourseEnrollment | null>(null);
   const [videos, setVideos] = useState<CourseVideo[]>([]);
   const [currentVideoId, setCurrentVideoId] = useState("");
+  const [seekOverride, setSeekOverride] = useState<{ videoId: string; sec: number } | null>(null);
   const [chaptersMap, setChaptersMap] = useState<Record<string, CourseChapter[]>>({});
   const [descMap, setDescMap] = useState<Record<string, string>>({});
+  const [loadingChaptersMap, setLoadingChaptersMap] = useState<Record<string, boolean>>({});
+  const [aiChaptersBusy, setAiChaptersBusy] = useState<Record<string, boolean>>({});
+  const [aiChaptersErr, setAiChaptersErr] = useState<Record<string, string>>({});
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
 
   const [tab, setTab] = useState<TabKey>("content");
@@ -101,21 +107,63 @@ function CourseWorkspaceInner() {
       setChaptersMap(cmap);
       setDescMap(dmap);
 
+      const qVid = initialQueryVideoRef.current;
       const initialVid =
-        queryVideo && data.videos.some((v) => v.youtube_video_id === queryVideo)
-          ? queryVideo
+        qVid && data.videos.some((v) => v.youtube_video_id === qVid)
+          ? qVid
           : data.enrollment.last_video_id &&
               data.videos.some((v) => v.youtube_video_id === data.enrollment.last_video_id)
             ? data.enrollment.last_video_id
             : data.videos[0]?.youtube_video_id || "";
       setCurrentVideoId(initialVid);
       setError("");
+
+      // Auto-backfill chapters/descriptions once for older imported courses missing metadata
+      const needsBackfill = (data.videos || []).some(
+        (v) => !v.description && (!Array.isArray(v.chapters_json) || v.chapters_json.length === 0)
+      );
+      if (needsBackfill && !syncedCoursesRef.current.has(enrollmentId)) {
+        syncedCoursesRef.current.add(enrollmentId);
+        void syncCourseChapters(enrollmentId)
+          .then((res) => {
+            if (!res.videos?.length) return;
+            const byVid = new Map(res.videos.map((u) => [u.youtube_video_id, u]));
+            setVideos((cur) =>
+              cur.map((v) => {
+                const u = byVid.get(v.youtube_video_id);
+                return u
+                  ? {
+                      ...v,
+                      description: u.description || v.description,
+                      chapters_json: u.chapters_json?.length ? u.chapters_json : v.chapters_json,
+                      duration_sec: u.duration_sec || v.duration_sec,
+                    }
+                  : v;
+              })
+            );
+            setChaptersMap((cur) => {
+              const next = { ...cur };
+              for (const u of res.videos) {
+                if (u.chapters_json?.length) next[u.youtube_video_id] = u.chapters_json;
+              }
+              return next;
+            });
+            setDescMap((cur) => {
+              const next = { ...cur };
+              for (const u of res.videos) {
+                if (u.description) next[u.youtube_video_id] = u.description;
+              }
+              return next;
+            });
+          })
+          .catch(() => {});
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load course");
     } finally {
       setLoading(false);
     }
-  }, [enrollmentId, queryVideo]);
+  }, [enrollmentId]);
 
   useEffect(() => {
     void loadCourse();
@@ -124,6 +172,7 @@ function CourseWorkspaceInner() {
   const requestMetadata = useCallback(
     async (vid: string) => {
       if (!vid || (chaptersMap[vid]?.length && descMap[vid])) return;
+      setLoadingChaptersMap((cur) => ({ ...cur, [vid]: true }));
       try {
         const meta = await getVideoMetadata(vid, enrollmentId);
         if (meta.description) {
@@ -132,10 +181,34 @@ function CourseWorkspaceInner() {
         if (Array.isArray(meta.chapters) && meta.chapters.length > 0) {
           setChaptersMap((cur) => ({ ...cur, [vid]: meta.chapters }));
         }
-      } catch {}
+      } catch {
+      } finally {
+        setLoadingChaptersMap((cur) => ({ ...cur, [vid]: false }));
+      }
     },
     [enrollmentId, chaptersMap, descMap]
   );
+
+  const handleGenerateAiChapters = async (vid: string) => {
+    setAiChaptersBusy((cur) => ({ ...cur, [vid]: true }));
+    setAiChaptersErr((cur) => ({ ...cur, [vid]: "" }));
+    try {
+      const res = await generateAiChapters(enrollmentId, vid);
+      if (Array.isArray(res.chapters) && res.chapters.length > 0) {
+        setChaptersMap((cur) => ({ ...cur, [vid]: res.chapters }));
+        setVideos((cur) =>
+          cur.map((v) => (v.youtube_video_id === vid ? { ...v, chapters_json: res.chapters } : v))
+        );
+      }
+    } catch (e) {
+      setAiChaptersErr((cur) => ({
+        ...cur,
+        [vid]: e instanceof Error ? e.message : "Could not generate AI subchapters",
+      }));
+    } finally {
+      setAiChaptersBusy((cur) => ({ ...cur, [vid]: false }));
+    }
+  };
 
   useEffect(() => {
     if (currentVideoId) void requestMetadata(currentVideoId);
@@ -150,16 +223,23 @@ function CourseWorkspaceInner() {
   const handleSelectVideo = (vid: string, seekSec?: number) => {
     setLeftMode("videos");
     if (vid === currentVideoId) {
-      if (seekSec !== undefined) playerRef.current?.seekTo(seekSec);
+      if (seekSec !== undefined) {
+        setCurrentTimeSec(seekSec);
+        playerRef.current?.seekTo(seekSec);
+      }
       return;
     }
+    setSeekOverride(seekSec !== undefined ? { videoId: vid, sec: seekSec } : null);
     setCurrentVideoId(vid);
     setCurrentTimeSec(seekSec || 0);
-    router.replace(`/courses/${encodeURIComponent(enrollmentId)}?video=${encodeURIComponent(vid)}`, { scroll: false });
-    void updateVideoProgress(enrollmentId, vid, { watchedSec: seekSec || 0 }).catch(() => {});
-    if (seekSec !== undefined) {
-      window.setTimeout(() => playerRef.current?.seekTo(seekSec), 600);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        `/courses/${encodeURIComponent(enrollmentId)}?video=${encodeURIComponent(vid)}`
+      );
     }
+    void updateVideoProgress(enrollmentId, vid, { watchedSec: seekSec || 0 }).catch(() => {});
   };
 
   const handleToggleComplete = async (vid: string, nextCompleted: boolean) => {
@@ -312,7 +392,11 @@ function CourseWorkspaceInner() {
               <YouTubeCoursePlayer
                 ref={playerRef}
                 videoId={currentVideo.youtube_video_id}
-                initialSeconds={currentVideo.watched_sec || 0}
+                initialSeconds={
+                  seekOverride?.videoId === currentVideo.youtube_video_id
+                    ? seekOverride.sec
+                    : currentVideo.watched_sec || 0
+                }
                 onTimeUpdate={(sec) => setCurrentTimeSec(sec)}
                 onEnded={() => void handleToggleComplete(currentVideo.youtube_video_id, true)}
               />
@@ -529,9 +613,15 @@ function CourseWorkspaceInner() {
                   currentVideoId={currentVideoId}
                   currentTimeSec={currentTimeSec}
                   chaptersMap={chaptersMap}
+                  descMap={descMap}
+                  loadingChaptersMap={loadingChaptersMap}
+                  aiChaptersBusy={aiChaptersBusy}
+                  aiChaptersErr={aiChaptersErr}
+                  isPaid={isPaid}
                   onSelectVideo={handleSelectVideo}
                   onToggleComplete={(vid, next) => void handleToggleComplete(vid, next)}
                   onRequestChapters={(vid) => void requestMetadata(vid)}
+                  onGenerateAiChapters={(vid) => void handleGenerateAiChapters(vid)}
                   onReorder={(ids) => void handleReorder(ids)}
                 />
               )}

@@ -67,8 +67,10 @@ export const YouTubeCoursePlayer = React.forwardRef<
   const playerRef = useRef<YTPlayerInstance | null>(null);
   const timeCbRef = useRef(onTimeUpdate);
   const endedCbRef = useRef(onEnded);
+  const initialSecRef = useRef(initialSeconds);
   timeCbRef.current = onTimeUpdate;
   endedCbRef.current = onEnded;
+  initialSecRef.current = initialSeconds;
 
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -123,6 +125,7 @@ export const YouTubeCoursePlayer = React.forwardRef<
       try {
         playerRef.current?.destroy();
       } catch {}
+      const startAt = Math.max(0, Math.floor(initialSecRef.current || 0));
       playerRef.current = new window.YT.Player(target, {
         host: "https://www.youtube-nocookie.com",
         videoId,
@@ -133,7 +136,7 @@ export const YouTubeCoursePlayer = React.forwardRef<
           modestbranding: 1,
           playsinline: 1,
           iv_load_policy: 3,
-          start: Math.max(0, Math.floor(initialSeconds)),
+          start: startAt,
           origin: typeof window !== "undefined" ? window.location.origin : undefined,
         },
         events: {
@@ -143,6 +146,11 @@ export const YouTubeCoursePlayer = React.forwardRef<
             try {
               ev.target.setPlaybackRate(rate);
               if (muted) ev.target.mute();
+              const targetSec = Math.max(0, Math.floor(initialSecRef.current || 0));
+              if (targetSec > 0) {
+                ev.target.seekTo(targetSec, true);
+                ev.target.playVideo();
+              }
               const d = ev.target.getDuration();
               if (Number.isFinite(d) && d > 0) setDurationSec(d);
             } catch {}

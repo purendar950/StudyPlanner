@@ -400,6 +400,27 @@ async def _fetch_playlist_scrape(playlist_id: str) -> dict[str, Any] | None:
     if owners:
         channel = _text_runs(owners[0].get("title"))
 
+    # Enrich scraped playlist items concurrently via lightweight ANDROID InnerTube /player
+    # so descriptions, durations, and subchapters populate immediately on import.
+    sem = asyncio.Semaphore(10)
+
+    async def _enrich_scraped(row: dict[str, Any]) -> None:
+        vid = row["youtube_video_id"]
+        async with sem:
+            pr = await _fetch_player_android(client, vid)
+        if not pr:
+            return
+        vd = pr.get("videoDetails") or {}
+        if isinstance(vd, dict):
+            desc = str(vd.get("shortDescription") or "")
+            dur = int(vd["lengthSeconds"]) if str(vd.get("lengthSeconds") or "").isdigit() else row["duration_sec"]
+            row["description"] = desc
+            if dur > 0:
+                row["duration_sec"] = dur
+            row["chapters_json"] = parse_chapters(desc, row["duration_sec"])
+
+    await asyncio.gather(*(_enrich_scraped(v) for v in videos[:60]))
+
     return {
         "playlist_id": playlist_id,
         "title": pl_title or "YouTube Course",
@@ -662,6 +683,27 @@ async def _fetch_transcript_via_innertube_panel(client: Any, vid: str) -> str:
         return ""
 
 
+def sample_transcript_for_chapters(transcript: str, max_chars: int = 7500) -> str:
+    """Sample evenly spaced timestamped lines across a full lecture transcript for AI chaptering."""
+    lines = [ln.strip() for ln in str(transcript or "").splitlines() if ln.strip()]
+    if not lines:
+        return ""
+    joined = "\n".join(lines)
+    if len(joined) <= max_chars:
+        return joined
+    step = max(1, len(lines) // 28)
+    picked = lines[::step]
+    out: list[str] = []
+    used = 0
+    for ln in picked:
+        short_ln = ln[:260]
+        if used + len(short_ln) + 1 > max_chars:
+            break
+        out.append(short_ln)
+        used += len(short_ln) + 1
+    return "\n".join(out)
+
+
 async def fetch_video_metadata(video_id: str, include_transcript: bool = False) -> dict[str, Any]:
     """Fetch full video description, parsed chapters, and optional transcript (M4/Web/M1 cascade)."""
     vid = str(video_id or "").strip()
@@ -764,6 +806,39 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
             pass
 
     chapters = parse_chapters(description, duration_sec)
+    # Fallback: inspect YouTube watch ytInitialData native chapterRenderer if description yielded none
+    if not chapters:
+        try:
+            if "wres" not in locals():
+                wres = await client.get(
+                    f"https://www.youtube.com/watch?v={vid}",
+                    headers=_YT_HEADERS,
+                    timeout=12.0,
+                    follow_redirects=True,
+                )
+            if wres.status_code == 200:
+                init_data = _extract_json_blob(wres.text, "var ytInitialData =")
+                if init_data:
+                    crends: list[dict[str, Any]] = []
+                    _walk_renderers(init_data, "chapterRenderer", crends)
+                    if not crends:
+                        _walk_renderers(init_data, "macroMarkersListItemRenderer", crends)
+                    seen_t: set[int] = set()
+                    extracted: list[dict[str, Any]] = []
+                    for r in crends:
+                        ms = int(r.get("timeRangeStartMillis") or -1)
+                        t_str = _text_runs(r.get("timeDescription"))
+                        sec = ms // 1000 if ms >= 0 else parse_clock_duration(t_str)
+                        ctitle = _text_runs(r.get("title")).strip()
+                        if sec >= 0 and ctitle and sec not in seen_t:
+                            seen_t.add(sec)
+                            extracted.append({"time": sec, "timeStr": t_str or _fmt_stamp(sec), "title": ctitle[:75]})
+                    extracted.sort(key=lambda x: x["time"])
+                    if len(extracted) >= 2:
+                        chapters = extracted
+        except Exception:
+            pass
+
     payload: dict[str, Any] = {
         "videoId": vid,
         "title": title or "YouTube Lecture",

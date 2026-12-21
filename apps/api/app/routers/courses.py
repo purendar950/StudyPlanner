@@ -151,6 +151,10 @@ class CourseQuizReq(BaseModel):
     provider: CustomProviderConfig | None = None
 
 
+class CourseAiChaptersReq(BaseModel):
+    provider: CustomProviderConfig | None = None
+
+
 async def _ensure_course_owner(enrollment_id: str, user_id: str) -> dict[str, Any]:
     rows, _ = await db.select(
         "course_enrollments",
@@ -667,3 +671,162 @@ async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(req
         "provider": ai_res.get("provider"),
         "model": ai_res.get("model"),
     }
+
+
+@router.post("/{enrollment_id}/sync-chapters")
+async def sync_course_chapters(
+    enrollment_id: str,
+    user: AuthUser = Depends(require_user),
+) -> dict[str, Any]:
+    """Backfill descriptions, durations, and creator chapters for videos missing metadata."""
+    await _ensure_course_owner(enrollment_id, user.id)
+    await enforce_rate_limit("course_sync_ch", user.id, limit=15, window_sec=60.0)
+    videos, _ = await db.select(
+        "course_videos",
+        filters={"enrollment_id": f"eq.{enrollment_id}", "user_id": f"eq.{user.id}"},
+        order="position.asc",
+        limit=500,
+    )
+    missing = [
+        v for v in videos
+        if not str(v.get("description") or "").strip() and not (v.get("chapters_json") or [])
+    ][:40]
+    if not missing:
+        return {"updated": 0, "videos": []}
+
+    sem = asyncio.Semaphore(8)
+    updated_rows: list[dict[str, Any]] = []
+
+    async def _enrich_one(v: dict[str, Any]) -> None:
+        vid = str(v["youtube_video_id"])
+        async with sem:
+            try:
+                meta = await youtube_course.fetch_video_metadata(vid, include_transcript=False)
+            except Exception:
+                return
+            desc = str(meta.get("description") or "")[:20000]
+            chaps = meta.get("chapters") or []
+            dur = int(meta.get("durationSec") or 0)
+            patch: dict[str, Any] = {"description": desc, "chapters_json": chaps}
+            if dur > 0:
+                patch["duration_sec"] = dur
+            try:
+                await db.update(
+                    "course_videos",
+                    {
+                        "enrollment_id": f"eq.{enrollment_id}",
+                        "user_id": f"eq.{user.id}",
+                        "youtube_video_id": f"eq.{vid}",
+                    },
+                    patch,
+                )
+            except Exception:
+                return
+            updated_rows.append({
+                "youtube_video_id": vid,
+                "description": desc,
+                "chapters_json": chaps,
+                "duration_sec": dur or int(v.get("duration_sec") or 0),
+            })
+
+    await asyncio.gather(*(_enrich_one(v) for v in missing))
+    return {"updated": len(updated_rows), "videos": updated_rows}
+
+
+@router.post("/{enrollment_id}/videos/{video_id}/ai-chapters")
+async def generate_ai_chapters(
+    enrollment_id: str,
+    video_id: str,
+    body: CourseAiChaptersReq,
+    user: AuthUser = Depends(require_user),
+) -> dict[str, Any]:
+    """Generate clickable timestamped subchapters from a video's transcript when creator chapters are absent."""
+    _require_paid_pass(user, "AI Subchapter Breakdown")
+    await _ensure_course_owner(enrollment_id, user.id)
+    await enforce_rate_limit(
+        "course_ai_chapters",
+        f"{user.id}:{video_id}",
+        limit=2,
+        window_sec=180.0,
+        detail="Please wait a couple of minutes before regenerating AI subchapters for this video.",
+    )
+
+    meta = await youtube_course.fetch_video_metadata(video_id, include_transcript=True)
+    full_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "")
+    sampled = youtube_course.sample_transcript_for_chapters(full_tx, max_chars=7500)
+    desc = str(meta.get("description") or "")
+    if not sampled and not desc:
+        raise HTTPException(status_code=422, detail="No transcript or description available for this video.")
+
+    prompt = (
+        "Break this lecture into 6 to 14 logical sequential study subchapters.\n"
+        f"Lecture Title: {meta.get('title') or 'Lecture'}\n"
+        f"Duration (sec): {meta.get('durationSec') or 0}\n"
+        + (f"Description:\n{desc[:1800]}\n" if desc else "")
+        + (f"Timestamped Transcript Excerpts:\n{sampled}\n" if sampled else "")
+        + "\nReturn STRICT JSON array ONLY (no prose) sorted by time:\n"
+        '[{"time": 0, "title": "Introduction & Overview"}, {"time": 345, "title": "Topic Name"}]'
+    )
+
+    ai_res = await ai_chat(
+        AiChatRequest(
+            messages=[
+                ChatMessage(
+                    role="system",
+                    content="You extract accurate lecture topic timestamps into strict JSON arrays.",
+                ),
+                ChatMessage(role="user", content=prompt),
+            ],
+            provider=body.provider,
+            temperature=0.25,
+            max_tokens=1100,
+        ),
+        user=user,
+    )
+    raw = str(ai_res.get("reply") or "").strip()
+    fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", raw, re.I)
+    if fence:
+        raw = fence.group(1).strip()
+    start, end = raw.find("["), raw.rfind("]")
+    if start != -1 and end > start:
+        raw = raw[start : end + 1]
+    try:
+        parsed = json.loads(raw)
+        if not isinstance(parsed, list):
+            raise ValueError("Expected array")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="AI returned invalid chapter format — please retry.") from exc
+
+    dur = int(meta.get("durationSec") or 0)
+    clean: list[dict[str, Any]] = []
+    seen_t: set[int] = set()
+    for row in parsed[:20]:
+        if not isinstance(row, dict):
+            continue
+        title_txt = str(row.get("title") or "").strip()[:75]
+        try:
+            sec = max(0, int(row.get("time") or 0))
+        except (TypeError, ValueError):
+            sec = youtube_course.parse_clock_duration(str(row.get("timeStr") or ""))
+        if not title_txt or (dur and sec > dur) or sec in seen_t:
+            continue
+        seen_t.add(sec)
+        clean.append({
+            "time": sec,
+            "timeStr": youtube_course._fmt_stamp(sec),
+            "title": title_txt,
+        })
+    clean.sort(key=lambda x: x["time"])
+    if not clean:
+        raise HTTPException(status_code=502, detail="Could not extract chapters from AI reply.")
+
+    await db.update(
+        "course_videos",
+        {
+            "enrollment_id": f"eq.{enrollment_id}",
+            "user_id": f"eq.{user.id}",
+            "youtube_video_id": f"eq.{video_id}",
+        },
+        {"chapters_json": clean},
+    )
+    return {"chapters": clean}
