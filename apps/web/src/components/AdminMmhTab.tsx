@@ -88,9 +88,10 @@ export function AdminMmhTab() {
   const check = async () => {
     setBusy("check"); setMsg("");
     try {
-      const r = await apiJson<{ total_new: number }>("/admin/mmh/check", { method: "POST" });
+      const r = await apiJson<{ total_new: number; errors?: string[] }>("/admin/mmh/check", { method: "POST" });
+      const warn = r.errors?.length ? ` · ${r.errors.length} catalog warning${r.errors.length === 1 ? "" : "s"}` : "";
       setOk(true);
-      setMsg(`Checked MMH · ${r.total_new} new mock${r.total_new === 1 ? "" : "s"} found`);
+      setMsg(`Checked MMH · ${r.total_new} new mock${r.total_new === 1 ? "" : "s"} found${warn}`);
       await load();
     } catch (e) {
       setOk(false);
