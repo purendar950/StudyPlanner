@@ -124,6 +124,7 @@ export const YouTubeCoursePlayer = React.forwardRef<
         playerRef.current?.destroy();
       } catch {}
       playerRef.current = new window.YT.Player(target, {
+        host: "https://www.youtube-nocookie.com",
         videoId,
         width: "100%",
         height: "100%",
@@ -131,6 +132,7 @@ export const YouTubeCoursePlayer = React.forwardRef<
           rel: 0,
           modestbranding: 1,
           playsinline: 1,
+          iv_load_policy: 3,
           start: Math.max(0, Math.floor(initialSeconds)),
           origin: typeof window !== "undefined" ? window.location.origin : undefined,
         },

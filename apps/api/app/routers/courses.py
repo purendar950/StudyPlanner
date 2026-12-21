@@ -577,7 +577,10 @@ async def course_ai_chat(body: CourseChatReq, user: AuthUser = Depends(require_u
         try:
             meta = await youtube_course.fetch_video_metadata(body.videoId, include_transcript=True)
             meta_desc = meta_desc or str(meta.get("description") or "")
-            transcript = str(meta.get("transcriptPreview") or "")
+            raw_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "")
+            transcript = youtube_course.slice_transcript_for_prompt(
+                raw_tx, timestamp_sec=body.timestamp or 0, max_chars=4000
+            )
         except Exception:
             pass
 
@@ -623,7 +626,7 @@ async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(req
         meta = await youtube_course.fetch_video_metadata(body.videoId, include_transcript=True)
         title = title or str(meta.get("title") or "")
         desc = desc or str(meta.get("description") or "")
-        transcript = str(meta.get("transcriptPreview") or "")
+        transcript = str(meta.get("transcriptPreview") or meta.get("transcriptFull") or "")
     except Exception:
         pass
 

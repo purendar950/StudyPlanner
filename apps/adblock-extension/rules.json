@@ -1,0 +1,82 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||doubleclick.net^",
+      "initiatorDomains": ["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"],
+      "resourceTypes": ["xmlhttprequest", "script", "image", "sub_frame", "other", "media"]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||googlesyndication.com^",
+      "initiatorDomains": ["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"],
+      "resourceTypes": ["xmlhttprequest", "script", "image", "sub_frame", "other", "media"]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||googleadservices.com^",
+      "initiatorDomains": ["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"],
+      "resourceTypes": ["xmlhttprequest", "script", "image", "sub_frame", "other"]
+    }
+  },
+  {
+    "id": 4,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||adservice.google.com^",
+      "initiatorDomains": ["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"],
+      "resourceTypes": ["xmlhttprequest", "script", "image", "other"]
+    }
+  },
+  {
+    "id": 5,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "/youtubei/v1/player/ad_break",
+      "initiatorDomains": ["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"],
+      "resourceTypes": ["xmlhttprequest", "other"]
+    }
+  },
+  {
+    "id": 6,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "/pagead/",
+      "initiatorDomains": ["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"],
+      "resourceTypes": ["xmlhttprequest", "script", "image", "sub_frame", "other"]
+    }
+  },
+  {
+    "id": 7,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "/api/stats/ads",
+      "initiatorDomains": ["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"],
+      "resourceTypes": ["xmlhttprequest", "ping", "image", "other"]
+    }
+  },
+  {
+    "id": 8,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "/ptracking",
+      "initiatorDomains": ["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"],
+      "resourceTypes": ["xmlhttprequest", "ping", "image", "other"]
+    }
+  }
+]

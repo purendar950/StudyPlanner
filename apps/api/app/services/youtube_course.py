@@ -22,6 +22,22 @@ _YT_HEADERS = {
     "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+634; SOCS=CAI",
 }
 
+_ANDROID_CLIENT_VERSION = "20.10.38"
+_ANDROID_HEADERS = {
+    "Content-Type": "application/json",
+    "User-Agent": f"com.google.android.youtube/{_ANDROID_CLIENT_VERSION} (Linux; U; Android 11) gzip",
+    "X-YouTube-Client-Name": "3",
+    "X-YouTube-Client-Version": _ANDROID_CLIENT_VERSION,
+    "Accept-Language": "en-US,en;q=0.9",
+}
+_WEB_INNERTUBE_HEADERS = {
+    "Content-Type": "application/json",
+    "User-Agent": _YT_HEADERS["User-Agent"],
+    "X-YouTube-Client-Name": "1",
+    "X-YouTube-Client-Version": "2.20241120.01.00",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
 _CHAPTER_LINE_RE = re.compile(
     r"(?:^|\n)(?:(?:\d+\.|\*|-|•)\s*)?"
     r"(?:\[|\()?((?:(\d{1,2}):)?([0-5]?\d):([0-5]\d))(?:\]|\))?"
@@ -33,7 +49,7 @@ _PLAYLIST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,80}$")
 
 _META_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _META_CACHE_TTL = 900.0
-_META_CACHE_MAX = 256
+_META_CACHE_MAX = 96
 
 
 def extract_youtube_ref(raw: str) -> tuple[str, str]:
@@ -393,15 +409,268 @@ async def _fetch_playlist_scrape(playlist_id: str) -> dict[str, Any] | None:
     }
 
 
+def _fmt_stamp(sec: int) -> str:
+    s = max(0, int(sec or 0))
+    hh, rem = divmod(s, 3600)
+    mm, ss = divmod(rem, 60)
+    return f"{hh}:{mm:02d}:{ss:02d}" if hh else f"{mm:02d}:{ss:02d}"
+
+
+def pick_caption_track(tracks: list[Any], prefs: tuple[str, ...] = ("en", "hi")) -> dict[str, Any] | None:
+    """Select best caption track: prefer manual (non-ASR) over ASR in preferred languages."""
+    valid = [t for t in tracks if isinstance(t, dict) and str(t.get("baseUrl") or "").startswith("https://")]
+    if not valid:
+        return None
+    for non_asr_only in (True, False):
+        for lang in prefs:
+            for t in valid:
+                code = str(t.get("languageCode") or "").lower()
+                is_asr = str(t.get("kind") or "").lower() == "asr"
+                if non_asr_only and is_asr:
+                    continue
+                if code == lang or code.startswith(lang + "-"):
+                    return t
+    return next((t for t in valid if str(t.get("kind") or "").lower() != "asr"), valid[0])
+
+
+def format_transcript_segments(segments: list[tuple[int, str]], max_chars: int = 450000) -> str:
+    """Group caption segments into ~20-second [mm:ss] blocks for concise LLM context."""
+    if not segments:
+        return ""
+    lines: list[str] = []
+    cur_text: list[str] = []
+    cur_sec = 0
+    total_len = 0
+    for sec, raw in segments:
+        txt = re.sub(r"\s+", " ", raw).strip()
+        if not txt:
+            continue
+        if not cur_text:
+            cur_sec = sec
+            cur_text.append(txt)
+        elif (sec - cur_sec) >= 20 or sum(len(x) + 1 for x in cur_text) > 420:
+            line = f"[{_fmt_stamp(cur_sec)}] {' '.join(cur_text)}"
+            lines.append(line)
+            total_len += len(line) + 1
+            if total_len >= max_chars:
+                cur_text = []
+                break
+            cur_sec = sec
+            cur_text = [txt]
+        else:
+            cur_text.append(txt)
+    if cur_text and total_len < max_chars:
+        lines.append(f"[{_fmt_stamp(cur_sec)}] {' '.join(cur_text)}")
+    return "\n".join(lines)[:max_chars]
+
+
+def parse_json3_transcript(raw_json: str, max_chars: int = 450000) -> str:
+    """Parse YouTube &fmt=json3 caption payload into grouped timestamped transcript lines."""
+    try:
+        data = json.loads(raw_json)
+    except Exception:
+        return ""
+    events = data.get("events") if isinstance(data, dict) else None
+    if not isinstance(events, list):
+        return ""
+    segs: list[tuple[int, str]] = []
+    for ev in events:
+        if not isinstance(ev, dict) or not isinstance(ev.get("segs"), list):
+            continue
+        parts = [html.unescape(str(s.get("utf8") or "")) for s in ev["segs"] if isinstance(s, dict)]
+        txt = "".join(parts).replace("\n", " ").strip()
+        if txt:
+            sec = max(0, int(int(ev.get("tStartMs") or 0) / 1000))
+            segs.append((sec, txt))
+    return format_transcript_segments(segs, max_chars=max_chars)
+
+
+def _parse_xml_transcript(raw_xml: str, max_chars: int = 450000) -> str:
+    try:
+        root = ET.fromstring(raw_xml)
+    except Exception:
+        return ""
+    segs: list[tuple[int, str]] = []
+    for el in root.findall(".//text"):
+        st = max(0, int(float(el.attrib.get("start") or 0)))
+        txt = html.unescape("".join(el.itertext())).replace("\n", " ").strip()
+        if txt:
+            segs.append((st, txt))
+    return format_transcript_segments(segs, max_chars=max_chars)
+
+
+def slice_transcript_for_prompt(transcript: str, timestamp_sec: float = 0, max_chars: int = 4000) -> str:
+    """Return transcript excerpt centered around timestamp_sec (with brief intro on long videos)."""
+    text = str(transcript or "").strip()
+    if not text or len(text) <= max_chars:
+        return text
+    if timestamp_sec <= 60:
+        return text[:max_chars]
+
+    lines = text.splitlines()
+    stamped: list[tuple[int, str]] = []
+    for line in lines:
+        m = re.match(r"^\[(?:(\d+):)?(\d{1,2}):(\d{2})\]", line)
+        if m:
+            sec = int(m.group(1) or 0) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+        else:
+            sec = stamped[-1][0] if stamped else 0
+        stamped.append((sec, line))
+
+    target_idx = 0
+    best_diff = 10**9
+    for idx, (sec, _) in enumerate(stamped):
+        diff = abs(sec - int(timestamp_sec))
+        if diff < best_diff:
+            best_diff = diff
+            target_idx = idx
+
+    # Expand backwards slightly before timestamp so the current explanation has full context
+    start_idx = target_idx
+    budget = 0
+    while start_idx > 0 and budget < max_chars // 3:
+        start_idx -= 1
+        budget += len(stamped[start_idx][1]) + 1
+
+    out: list[str] = []
+    used = 0
+    if start_idx > 1 and max_chars >= 600:
+        first_intro = stamped[0][1]
+        intro_cap = min(220, max_chars // 6)
+        if len(first_intro) > intro_cap:
+            first_intro = first_intro[:intro_cap].rstrip() + "…"
+        intro_block = f"{first_intro}\n..."
+        out.append(intro_block)
+        used += len(intro_block) + 1
+
+    for _, line in stamped[start_idx:]:
+        if used + len(line) + 1 > max_chars:
+            if not out:
+                out.append(line[:max_chars])
+            break
+        out.append(line)
+        used += len(line) + 1
+    return "\n".join(out)
+
+
+def _find_nested_key(node: Any, key: str) -> Any:
+    if isinstance(node, dict):
+        if key in node:
+            return node[key]
+        for v in node.values():
+            hit = _find_nested_key(v, key)
+            if hit is not None:
+                return hit
+    elif isinstance(node, list):
+        for el in node:
+            hit = _find_nested_key(el, key)
+            if hit is not None:
+                return hit
+    return None
+
+
+async def _fetch_caption_track_text(client: Any, base_url: str) -> str:
+    """Fetch caption track as JSON3 first (Personal_YT pattern), falling back to XML."""
+    clean_url = re.sub(r"&fmt=[^&]*", "", base_url)
+    for url, is_json3 in ((f"{clean_url}&fmt=json3", True), (clean_url, False)):
+        try:
+            res = await client.get(url, headers=_YT_HEADERS, timeout=12.0)
+            if res.status_code != 200 or not res.text.strip():
+                continue
+            if is_json3:
+                txt = parse_json3_transcript(res.text)
+                if txt:
+                    return txt
+            elif "<text" in res.text:
+                txt = _parse_xml_transcript(res.text)
+                if txt:
+                    return txt
+        except Exception:
+            continue
+    return ""
+
+
+async def _fetch_player_android(client: Any, vid: str) -> dict[str, Any] | None:
+    """Personal_YT M4 method: InnerTube ANDROID /youtubei/v1/player (~20KB vs 1MB HTML)."""
+    try:
+        res = await client.post(
+            "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+            headers=_ANDROID_HEADERS,
+            json={
+                "context": {
+                    "client": {
+                        "clientName": "ANDROID",
+                        "clientVersion": _ANDROID_CLIENT_VERSION,
+                        "androidSdkVersion": 30,
+                        "hl": "en",
+                        "gl": "IN",
+                    }
+                },
+                "videoId": vid,
+            },
+            timeout=12.0,
+        )
+        if res.status_code != 200:
+            return None
+        data = res.json()
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+async def _fetch_transcript_via_innertube_panel(client: Any, vid: str) -> str:
+    """Personal_YT M1 method: /youtubei/v1/next -> getTranscriptEndpoint -> /get_transcript."""
+    ctx = {
+        "client": {
+            "clientName": "WEB",
+            "clientVersion": "2.20241120.01.00",
+            "hl": "en",
+            "gl": "IN",
+        }
+    }
+    try:
+        nres = await client.post(
+            "https://www.youtube.com/youtubei/v1/next?prettyPrint=false",
+            headers=_WEB_INNERTUBE_HEADERS,
+            json={"context": ctx, "videoId": vid},
+            timeout=12.0,
+        )
+        if nres.status_code != 200:
+            return ""
+        ep = _find_nested_key(nres.json(), "getTranscriptEndpoint")
+        params = ep.get("params") if isinstance(ep, dict) else None
+        if not params:
+            return ""
+        tres = await client.post(
+            "https://www.youtube.com/youtubei/v1/get_transcript?prettyPrint=false",
+            headers=_WEB_INNERTUBE_HEADERS,
+            json={"context": ctx, "params": params},
+            timeout=12.0,
+        )
+        if tres.status_code != 200:
+            return ""
+        renderers: list[dict[str, Any]] = []
+        _walk_renderers(tres.json(), "transcriptSegmentRenderer", renderers)
+        segs: list[tuple[int, str]] = []
+        for r in renderers:
+            sec = max(0, int(int(r.get("startMs") or 0) / 1000))
+            txt = _text_runs(r.get("snippet")).strip()
+            if txt:
+                segs.append((sec, txt))
+        return format_transcript_segments(segs)
+    except Exception:
+        return ""
+
+
 async def fetch_video_metadata(video_id: str, include_transcript: bool = False) -> dict[str, Any]:
-    """Fetch full video description, parsed chapters, and optional transcript excerpt."""
+    """Fetch full video description, parsed chapters, and optional transcript (M4/Web/M1 cascade)."""
     vid = str(video_id or "").strip()
     if not _VIDEO_ID_RE.match(vid):
         raise ValueError("Invalid YouTube video ID")
 
     now = time.monotonic()
     hit = _META_CACHE.get(vid)
-    if hit and (now - hit[0]) < _META_CACHE_TTL and (not include_transcript or "transcriptPreview" in hit[1]):
+    if hit and (now - hit[0]) < _META_CACHE_TTL and (not include_transcript or "transcriptFull" in hit[1]):
         return hit[1]
 
     settings = get_settings()
@@ -410,7 +679,7 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
     description = ""
     channel_title = ""
     duration_sec = 0
-    transcript_text = ""
+    transcript_full = ""
 
     if settings.youtube_api_key:
         try:
@@ -430,7 +699,32 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
         except Exception:
             pass
 
+    def _absorb_player_response(pr: dict[str, Any]) -> list[Any]:
+        nonlocal title, description, channel_title, duration_sec
+        vd = pr.get("videoDetails") or {}
+        if isinstance(vd, dict):
+            title = title or str(vd.get("title") or "")
+            description = description or str(vd.get("shortDescription") or "")
+            channel_title = channel_title or str(vd.get("author") or "")
+            if not duration_sec and str(vd.get("lengthSeconds") or "").isdigit():
+                duration_sec = int(vd["lengthSeconds"])
+        return (
+            ((pr.get("captions") or {}).get("playerCaptionsTracklistRenderer") or {}).get("captionTracks")
+            or []
+        )
+
+    # Primary fast path: Personal_YT M4 (ANDROID InnerTube /player) when missing metadata or transcript
     if not description or include_transcript:
+        pr_android = await _fetch_player_android(client, vid)
+        if pr_android:
+            tracks = _absorb_player_response(pr_android)
+            if include_transcript and tracks:
+                pick = pick_caption_track(tracks)
+                if pick:
+                    transcript_full = await _fetch_caption_track_text(client, str(pick["baseUrl"]))
+
+    # Fallback 1: Web watch?v=... HTML ytInitialPlayerResponse
+    if not description or (include_transcript and not transcript_full):
         try:
             wres = await client.get(
                 f"https://www.youtube.com/watch?v={vid}",
@@ -443,41 +737,17 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
                     wres.text, "ytInitialPlayerResponse ="
                 )
                 if pr:
-                    vd = pr.get("videoDetails") or {}
-                    title = title or str(vd.get("title") or "")
-                    description = description or str(vd.get("shortDescription") or "")
-                    channel_title = channel_title or str(vd.get("author") or "")
-                    if not duration_sec and str(vd.get("lengthSeconds") or "").isdigit():
-                        duration_sec = int(vd["lengthSeconds"])
-                    if include_transcript:
-                        tracks = (
-                            ((pr.get("captions") or {}).get("playerCaptionsTracklistRenderer") or {}).get(
-                                "captionTracks"
-                            )
-                            or []
-                        )
-                        pick = next(
-                            (t for t in tracks if str(t.get("languageCode") or "").startswith("en")),
-                            tracks[0] if tracks else None,
-                        )
-                        base_url = str(pick.get("baseUrl") or "") if isinstance(pick, dict) else ""
-                        if base_url.startswith("https://"):
-                            tres = await client.get(base_url, headers=_YT_HEADERS, timeout=10.0)
-                            if tres.status_code == 200 and "<text" in tres.text:
-                                try:
-                                    root = ET.fromstring(tres.text)
-                                    segs = []
-                                    for el in root.findall(".//text"):
-                                        st = float(el.attrib.get("start") or 0)
-                                        mm, ss = divmod(int(st), 60)
-                                        txt = html.unescape("".join(el.itertext())).replace("\n", " ").strip()
-                                        if txt:
-                                            segs.append(f"[{mm:02d}:{ss:02d}] {txt}")
-                                    transcript_text = "\n".join(segs)[:12000]
-                                except Exception:
-                                    pass
+                    tracks = _absorb_player_response(pr)
+                    if include_transcript and not transcript_full and tracks:
+                        pick = pick_caption_track(tracks)
+                        if pick:
+                            transcript_full = await _fetch_caption_track_text(client, str(pick["baseUrl"]))
         except Exception:
             pass
+
+    # Fallback 2: Personal_YT M1 (InnerTube /next -> /get_transcript panel)
+    if include_transcript and not transcript_full:
+        transcript_full = await _fetch_transcript_via_innertube_panel(client, vid)
 
     if not title:
         try:
@@ -504,7 +774,8 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
         "chapters": chapters,
     }
     if include_transcript:
-        payload["transcriptPreview"] = transcript_text
+        payload["transcriptPreview"] = transcript_full[:12000]
+        payload["transcriptFull"] = transcript_full
 
     if len(_META_CACHE) >= _META_CACHE_MAX:
         oldest = min(_META_CACHE, key=lambda k: _META_CACHE[k][0])

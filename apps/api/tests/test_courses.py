@@ -1,6 +1,8 @@
-"""Unit tests for YouTube course parsing, note HTML sanitization, and paid gating."""
+"""Unit tests for YouTube course parsing, transcript cascade, note HTML sanitization, and paid gating."""
+import json
 import unittest
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 from fastapi import HTTPException
 
@@ -70,6 +72,116 @@ class YouTubeCourseParserTests(unittest.TestCase):
             courses_router._require_paid_pass(free_user, "AI Tutor")
         self.assertEqual(ctx.exception.status_code, 403)
         courses_router._require_paid_pass(SimpleNamespace(is_paid=True), "AI Tutor")
+
+    def test_pick_caption_track_prefers_manual_over_asr(self):
+        tracks = [
+            {"languageCode": "hi", "kind": "asr", "baseUrl": "https://yt/hi-asr"},
+            {"languageCode": "en", "baseUrl": "https://yt/en-manual"},
+            {"languageCode": "fr", "baseUrl": "https://yt/fr-manual"},
+        ]
+        picked = youtube_course.pick_caption_track(tracks)
+        self.assertEqual(picked["baseUrl"], "https://yt/en-manual")
+
+        only_asr = [{"languageCode": "hi", "kind": "asr", "baseUrl": "https://yt/hi-asr"}]
+        self.assertEqual(youtube_course.pick_caption_track(only_asr)["baseUrl"], "https://yt/hi-asr")
+
+    def test_parse_json3_transcript_groups_by_20_seconds(self):
+        raw = json.dumps({
+            "events": [
+                {"tStartMs": 1000, "segs": [{"utf8": "Hello "}, {"utf8": "class"}]},
+                {"tStartMs": 9000, "segs": [{"utf8": "today we learn algebra."}]},
+                {"tStartMs": 26000, "segs": [{"utf8": "Second block starts here."}]},
+                {"tStartMs": 3665000, "segs": [{"utf8": "One hour mark."}]},
+            ]
+        })
+        out = youtube_course.parse_json3_transcript(raw)
+        lines = out.splitlines()
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(lines[0], "[00:01] Hello class today we learn algebra.")
+        self.assertEqual(lines[1], "[00:26] Second block starts here.")
+        self.assertEqual(lines[2], "[1:01:05] One hour mark.")
+
+    def test_slice_transcript_for_prompt_centers_on_timestamp(self):
+        lines = [f"[{youtube_course._fmt_stamp(i * 30)}] Segment number {i} explaining topic {i}." for i in range(200)]
+        full = "\n".join(lines)
+        excerpt = youtube_course.slice_transcript_for_prompt(full, timestamp_sec=3600, max_chars=700)
+        self.assertIn("[00:00]", excerpt)
+        self.assertIn("[1:00:00]", excerpt)
+        self.assertLessEqual(len(excerpt), 700)
+
+        tight = youtube_course.slice_transcript_for_prompt(full, timestamp_sec=3600, max_chars=300)
+        self.assertIn("[1:00:00]", tight)
+        self.assertLessEqual(len(tight), 300)
+
+
+class AsyncTranscriptCascadeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_android_innertube_m4_cascade_with_json3(self):
+        youtube_course._META_CACHE.clear()
+
+        class FakeResp:
+            def __init__(self, status_code: int, text: str = "", json_data=None):
+                self.status_code = status_code
+                self.text = text
+                self._json = json_data
+
+            def json(self):
+                return self._json
+
+        class FakeClient:
+            def __init__(self):
+                self.calls = []
+
+            async def post(self, url, **kwargs):
+                self.calls.append(("POST", url))
+                if "/youtubei/v1/player" in url:
+                    return FakeResp(
+                        200,
+                        json_data={
+                            "videoDetails": {
+                                "title": "Percentage Full Class",
+                                "shortDescription": "00:00 Intro\n10:00 Profit Loss",
+                                "author": "Math Sir",
+                                "lengthSeconds": "3600",
+                            },
+                            "captions": {
+                                "playerCaptionsTracklistRenderer": {
+                                    "captionTracks": [
+                                        {
+                                            "languageCode": "hi",
+                                            "kind": "asr",
+                                            "baseUrl": "https://www.youtube.com/api/timedtext?v=AbCdEfGhIjK&fmt=srv3",
+                                        }
+                                    ]
+                                }
+                            },
+                        },
+                    )
+                return FakeResp(404)
+
+            async def get(self, url, **kwargs):
+                self.calls.append(("GET", url))
+                if "fmt=json3" in url:
+                    return FakeResp(
+                        200,
+                        text=json.dumps({
+                            "events": [
+                                {"tStartMs": 2000, "segs": [{"utf8": "Welcome students"}]},
+                                {"tStartMs": 30000, "segs": [{"utf8": "CP and SP formula"}]},
+                            ]
+                        }),
+                    )
+                return FakeResp(404)
+
+        fake = FakeClient()
+        with patch.object(youtube_course.db, "get_client", AsyncMock(return_value=fake)):
+            meta = await youtube_course.fetch_video_metadata("AbCdEfGhIjK", include_transcript=True)
+
+        self.assertEqual(meta["title"], "Percentage Full Class")
+        self.assertEqual(meta["durationSec"], 3600)
+        self.assertEqual(len(meta["chapters"]), 2)
+        self.assertIn("[00:02] Welcome students", meta["transcriptPreview"])
+        self.assertIn("[00:30] CP and SP formula", meta["transcriptFull"])
+        self.assertTrue(any("fmt=json3" in u for _, u in fake.calls))
 
 
 if __name__ == "__main__":

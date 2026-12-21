@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "StudyPlanner Clean Player",
+  "version": "1.0.0",
+  "description": "Blocks YouTube ads and overlays inside StudyPlanner embedded lectures (and YouTube) using network + in-player rules.",
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://*.youtube-nocookie.com/*",
+    "*://*.doubleclick.net/*",
+    "*://*.googlesyndication.com/*",
+    "*://*.googleadservices.com/*",
+    "*://adservice.google.com/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "yt_ad_rules",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.youtube-nocookie.com/*"
+      ],
+      "all_frames": true,
+      "run_at": "document_start",
+      "world": "MAIN",
+      "js": ["youtube-clean.js"]
+    }
+  ]
+}
