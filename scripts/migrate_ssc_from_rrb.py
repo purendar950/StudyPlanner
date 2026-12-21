@@ -443,7 +443,7 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         "items": [
             {"id": "ssc-sub", "title": "CHAPTER WISE PYQ", "subtitle": "All Exams Together · 2016–2026", "icon": "book-open", "badge": "", "src": "ssc-sub-data.json"},
             {"id": "exam-ssc-sub", "title": "CHAPTER WISE PYQ (EXAM WISE)", "subtitle": "Exam Wise Folder · 2016–2026", "icon": "layers", "badge": "New", "src": "exam-ssc-sub-data.json"},
-            {"id": "ssc-sub-top", "title": "SSC TOP QUESTIONS", "subtitle": "All SSC Exams Top Questions", "icon": "star", "badge": "Coming Soon", "comingSoon": True, "src": "ssc-sub-top-data.json"},
+            {"id": "ssc-sub-top", "title": "SSC TOP QUESTIONS", "subtitle": "All SSC Exams Top Questions", "icon": "star", "badge": "New", "src": "ssc-sub-top-data.json"},
             {"id": "cgl", "title": "SSC CGL", "subtitle": "Combined Graduate Level · Mocks & 2016–2026 PYQs", "icon": "grad-cap", "badge": "", "src": "cgl-data.json"},
             {"id": "chsl", "title": "SSC CHSL", "subtitle": "Combined Higher Secondary Level · Mocks & 2018–2025 PYQs", "icon": "notebook", "badge": "", "src": "chsl-data.json"},
             {"id": "mts", "title": "SSC MTS", "subtitle": "Multi Tasking Staff · Mocks & 2017–2025 PYQs", "icon": "briefcase", "badge": "", "src": "mts-data.json"},
@@ -1357,8 +1357,16 @@ def build_all_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, bytes],
         },
     )
 
-    # 7C. ssc-sub-top (All PYQs Till 2024 removed)
-    put_pub(
+    # 7C. ssc-sub-top placeholder only when no real TOP data exists
+    _top_seed = out_dir / "public" / "catalog" / "v2" / "ssc-sub-top-data.json"
+    _top_has_data = False
+    if _top_seed.is_file():
+        try:
+            _top_has_data = bool(json.loads(_top_seed.read_text(encoding="utf-8")).get("children"))
+        except ValueError:
+            _top_has_data = False
+    if not _top_has_data:
+      put_pub(
         "catalog/v2/ssc-sub-top-data.json",
         {
             "pkg": "ssc",
