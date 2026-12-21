@@ -86,7 +86,7 @@ def _require_paid_pass(user: AuthUser, feature: str) -> None:
         )
 
 
-def _extract_json_array(text: str) -> list[dict[str, Any]]:
+def _extract_json_array(text: str, max_items: int | None = None) -> list[dict[str, Any]]:
     raw = str(text or "").strip()
     fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", raw, re.I)
     if fence:
@@ -101,7 +101,8 @@ def _extract_json_array(text: str) -> list[dict[str, Any]]:
     if not isinstance(parsed, list):
         raise ValueError("Expected list of questions")
     clean: list[dict[str, Any]] = []
-    for q in parsed[:5]:
+    source_rows = parsed if max_items is None else parsed[:max_items]
+    for q in source_rows:
         if not isinstance(q, dict):
             continue
         q_text = str(q.get("question") or "").strip()
@@ -113,12 +114,23 @@ def _extract_json_array(text: str) -> list[dict[str, Any]]:
         except (TypeError, ValueError):
             ans = 0
         ans = max(0, min(len(opts) - 1, ans))
-        clean.append({
+        t_str = str(q.get("timeStr") or "").strip()
+        t_sec = youtube_course.parse_clock_duration(t_str) if t_str else -1
+        if t_sec < 0 and q.get("time") is not None:
+            try:
+                t_sec = max(0, int(q.get("time")))
+            except (TypeError, ValueError):
+                t_sec = -1
+        item: dict[str, Any] = {
             "question": q_text,
             "options": opts,
             "correctAnswer": ans,
             "explanation": str(q.get("explanation") or "").strip(),
-        })
+        }
+        if t_sec >= 0:
+            item["time"] = t_sec
+            item["timeStr"] = youtube_course._fmt_stamp(t_sec)
+        clean.append(item)
     return clean
 
 
@@ -179,6 +191,9 @@ class CourseQuizReq(BaseModel):
     videoTitle: str = ""
     videoDescription: str = ""
     activeChapter: str = ""
+    mode: str = "solved"  # "solved" (extract all teacher questions, no cap) | "concept"
+    chunkIndex: int = Field(default=0, ge=0, le=200)
+    count: int = Field(default=8, ge=3, le=15)
     provider: CustomProviderConfig | None = None
 
 
@@ -919,37 +934,163 @@ async def generate_complete_video_notes(
     }
 
 
+async def _extract_window_solved_questions(
+    win: dict[str, Any],
+    title: str,
+    provider: CustomProviderConfig | None,
+    user: AuthUser,
+) -> tuple[list[dict[str, Any]], str, str]:
+    prompt = (
+        "Extract EVERY SINGLE question, MCQ, PYQ, or numerical problem that the teacher reads, discusses, or solves "
+        "inside this lecture transcript segment. DO NOT skip or summarize any question — output ALL of them in chronological order.\n"
+        f"Lecture Title: {title or 'Lecture'}\n"
+        f"Transcript Segment ({win['label']}):\n{win['text']}\n\n"
+        "RULES:\n"
+        "- If the teacher solves 0 questions in this segment (pure theory), return [].\n"
+        "- Reconstruct clean 4 options if any were spoken/omitted, mark correctAnswer (0-3), write a clear step-by-step "
+        "solution matching how the teacher solved it, and include exact timeStr from the transcript line.\n"
+        "- Return STRICT JSON array ONLY (no prose):\n"
+        '[{"timeStr":"12:34","question":"...","options":["A","B","C","D"],"correctAnswer":0,"explanation":"..."}]'
+    )
+    ai_res = await ai_chat(
+        AiChatRequest(
+            messages=[
+                ChatMessage(
+                    role="system",
+                    content="You extract every exam question and solution discussed in a lecture transcript into strict JSON arrays.",
+                ),
+                ChatMessage(role="user", content=prompt),
+            ],
+            provider=provider,
+            temperature=0.25,
+            max_tokens=3600,
+        ),
+        user=user,
+    )
+    try:
+        items = _extract_json_array(ai_res.get("reply") or "", max_items=None)
+    except Exception:
+        items = []
+    # Anchor missing timeStr onto window startSec cleanly
+    for item in items:
+        if "time" not in item:
+            item["time"] = int(win["startSec"])
+            item["timeStr"] = youtube_course._fmt_stamp(int(win["startSec"]))
+    return items, str(ai_res.get("provider") or ""), str(ai_res.get("model") or "")
+
+
 @router.post("/quiz/generate")
 async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(require_user)) -> dict[str, Any]:
     _require_paid_pass(user, "Video Quiz Generator")
-    await enforce_rate_limit(
-        "course_quiz_gen",
-        f"{user.id}:{body.videoId}",
-        limit=1,
-        window_sec=180.0,
-        detail="Quiz cooldown active (3 minutes between regenerations for the same video).",
-    )
-    await enforce_rate_limit("course_quiz_user", user.id, limit=10, window_sec=600.0)
+    mode = body.mode.lower().strip()
+    if mode != "solved" or body.chunkIndex == 0:
+        await enforce_rate_limit(
+            "course_quiz_gen",
+            f"{user.id}:{body.videoId}:{mode}",
+            limit=2,
+            window_sec=90.0,
+            detail="Please wait a moment before restarting quiz generation for this video.",
+        )
+    await enforce_rate_limit("course_quiz_user", user.id, limit=60, window_sec=600.0)
 
     title = body.videoTitle
     desc = body.videoDescription
     transcript = ""
+    if body.enrollmentId:
+        try:
+            db_rows, _ = await db.select(
+                "course_videos",
+                select="title,description",
+                filters={"enrollment_id": f"eq.{body.enrollmentId}", "user_id": f"eq.{user.id}", "youtube_video_id": f"eq.{body.videoId}"},
+                limit=1,
+            )
+            if db_rows:
+                title = title or str(db_rows[0].get("title") or "")
+                desc = desc or str(db_rows[0].get("description") or "")
+        except Exception:
+            pass
     try:
         meta = await youtube_course.fetch_video_metadata(body.videoId, include_transcript=True)
         title = title or str(meta.get("title") or "")
         desc = desc or str(meta.get("description") or "")
-        transcript = str(meta.get("transcriptPreview") or meta.get("transcriptFull") or "")
+        transcript = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "")
     except Exception:
         pass
 
+    if mode == "solved" and transcript.strip():
+        windows = youtube_course.split_transcript_into_windows(transcript, window_sec=780, max_window_chars=7500)
+        total_chunks = len(windows)
+        batch_size = 2
+        start_idx = min(body.chunkIndex, total_chunks)
+        batch = windows[start_idx : start_idx + batch_size]
+        if not batch:
+            return {
+                "success": True,
+                "mode": "solved",
+                "questions": [],
+                "chunkIndex": body.chunkIndex,
+                "nextChunkIndex": None,
+                "totalChunks": total_chunks,
+                "coverageLabel": "",
+                "hasTranscript": True,
+            }
+
+        results = await asyncio.gather(
+            *(_extract_window_solved_questions(w, title, body.provider, user) for w in batch),
+            return_exceptions=True,
+        )
+        combined: list[dict[str, Any]] = []
+        seen_stems: set[str] = set()
+        prov = ""
+        mod = ""
+        first_err: Exception | None = None
+        for res in results:
+            if isinstance(res, Exception):
+                if first_err is None:
+                    first_err = res
+                continue
+            items, p_name, m_name = res
+            prov = prov or p_name
+            mod = mod or m_name
+            for it in items:
+                stem_key = re.sub(r"\W+", "", it["question"].lower())[:64]
+                if stem_key and stem_key in seen_stems:
+                    continue
+                if stem_key:
+                    seen_stems.add(stem_key)
+                combined.append(it)
+        if not combined and first_err is not None:
+            if isinstance(first_err, HTTPException):
+                raise first_err
+            raise HTTPException(status_code=502, detail=f"Quiz extraction failed: {first_err}")
+
+        end_idx = start_idx + len(batch)
+        cov = f"{youtube_course._fmt_stamp(int(batch[0]['startSec']))} - {youtube_course._fmt_stamp(int(batch[-1]['endSec']))}"
+        return {
+            "success": True,
+            "mode": "solved",
+            "questions": combined,
+            "chunkIndex": body.chunkIndex,
+            "nextChunkIndex": end_idx if end_idx < total_chunks else None,
+            "totalChunks": total_chunks,
+            "coverageLabel": cov,
+            "hasTranscript": True,
+            "provider": prov,
+            "model": mod,
+        }
+
+    # Concept Quiz mode OR transcript-unavailable fallback
+    sampled = youtube_course.sample_transcript_for_chapters(transcript, max_chars=9000) if transcript else ""
+    q_count = body.count if mode == "concept" else 8
     prompt = (
-        "Generate exactly 5 high-yield multiple-choice exam questions based on this lecture.\n"
+        f"Generate {q_count} high-yield multiple-choice exam questions with solutions based on this lecture.\n"
         f"Lecture Title: {title or 'Lecture'}\n"
         f"Focus Topic / Chapter: {body.activeChapter or 'Full lecture'}\n"
         f"Description / Topics:\n{desc[:2500]}\n"
-        + (f"Transcript Excerpt:\n{transcript[:4000]}\n" if transcript else "")
-        + "\nReturn STRICT JSON array ONLY (no prose) with 5 objects:\n"
-        '[{"question":"...","options":["A","B","C","D"],"correctAnswer":0,"explanation":"..."}]'
+        + (f"Transcript Excerpts:\n{sampled}\n" if sampled else "")
+        + "\nInclude clickable timeStr ([MM:SS]) where relevant and clear step-by-step explanations.\n"
+        "Return STRICT JSON array ONLY (no prose):\n"
+        '[{"timeStr":"00:00","question":"...","options":["A","B","C","D"],"correctAnswer":0,"explanation":"..."}]'
     )
 
     ai_res = await ai_chat(
@@ -957,25 +1098,31 @@ async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(req
             messages=[
                 ChatMessage(
                     role="system",
-                    content="You are an exam question writer. Output only valid JSON arrays of 5 MCQs.",
+                    content="You are an exam question writer. Output only valid JSON arrays of MCQs.",
                 ),
                 ChatMessage(role="user", content=prompt),
             ],
             provider=body.provider,
             temperature=0.35,
-            max_tokens=1600,
+            max_tokens=2600,
         ),
         user=user,
     )
     try:
-        questions = _extract_json_array(ai_res.get("reply") or "")
+        questions = _extract_json_array(ai_res.get("reply") or "", max_items=q_count)
     except Exception as exc:
         raise HTTPException(status_code=502, detail="AI returned invalid quiz format — please retry.") from exc
     if not questions:
         raise HTTPException(status_code=502, detail="Could not extract quiz questions — please retry.")
     return {
         "success": True,
-        "questions": questions[:5],
+        "mode": mode,
+        "questions": questions,
+        "nextChunkIndex": None,
+        "totalChunks": 1,
+        "coverageLabel": "Full Lecture",
+        "hasTranscript": bool(transcript.strip()),
+        "transcriptUnavailable": mode == "solved" and not bool(transcript.strip()),
         "provider": ai_res.get("provider"),
         "model": ai_res.get("model"),
     }

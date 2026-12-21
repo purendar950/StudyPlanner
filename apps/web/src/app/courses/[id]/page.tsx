@@ -749,6 +749,7 @@ function CourseWorkspaceInner() {
                   videoTitle={currentVideo.title}
                   videoDescription={currentDesc}
                   activeChapter={activeChapter?.title || ""}
+                  onSeekTo={(sec) => playerRef.current?.seekTo(sec)}
                   isPaid={isPaid}
                 />
               )}

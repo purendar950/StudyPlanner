@@ -51,6 +51,8 @@ export interface CourseQuizQuestion {
   options: string[];
   correctAnswer: number;
   explanation?: string;
+  time?: number;
+  timeStr?: string;
 }
 
 export function formatHms(seconds: number): string {
@@ -371,13 +373,30 @@ export function notifyCourseNoteUpdated(enrollmentId: string, videoId: string, c
   } catch {}
 }
 
+export type QuizMode = "solved" | "concept";
+
 export async function generateCourseQuiz(body: {
   enrollmentId: string;
   videoId: string;
   videoTitle: string;
   videoDescription: string;
   activeChapter: string;
-}): Promise<{ success: boolean; questions: CourseQuizQuestion[]; provider?: string; model?: string }> {
+  mode?: QuizMode;
+  chunkIndex?: number;
+  count?: number;
+}): Promise<{
+  success: boolean;
+  mode?: QuizMode;
+  questions: CourseQuizQuestion[];
+  chunkIndex?: number;
+  nextChunkIndex?: number | null;
+  totalChunks?: number;
+  coverageLabel?: string;
+  hasTranscript?: boolean;
+  transcriptUnavailable?: boolean;
+  provider?: string;
+  model?: string;
+}> {
   return apiJson("/courses/quiz/generate", {
     method: "POST",
     body: JSON.stringify({ ...body, provider: activeProviderPayload() }),

@@ -888,6 +888,54 @@ def sample_transcript_for_chapters(transcript: str, max_chars: int = 11000) -> s
     return "\n".join(out)
 
 
+def split_transcript_into_windows(
+    transcript: str, window_sec: int = 780, max_window_chars: int = 7500
+) -> list[dict[str, Any]]:
+    """Split full timestamped transcript sequentially into time-bounded chunks for full-video extraction."""
+    lines = [ln.strip() for ln in str(transcript or "").splitlines() if ln.strip()]
+    if not lines:
+        return []
+
+    stamped: list[tuple[int, str]] = []
+    for line in lines:
+        m = re.match(r"^\[(?:(\d+):)?(\d{1,2}):(\d{2})\]", line)
+        if m:
+            sec = int(m.group(1) or 0) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+        else:
+            sec = stamped[-1][0] if stamped else 0
+        stamped.append((sec, line))
+
+    windows: list[dict[str, Any]] = []
+    cur_lines: list[str] = []
+    cur_chars = 0
+    win_start = stamped[0][0]
+    last_sec = win_start
+
+    for sec, line in stamped:
+        if cur_lines and ((sec - win_start) >= window_sec or cur_chars + len(line) + 1 > max_window_chars):
+            windows.append({
+                "startSec": win_start,
+                "endSec": last_sec,
+                "label": f"{_fmt_stamp(win_start)} - {_fmt_stamp(last_sec)}",
+                "text": "\n".join(cur_lines),
+            })
+            cur_lines = []
+            cur_chars = 0
+            win_start = sec
+        cur_lines.append(line)
+        cur_chars += len(line) + 1
+        last_sec = sec
+
+    if cur_lines:
+        windows.append({
+            "startSec": win_start,
+            "endSec": last_sec,
+            "label": f"{_fmt_stamp(win_start)} - {_fmt_stamp(last_sec)}",
+            "text": "\n".join(cur_lines),
+        })
+    return windows
+
+
 async def fetch_video_metadata(video_id: str, include_transcript: bool = False) -> dict[str, Any]:
     """Fetch full video description, parsed chapters, and optional transcript (M4/Web/M1 cascade)."""
     vid = str(video_id or "").strip()

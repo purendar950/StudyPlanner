@@ -71,10 +71,18 @@ class YouTubeCourseParserTests(unittest.TestCase):
         self.assertNotIn("<script", clean)
 
     def test_extract_json_array_and_paid_gate(self):
-        raw = '```json\n[{"question":"Q1?","options":["A","B","C","D"],"correctAnswer":2,"explanation":"Because"}]\n```'
+        raw = '```json\n[{"timeStr":"04:15","question":"Q1?","options":["A","B","C","D"],"correctAnswer":2,"explanation":"Because"}]\n```'
         qs = courses_router._extract_json_array(raw)
         self.assertEqual(len(qs), 1)
         self.assertEqual(qs[0]["correctAnswer"], 2)
+        self.assertEqual(qs[0]["time"], 255)
+        self.assertEqual(qs[0]["timeStr"], "04:15")
+
+        many = json.dumps([
+            {"timeStr": f"0{i}:00", "question": f"Question {i}?", "options": ["A", "B"], "correctAnswer": 0}
+            for i in range(1, 9)
+        ])
+        self.assertEqual(len(courses_router._extract_json_array(many, max_items=None)), 8)
 
         free_user = SimpleNamespace(is_paid=False)
         with self.assertRaises(HTTPException) as ctx:
@@ -151,6 +159,13 @@ class YouTubeCourseParserTests(unittest.TestCase):
         self.assertEqual([c["time"] for c in chaps], [0, 310, 1125])
         self.assertEqual(chaps[1]["title"], "Scalar & Vector")
         self.assertEqual(chaps[2]["title"], "Newton Laws")
+
+    def test_split_transcript_into_windows(self):
+        lines = "\n".join(f"[{youtube_course._fmt_stamp(i * 60)}] Question number {i} explained." for i in range(35))
+        wins = youtube_course.split_transcript_into_windows(lines, window_sec=600, max_window_chars=5000)
+        self.assertGreaterEqual(len(wins), 3)
+        self.assertEqual(wins[0]["startSec"], 0)
+        self.assertIn("Question number 0", wins[0]["text"])
 
 
 class AsyncTranscriptCascadeTests(unittest.IsolatedAsyncioTestCase):
