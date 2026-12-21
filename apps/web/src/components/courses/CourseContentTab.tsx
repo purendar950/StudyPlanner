@@ -74,6 +74,22 @@ export function CourseContentTab({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+      <style>{`
+        @keyframes sp-beacon-ping {
+          0% { transform: scale(0.95); opacity: 0.75; }
+          75%, 100% { transform: scale(2.05); opacity: 0; }
+        }
+        @keyframes sp-eq-bar {
+          0%, 100% { height: 4px; }
+          50% { height: 11px; }
+        }
+        .sp-beacon-ring {
+          animation: sp-beacon-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+        .sp-eq-b1 { animation: sp-eq-bar 0.75s ease-in-out infinite; }
+        .sp-eq-b2 { animation: sp-eq-bar 0.75s ease-in-out 0.2s infinite; }
+        .sp-eq-b3 { animation: sp-eq-bar 0.75s ease-in-out 0.4s infinite; }
+      `}</style>
       <div style={{ padding: "12px 14px", borderBottom: "1px solid var(--border)", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -353,20 +369,93 @@ export function CourseContentTab({
                       const isPassed = isCurrent && nxt && currentTimeSec >= nxt.time;
                       return (
                         <div key={`${ch.time}-${ci}`} style={{ display: "flex", alignItems: "stretch", gap: 8, flexShrink: 0 }}>
-                          {/* SyncStudy-style vertical timeline dot + line */}
-                          <div style={{ width: 14, display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
-                            <div style={{ width: 1, flex: 1, background: ci === 0 ? "transparent" : "var(--border)" }} />
-                            <span
+                          {/* SyncStudy-style 3-state animated timeline marker + line */}
+                          <div style={{ width: 20, display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
+                            <div
                               style={{
-                                width: isActiveTopic ? 9 : 6,
-                                height: isActiveTopic ? 9 : 6,
-                                borderRadius: 999,
-                                background: isActiveTopic ? "#34d399" : isPassed ? "#10b981" : "var(--border)",
-                                boxShadow: isActiveTopic ? "0 0 8px rgba(52,211,153,0.8)" : "none",
-                                flexShrink: 0,
+                                width: 1.5,
+                                flex: 1,
+                                background: ci === 0 ? "transparent" : isPassed || isActiveTopic ? "rgba(16,185,129,0.45)" : "var(--border)",
                               }}
                             />
-                            <div style={{ width: 1, flex: 1, background: ci === chapters.length - 1 ? "transparent" : "var(--border)" }} />
+                            {isActiveTopic ? (
+                              <span
+                                style={{
+                                  position: "relative",
+                                  width: 18,
+                                  height: 18,
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <span
+                                  className="sp-beacon-ring"
+                                  style={{
+                                    position: "absolute",
+                                    inset: 1,
+                                    borderRadius: 999,
+                                    background: "rgba(16,185,129,0.55)",
+                                  }}
+                                />
+                                <span
+                                  style={{
+                                    position: "relative",
+                                    width: 12,
+                                    height: 12,
+                                    borderRadius: 999,
+                                    background: "#10b981",
+                                    boxShadow: "0 0 12px rgba(52,211,153,0.95)",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                  }}
+                                >
+                                  <span style={{ width: 4, height: 4, borderRadius: 999, background: "#ffffff" }} />
+                                </span>
+                              </span>
+                            ) : isPassed ? (
+                              <span
+                                style={{
+                                  width: 17,
+                                  height: 17,
+                                  borderRadius: 999,
+                                  background: "rgba(16,185,129,0.16)",
+                                  border: "1px solid rgba(16,185,129,0.5)",
+                                  color: "#10b981",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <Check size={10} strokeWidth={3} />
+                              </span>
+                            ) : (
+                              <span
+                                style={{
+                                  width: 14,
+                                  height: 14,
+                                  borderRadius: 999,
+                                  background: "var(--surface-2)",
+                                  border: "1px solid var(--border)",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <span style={{ width: 4, height: 4, borderRadius: 999, background: "var(--muted)", opacity: 0.7 }} />
+                              </span>
+                            )}
+                            <div
+                              style={{
+                                width: 1.5,
+                                flex: 1,
+                                background: ci === chapters.length - 1 ? "transparent" : isPassed ? "rgba(16,185,129,0.45)" : "var(--border)",
+                              }}
+                            />
                           </div>
 
                           <button
@@ -385,6 +474,7 @@ export function CourseContentTab({
                               border: isActiveTopic ? "1px solid rgba(16,185,129,0.55)" : "1px solid var(--border)",
                               background: isActiveTopic ? "rgba(16,185,129,0.14)" : "var(--surface-2)",
                               cursor: "pointer",
+                              transition: "background 0.2s ease, border-color 0.2s ease",
                             }}
                           >
                             <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0, flex: 1 }}>
@@ -426,14 +516,22 @@ export function CourseContentTab({
                               {isActiveTopic && (
                                 <span
                                   style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 4,
                                     fontSize: 9,
                                     fontWeight: 800,
-                                    padding: "2px 6px",
-                                    borderRadius: 6,
-                                    background: "rgba(16,185,129,0.22)",
-                                    color: "#34d399",
+                                    padding: "3px 7px",
+                                    borderRadius: 999,
+                                    background: "#10b981",
+                                    color: "#052e16",
                                   }}
                                 >
+                                  <span style={{ display: "inline-flex", alignItems: "flex-end", gap: 1.5, height: 11 }}>
+                                    <span className="sp-eq-b1" style={{ width: 2, borderRadius: 2, background: "#052e16" }} />
+                                    <span className="sp-eq-b2" style={{ width: 2, borderRadius: 2, background: "#052e16" }} />
+                                    <span className="sp-eq-b3" style={{ width: 2, borderRadius: 2, background: "#052e16" }} />
+                                  </span>
                                   PLAYING
                                 </span>
                               )}
