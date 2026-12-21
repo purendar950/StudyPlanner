@@ -285,3 +285,17 @@ def test_reconcile_skips_youtube_course_items():
     attempts = [{"quiz_id": "yt:abcd1234:vid1", "score": 99, "at_no": 1, "created_at": "2026-12-20T10:00:00Z"}]
     out, to_persist = _reconcile_rows_with_attempts(rows, attempts)
     assert out[0]["status"] == "todo" and to_persist == []
+
+
+def test_assign_selected_dates_modes():
+    from datetime import date
+    from app.services import planner_schedule
+
+    same = planner_schedule.assign_selected_dates(3, date(2026, 12, 21), per_day=1, same_day=True)
+    assert same == ["2026-12-21", "2026-12-21", "2026-12-21"]
+
+    # Skip Saturday (6) and Sunday (0) — 2026-12-25 is Friday, next allowed day is Monday 2026-12-28
+    weekdays = planner_schedule.assign_selected_dates(
+        4, date(2026, 12, 25), per_day=2, days_of_week=[1, 2, 3, 4, 5], same_day=False
+    )
+    assert weekdays == ["2026-12-25", "2026-12-25", "2026-12-28", "2026-12-28"]

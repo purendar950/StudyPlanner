@@ -8,6 +8,12 @@ import { generateMocks, getMockOptions } from "@/lib/planner-client";
 vi.mock("@/lib/planner-client", () => ({
   getMockOptions: vi.fn(),
   generateMocks: vi.fn(),
+  previewMocks: vi.fn(),
+  addSelectedMocks: vi.fn(),
+  PLANNER_EXAM_CHOICES: [
+    { exam: "cgl", board: "ssc", label: "SSC CGL" },
+    { exam: "ntpcg", board: "railway", label: "RRB NTPC (Grad)" },
+  ],
 }));
 
 const mix = { full: 1, sectional: 0, chapter: 0, topic: 0 };

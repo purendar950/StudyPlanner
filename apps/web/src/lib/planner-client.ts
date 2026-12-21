@@ -113,3 +113,44 @@ export async function rescheduleOverdue(body: {
     body: JSON.stringify(body),
   });
 }
+
+export const PLANNER_EXAM_CHOICES: Array<{ exam: string; board: string; label: string }> = [
+  { exam: "cgl", board: "ssc", label: "SSC CGL" },
+  { exam: "chsl", board: "ssc", label: "SSC CHSL" },
+  { exam: "mts", board: "ssc", label: "SSC MTS" },
+  { exam: "cpo", board: "ssc", label: "SSC CPO" },
+  { exam: "steno", board: "ssc", label: "SSC Steno" },
+  { exam: "selection-post", board: "ssc", label: "SSC Selection Post" },
+  { exam: "gd", board: "ssc", label: "SSC GD" },
+  { exam: "ntpcg", board: "railway", label: "RRB NTPC (Grad)" },
+  { exam: "ntpc-ug", board: "railway", label: "RRB NTPC (UG)" },
+  { exam: "group-d", board: "railway", label: "RRB Group D" },
+  { exam: "alp", board: "railway", label: "RRB ALP" },
+  { exam: "rrb-je", board: "railway", label: "RRB JE" },
+  { exam: "rrb-technician-gr1", board: "railway", label: "RRB Technician Gr I" },
+  { exam: "rrb-technician-gr3", board: "railway", label: "RRB Technician Gr III" },
+  { exam: "delhi-police", board: "ssc", label: "Delhi Police" },
+  { exam: "dp-head-constable", board: "ssc", label: "DP Head Constable" },
+  { exam: "cop", board: "up-police", label: "UP Police COP" },
+];
+
+export type AddSelectedMocksBody = {
+  planId: string;
+  items: Array<{ id: string; kind: MockKind; section?: string; exam?: string; board?: string }>;
+  exam?: string;
+  board?: string;
+  startDate?: string;
+  perDay?: number;
+  sameDay?: boolean;
+  daysOfWeek?: number[];
+  runMode?: string;
+};
+
+export async function addSelectedMocks(
+  body: AddSelectedMocksBody
+): Promise<{ items: unknown[]; skipped: unknown[]; requested: number; scheduled: number }> {
+  return apiJson("/planner/plans/add-selected", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}

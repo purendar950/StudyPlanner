@@ -783,6 +783,14 @@ export function PlannerClient() {
           planId={planId}
           defaultExam={planExamSlug}
           defaultBoard={planBoardSlug}
+          selectedDate={toYMD(selected)}
+          existingTasks={tasks.map((t) => ({
+            quizId: t.quizId,
+            section: t.testUrl
+              ? new URLSearchParams(t.testUrl.split("?")[1] || "").get("section") || ""
+              : "",
+            title: t.title,
+          }))}
           onGenerated={() => void load()}
         />
       );

@@ -2,7 +2,14 @@
 
 import React, { useState } from "react";
 import { type MockKind } from "@/lib/mock-scheduler";
-import { generateMocks, getMockOptions, previewMocks, type MockOptions } from "@/lib/planner-client";
+import {
+  PLANNER_EXAM_CHOICES,
+  generateMocks,
+  getMockOptions,
+  previewMocks,
+  type MockOptions,
+} from "@/lib/planner-client";
+import { MockBrowserModal } from "./MockBrowserModal";
 
 export const KINDS: MockKind[] = ["full", "sectional", "chapter", "topic"];
 const LABELS: Record<MockKind, string> = {
@@ -23,8 +30,6 @@ export function dailyTotal(mix: Record<MockKind, number>): number {
 }
 
 /* Demo (AI Generator card) field + button classes, all present in the scoped SyncStudy CSS. */
-const INPUT =
-  "w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground cursor-text focus:outline-none focus:border-emerald-500/50 transition-colors";
 const INPUT_XS =
   "w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none focus:border-emerald-500/50 transition-colors";
 const LABEL = "text-xs font-medium text-muted-foreground block mb-1.5";
@@ -37,10 +42,19 @@ type Props = {
   planId: string;
   defaultExam?: string;
   defaultBoard?: string;
+  selectedDate?: string;
+  existingTasks?: Array<{ quizId?: string; section?: string; title?: string }>;
   onGenerated: (items: unknown[]) => void;
 };
 
-export function MockAutoScheduler({ planId, defaultExam = "cgl", defaultBoard = "ssc", onGenerated }: Props) {
+export function MockAutoScheduler({
+  planId,
+  defaultExam = "cgl",
+  defaultBoard = "ssc",
+  selectedDate,
+  existingTasks = [],
+  onGenerated,
+}: Props) {
   const [exam, setExam] = useState(defaultExam || "cgl");
   const [board, setBoard] = useState(defaultBoard || "ssc");
   const [mix, setMix] = useState<Record<MockKind, number>>({ full: 1, sectional: 0, chapter: 0, topic: 0 });
@@ -57,6 +71,8 @@ export function MockAutoScheduler({ planId, defaultExam = "cgl", defaultBoard = 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [msgOk, setMsgOk] = useState(false);
+  const [browserOpen, setBrowserOpen] = useState(false);
+  const [browserKind, setBrowserKind] = useState<MockKind>("full");
 
   React.useEffect(() => {
     if (defaultExam) setExam(defaultExam);
@@ -66,6 +82,10 @@ export function MockAutoScheduler({ planId, defaultExam = "cgl", defaultBoard = 
     if (defaultBoard) setBoard(defaultBoard);
   }, [defaultBoard]);
 
+  const openBrowser = (k: MockKind) => {
+    setBrowserKind(k);
+    setBrowserOpen(true);
+  };
 
   const load = async () => {
     setBusy(true);
@@ -84,8 +104,6 @@ export function MockAutoScheduler({ planId, defaultExam = "cgl", defaultBoard = 
     setBusy(true);
     setMsg("");
     try {
-      // Same backend path as Generate, so the preview is exactly what gets scheduled
-      // (same catalog pool, same already-scheduled exclusions, same dates).
       const res = await previewMocks({
         planId,
         startDate,
@@ -136,37 +154,67 @@ export function MockAutoScheduler({ planId, defaultExam = "cgl", defaultBoard = 
     }
   };
 
+  const examValue = `${exam}:${board}`;
+  const hasKnownExam = PLANNER_EXAM_CHOICES.some((c) => `${c.exam}:${c.board}` === examValue);
+
   return (
     <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
-      {/* Demo AI Generator header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2 text-foreground">
           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-sparkles w-4 h-4 text-emerald-500" aria-hidden="true">
             <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
           </svg>
-          <h3 className="text-sm font-bold">AI Generator</h3>
+          <h3 className="text-sm font-bold">Mock Scheduler</h3>
         </div>
-        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">Ultra</span>
+        <button
+          type="button"
+          onClick={() => openBrowser("full")}
+          className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors"
+        >
+          Browse
+        </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label className={LABEL}>Exam</label>
-          <input className={INPUT_XS} value={exam} onChange={(e) => setExam(e.target.value)} placeholder="e.g. cgl" />
-        </div>
-        <div>
-          <label className={LABEL}>Board</label>
-          <input className={INPUT_XS} value={board} onChange={(e) => setBoard(e.target.value)} placeholder="e.g. ssc" />
-        </div>
+      <div>
+        <label className={LABEL}>Exam</label>
+        <select
+          className={INPUT_XS}
+          value={examValue}
+          onChange={(e) => {
+            const [ex, bd] = e.target.value.split(":");
+            if (ex && bd) {
+              setExam(ex);
+              setBoard(bd);
+              setOptions(null);
+            }
+          }}
+        >
+          {!hasKnownExam && (
+            <option value={examValue}>{exam.toUpperCase()} ({board})</option>
+          )}
+          {PLANNER_EXAM_CHOICES.map((c) => (
+            <option key={`${c.exam}:${c.board}`} value={`${c.exam}:${c.board}`}>
+              {c.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <label className={`${LABEL} mt-3`}>Mocks per day</label>
       <div className="space-y-2">
         {KINDS.map((k) => (
-          <div key={k} className="flex items-center gap-2 bg-muted/50 border border-border rounded-xl px-3 py-2">
-            <span className="flex-1 text-xs font-semibold text-foreground">{LABELS[k]}</span>
+          <div key={k} className="flex items-center gap-1.5 bg-muted/50 border border-border rounded-xl px-2.5 py-2">
+            <span className="flex-1 text-xs font-semibold text-foreground truncate">{LABELS[k]}</span>
+            <button
+              type="button"
+              onClick={() => openBrowser(k)}
+              title={`Browse and pick ${LABELS[k].toLowerCase()}`}
+              className="text-[10px] font-bold px-1.5 py-0.5 rounded-md border border-border bg-card text-emerald-400 hover:border-emerald-500/40 transition-colors shrink-0"
+            >
+              Pick
+            </button>
             <button type="button" aria-label={`decrease ${k}`} className={STEP_BTN} onClick={() => setMix((m) => stepMix(m, k, -1))}>−</button>
-            <span className="w-5 text-center text-xs font-extrabold text-foreground">{mix[k]}</span>
+            <span className="w-4 text-center text-xs font-extrabold text-foreground">{mix[k]}</span>
             <button type="button" aria-label={`increase ${k}`} className={STEP_BTN} onClick={() => setMix((m) => stepMix(m, k, 1))}>+</button>
           </div>
         ))}
@@ -200,19 +248,18 @@ export function MockAutoScheduler({ planId, defaultExam = "cgl", defaultBoard = 
       </div>
 
       <div className="space-y-2">
-        <button type="button" className={SECONDARY} onClick={() => void load()} disabled={busy}>
-          {options ? "Reload mocks" : "Load mocks"}
+        <button type="button" className={SECONDARY} onClick={() => openBrowser("full")} disabled={busy}>
+          Browse &amp; Pick Mocks
         </button>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className={SECONDARY} onClick={() => void showPreview()} disabled={busy}>Preview</button>
           <button type="button" className="cp-button cp-primary w-full" onClick={() => void generate()} disabled={busy}>
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-lock w-4 h-4" aria-hidden="true">
-              <rect width="18" height="11" x="3" y="11" rx="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
             Generate schedule
           </button>
         </div>
+        <button type="button" className="w-full text-[10.5px] font-semibold text-muted-foreground hover:text-foreground py-1" onClick={() => void load()} disabled={busy}>
+          {options ? "Reload mocks" : "Load mocks"}
+        </button>
       </div>
 
       {preview.length > 0 && (
@@ -233,6 +280,23 @@ export function MockAutoScheduler({ planId, defaultExam = "cgl", defaultBoard = 
       )}
 
       {msg && <p className={`mt-2 text-[11px] text-center ${msgOk ? "text-emerald-400" : "text-amber-400"}`}>{msg}</p>}
+
+      <MockBrowserModal
+        open={browserOpen}
+        onClose={() => setBrowserOpen(false)}
+        planId={planId}
+        initialExam={exam}
+        initialBoard={board}
+        initialKind={browserKind}
+        initialStartDate={selectedDate || startDate}
+        cachedOptions={options}
+        existingTasks={existingTasks}
+        onAdded={(count) => {
+          onGenerated([]);
+          setMsgOk(true);
+          setMsg(`Added ${count} selected mock${count === 1 ? "" : "s"} to planner.`);
+        }}
+      />
     </div>
   );
 }

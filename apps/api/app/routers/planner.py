@@ -59,6 +59,26 @@ class AddMocksReq(BaseModel):
     interface: str = "ediquity"
 
 
+class SelectedMockItem(BaseModel):
+    id: str = Field(..., min_length=1, max_length=160)
+    kind: str = "full"
+    section: str = ""
+    exam: str = ""
+    board: str = ""
+
+
+class AddSelectedMocksReq(BaseModel):
+    planId: str
+    items: list[SelectedMockItem] = Field(..., min_length=1, max_length=200)
+    exam: str = ""
+    board: str = ""
+    startDate: str = ""
+    perDay: int = Field(default=1, ge=1, le=10)
+    sameDay: bool = False
+    daysOfWeek: list[int] = Field(default_factory=lambda: [0, 1, 2, 3, 4, 5, 6])
+    runMode: str = "cbt"
+
+
 def validate_generate_request(start: str, target: str, days: list[int], mix: dict) -> None:
     """Re-exported for tests; delegates to the pure schedule service."""
     planner_schedule.validate_generate_request(start, target, days, mix)
@@ -717,6 +737,112 @@ async def add_mocks(body: AddMocksReq, user: AuthUser = Depends(require_user)) -
         "skipped": skipped,
         "requested": count,
         "available": len(candidates),
+        "scheduled": len(final),
+    }
+
+
+@router.post("/plans/add-selected")
+async def add_selected_mocks(body: AddSelectedMocksReq, user: AuthUser = Depends(require_user)) -> dict:
+    """Add exact user-selected catalog mocks to a plan (server-verified against catalog)."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    await enforce_rate_limit("planner_add_selected", user.id, limit=20, window_sec=60.0)
+    plan_id = str(body.planId or "").strip()
+    if not plan_id:
+        raise HTTPException(status_code=400, detail="planId is required")
+    rows, _ = await db.select(
+        "planner_plans", filters={"id": f"eq.{plan_id}", "user_id": f"eq.{user.id}"}, limit=1
+    )
+    plan = rows[0] if rows else None
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+
+    try:
+        start_raw = str(body.startDate or "").strip()[:10] or date.today().isoformat()
+        start = max(date.fromisoformat(start_raw), date.today())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="startDate must be YYYY-MM-DD") from None
+
+    default_exam = str(body.exam or plan.get("exam") or "cgl").strip().lower()
+    default_board = str(body.board or plan.get("board") or "ssc").strip().lower()
+
+    # Load authoritative catalog entries once per unique (exam, board) pair
+    pairs = {
+        (str(it.exam or default_exam).strip().lower(), str(it.board or default_board).strip().lower())
+        for it in body.items
+    }
+    catalog_by_pair: dict[tuple[str, str], dict[tuple[str, str, str], dict]] = {}
+    for ex, bd in pairs:
+        pool = await planner_catalog.build_mock_options(exam=ex, board=bd, user=user)
+        idx: dict[tuple[str, str, str], dict] = {}
+        for kind_name in planner_schedule.KINDS:
+            for e in pool.get(kind_name, []):
+                k = (str(e.get("id") or ""), kind_name, str(e.get("section") or "").strip().lower())
+                idx.setdefault(k, e)
+                # Fallback lookup ignoring kind if caller passed slightly different kind label
+                idx.setdefault((str(e.get("id") or ""), "", str(e.get("section") or "").strip().lower()), e)
+        catalog_by_pair[(ex, bd)] = idx
+
+    item_rows, _ = await db.select("planner_items", filters={"user_id": f"eq.{user.id}"}, limit=5000)
+    used_pairs = {
+        (str(r.get("quiz_id") or ""), str(r.get("section") or "").strip().lower())
+        for r in item_rows
+        if r.get("quiz_id")
+    }
+
+    picked: list[dict] = []
+    skipped: list[dict] = []
+    seen_req: set[tuple[str, str]] = set()
+    for it in body.items:
+        ex = str(it.exam or default_exam).strip().lower()
+        bd = str(it.board or default_board).strip().lower()
+        kind_l = str(it.kind or "full").strip().lower()
+        sec_l = str(it.section or "").strip().lower()
+        idx = catalog_by_pair.get((ex, bd), {})
+        entry = idx.get((it.id, kind_l, sec_l)) or idx.get((it.id, "", sec_l))
+        if not entry:
+            skipped.append({"reason": "not found in catalog", "id": it.id})
+            continue
+        pk = (str(entry["id"]), str(entry.get("section") or "").strip().lower())
+        if pk in seen_req or pk in used_pairs:
+            skipped.append({"reason": "already scheduled", "id": entry["id"], "title": entry.get("title", "")})
+            continue
+        seen_req.add(pk)
+        picked.append({**entry, "run": body.runMode or entry.get("run", "cbt")})
+
+    if not picked:
+        return {"items": [], "skipped": skipped, "requested": len(body.items), "scheduled": 0}
+
+    dates = planner_schedule.assign_selected_dates(
+        count=len(picked),
+        start_date=start,
+        per_day=body.perDay,
+        days_of_week=body.daysOfWeek,
+        same_day=body.sameDay,
+    )
+    new_rows = [
+        {
+            "plan_id": plan_id,
+            "user_id": user.id,
+            "quiz_id": e["id"],
+            "section": e.get("section", ""),
+            "title": str(e.get("title") or "Mock")[:200],
+            "test_url": planner_catalog.build_test_url(e),
+            "scheduled_date": sched_d,
+            "status": "todo",
+            "priority": "medium",
+            "source": "test",
+            "mock_kind": e.get("kind", "full"),
+            "catalog_path": e.get("catalogPath", ""),
+        }
+        for sched_d, e in zip(dates, picked)
+    ]
+    created, insert_skipped = await _insert_mock_rows(new_rows)
+    final = await _attach_plan_item_urls(created, new_rows)
+    return {
+        "items": [_item_out(r) for r in final],
+        "skipped": skipped + insert_skipped,
+        "requested": len(body.items),
         "scheduled": len(final),
     }
 

@@ -181,3 +181,39 @@ def plan_overdue_reschedule(
         moves.append((str(r["id"]), cur_iso))
         daily_load[cur_iso] = daily_load.get(cur_iso, 0) + 1
     return moves
+
+
+def assign_selected_dates(
+    count: int,
+    start_date: date,
+    per_day: int = 1,
+    days_of_week: list[int] | None = None,
+    same_day: bool = False,
+) -> list[str]:
+    """Assign YYYY-MM-DD dates for manually selected mocks."""
+    if count <= 0:
+        return []
+    if same_day:
+        return [start_date.isoformat()] * count
+    cap = max(1, min(10, int(per_day or 1)))
+    allowed = {int(d) for d in (days_of_week or [0, 1, 2, 3, 4, 5, 6]) if 0 <= int(d) <= 6}
+    if not allowed:
+        allowed = {0, 1, 2, 3, 4, 5, 6}
+    out: list[str] = []
+    cur = start_date
+    used_today = 0
+    hops = 0
+    while len(out) < count and hops < 730:
+        if (cur.weekday() + 1) % 7 in allowed:  # Python Mon=0 -> JS Sun=0
+            out.append(cur.isoformat())
+            used_today += 1
+            if used_today >= cap:
+                cur += timedelta(days=1)
+                used_today = 0
+        else:
+            cur += timedelta(days=1)
+            used_today = 0
+        hops += 1
+    while len(out) < count:
+        out.append(start_date.isoformat())
+    return out
