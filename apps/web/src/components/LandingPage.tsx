@@ -199,20 +199,20 @@ export function LandingPage() {
           color: var(--text);
         }
         .sp-lp-btn-em {
-          background: linear-gradient(135deg, #10b981, #059669);
+          background: linear-gradient(135deg, var(--primary), var(--primary-2, #4356e8));
           color: #fff;
-          box-shadow: 0 6px 20px rgba(16, 185, 129, 0.32);
+          box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 34%, transparent);
         }
         .sp-lp-btn-blue {
-          background: linear-gradient(135deg, #5b74ff, #4356e8);
-          color: #fff;
-          box-shadow: 0 6px 20px rgba(91, 116, 255, 0.3);
+          background: var(--surface);
+          border-color: var(--border);
+          color: var(--text);
         }
         .sp-lp-hero {
           padding: 54px 0 42px;
           background:
-            radial-gradient(620px 300px at 15% 10%, rgba(16, 185, 129, 0.14), transparent 70%),
-            radial-gradient(600px 320px at 85% 20%, rgba(91, 116, 255, 0.18), transparent 70%);
+            radial-gradient(620px 300px at 15% 10%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%),
+            radial-gradient(600px 320px at 85% 20%, color-mix(in srgb, var(--purple) 14%, transparent), transparent 70%);
         }
         .sp-lp-hero-grid {
           display: grid;
@@ -226,9 +226,9 @@ export function LandingPage() {
           gap: 8px;
           padding: 6px 12px;
           border-radius: 999px;
-          background: rgba(52, 211, 153, 0.14);
-          border: 1px solid rgba(52, 211, 153, 0.35);
-          color: var(--emerald);
+          background: var(--primary-soft);
+          border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+          color: var(--primary);
           font-size: 12px;
           font-weight: 700;
           margin-bottom: 16px;
@@ -252,7 +252,7 @@ export function LandingPage() {
           margin: 0 0 14px;
         }
         .sp-lp-grad {
-          background: linear-gradient(90deg, #34d399, #38bdf8, #818cf8);
+          background: linear-gradient(90deg, var(--primary), #8b5cf6, var(--emerald));
           -webkit-background-clip: text;
           background-clip: text;
           color: transparent;
@@ -278,8 +278,11 @@ export function LandingPage() {
           background: var(--surface);
           border: 1px solid var(--border);
           border-radius: 18px;
-          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+          box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
           overflow: hidden;
+        }
+        html.dark-mode .sp-lp-preview {
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
         }
         .sp-lp-preview-top {
           display: flex;
@@ -305,9 +308,9 @@ export function LandingPage() {
           cursor: pointer;
         }
         .sp-lp-ptab.active {
-          background: rgba(52, 211, 153, 0.14);
-          color: var(--emerald);
-          border-color: rgba(52, 211, 153, 0.3);
+          background: var(--primary-soft);
+          color: var(--primary);
+          border-color: color-mix(in srgb, var(--primary) 32%, transparent);
         }
         .sp-lp-preview-body { padding: 16px; min-height: 248px; }
         .sp-lp-mock-head {
@@ -320,8 +323,8 @@ export function LandingPage() {
           margin-bottom: 8px;
         }
         .sp-lp-timer {
-          color: #fbbf24;
-          background: rgba(251, 191, 36, 0.14);
+          color: var(--amber);
+          background: var(--amber-soft);
           padding: 2px 8px;
           border-radius: 6px;
           font-family: ui-monospace, monospace;
@@ -337,7 +340,7 @@ export function LandingPage() {
         }
         .sp-lp-opt.sel {
           border-color: var(--emerald);
-          background: rgba(52, 211, 153, 0.14);
+          background: var(--emerald-soft);
           color: var(--emerald);
         }
         .sp-lp-pal { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
@@ -403,7 +406,7 @@ export function LandingPage() {
           font-weight: 800;
           text-transform: uppercase;
           letter-spacing: 0.08em;
-          color: var(--emerald);
+          color: var(--primary);
           margin-bottom: 8px;
         }
         .sp-lp-head h2 { font-size: clamp(24px, 3vw, 34px); font-weight: 900; letter-spacing: -0.025em; margin: 0 0 10px; }
@@ -416,7 +419,7 @@ export function LandingPage() {
           padding: 20px;
           transition: border-color 0.2s, transform 0.2s;
         }
-        .sp-lp-card:hover { border-color: rgba(52, 211, 153, 0.45); transform: translateY(-2px); }
+        .sp-lp-card:hover { border-color: color-mix(in srgb, var(--primary) 48%, transparent); transform: translateY(-2px); }
         .sp-lp-ficon {
           width: 40px;
           height: 40px;
@@ -432,8 +435,8 @@ export function LandingPage() {
           width: 28px;
           height: 28px;
           border-radius: 8px;
-          background: rgba(52, 211, 153, 0.14);
-          color: var(--emerald);
+          background: var(--primary-soft);
+          color: var(--primary);
           font-weight: 900;
           font-size: 13px;
           display: flex;
@@ -451,9 +454,12 @@ export function LandingPage() {
           flex-direction: column;
         }
         .sp-lp-pcard.pro {
-          border-color: rgba(52, 211, 153, 0.55);
-          background: linear-gradient(180deg, rgba(16, 185, 129, 0.09), var(--surface) 45%);
-          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+          border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+          background: linear-gradient(180deg, var(--primary-soft), var(--surface) 48%);
+          box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
+        }
+        html.dark-mode .sp-lp-pcard.pro {
+          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.36);
         }
         .sp-lp-plist { list-style: none; padding: 0; margin: 14px 0 18px; display: grid; gap: 9px; font-size: 13px; flex: 1; }
         .sp-lp-plist li::before { content: "✓ "; color: var(--emerald); font-weight: 900; }
@@ -493,7 +499,7 @@ export function LandingPage() {
         }
         .sp-lp-faq-a { padding: 0 18px 15px; font-size: 13px; color: var(--muted); line-height: 1.55; }
         .sp-lp-cta {
-          background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(91, 116, 255, 0.18));
+          background: linear-gradient(135deg, var(--primary-soft), color-mix(in srgb, var(--purple) 14%, var(--surface)));
           border: 1px solid var(--border);
           border-radius: 22px;
           padding: 36px 24px;
@@ -526,10 +532,14 @@ export function LandingPage() {
       {/* NAVBAR */}
       <header className="sp-lp-nav">
         <div className="sp-lp-wrap sp-lp-nav-in">
-          <Link href="/" className="sp-lp-brand">
-            <span className="sp-lp-badge">SP</span>
-            <span>
-              Study<span style={{ color: "var(--emerald)" }}>Planner</span>
+          <Link href="/" className="sp-brand-link">
+            <span className="sp-brand-badge">
+              <span style={{ color: "#ffffff" }}>S</span>
+              <span style={{ color: "#22c55e" }}>P</span>
+            </span>
+            <span className="sp-brand-word">
+              <span className="sp-brand-study">Study</span>
+              <span className="sp-brand-planner">Planner</span>
             </span>
           </Link>
           <nav className="sp-lp-links">
@@ -642,7 +652,7 @@ export function LandingPage() {
                 <div>
                   <div className="sp-lp-mock-head">
                     <span>Mon, Dec 21 · Daily Study Plan</span>
-                    <span className="sp-lp-pill" style={{ background: "rgba(251,191,36,0.14)", color: "#fbbf24" }}>
+                    <span className="sp-lp-pill" style={{ background: "var(--amber-soft)", color: "var(--amber)" }}>
                       🔥 12 Day Streak
                     </span>
                   </div>
@@ -651,21 +661,21 @@ export function LandingPage() {
                       <b>CGL 2026 Full Mock #04</b>
                       <div style={{ fontSize: 10.5, color: "var(--muted)" }}>Score: 156.5 · Analysis ↗</div>
                     </div>
-                    <span className="sp-lp-pill" style={{ background: "rgba(52,211,153,0.14)", color: "var(--emerald)" }}>Done</span>
+                    <span className="sp-lp-pill" style={{ background: "var(--emerald-soft)", color: "var(--emerald)" }}>Done</span>
                   </div>
                   <div className="sp-lp-task">
                     <div>
                       <b>Chemistry One-Shot (Parmar Sir)</b>
                       <div style={{ fontSize: 10.5, color: "var(--muted)" }}>Course Lecture · 1h 53m</div>
                     </div>
-                    <span className="sp-lp-pill" style={{ background: "rgba(91,116,255,0.16)", color: "#818cf8" }}>Course</span>
+                    <span className="sp-lp-pill" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>Course</span>
                   </div>
                   <div className="sp-lp-task">
                     <div>
                       <b>Maths Sectional — Trigonometry</b>
                       <div style={{ fontSize: 10.5, color: "var(--muted)" }}>Picked via Mock Browser</div>
                     </div>
-                    <span className="sp-lp-pill" style={{ background: "rgba(168,85,247,0.16)", color: "#c084fc" }}>To Do</span>
+                    <span className="sp-lp-pill" style={{ background: "color-mix(in srgb, var(--purple) 14%, transparent)", color: "var(--purple)" }}>To Do</span>
                   </div>
                   <div style={{ fontSize: 10.5, color: "var(--muted)", fontWeight: 700, marginTop: 8 }}>Annual Consistency Heatmap</div>
                   <div className="sp-lp-heat">
@@ -740,15 +750,15 @@ export function LandingPage() {
                         fontSize: 11.5,
                         padding: "7px 10px",
                         borderRadius: 8,
-                        border: `1px solid ${active ? "var(--emerald)" : "var(--border)"}`,
-                        background: active ? "rgba(52,211,153,0.14)" : "transparent",
+                        border: `1px solid ${active ? "var(--primary)" : "var(--border)"}`,
+                        background: active ? "var(--primary-soft)" : "transparent",
                         marginBottom: 6,
                       }}
                     >
                       <span style={{ fontWeight: active ? 800 : 500 }}>
                         {title}
                         {active && (
-                          <span className="sp-lp-pill" style={{ marginLeft: 6, background: "rgba(52,211,153,0.18)", color: "var(--emerald)" }}>
+                          <span className="sp-lp-pill" style={{ marginLeft: 6, background: "var(--emerald-soft)", color: "var(--emerald)" }}>
                             PLAYING
                           </span>
                         )}
@@ -785,42 +795,42 @@ export function LandingPage() {
           </div>
           <div className="sp-lp-grid3">
             <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "rgba(91,116,255,0.16)", color: "#818cf8" }}>
+              <div className="sp-lp-ficon" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>
                 <Monitor size={19} />
               </div>
               <h3>EDIQUITY &amp; TCS CBT Engine</h3>
               <p>Exact exam-hall layout with bilingual switch, font zoom, swipeable question palette, server-scored attempts, and fair first-attempt leaderboards.</p>
             </div>
             <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "rgba(52,211,153,0.15)", color: "var(--emerald)" }}>
+              <div className="sp-lp-ficon" style={{ background: "var(--emerald-soft)", color: "var(--emerald)" }}>
                 <CalendarDays size={19} />
               </div>
               <h3>Smart Study Planner</h3>
               <p>Auto-schedule full/sectional/chapter mocks or browse &amp; pick exact tests manually. Overdue tasks shift forward automatically with real daily streaks.</p>
             </div>
             <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "rgba(56,189,248,0.16)", color: "#38bdf8" }}>
+              <div className="sp-lp-ficon" style={{ background: "color-mix(in srgb, #0284c7 15%, transparent)", color: "#0ea5e9" }}>
                 <PlaySquare size={19} />
               </div>
               <h3>YouTube Courses Workbench</h3>
               <p>Turn any playlist into a structured course with clickable subchapters, sequential AI lecture notes, streaming AI Tutor, and solved-question quizzes.</p>
             </div>
             <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "rgba(168,85,247,0.16)", color: "#c084fc" }}>
+              <div className="sp-lp-ficon" style={{ background: "color-mix(in srgb, var(--purple) 14%, transparent)", color: "var(--purple)" }}>
                 <BookOpen size={19} />
               </div>
               <h3>Vocab &amp; SpeedMath Drills</h3>
               <p>Master synonyms, idioms, OWS, and homonyms with cached offline-ready decks, plus rapid mental calculation practice built for exam speed.</p>
             </div>
             <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "rgba(251,191,36,0.16)", color: "#fbbf24" }}>
+              <div className="sp-lp-ficon" style={{ background: "var(--amber-soft)", color: "var(--amber)" }}>
                 <Puzzle size={19} />
               </div>
               <h3>Custom Builder &amp; Mistakes</h3>
               <p>Bookmark tough questions into Saved Library, review auto-collected mistakes, and build custom timed practice sets anytime.</p>
             </div>
             <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "rgba(244,63,94,0.16)", color: "#fb7185" }}>
+              <div className="sp-lp-ficon" style={{ background: "var(--rose-soft)", color: "var(--rose)" }}>
                 <LineChart size={19} />
               </div>
               <h3>Live Rank &amp; Score Analysis</h3>
@@ -887,7 +897,7 @@ export function LandingPage() {
             <div className="sp-lp-pcard pro">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <h3 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>1-Year Complete Pass</h3>
-                <span className="sp-lp-pill" style={{ background: "rgba(52,211,153,0.16)", color: "var(--emerald)" }}>
+                <span className="sp-lp-pill" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>
                   BEST VALUE
                 </span>
               </div>
@@ -906,7 +916,7 @@ export function LandingPage() {
                   Apply
                 </button>
               </div>
-              <div style={{ fontSize: 11.5, fontWeight: 700, minHeight: 16, marginBottom: 10, color: couponErr ? "#fbbf24" : "var(--emerald)" }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, minHeight: 16, marginBottom: 10, color: couponErr ? "var(--amber)" : "var(--emerald)" }}>
                 {couponMsg}
               </div>
               <ul className="sp-lp-plist">
