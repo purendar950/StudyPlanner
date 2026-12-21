@@ -1185,7 +1185,7 @@ async def generate_complete_video_notes(
 
     if body.finalize:
         footer_html = (
-            f'<div class="sp-note-footer">✓ Full lecture covered'
+            '<div class="sp-note-footer">✓ Full lecture covered'
             + (f" ({_format_hms(dur_sec)})" if dur_sec else "")
             + (f" • {total_chunks}/{total_chunks} transcript parts" if total_chunks else "")
             + "</div>"
