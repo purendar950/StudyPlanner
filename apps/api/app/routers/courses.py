@@ -19,7 +19,7 @@ from app.services import youtube_course
 
 router = APIRouter(prefix="/api/courses", tags=["courses"])
 
-_ALLOWED_TAGS = {"p", "br", "strong", "b", "em", "i", "u", "ul", "ol", "li", "span", "div"}
+_ALLOWED_TAGS = {"p", "br", "strong", "b", "em", "i", "u", "ul", "ol", "li", "span", "div", "h2", "h3", "blockquote"}
 _TAG_RE = re.compile(r"<(/?)([a-zA-Z0-9]+)([^>]*)>")
 _HEX_COLOR_RE = re.compile(r"color\s*:\s*(#[0-9a-fA-F]{3,8}|rgb\([^)]+\))", re.I)
 _TS_ATTR_RE = re.compile(r'data-timestamp\s*=\s*"(\[(?:\d{1,2}:)?\d{2}:\d{2}\])"')
