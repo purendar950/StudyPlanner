@@ -1,0 +1,567 @@
+"use client";
+
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowLeft,
+  CalendarDays,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  ListVideo,
+  Maximize2,
+  Minimize2,
+  NotebookPen,
+  Sparkles,
+  Video,
+} from "lucide-react";
+import {
+  getActiveChapter,
+  getCourse,
+  getVideoMetadata,
+  reorderCourseVideos,
+  scheduleCourse,
+  updateVideoProgress,
+  type CourseChapter,
+  type CourseEnrollment,
+  type CourseVideo,
+} from "@/lib/courses-client";
+import { getLocalProfile } from "@/lib/supabase";
+import { YouTubeCoursePlayer, type CoursePlayerHandle } from "@/components/courses/YouTubeCoursePlayer";
+import { CourseContentTab } from "@/components/courses/CourseContentTab";
+import { NotesTab } from "@/components/courses/NotesTab";
+import { CourseAiTutorTab } from "@/components/courses/CourseAiTutorTab";
+import { CourseQuizTab } from "@/components/courses/CourseQuizTab";
+import { CoursePomodoro } from "@/components/courses/CoursePomodoro";
+
+type TabKey = "content" | "notes" | "ai" | "quiz";
+type LeftMode = "videos" | "calendar";
+
+const TS_SPLIT_RE = /(\b(?:\d{1,2}:)?[0-5]?\d:[0-5]\d\b)/g;
+
+function toSec(ts: string): number {
+  const parts = ts.split(":").map(Number);
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return 0;
+}
+
+function CourseWorkspaceInner() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const sp = useSearchParams();
+  const enrollmentId = String(params?.id || "");
+  const queryVideo = sp.get("video") || "";
+
+  const playerRef = useRef<CoursePlayerHandle | null>(null);
+  const [enrollment, setEnrollment] = useState<CourseEnrollment | null>(null);
+  const [videos, setVideos] = useState<CourseVideo[]>([]);
+  const [currentVideoId, setCurrentVideoId] = useState("");
+  const [chaptersMap, setChaptersMap] = useState<Record<string, CourseChapter[]>>({});
+  const [descMap, setDescMap] = useState<Record<string, string>>({});
+  const [currentTimeSec, setCurrentTimeSec] = useState(0);
+
+  const [tab, setTab] = useState<TabKey>("content");
+  const [leftMode, setLeftMode] = useState<LeftMode>("videos");
+  const [focusView, setFocusView] = useState(false);
+  const [showDesc, setShowDesc] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Calendar scheduler inputs
+  const [schedDate, setSchedDate] = useState("");
+  const [schedPerDay, setSchedPerDay] = useState(1);
+  const [schedMsg, setSchedMsg] = useState("");
+
+  const profile = useMemo(() => getLocalProfile(), []);
+  const nowS = Math.floor(Date.now() / 1000);
+  const isPaid = Boolean(
+    profile?.is_paid || (profile?.passes || []).some((p) => p.exp > nowS)
+  );
+
+  const loadCourse = useCallback(async () => {
+    if (!enrollmentId) return;
+    setLoading(true);
+    try {
+      const data = await getCourse(enrollmentId);
+      setEnrollment(data.enrollment);
+      setVideos(data.videos || []);
+      setSchedDate(data.enrollment.target_date || "");
+      setSchedPerDay(data.enrollment.videos_per_day || 1);
+
+      const cmap: Record<string, CourseChapter[]> = {};
+      const dmap: Record<string, string> = {};
+      for (const v of data.videos || []) {
+        if (Array.isArray(v.chapters_json) && v.chapters_json.length > 0) {
+          cmap[v.youtube_video_id] = v.chapters_json;
+        }
+        if (v.description) dmap[v.youtube_video_id] = v.description;
+      }
+      setChaptersMap(cmap);
+      setDescMap(dmap);
+
+      const initialVid =
+        queryVideo && data.videos.some((v) => v.youtube_video_id === queryVideo)
+          ? queryVideo
+          : data.enrollment.last_video_id &&
+              data.videos.some((v) => v.youtube_video_id === data.enrollment.last_video_id)
+            ? data.enrollment.last_video_id
+            : data.videos[0]?.youtube_video_id || "";
+      setCurrentVideoId(initialVid);
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load course");
+    } finally {
+      setLoading(false);
+    }
+  }, [enrollmentId, queryVideo]);
+
+  useEffect(() => {
+    void loadCourse();
+  }, [loadCourse]);
+
+  const requestMetadata = useCallback(
+    async (vid: string) => {
+      if (!vid || (chaptersMap[vid]?.length && descMap[vid])) return;
+      try {
+        const meta = await getVideoMetadata(vid, enrollmentId);
+        if (meta.description) {
+          setDescMap((cur) => ({ ...cur, [vid]: meta.description }));
+        }
+        if (Array.isArray(meta.chapters) && meta.chapters.length > 0) {
+          setChaptersMap((cur) => ({ ...cur, [vid]: meta.chapters }));
+        }
+      } catch {}
+    },
+    [enrollmentId, chaptersMap, descMap]
+  );
+
+  useEffect(() => {
+    if (currentVideoId) void requestMetadata(currentVideoId);
+  }, [currentVideoId, requestMetadata]);
+
+  const currentIdx = videos.findIndex((v) => v.youtube_video_id === currentVideoId);
+  const currentVideo = currentIdx >= 0 ? videos[currentIdx] : videos[0] || null;
+  const currentDesc = (currentVideo && (descMap[currentVideo.youtube_video_id] || currentVideo.description)) || "";
+  const currentChapters = (currentVideo && (chaptersMap[currentVideo.youtube_video_id] || currentVideo.chapters_json)) || [];
+  const activeChapter = getActiveChapter(currentChapters, currentTimeSec);
+
+  const handleSelectVideo = (vid: string, seekSec?: number) => {
+    setLeftMode("videos");
+    if (vid === currentVideoId) {
+      if (seekSec !== undefined) playerRef.current?.seekTo(seekSec);
+      return;
+    }
+    setCurrentVideoId(vid);
+    setCurrentTimeSec(seekSec || 0);
+    router.replace(`/courses/${encodeURIComponent(enrollmentId)}?video=${encodeURIComponent(vid)}`, { scroll: false });
+    void updateVideoProgress(enrollmentId, vid, { watchedSec: seekSec || 0 }).catch(() => {});
+    if (seekSec !== undefined) {
+      window.setTimeout(() => playerRef.current?.seekTo(seekSec), 600);
+    }
+  };
+
+  const handleToggleComplete = async (vid: string, nextCompleted: boolean) => {
+    setVideos((cur) => cur.map((v) => (v.youtube_video_id === vid ? { ...v, completed: nextCompleted } : v)));
+    try {
+      await updateVideoProgress(enrollmentId, vid, { completed: nextCompleted });
+    } catch {}
+  };
+
+  const handleReorder = async (videoIds: string[]) => {
+    const byId = new Map(videos.map((v) => [v.youtube_video_id, v]));
+    const next = videoIds.map((id, i) => ({ ...byId.get(id)!, position: i })).filter(Boolean);
+    setVideos(next);
+    try {
+      await reorderCourseVideos(enrollmentId, videoIds);
+    } catch {}
+  };
+
+  const handleScheduleSync = async () => {
+    setSchedMsg("");
+    try {
+      const res = await scheduleCourse(enrollmentId, {
+        targetDate: schedDate || undefined,
+        videosPerDay: schedPerDay,
+        syncToPlanner: true,
+      });
+      setSchedMsg(`Synced ${res.scheduled} lectures to your Study Planner.`);
+    } catch (e) {
+      setSchedMsg(e instanceof Error ? e.message : "Could not sync schedule");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="sp-container" style={{ padding: 36, textAlign: "center", color: "var(--muted)" }}>
+        Loading course workspace...
+      </div>
+    );
+  }
+  if (error || !enrollment) {
+    return (
+      <div className="sp-container" style={{ padding: 36 }}>
+        <div className="sp-card" style={{ padding: 24, color: "#f87171" }}>
+          {error || "Course not found."}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ maxWidth: 1440, margin: "0 auto", padding: "12px 16px 40px" }}>
+      {/* Top workspace toolbar */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Link href="/courses" className="sp-btn" style={{ padding: "6px 10px", fontSize: 12 }}>
+            <ArrowLeft size={14} /> Courses
+          </Link>
+          <div style={{ display: "inline-flex", padding: 3, borderRadius: 10, background: "var(--surface-2)", border: "1px solid var(--border)" }}>
+            <button
+              type="button"
+              onClick={() => setLeftMode("videos")}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "5px 11px",
+                borderRadius: 8,
+                border: "none",
+                background: leftMode === "videos" ? "#10b981" : "transparent",
+                color: leftMode === "videos" ? "#fff" : "var(--muted)",
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              <Video size={13} /> Videos ({videos.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeftMode("calendar")}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "5px 11px",
+                borderRadius: 8,
+                border: "none",
+                background: leftMode === "calendar" ? "#10b981" : "transparent",
+                color: leftMode === "calendar" ? "#fff" : "var(--muted)",
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              <CalendarDays size={13} /> Calendar
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setFocusView((f) => !f)}
+          className="sp-btn"
+          style={{ padding: "6px 12px", fontSize: 12 }}
+        >
+          {focusView ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          {focusView ? "Exit Focus View" : "Focus View"}
+        </button>
+      </div>
+
+      {/* Main Split Workspace */}
+      <div
+        style={{
+          display: "grid",
+          gap: 16,
+          gridTemplateColumns: focusView ? "1fr" : "minmax(0, 1.55fr) minmax(320px, 1fr)",
+          alignItems: "start",
+        }}
+      >
+        {/* LEFT COLUMN */}
+        <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+          {leftMode === "videos" && currentVideo ? (
+            <>
+              <YouTubeCoursePlayer
+                ref={playerRef}
+                videoId={currentVideo.youtube_video_id}
+                initialSeconds={currentVideo.watched_sec || 0}
+                onTimeUpdate={(sec) => setCurrentTimeSec(sec)}
+                onEnded={() => void handleToggleComplete(currentVideo.youtube_video_id, true)}
+              />
+
+              <div className="sp-card" style={{ padding: 14 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: "2px 9px",
+                      borderRadius: 999,
+                      background: "rgba(16,185,129,0.14)",
+                      color: "#34d399",
+                    }}
+                  >
+                    Video {(currentIdx >= 0 ? currentIdx : 0) + 1} of {videos.length}
+                  </span>
+                  {activeChapter && (
+                    <span style={{ fontSize: 11, color: "var(--muted)" }}>· {activeChapter.title}</span>
+                  )}
+                </div>
+                <h1 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "var(--text)", lineHeight: 1.4 }}>
+                  {currentVideo.title}
+                </h1>
+                <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
+                  {enrollment.channel_title ? `${enrollment.channel_title} · ` : ""}
+                  Playlist: {enrollment.title}
+                </div>
+
+                {currentDesc && (
+                  <div style={{ marginTop: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowDesc((s) => !s)}
+                      className="sp-btn"
+                      style={{ padding: "5px 10px", fontSize: 11.5 }}
+                    >
+                      {showDesc ? "Hide Description" : "Show Description"}
+                      {showDesc ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                    </button>
+                    {showDesc && (
+                      <div
+                        style={{
+                          marginTop: 10,
+                          padding: 12,
+                          borderRadius: 10,
+                          background: "var(--surface-2)",
+                          border: "1px solid var(--border)",
+                          fontSize: 12,
+                          lineHeight: 1.65,
+                          color: "var(--text)",
+                          whiteSpace: "pre-wrap",
+                          maxHeight: 280,
+                          overflowY: "auto",
+                        }}
+                      >
+                        {currentDesc.split(TS_SPLIT_RE).map((part, i) =>
+                          /^(?:\d{1,2}:)?[0-5]?\d:[0-5]\d$/.test(part) ? (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => playerRef.current?.seekTo(toSec(part))}
+                              style={{
+                                display: "inline",
+                                padding: "1px 5px",
+                                margin: "0 2px",
+                                borderRadius: 5,
+                                border: "none",
+                                background: "rgba(16,185,129,0.16)",
+                                color: "#34d399",
+                                fontFamily: "monospace",
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                cursor: "pointer",
+                              }}
+                            >
+                              {part}
+                            </button>
+                          ) : (
+                            <React.Fragment key={i}>{part}</React.Fragment>
+                          )
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="sp-card" style={{ padding: 18 }}>
+              <h2 style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 800, color: "var(--text)" }}>
+                Course Study Schedule
+              </h2>
+              <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "var(--muted)" }}>
+                Set your daily lecture pace and sync remaining lectures directly onto your StudyPlanner calendar.
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end", marginBottom: 16 }}>
+                <label style={{ fontSize: 12, color: "var(--muted)", display: "flex", flexDirection: "column", gap: 4 }}>
+                  Target finish date
+                  <input
+                    type="date"
+                    value={schedDate}
+                    onChange={(e) => setSchedDate(e.target.value)}
+                    style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
+                  />
+                </label>
+                <label style={{ fontSize: 12, color: "var(--muted)", display: "flex", flexDirection: "column", gap: 4 }}>
+                  Lectures / day
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={schedPerDay}
+                    onChange={(e) => setSchedPerDay(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
+                    style={{ width: 80, padding: "7px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
+                  />
+                </label>
+                <button type="button" onClick={() => void handleScheduleSync()} className="sp-btn sp-btn-primary">
+                  Sync Lectures to Planner
+                </button>
+                <Link href="/planner" className="sp-btn">
+                  Open Planner
+                </Link>
+              </div>
+              {schedMsg && <p style={{ fontSize: 12, color: "#34d399", marginBottom: 12 }}>{schedMsg}</p>}
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 420, overflowY: "auto" }}>
+                {videos.map((v, i) => {
+                  const dayOffset = Math.floor(i / Math.max(1, schedPerDay));
+                  const d = new Date();
+                  d.setDate(d.getDate() + dayOffset);
+                  return (
+                    <button
+                      key={v.youtube_video_id}
+                      type="button"
+                      onClick={() => handleSelectVideo(v.youtube_video_id)}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        padding: "9px 12px",
+                        borderRadius: 10,
+                        border: "1px solid var(--border)",
+                        background: "var(--surface-2)",
+                        color: "var(--text)",
+                        textAlign: "left",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span style={{ fontSize: 11, fontWeight: 700, color: "#34d399", minWidth: 74 }}>
+                        {d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      </span>
+                      <span style={{ fontSize: 12.5, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {v.title}
+                      </span>
+                      <span style={{ fontSize: 11, color: v.completed ? "#34d399" : "var(--muted)" }}>
+                        {v.completed ? "Done" : "Pending"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT WORKBENCH */}
+        {!focusView && (
+          <div
+            className="sp-card"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              height: "calc(100vh - 130px)",
+              minHeight: 520,
+              maxHeight: 780,
+              overflow: "hidden",
+            }}
+          >
+            <div style={{ padding: 8, borderBottom: "1px solid var(--border)", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
+              {(
+                [
+                  { id: "content", label: "Content", Icon: ListVideo, accent: "var(--text)" },
+                  { id: "notes", label: "Notes", Icon: NotebookPen, accent: "#60a5fa" },
+                  { id: "ai", label: "AI Tutor", Icon: Sparkles, accent: "#34d399" },
+                  { id: "quiz", label: "Quiz", Icon: HelpCircle, accent: "#c084fc" },
+                ] as const
+              ).map(({ id, label, Icon, accent }) => {
+                const active = tab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTab(id)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 5,
+                      padding: "7px 6px",
+                      borderRadius: 9,
+                      border: active ? "1px solid rgba(16,185,129,0.4)" : "1px solid transparent",
+                      background: active ? "var(--surface-2)" : "transparent",
+                      color: active ? accent : "var(--muted)",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Icon size={13} />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
+              {tab === "content" && (
+                <CourseContentTab
+                  videos={videos}
+                  currentVideoId={currentVideoId}
+                  currentTimeSec={currentTimeSec}
+                  chaptersMap={chaptersMap}
+                  onSelectVideo={handleSelectVideo}
+                  onToggleComplete={(vid, next) => void handleToggleComplete(vid, next)}
+                  onRequestChapters={(vid) => void requestMetadata(vid)}
+                  onReorder={(ids) => void handleReorder(ids)}
+                />
+              )}
+              {tab === "notes" && currentVideo && (
+                <NotesTab
+                  enrollmentId={enrollmentId}
+                  videoId={currentVideo.youtube_video_id}
+                  onGetTimestamp={() => playerRef.current?.getCurrentTime() || currentTimeSec}
+                  onSeekTo={(sec) => playerRef.current?.seekTo(sec)}
+                />
+              )}
+              {tab === "ai" && currentVideo && (
+                <CourseAiTutorTab
+                  enrollmentId={enrollmentId}
+                  videoId={currentVideo.youtube_video_id}
+                  videoTitle={currentVideo.title}
+                  videoDescription={currentDesc}
+                  activeChapter={activeChapter?.title || ""}
+                  getTimestamp={() => playerRef.current?.getCurrentTime() || currentTimeSec}
+                  isPaid={isPaid}
+                />
+              )}
+              {tab === "quiz" && currentVideo && (
+                <CourseQuizTab
+                  enrollmentId={enrollmentId}
+                  videoId={currentVideo.youtube_video_id}
+                  videoTitle={currentVideo.title}
+                  videoDescription={currentDesc}
+                  activeChapter={activeChapter?.title || ""}
+                  isPaid={isPaid}
+                />
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <CoursePomodoro />
+    </div>
+  );
+}
+
+export default function CourseWorkspacePage() {
+  return (
+    <Suspense fallback={<div className="sp-container" style={{ padding: 36, textAlign: "center", color: "var(--muted)" }}>Loading course workspace...</div>}>
+      <CourseWorkspaceInner />
+    </Suspense>
+  );
+}

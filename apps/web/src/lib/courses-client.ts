@@ -1,0 +1,220 @@
+"use client";
+
+import { apiJson } from "./api";
+import { getActiveProvider, loadAiConfig } from "./ai-client";
+
+export interface CourseChapter {
+  time: number;
+  timeStr: string;
+  title: string;
+}
+
+export interface CourseEnrollment {
+  id: string;
+  playlist_id: string;
+  title: string;
+  channel_title?: string;
+  thumbnail_url?: string;
+  target_date?: string | null;
+  videos_per_day?: number;
+  last_video_id?: string;
+  last_position_sec?: number;
+  updated_at?: string;
+  totalVideos?: number;
+  completedVideos?: number;
+  progressPct?: number;
+  totalDurationSec?: number;
+  nextVideoId?: string;
+}
+
+export interface CourseVideo {
+  id: string;
+  enrollment_id: string;
+  youtube_video_id: string;
+  title: string;
+  duration_sec: number;
+  thumbnail_url: string;
+  description?: string;
+  chapters_json?: CourseChapter[];
+  position: number;
+  completed: boolean;
+  watched_sec: number;
+}
+
+export interface CourseDetail {
+  enrollment: CourseEnrollment;
+  videos: CourseVideo[];
+}
+
+export interface CourseQuizQuestion {
+  question: string;
+  options: string[];
+  correctAnswer: number;
+  explanation?: string;
+}
+
+export function formatHms(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+  return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
+
+export function formatShortDur(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds || 0));
+  if (s <= 0) return "";
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return rem > 0 ? `${m}m ${rem}s` : `${m}m`;
+  return `${rem}s`;
+}
+
+export function getActiveChapter(chapters: CourseChapter[], currentSec: number): CourseChapter | null {
+  if (!chapters.length) return null;
+  let active = chapters[0];
+  for (const ch of chapters) {
+    if (currentSec >= ch.time) active = ch;
+    else break;
+  }
+  return active;
+}
+
+function activeProviderPayload() {
+  try {
+    const cfg = loadAiConfig();
+    const custom = getActiveProvider(cfg);
+    if (custom?.baseUrl) {
+      return {
+        baseUrl: custom.baseUrl,
+        apiKey: custom.apiKey || "",
+        model: custom.model || "",
+        mode: custom.mode || "",
+        appendChat: custom.appendChat !== false,
+      };
+    }
+    if (cfg.activeId === "aihorde") {
+      return {
+        baseUrl: "https://aihorde.net/api/v2",
+        apiKey: "0000000000",
+        model: "auto",
+        mode: "horde",
+        appendChat: true,
+      };
+    }
+  } catch {}
+  return undefined;
+}
+
+export async function listCourses(): Promise<CourseEnrollment[]> {
+  return apiJson<CourseEnrollment[]>("/courses");
+}
+
+export async function importCourse(body: {
+  url: string;
+  targetDate?: string;
+  videosPerDay?: number;
+  scheduleInPlanner?: boolean;
+}): Promise<CourseDetail & { scheduledInPlanner?: number }> {
+  return apiJson("/courses/import", { method: "POST", body: JSON.stringify(body) });
+}
+
+export async function getCourse(enrollmentId: string): Promise<CourseDetail> {
+  return apiJson<CourseDetail>(`/courses/${encodeURIComponent(enrollmentId)}`);
+}
+
+export async function deleteCourse(enrollmentId: string): Promise<void> {
+  await apiJson(`/courses/${encodeURIComponent(enrollmentId)}`, { method: "DELETE" });
+}
+
+export async function getVideoMetadata(
+  videoId: string,
+  enrollmentId = ""
+): Promise<{
+  videoId: string;
+  title: string;
+  description: string;
+  durationSec: number;
+  chapters: CourseChapter[];
+}> {
+  const qs = new URLSearchParams({ videoId });
+  if (enrollmentId) qs.set("enrollmentId", enrollmentId);
+  return apiJson(`/courses/video-metadata?${qs.toString()}`);
+}
+
+export async function updateVideoProgress(
+  enrollmentId: string,
+  videoId: string,
+  body: { completed?: boolean; watchedSec?: number }
+): Promise<void> {
+  await apiJson(
+    `/courses/${encodeURIComponent(enrollmentId)}/videos/${encodeURIComponent(videoId)}/progress`,
+    { method: "PATCH", body: JSON.stringify(body) }
+  );
+}
+
+export async function reorderCourseVideos(enrollmentId: string, videoIds: string[]): Promise<void> {
+  await apiJson(`/courses/${encodeURIComponent(enrollmentId)}/reorder`, {
+    method: "POST",
+    body: JSON.stringify({ videoIds }),
+  });
+}
+
+export async function scheduleCourse(
+  enrollmentId: string,
+  body: { targetDate?: string; videosPerDay: number; syncToPlanner: boolean }
+): Promise<{ ok: boolean; scheduled: number }> {
+  return apiJson(`/courses/${encodeURIComponent(enrollmentId)}/schedule`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getCourseNote(
+  enrollmentId: string,
+  videoId: string
+): Promise<{ contentHtml: string; updatedAt: string | null }> {
+  return apiJson(`/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}`);
+}
+
+export async function saveCourseNote(
+  enrollmentId: string,
+  videoId: string,
+  contentHtml: string
+): Promise<{ ok: boolean; contentHtml: string; updatedAt: string }> {
+  return apiJson(`/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}`, {
+    method: "PUT",
+    body: JSON.stringify({ contentHtml }),
+  });
+}
+
+export async function courseAiChat(body: {
+  enrollmentId: string;
+  videoId: string;
+  videoTitle: string;
+  videoDescription: string;
+  timestamp: number;
+  activeChapter: string;
+  messages: Array<{ role: "user" | "assistant"; content: string }>;
+}): Promise<{ reply: string; provider: string; model: string }> {
+  return apiJson("/courses/ai/chat", {
+    method: "POST",
+    body: JSON.stringify({ ...body, provider: activeProviderPayload() }),
+  });
+}
+
+export async function generateCourseQuiz(body: {
+  enrollmentId: string;
+  videoId: string;
+  videoTitle: string;
+  videoDescription: string;
+  activeChapter: string;
+}): Promise<{ success: boolean; questions: CourseQuizQuestion[]; provider?: string; model?: string }> {
+  return apiJson("/courses/quiz/generate", {
+    method: "POST",
+    body: JSON.stringify({ ...body, provider: activeProviderPayload() }),
+  });
+}

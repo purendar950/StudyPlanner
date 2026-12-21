@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { flushSync } from "react-dom";
 import { apiFetch, apiJson } from "@/lib/api";
+import { importCourse } from "@/lib/courses-client";
 import { createPlan } from "@/lib/planner-client";
 import { MockAutoScheduler } from "./MockAutoScheduler";
 
@@ -248,6 +250,8 @@ export function PlannerClient() {
   const [showCourseSchedule, setShowCourseSchedule] = useState(false);
   const [courseUrl, setCourseUrl] = useState("");
   const [courseMsg, setCourseMsg] = useState("");
+  const [courseBusy, setCourseBusy] = useState(false);
+  const [courseCreatedId, setCourseCreatedId] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [planId, setPlanId] = useState("");
   const [planExam, setPlanExam] = useState("General");
@@ -582,12 +586,39 @@ export function PlannerClient() {
             className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-emerald-500/50"
           />
           <button
-            onClick={() => setCourseMsg(courseUrl.trim() ? "✓ Course link saved — lectures will sync once connected to your account." : "Please paste a playlist URL first.")}
-            className="w-full bg-muted hover:bg-muted/70 text-foreground text-xs font-bold rounded-xl py-2.5 transition-colors"
+            disabled={courseBusy}
+            onClick={async () => {
+              const raw = courseUrl.trim();
+              if (!raw) {
+                setCourseMsg("Please paste a YouTube playlist URL first.");
+                return;
+              }
+              setCourseBusy(true);
+              setCourseMsg("Importing playlist...");
+              try {
+                const res = await importCourse({ url: raw, scheduleInPlanner: true, videosPerDay: 1 });
+                setCourseCreatedId(res.enrollment?.id || "");
+                setCourseMsg(`✓ Synced ${res.videos?.length || 0} lectures (${res.scheduledInPlanner || 0} scheduled).`);
+                await load();
+              } catch (e) {
+                setCourseMsg(e instanceof Error ? e.message : "Could not import playlist.");
+              } finally {
+                setCourseBusy(false);
+              }
+            }}
+            className="w-full bg-muted hover:bg-muted/70 text-foreground text-xs font-bold rounded-xl py-2.5 transition-colors disabled:opacity-50"
           >
-            Add Course Schedule
+            {courseBusy ? "Importing…" : "Add Course Schedule"}
           </button>
           {courseMsg && <p className="text-[11px] text-center text-muted-foreground">{courseMsg}</p>}
+          {courseCreatedId && (
+            <Link
+              href={`/courses/${encodeURIComponent(courseCreatedId)}`}
+              className="block text-center text-[11px] font-bold text-emerald-400 hover:underline"
+            >
+              Open Course Workspace →
+            </Link>
+          )}
         </div>
       )}
       <div className="bg-card border border-border rounded-2xl p-4 shadow-xl flex items-center gap-3">
