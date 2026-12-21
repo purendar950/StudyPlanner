@@ -33,11 +33,16 @@ const SECONDARY =
 const STEP_BTN =
   "w-6 h-6 rounded-lg border border-border bg-card text-foreground font-extrabold leading-none transition-colors hover:border-emerald-500/40";
 
-type Props = { planId: string; onGenerated: (items: unknown[]) => void };
+type Props = {
+  planId: string;
+  defaultExam?: string;
+  defaultBoard?: string;
+  onGenerated: (items: unknown[]) => void;
+};
 
-export function MockAutoScheduler({ planId, onGenerated }: Props) {
-  const [exam, setExam] = useState("cgl");
-  const [board, setBoard] = useState("ssc");
+export function MockAutoScheduler({ planId, defaultExam = "cgl", defaultBoard = "ssc", onGenerated }: Props) {
+  const [exam, setExam] = useState(defaultExam || "cgl");
+  const [board, setBoard] = useState(defaultBoard || "ssc");
   const [mix, setMix] = useState<Record<MockKind, number>>({ full: 1, sectional: 0, chapter: 0, topic: 0 });
   const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [targetDate, setTargetDate] = useState(() => {
@@ -48,9 +53,18 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
   const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
   const [options, setOptions] = useState<MockOptions | null>(null);
   const [preview, setPreview] = useState<Array<{ date: string; title: string; kind: MockKind }>>([]);
+  const [previewTotal, setPreviewTotal] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [msgOk, setMsgOk] = useState(false);
+
+  React.useEffect(() => {
+    if (defaultExam) setExam(defaultExam);
+  }, [defaultExam]);
+
+  React.useEffect(() => {
+    if (defaultBoard) setBoard(defaultBoard);
+  }, [defaultBoard]);
 
 
   const load = async () => {
@@ -83,8 +97,12 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
         exam,
         board,
       });
-      setPreview(res.items.slice(0, 20).map((r) => ({ date: r.date, title: r.title, kind: r.kind as MockKind })));
-      if (!res.items.length) setMsg("Nothing left to schedule for this range (already scheduled or pool exhausted).");
+      setPreviewTotal(res.items.length);
+      setPreview(res.items.slice(0, 50).map((r) => ({ date: r.date, title: r.title, kind: r.kind as MockKind })));
+      if (!res.items.length) {
+        setMsgOk(false);
+        setMsg("Nothing left to schedule for this range (already scheduled or pool exhausted).");
+      }
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Failed to build preview");
     } finally {
@@ -182,10 +200,12 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
       </div>
 
       <div className="space-y-2">
-        <button type="button" className={SECONDARY} onClick={() => void load()} disabled={busy}>Load mocks</button>
+        <button type="button" className={SECONDARY} onClick={() => void load()} disabled={busy}>
+          {options ? "Reload mocks" : "Load mocks"}
+        </button>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className={SECONDARY} onClick={() => void showPreview()} disabled={!options}>Preview</button>
-          <button type="button" className="cp-button cp-primary w-full" onClick={() => void generate()} disabled={busy || !options}>
+          <button type="button" className={SECONDARY} onClick={() => void showPreview()} disabled={busy}>Preview</button>
+          <button type="button" className="cp-button cp-primary w-full" onClick={() => void generate()} disabled={busy}>
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-lock w-4 h-4" aria-hidden="true">
               <rect width="18" height="11" x="3" y="11" rx="2" />
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
@@ -197,7 +217,9 @@ export function MockAutoScheduler({ planId, onGenerated }: Props) {
 
       {preview.length > 0 && (
         <div className="mt-3 border border-border rounded-xl p-3">
-          <p className="text-[11px] font-bold text-foreground mb-2">Preview (first {preview.length})</p>
+          <p className="text-[11px] font-bold text-foreground mb-2">
+            Preview ({previewTotal > preview.length ? `first ${preview.length} of ${previewTotal}` : preview.length})
+          </p>
           <div className="max-h-[280px] overflow-auto text-[11px]">
             {preview.map((r, i) => (
               <div key={i} className="flex justify-between gap-2 py-1 border-b border-border last:border-0">

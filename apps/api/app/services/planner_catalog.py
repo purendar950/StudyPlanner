@@ -114,6 +114,14 @@ CONTAINER_IDS = frozenset({
     "ssc-sub", "exam-ssc-sub", "ssc-sub-top", "cgl", "chsl", "mts", "cpo", "steno",
     "selection-post", "gd", "je", "delhi-police", "dp-head-constable",
     "challenge-75", "current-affairs", "vocab", "cgl-data", "pyq-mock", "tier1", "tier2",
+    "tier-1", "tier-2", "cbt-1", "cbt-2", "paper-1", "paper-2", "all-topics",
+    "full-mock", "full-mocks", "sectional-mock", "sectional-mocks",
+    "chapter-wise", "topic-wise", "subject-wise",
+    "group-d", "ntpc-ug", "rrb-sub", "rrb-sci-chapter", "rrb-section-controller",
+    "rrb-je", "rrb-technician-gr1", "rrb-technician-gr3", "rrb-gc-maths",
+    "rrb-station-master", "rpf-constable", "rpf-si",
+    "upp-cop", "cop-section", "ib-acio", "ib-sa-exe", "ib-mts",
+    "dsssb-aso", "dsssb-jja", "dsssb-junior-assistant", "dsssb-patwari", "dsssb-mts",
 })
 
 
@@ -121,17 +129,16 @@ def is_quiz_entry_id(qid: str) -> bool:
     """True for real quiz ids, never container/exam slugs.
 
     The catalog index keys tests by (id, section); p= only decorates the URL.
-    Container/exam nodes use lowercase slugs; real quiz ids are uppercase with
-    hyphens/digits (e.g. CGL-2023-PYQ-MOCK-01, TESTBOOK-SSC-CGL-...).
+    Some real quizzes (e.g. chsl-25-12nov-s2) use lowercase ids, while callers
+    already restrict traversal to quiz lists/leaf items; reject only known
+    container slugs and bare single-word keys without hyphens or digits.
     """
-    q = str(qid or "")
-    if not q or q.lower() in CONTAINER_IDS:
+    q = str(qid or "").strip()
+    if not q or len(q) > 120 or " " in q or "/" in q:
         return False
-    if not ("-" in q or any(ch.isdigit() for ch in q)):
+    if q.lower() in CONTAINER_IDS:
         return False
-    # Container/exam slugs are fully lowercase ("group-d", "pyq-mock"); real
-    # quiz ids carry uppercase somewhere (CGL-..., COP-TOP-boolean-...).
-    return q != q.lower()
+    return "-" in q or any(ch.isdigit() for ch in q)
 
 
 def _root_doc_key(docs: dict[str, dict[str, Any]], board: str, exam: str = "") -> str | None:

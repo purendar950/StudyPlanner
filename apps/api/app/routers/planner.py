@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import date
+import re
+from datetime import date, datetime, timezone
 from urllib.parse import parse_qs, unquote, urlparse
 from uuid import uuid4
 
@@ -71,21 +72,49 @@ async def list_plans(user: AuthUser = Depends(require_user)) -> list[dict]:
 
 _AK_LABELS = {
     "cgl": "CGL", "chsl": "CHSL", "mts": "MTS", "steno": "Steno", "cpo": "CPO",
-    "group-d": "Group D", "ntpcg": "NTPC", "ntpc-ug": "NTPC UG", "alp": "ALP",
-    "rrb-je": "RRB JE", "rrb-technician-gr3": "Technician", "rrb-section-controller": "RRB",
+    "selection-post": "SSC Phase", "ssc-sub": "SSC PYQ", "exam-ssc-sub": "SSC PYQ",
+    "ssc-sub-top": "SSC Top", "challenge-75": "75 Days",
+    "group-d": "Group D", "ntpc": "NTPC", "ntpcg": "NTPC", "ntpc-ug": "NTPC UG",
+    "alp": "ALP", "rrb-je": "RRB JE", "rrb-technician-gr1": "Tech Gr I",
+    "rrb-technician-gr3": "Technician", "rrb-section-controller": "RRB",
+    "rrb-sub": "RRB PYQ", "rrb-sci-chapter": "RRB Science", "rrb-gc-maths": "RRB Maths",
     "gd": "GD", "delhi-police": "Delhi Police", "dp-head-constable": "DP Head Constable",
+    "cop": "UP Police COP",
+}
+
+_BOARD_LABELS = {
+    "ssc": "SSC", "railway": "Railway", "ib": "IB", "dsssb": "DSSSB", "up-police": "UP Police",
 }
 
 
 def _exam_label_from_url(url: str) -> str:
-    """Display exam label from a test URL's attempts key (?ak=...)."""
+    """Display exam label from a test URL's attempts key (?ak=...) or board (?b=...)."""
     try:
-        ak = parse_qs(urlparse(url or "").query).get("ak", [""])[0].lower()
+        qs = parse_qs(urlparse(url or "").query)
     except (TypeError, ValueError):
         return ""
-    if not ak:
-        return ""
-    return _AK_LABELS.get(ak) or ak.replace("-", " ").upper()
+    ak = (qs.get("ak", [""])[0] or "").strip().lower()
+    if ak:
+        return _AK_LABELS.get(ak) or ak.replace("-", " ").upper()
+    board = (qs.get("b", [""])[0] or "").strip().lower()
+    if board:
+        return _BOARD_LABELS.get(board) or board.replace("-", " ").upper()
+    return ""
+
+
+def _effective_attempt_quiz_id(quiz_id: str, section: str = "") -> str:
+    """Compute the attempts.quiz_id stored by test/page.tsx for a full or sectional mock."""
+    qid = str(quiz_id or "").strip()
+    sec = str(section or "").strip()
+    if not qid or not sec or sec.startswith("{"):
+        return qid
+    slug = re.sub(r"\s+", "", sec).lower()
+    return f"{qid}-{slug}" if slug else qid
+
+
+def _like_prefix_filter(prefix: str) -> str:
+    escaped = str(prefix).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_").replace("*", "")
+    return f"ilike.{escaped}*"
 
 
 def _item_out(r: dict) -> dict:
@@ -108,9 +137,64 @@ def _item_out(r: dict) -> dict:
         "title": r.get("title") or r.get("task") or "Mock",
         "date": r.get("scheduled_date"),
         "duration": f"{r.get('duration_min')}m" if r.get("duration_min") else "",
-        "exam": meta.get("exam") or r.get("exam") or r.get("category") or _exam_label_from_url(str(r.get("test_url") or "")) or "JEE",
+        "exam": meta.get("exam") or r.get("exam") or r.get("category") or _exam_label_from_url(str(r.get("test_url") or "")) or "General",
         "time": meta.get("time") or r.get("time_slot") or r.get("time") or "Anytime",
     }
+
+
+def _reconcile_rows_with_attempts(rows: list[dict], attempts: list[dict]) -> tuple[list[dict], list[tuple[str, dict]]]:
+    """Attach completed attempt scores/at_no (including sectionals) to planner rows."""
+    by_qid: dict[str, list[dict]] = {}
+    for a in attempts or []:
+        aq = str(a.get("quiz_id") or "").strip().lower()
+        if aq:
+            by_qid.setdefault(aq, []).append(a)
+    # Newest completed attempt first per quiz_id
+    for arr in by_qid.values():
+        arr.sort(key=lambda a: (str(a.get("created_at") or ""), int(a.get("at_no") or 0)), reverse=True)
+
+    out: list[dict] = []
+    to_persist: list[tuple[str, dict]] = []
+    for r in rows:
+        row = dict(r)
+        qid = str(row.get("quiz_id") or "").strip()
+        if qid and not qid.startswith("custom:"):
+            raw_sec = str(row.get("section") or "")
+            sec = "" if raw_sec.startswith("{") else raw_sec
+            expected = _effective_attempt_quiz_id(qid, sec).lower()
+            candidates = by_qid.get(expected, [])
+            if candidates:
+                latest = candidates[0]
+                try:
+                    latest_score = float(latest.get("score") or 0)
+                except (TypeError, ValueError):
+                    latest_score = 0.0
+                latest_at_no = int(latest.get("at_no") or 0) or None
+                latest_rs = latest.get("resume_state") if isinstance(latest.get("resume_state"), dict) else {}
+                latest_sid = str(latest_rs.get("sessionId") or "")
+                item_created = str(row.get("created_at") or "")
+                att_created = str(latest.get("created_at") or "")
+                attempted_after_schedule = not item_created or not att_created or att_created >= item_created
+
+                if row.get("attempt_score") is None and (attempted_after_schedule or row.get("status") == "done"):
+                    patch = {
+                        "status": "done",
+                        "completion_source": "attempt",
+                        "attempt_score": latest_score,
+                        "attempt_at_no": latest_at_no,
+                        "completed_at": att_created or datetime.now(timezone.utc).isoformat(),
+                    }
+                    if latest_sid:
+                        patch["attempt_session_id"] = latest_sid
+                    row.update(patch)
+                    if row.get("id"):
+                        to_persist.append((str(row["id"]), patch))
+                elif row.get("attempt_score") is None:
+                    # Attempt existed before adding to planner: expose latest score without auto-closing the new task
+                    row["latest_attempt_score"] = latest_score
+                    row["latest_attempt_at_no"] = latest_at_no
+        out.append(_item_out(row))
+    return out, to_persist
 
 
 @router.get("/items")
@@ -122,7 +206,34 @@ async def list_items(planId: str = "", user: AuthUser = Depends(require_user)) -
         if planId:
             filters["plan_id"] = f"eq.{planId}"
         rows, _ = await db.select("planner_items", filters=filters, order="scheduled_date.asc", limit=500)
-        return [_item_out(r) for r in rows]
+        needs_sync = any(
+            str(r.get("quiz_id") or "")
+            and not str(r.get("quiz_id") or "").startswith("custom:")
+            and (r.get("attempt_score") is None or r.get("status") != "done")
+            for r in rows
+        )
+        attempts: list[dict] = []
+        if needs_sync:
+            try:
+                attempts, _ = await db.select(
+                    "attempts",
+                    select="quiz_id,score,at_no,status,created_at,resume_state",
+                    filters={"user_id": f"eq.{user.id}", "status": "eq.completed"},
+                    order="created_at.desc",
+                    limit=1000,
+                )
+            except Exception:
+                attempts = []
+        items, to_persist = _reconcile_rows_with_attempts(rows, attempts)
+        if to_persist:
+            async def _persist_one(item_id: str, patch: dict) -> None:
+                try:
+                    await db.update("planner_items", {"id": f"eq.{item_id}", "user_id": f"eq.{user.id}"}, patch)
+                except Exception:
+                    pass
+
+            await asyncio.gather(*(_persist_one(iid, patch) for iid, patch in to_persist[:30]))
+        return items
     except Exception:
         return []
 
@@ -159,7 +270,7 @@ async def create_item(body: dict, user: AuthUser = Depends(require_user)) -> dic
     scheduled = str(body.get("date") or date.today().isoformat())[:10]
     if len(scheduled) != 10 or scheduled[4] != "-" or scheduled[7] != "-":
         scheduled = date.today().isoformat()
-    exam = str(body.get("exam") or "").strip()[:20] or "JEE"
+    exam = str(body.get("exam") or "").strip()[:20] or "General"
     time_slot = str(body.get("time") or "").strip()[:40] or "Anytime"
     row = {
         "plan_id": plan_id,
@@ -258,7 +369,7 @@ async def preview_mocks(body: GenerateMocksReq, user: AuthUser = Depends(require
     for e in flat:
         e["run"] = body.runMode or e.get("run", "cbt")
         e["testUrl"] = planner_catalog.build_test_url(e)
-    item_rows, _ = await db.select("planner_items", filters={"user_id": f"eq.{user.id}"})
+    item_rows, _ = await db.select("planner_items", filters={"user_id": f"eq.{user.id}"}, limit=5000)
     existing = [planner_schedule.identity_from_row(r) for r in item_rows]
     today = date.today().isoformat()
     start = max(body.startDate, today)
@@ -292,7 +403,7 @@ async def generate_mocks(body: GenerateMocksReq, user: AuthUser = Depends(requir
         e["run"] = body.runMode or e.get("run", "cbt")
         e["testUrl"] = planner_catalog.build_test_url(e)
 
-    item_rows, _ = await db.select("planner_items", filters={"user_id": f"eq.{user.id}"})
+    item_rows, _ = await db.select("planner_items", filters={"user_id": f"eq.{user.id}"}, limit=5000)
     existing = [planner_schedule.identity_from_row(r) for r in item_rows]
     # I4: never write into the past; cap total items at a sane limit
     today = date.today().isoformat()
@@ -535,32 +646,54 @@ async def complete_item(item_id: str, body: CompleteItemReq, user: AuthUser = De
     # I5: verify a real completed attempt for this user + effective quiz id before
     # granting an attempt-linked completion. Client-supplied score is never trusted.
     matched = None
-    row_quiz = str(row.get("quiz_id") or "")
-    if body.sessionId and row_quiz:
+    row_quiz = str(row.get("quiz_id") or "").strip()
+    raw_sec = str(row.get("section") or "")
+    row_sec = "" if raw_sec.startswith("{") else raw_sec.strip()
+    expected_quiz = _effective_attempt_quiz_id(row_quiz, row_sec).lower()
+    if row_quiz and (body.sessionId or body.atNo is not None):
         # Sectional attempts are stored as "<base quiz id>-<section slug>".
-        attempts, _ = await db.select("attempts", filters={
-            "user_id": f"eq.{user.id}", "quiz_id": f"like.{row_quiz}*", "status": "eq.completed",
-        }, limit=200)
-        for a in attempts:
-            aq = str(a.get("quiz_id") or "")
-            if aq != row_quiz and not aq.startswith(row_quiz + "-"):
-                continue
-            rs = a.get("resume_state")
-            if isinstance(rs, dict) and str(rs.get("sessionId") or "") == body.sessionId:
-                matched = a
-                break
+        attempts, _ = await db.select(
+            "attempts",
+            filters={
+                "user_id": f"eq.{user.id}",
+                "quiz_id": _like_prefix_filter(row_quiz),
+                "status": "eq.completed",
+            },
+            order="created_at.desc",
+            limit=200,
+        )
+        matching_attempts = [
+            a
+            for a in attempts
+            if str(a.get("quiz_id") or "").strip().lower() == expected_quiz
+        ]
+        if body.sessionId:
+            for a in matching_attempts:
+                rs = a.get("resume_state")
+                if isinstance(rs, dict) and str(rs.get("sessionId") or "") == body.sessionId:
+                    matched = a
+                    break
+        if matched is None and body.atNo is not None:
+            for a in matching_attempts:
+                if int(a.get("at_no") or 0) == int(body.atNo):
+                    matched = a
+                    break
+    now_iso = datetime.now(timezone.utc).isoformat()
     if matched is None:
         # Still allow a manual done state (user can mark a mock done themselves).
-        payload = {"status": "done", "completion_source": "manual", "completed_at": "now()"}
+        payload = {"status": "done", "completion_source": "manual", "completed_at": now_iso}
     else:
         try:
             real_score = float(matched.get("score") or 0)
         except (TypeError, ValueError):
             real_score = 0.0
-        payload = {"status": "done", "completion_source": "attempt",
-                   "attempt_session_id": body.sessionId,
-                   "attempt_at_no": int(matched.get("at_no") or 0) or None,
-                   "attempt_score": real_score,
-                   "completed_at": "now()"}
+        payload = {
+            "status": "done",
+            "completion_source": "attempt",
+            "attempt_session_id": body.sessionId or str((matched.get("resume_state") or {}).get("sessionId") or ""),
+            "attempt_at_no": int(matched.get("at_no") or 0) or None,
+            "attempt_score": real_score,
+            "completed_at": now_iso,
+        }
     updated = await db.update("planner_items", {"id": f"eq.{item_id}"}, payload)
-    return updated[0] if updated else row
+    return updated[0] if updated else {**row, **payload}

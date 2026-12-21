@@ -8,6 +8,7 @@ for the picker, and picks the next unscheduled entries for a schedule request.
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from datetime import date, timedelta
@@ -176,12 +177,35 @@ class ScopeNode:
 
 
 async def load_subtree(node: ScopeNode, budget: list[int], depth: int = 0) -> None:
-    if depth > MAX_SCOPE_DEPTH:
-        return
-    if not node.loaded:
-        await node.ensure_loaded(budget)
-    for child in list(node.children):
-        await load_subtree(child, budget, depth + 1)
+    """Expand a scope subtree level-by-level, fetching all `src` docs per level in parallel."""
+    frontier: list[tuple[ScopeNode, int]] = [(node, depth)]
+    while frontier:
+        to_fetch: list[ScopeNode] = []
+        next_level: list[tuple[ScopeNode, int]] = []
+        for cur, cur_depth in frontier:
+            if cur_depth > MAX_SCOPE_DEPTH:
+                continue
+            if not cur.loaded and cur.src:
+                cur.loaded = True  # guard against cyclic src links
+                if budget[0] > 0:
+                    budget[0] -= 1
+                    to_fetch.append(cur)
+                else:
+                    next_level.extend((c, cur_depth + 1) for c in cur.children)
+            else:
+                cur.loaded = True
+                next_level.extend((c, cur_depth + 1) for c in cur.children)
+
+        if to_fetch:
+            depth_by_id = {id(cur): cur_depth for cur, cur_depth in frontier}
+            fetched = await asyncio.gather(*(fetch_doc(cur.src) for cur in to_fetch))
+            for cur, raw in zip(to_fetch, fetched):
+                if raw:
+                    cur.merge_raw(raw)
+                d = depth_by_id.get(id(cur), depth)
+                next_level.extend((c, d + 1) for c in cur.children)
+
+        frontier = next_level
 
 
 async def resolve_scope(exam: str, board: str, path_ids: list[str]) -> tuple[ScopeNode, list[int]]:
@@ -205,7 +229,7 @@ async def resolve_scope(exam: str, board: str, path_ids: list[str]) -> tuple[Sco
 
 
 _SCOPE_CACHE: dict[tuple[str, str, tuple[str, ...]], tuple[float, ScopeNode]] = {}
-_SCOPE_CACHE_TTL = 60.0
+_SCOPE_CACHE_TTL = 300.0
 _SCOPE_CACHE_MAX = 32
 
 

@@ -38,10 +38,26 @@ def identity_from_row(row: dict) -> str:
     return f"{row.get('quiz_id', '')}|{str(row.get('section') or '').lower()}|{row.get('catalog_path', '')}"
 
 
+def pair_key(entry: dict) -> tuple[str, str]:
+    """Path-independent (quiz_id, section) key matching planner_scope deduplication."""
+    return (str(entry.get("id") or ""), str(entry.get("section") or "").strip().lower())
+
+
+def _pairs_from_identities(existing: list[str] | set[str]) -> set[tuple[str, str]]:
+    pairs: set[tuple[str, str]] = set()
+    for ident in existing or ():
+        parts = str(ident).split("|", 2)
+        if parts[0]:
+            sec = parts[1].strip().lower() if len(parts) > 1 else ""
+            pairs.add((parts[0], sec))
+    return pairs
+
+
 def distribute(start: str, target: str, days: list[int], mix: dict, pool: list[dict], existing: list[str]) -> list[dict]:
     """Distribute daily mock mix over eligible dates (same rules as the TS lib)."""
     validate_generate_request(start, target, days, mix)
     used = set(existing)
+    used_pairs = _pairs_from_identities(existing)
     by_kind = {k: [e for e in pool if e.get("kind") == k] for k in KINDS}
     out: list[dict] = []
     d = date.fromisoformat(start)
@@ -50,10 +66,18 @@ def distribute(start: str, target: str, days: list[int], mix: dict, pool: list[d
         if (d.weekday() + 1) % 7 in days:  # convert Python Mon=0 -> JS getDay() Sun=0
             for k in KINDS:
                 for _ in range(int(mix.get(k, 0))):
-                    nxt = next((e for e in by_kind[k] if identity(e) not in used), None)
+                    nxt = next(
+                        (
+                            e
+                            for e in by_kind[k]
+                            if identity(e) not in used and pair_key(e) not in used_pairs
+                        ),
+                        None,
+                    )
                     if nxt is None:
                         break
                     used.add(identity(nxt))
+                    used_pairs.add(pair_key(nxt))
                     out.append({"date": d.isoformat(), "entry": nxt})
         d += timedelta(days=1)
     return out

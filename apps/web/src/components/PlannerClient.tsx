@@ -23,6 +23,10 @@ interface Task {
   date: string;
   testUrl: string;
   mockKind: string;
+  attemptScore: number | null;
+  attemptAtNo: number | null;
+  latestScore: number | null;
+  completionSource: string;
 }
 
 interface ApiItem {
@@ -41,6 +45,10 @@ interface ApiItem {
   testUrl?: string;
   mock_kind?: string;
   mockKind?: string;
+  attempt_score?: number | string | null;
+  attempt_at_no?: number | null;
+  latest_attempt_score?: number | string | null;
+  completion_source?: string | null;
 }
 
 interface PlanRow {
@@ -71,6 +79,14 @@ function inferExamBoard(text: string): { exam: string; board: string } {
   return { exam: "cgl", board: "ssc" };
 }
 
+const EXAM_DISPLAY_LABELS: Record<string, string> = {
+  "group-d": "Group D", ntpc: "NTPC", ntpcg: "NTPC", "ntpc-ug": "NTPC UG", alp: "ALP",
+  "rrb-je": "RRB JE", "rrb-technician-gr1": "Tech Gr I", "rrb-technician-gr3": "Technician",
+  "rrb-section-controller": "RRB", chsl: "CHSL", mts: "MTS", steno: "Steno", cpo: "CPO",
+  cgl: "CGL", gd: "GD", "selection-post": "SSC Phase", "delhi-police": "Delhi Police",
+  "dp-head-constable": "DP Head Constable", cop: "UP Police COP",
+};
+
 /** Short exam label shown on a task chip. */
 function taskExamLabel(topic: string, planExam: string): string {
   const t = topic.toLowerCase();
@@ -79,11 +95,23 @@ function taskExamLabel(topic: string, planExam: string): string {
   if (/\bupsc\b/.test(t)) return "UPSC";
   if (/\bgate\b/.test(t)) return "GATE";
   if (/\bcoding\b|\bpython\b|\bjava\b|\bdsa\b/.test(t)) return "Coding";
-  const m: Record<string, string> = {
-    "group-d": "Group D", ntpcg: "NTPC", alp: "ALP", "rrb-je": "JE", "rrb-technician-gr3": "Technician",
-    chsl: "CHSL", mts: "MTS", steno: "Steno", cgl: "CGL",
-  };
-  return m[planExam] || "General";
+  return EXAM_DISPLAY_LABELS[planExam] || "General";
+}
+
+function parseOptScore(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function fmtScore(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, "");
+}
+
+function analysisUrl(testUrl: string): string {
+  if (!testUrl) return "";
+  if (/[?&]view=analysis\b/.test(testUrl)) return testUrl;
+  return `${testUrl}${testUrl.includes("?") ? "&" : "?"}view=analysis`;
 }
 
 const toYMD = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -103,13 +131,17 @@ const toTask = (r: ApiItem): Task => ({
   title: r.title || "Mock",
   status: r.status === "done" ? "done" : r.status === "in_progress" || r.status === "progress" ? "progress" : "todo",
   priority: r.priority === "high" || r.priority === "low" ? r.priority : "medium",
-  exam: r.exam || "JEE",
+  exam: r.exam || "General",
   time: r.time || "Anytime",
   dur: r.duration || "60m",
   note: r.notes || r.note || "",
   date: (r.date || r.scheduled_date || "").slice(0, 10),
   testUrl: r.test_url || r.testUrl || "",
   mockKind: r.mock_kind || r.mockKind || "",
+  attemptScore: parseOptScore(r.attempt_score),
+  attemptAtNo: r.attempt_at_no ? Number(r.attempt_at_no) : null,
+  latestScore: parseOptScore(r.latest_attempt_score),
+  completionSource: r.completion_source || "",
 });
 
 /* ===== Icons (lucide paths matching the original markup) ===== */
@@ -169,13 +201,33 @@ const PB: Record<Priority, string> = {
   medium: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border uppercase tracking-wide bg-amber-500/10 text-amber-400 border-amber-500/20",
   low: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border uppercase tracking-wide bg-blue-500/10 text-blue-400 border-blue-500/20",
 };
+const EXAM_NEUTRAL = "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-indigo-500/10 text-indigo-400 border-indigo-500/20";
 const EX: Record<string, string> = {
+  CGL: EXAM_NEUTRAL,
+  CHSL: EXAM_NEUTRAL,
+  MTS: EXAM_NEUTRAL,
+  CPO: EXAM_NEUTRAL,
+  Steno: EXAM_NEUTRAL,
+  "SSC Phase": EXAM_NEUTRAL,
+  GD: EXAM_NEUTRAL,
+  "Delhi Police": EXAM_NEUTRAL,
+  "DP Head Constable": EXAM_NEUTRAL,
+  "Group D": "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  NTPC: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  "NTPC UG": "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  ALP: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  "RRB JE": "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  Technician: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  General: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-muted text-muted-foreground border-border",
   JEE: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-blue-500/10 text-blue-400 border-blue-500/20",
   NEET: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
   UPSC: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-purple-500/10 text-purple-400 border-purple-500/20",
   Coding: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-purple-500/10 text-purple-400 border-purple-500/20",
   GATE: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-orange-500/10 text-orange-400 border-orange-500/20",
 };
+const MANUAL_EXAM_CHOICES = [
+  "CGL", "CHSL", "MTS", "CPO", "Group D", "NTPC", "ALP", "RRB JE", "General", "JEE", "NEET", "UPSC", "Coding", "GATE",
+];
 const STATUS_LABEL: Record<Status, string> = { todo: "To Do", progress: "In Progress", done: "Done" };
 
 function StatusDot({ s }: { s: Status }) {
@@ -198,7 +250,9 @@ export function PlannerClient() {
   const [courseMsg, setCourseMsg] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [planId, setPlanId] = useState("");
-  const [planExam, setPlanExam] = useState("JEE");
+  const [planExam, setPlanExam] = useState("General");
+  const [planExamSlug, setPlanExamSlug] = useState("cgl");
+  const [planBoardSlug, setPlanBoardSlug] = useState("ssc");
   const [loading, setLoading] = useState(true);
   const [authNeeded, setAuthNeeded] = useState(false);
   const [msg, setMsg] = useState("");
@@ -207,7 +261,7 @@ export function PlannerClient() {
   // Add-task modal fields
   const [ntTitle, setNtTitle] = useState("");
   const [ntPriority, setNtPriority] = useState<Priority>("medium");
-  const [ntExam, setNtExam] = useState("JEE");
+  const [ntExam, setNtExam] = useState("General");
   const [ntStatus, setNtStatus] = useState<Status>("todo");
   const [ntTime, setNtTime] = useState("5:00 – 6:00 PM");
   const [ntNote, setNtNote] = useState("");
@@ -227,7 +281,11 @@ export function PlannerClient() {
       setAuthNeeded(false);
       if (plan?.id) {
         setPlanId(plan.id);
-        if (plan.exam) setPlanExam(plan.exam.toUpperCase());
+        const exSlug = String(plan.exam || "cgl").trim().toLowerCase();
+        const bdSlug = String(plan.board || "ssc").trim().toLowerCase();
+        setPlanExamSlug(exSlug || "cgl");
+        setPlanBoardSlug(bdSlug || "ssc");
+        setPlanExam(EXAM_DISPLAY_LABELS[exSlug] || (plan.exam ? plan.exam.toUpperCase() : "General"));
         const rows = await apiJson<ApiItem[]>(`/planner/items?planId=${encodeURIComponent(plan.id)}`);
         setTasks((Array.isArray(rows) ? rows : []).map(toTask));
       } else {
@@ -322,6 +380,10 @@ export function PlannerClient() {
 
   const openStart = (t: Task) => {
     if (t.testUrl) {
+      if (t.status === "done" && t.attemptScore !== null) {
+        window.location.href = analysisUrl(t.testUrl);
+        return;
+      }
       window.location.href = t.testUrl;
       return;
     }
@@ -391,7 +453,7 @@ export function PlannerClient() {
     setNtStatus(status);
     setNtTitle("");
     setNtPriority("medium");
-    setNtExam(EX[planExam] ? planExam : "JEE");
+    setNtExam(MANUAL_EXAM_CHOICES.includes(planExam) ? planExam : "General");
     setNtTime("5:00 – 6:00 PM");
     setNtNote("");
     setNtMsg("");
@@ -409,7 +471,8 @@ export function PlannerClient() {
     try {
       let pid = planId;
       if (!pid) {
-        const p = await createPlan("cgl", "ssc");
+        const inferred = inferExamBoard(ntExam);
+        const p = await createPlan(inferred.exam, inferred.board);
         pid = p.id;
         setPlanId(pid);
       }
@@ -547,7 +610,14 @@ export function PlannerClient() {
 
   const schedulerSlot = () => {
     if (planId) {
-      return <MockAutoScheduler planId={planId} onGenerated={() => void load()} />;
+      return (
+        <MockAutoScheduler
+          planId={planId}
+          defaultExam={planExamSlug}
+          defaultBoard={planBoardSlug}
+          onGenerated={() => void load()}
+        />
+      );
     }
     return (
       <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
@@ -591,18 +661,37 @@ export function PlannerClient() {
   };
 
   /* ===== Views ===== */
-  const badge = (t: Task, showDur: boolean) => (
-    <>
-      <span className={SB[t.status]}><StatusDot s={t.status} />{STATUS_LABEL[t.status]}</span>
-      <span className={PB[t.priority]}>{t.priority}</span>
-      <span className={EX[t.exam] || EX.JEE}>{t.exam}</span>
-      {showDur && (
-        <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground ml-auto">
-          <Icon n="clock" c="w-3 h-3" />{t.dur || "60m"}
-        </span>
-      )}
-    </>
-  );
+  const badge = (t: Task, showDur: boolean) => {
+    const displayScore = t.attemptScore ?? t.latestScore;
+    const scoreLabel = t.attemptScore !== null ? "Score" : "Last";
+    const linkTarget = t.testUrl && displayScore !== null ? analysisUrl(t.testUrl) : "";
+    return (
+      <>
+        <span className={SB[t.status]}><StatusDot s={t.status} />{STATUS_LABEL[t.status]}</span>
+        <span className={PB[t.priority]}>{t.priority}</span>
+        <span className={EX[t.exam] || EXAM_NEUTRAL}>{t.exam}</span>
+        {displayScore !== null && (
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-400 border-emerald-500/30">
+            {scoreLabel}: {fmtScore(displayScore)}
+          </span>
+        )}
+        {linkTarget && (
+          <a
+            href={linkTarget}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-blue-500/10 text-blue-400 border-blue-500/20 hover:bg-blue-500/20 transition-colors"
+          >
+            Analysis ↗
+          </a>
+        )}
+        {showDur && (
+          <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground ml-auto">
+            <Icon n="clock" c="w-3 h-3" />{t.dur || "60m"}
+          </span>
+        )}
+      </>
+    );
+  };
 
   const ring = (t: Task, cls = "w-6 h-6") =>
     t.status === "done" ? (
@@ -995,7 +1084,7 @@ export function PlannerClient() {
                 onChange={(e) => setNtExam(e.target.value)}
                 className="w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none"
               >
-                {Object.keys(EX).map((e) => (
+                {MANUAL_EXAM_CHOICES.map((e) => (
                   <option key={e} value={e}>{e}</option>
                 ))}
               </select>

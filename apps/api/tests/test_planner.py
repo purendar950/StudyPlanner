@@ -194,8 +194,47 @@ def test_manual_item_preferences_round_trip():
     assert out["date"] == "2026-12-18"
     assert out["duration"] == "60m"
     plain = _item_out({"id": "i2", "section": "Maths", "title": "Mock"})
-    assert plain["exam"] == "JEE"
+    assert plain["exam"] == "General"
     assert plain["time"] == "Anytime"
     assert plain["title"] == "Mock"
     assert plain["date"] is None
     assert plain["duration"] == ""
+
+
+def test_lowercase_quiz_id_accepted_and_container_rejected():
+    assert planner_catalog.is_quiz_entry_id("chsl-25-12nov-s2") is True
+    assert planner_catalog.is_quiz_entry_id("CGL-2023-PYQ-MOCK-01") is True
+    assert planner_catalog.is_quiz_entry_id("pyq-mock") is False
+    assert planner_catalog.is_quiz_entry_id("group-d") is False
+    assert planner_catalog.is_quiz_entry_id("cgl") is False
+
+
+def test_schedule_distribute_skips_same_quiz_across_catalog_paths():
+    from app.services import planner_schedule
+    pool = [
+        {"id": "CGL-1", "kind": "full", "section": "", "catalogPath": "pyq-mock/tier1/2026"},
+        {"id": "CGL-2", "kind": "full", "section": "", "catalogPath": "pyq-mock/tier1/2026"},
+        {"id": "CGL-1", "kind": "sectional", "section": "MATH", "catalogPath": "pyq-mock/tier1/2026"},
+    ]
+    existing = [planner_schedule.identity_from_row({"quiz_id": "CGL-1", "section": "", "catalog_path": ""})]
+    out = planner_schedule.distribute(
+        "2026-12-21", "2026-12-22", [0, 1, 2, 3, 4, 5, 6],
+        {"full": 1, "sectional": 1, "chapter": 0, "topic": 0}, pool, existing,
+    )
+    picked = [(s["entry"]["id"], s["entry"]["section"]) for s in out]
+    assert picked == [("CGL-2", ""), ("CGL-1", "MATH")]
+
+
+def test_reconcile_rows_links_sectional_and_full_scores():
+    from app.routers.planner import _reconcile_rows_with_attempts
+    rows = [
+        {"id": "p1", "quiz_id": "CGL-1", "section": "", "status": "todo", "scheduled_date": "2026-12-20", "created_at": "2026-12-20T00:00:00Z"},
+        {"id": "p2", "quiz_id": "CGL-1", "section": "MATH", "status": "todo", "scheduled_date": "2026-12-20", "created_at": "2026-12-20T00:00:00Z"},
+    ]
+    attempts = [
+        {"quiz_id": "CGL-1-math", "score": 42.5, "at_no": 1, "created_at": "2026-12-20T10:00:00Z", "resume_state": {"sessionId": "s2"}},
+    ]
+    out, to_persist = _reconcile_rows_with_attempts(rows, attempts)
+    assert out[0]["status"] == "todo" and out[0].get("attempt_score") is None
+    assert out[1]["status"] == "done" and out[1]["attempt_score"] == 42.5
+    assert len(to_persist) == 1 and to_persist[0][0] == "p2"
