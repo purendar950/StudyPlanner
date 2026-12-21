@@ -28,46 +28,13 @@ const keyOf = (i: FeedItem) => `${i.id}|${i.section || ""}`;
 const fmtTs = (sec?: number) => {
   if (!sec) return "—";
   try {
-    return new Date(sec * 1000).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    return new Date(sec * 1000).toLocaleString(undefined, {
+      day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
+    });
   } catch {
     return "—";
   }
 };
-
-function StatusPill({ status }: { status: Status | null }) {
-  if (!status) return null;
-  const base = "inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full border";
-  if (status.connected) {
-    return (
-      <span className={`${base} bg-emerald-500/10 text-emerald-400 border-emerald-500/25`}>
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-        Connected · {status.username}
-      </span>
-    );
-  }
-  if (status.expired) {
-    return (
-      <span className={`${base} bg-amber-500/10 text-amber-400 border-amber-500/25`}>
-        <Clock className="w-3 h-3" /> Session expired
-      </span>
-    );
-  }
-  return (
-    <span className={`${base} bg-white/5 text-muted-foreground border-border`}>
-      <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground" /> Not connected
-    </span>
-  );
-}
-
-function FeedStatus({ s }: { s?: string }) {
-  if (s === "imported") {
-    return <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/25"><CheckCircle2 className="w-3 h-3" /> imported</span>;
-  }
-  if (s === "failed") {
-    return <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/25"><AlertTriangle className="w-3 h-3" /> failed</span>;
-  }
-  return <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/25">new</span>;
-}
 
 export function AdminMmhTab() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -98,12 +65,14 @@ export function AdminMmhTab() {
   const login = async () => {
     setBusy("login"); setMsg("");
     try {
-      const r = await apiJson<{ username: string }>("/admin/mmh/login", {
+      const r = await apiJson<{ username: string; expires_at: number }>("/admin/mmh/login", {
         method: "POST", body: JSON.stringify({ email, password }),
       });
       setPassword("");
       setOk(true);
       setMsg(`Signed in to MockMatrixHub as ${r.username}`);
+      // Optimistic: flip the UI even if re-reading the stored session fails.
+      setStatus({ connected: true, username: r.username, expires_at: r.expires_at });
       await load();
     } catch (e) {
       setOk(false);
@@ -166,170 +135,143 @@ export function AdminMmhTab() {
   const pickedCount = eligible.filter((i) => picked[keyOf(i)]).length;
   const allPicked = eligible.length > 0 && pickedCount === eligible.length;
 
+  const statusPill = status?.connected ? (
+    <span className="mmh-sync-pill is-on"><span className="mmh-sync-dot" /> Connected · {status.username}</span>
+  ) : status?.expired ? (
+    <span className="mmh-sync-pill is-warn"><Clock size={12} /> Session expired</span>
+  ) : (
+    <span className="mmh-sync-pill"><span className="mmh-sync-dot" /> Not connected</span>
+  );
+
   return (
-    <div className="space-y-5">
-      {/* Hero */}
-      <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-card via-card to-emerald-500/5 p-5 sm:p-6 shadow-xl">
-        <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="relative flex flex-wrap items-center gap-4">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-emerald-400/25 to-sky-500/20 border border-emerald-400/25">
-            <Sparkles className="h-6 w-6 text-emerald-400" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-lg font-extrabold tracking-tight">MockMatrixHub Sync</h2>
-            <p className="text-xs text-muted-foreground">Pull newly published mocks from mockmatrixhub.in into your catalog.</p>
-          </div>
-          <div className="ml-auto flex items-center gap-2">
-            <StatusPill status={status} />
-          </div>
+    <div className="mmh-sync">
+      <div className="mmh-sync-hero">
+        <div className="mmh-sync-hero-ico"><Sparkles size={20} /></div>
+        <div>
+          <h2>MockMatrixHub Sync</h2>
+          <p>Pull newly published mocks from mockmatrixhub.in into your catalog.</p>
         </div>
+        {statusPill}
       </div>
 
-      {/* Sign in / actions */}
-      <div className="rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-xl">
+      <div className="mmh-sync-card">
         {!status?.connected ? (
           <>
-            <div className="mb-4 flex items-center gap-2">
-              <LogIn className="h-4 w-4 text-emerald-400" />
-              <h3 className="text-sm font-bold">Sign in to MockMatrixHub</h3>
+            <div className="mmh-sync-card-h">
+              <LogIn size={15} />
+              <h3>Sign in to MockMatrixHub</h3>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Email</span>
-                <input
-                  className="w-full rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-emerald-500/50"
-                  placeholder="you@example.com"
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+            <div className="mmh-sync-form">
+              <label>
+                <span className="mmh-sync-label">Email</span>
+                <input className="mmh-sync-input" autoComplete="username" placeholder="you@example.com"
+                  value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Password</span>
-                <input
-                  className="w-full rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-emerald-500/50"
-                  placeholder="••••••••"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" && email && password && busy !== "login") void login(); }}
-                />
+              <label>
+                <span className="mmh-sync-label">Password</span>
+                <input className="mmh-sync-input" type="password" autoComplete="current-password" placeholder="••••••••"
+                  value={password} onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && email && password && busy !== "login") void login(); }} />
               </label>
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                className="cp-button cp-primary inline-flex items-center gap-2 disabled:opacity-50"
-                disabled={busy !== "" || !email || !password}
-                onClick={() => void login()}
-              >
-                {busy === "login" ? <RefreshCw className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
+            <div className="mmh-sync-card-h" style={{ marginTop: 12, marginBottom: 0 }}>
+              <button className="mmh-sync-btn is-primary" disabled={busy !== "" || !email || !password} onClick={() => void login()}>
+                {busy === "login" ? <RefreshCw size={14} className="animate-spin" /> : <LogIn size={14} />}
                 Sign in to MockMatrixHub
               </button>
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> Password is used once and never stored.
-              </span>
+              <span className="mmh-sync-hint"><ShieldCheck size={13} /> Password is used once and never stored.</span>
             </div>
           </>
         ) : (
           <>
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-bold">Session</h3>
-              <span className="text-[11px] text-muted-foreground">expires {fmtTs(status?.expires_at)}</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button className="cp-button cp-primary inline-flex items-center gap-2 disabled:opacity-50" disabled={busy !== ""} onClick={() => void check()}>
-                {busy === "check" ? <RefreshCw className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                Check for new mocks
-              </button>
-              <button className="cp-button inline-flex items-center gap-2 disabled:opacity-50" disabled={busy !== ""} onClick={() => void logout()}>
-                <LogOut className="h-4 w-4" /> Sign out of MMH
-              </button>
+            <div className="mmh-sync-card-h">
+              <h3>Session</h3>
+              <span className="mmh-sync-sub">expires {fmtTs(status.expires_at)}</span>
+              <div className="mmh-sync-actions">
+                <button className="mmh-sync-btn is-primary" disabled={busy !== ""} onClick={() => void check()}>
+                  {busy === "check" ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                  Check for new mocks
+                </button>
+                <button className="mmh-sync-btn" disabled={busy !== ""} onClick={() => void logout()}>
+                  <LogOut size={14} /> Sign out of MMH
+                </button>
+              </div>
             </div>
           </>
         )}
         {msg && (
-          <p className={`mt-3 flex items-center gap-1.5 text-[12px] ${ok ? "text-emerald-400" : "text-amber-400"}`}>
-            {ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />} {msg}
+          <p className={`mmh-sync-msg${ok ? " is-ok" : ""}`}>
+            {ok ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />} {msg}
           </p>
         )}
       </div>
 
-      {/* Feed */}
-      <div className="rounded-3xl border border-border bg-card shadow-xl">
-        <div className="flex flex-wrap items-center gap-3 border-b border-border p-5 sm:p-6">
-          <Database className="h-4 w-4 text-sky-400" />
-          <h3 className="text-sm font-bold">New mocks feed</h3>
-          <span className="text-[11px] text-muted-foreground">{feed.last_check_at ? `last check ${feed.last_check_at}` : "not checked yet"}</span>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-400">{counts.new} new</span>
-            <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400">{counts.imported} imported</span>
-            {counts.failed > 0 && <span className="rounded-full border border-red-500/25 bg-red-500/10 px-2.5 py-0.5 text-[11px] font-bold text-red-400">{counts.failed} failed</span>}
-            <button
-              className="cp-button inline-flex items-center gap-2 disabled:opacity-50"
-              disabled={busy !== "" || pickedCount === 0}
-              onClick={() => void importPicked()}
-            >
-              {busy === "import" ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CloudDownload className="h-4 w-4" />}
+      <div className="mmh-sync-card">
+        <div className="mmh-sync-card-h">
+          <Database size={15} />
+          <h3>New mocks feed</h3>
+          <span className="mmh-sync-sub">{feed.last_check_at ? `last check ${feed.last_check_at}` : "not checked yet"}</span>
+          <div className="mmh-sync-actions">
+            <div className="mmh-sync-badges">
+              <span className="mmh-sync-badge is-new">{counts.new} new</span>
+              <span className="mmh-sync-badge is-ok">{counts.imported} imported</span>
+              {counts.failed > 0 && <span className="mmh-sync-badge is-err">{counts.failed} failed</span>}
+            </div>
+            <button className="mmh-sync-btn" disabled={busy !== "" || pickedCount === 0} onClick={() => void importPicked()}>
+              {busy === "import" ? <RefreshCw size={14} className="animate-spin" /> : <CloudDownload size={14} />}
               Import {pickedCount ? `(${pickedCount})` : "selected"}
             </button>
           </div>
         </div>
 
         {!feed.items.length ? (
-          <div className="p-10 text-center">
-            <CloudDownload className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
-            <p className="text-sm font-semibold">Nothing in the feed yet</p>
-            <p className="text-xs text-muted-foreground">Sign in to MockMatrixHub and run a check to discover newly published mocks.</p>
+          <div className="mmh-sync-empty">
+            <CloudDownload size={36} />
+            <b>Nothing in the feed yet</b>
+            <span>Sign in to MockMatrixHub and run a check to discover newly published mocks.</span>
           </div>
         ) : (
-          <div className="max-h-[520px] overflow-auto">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
-                <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                  <th className="w-10 p-3">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all"
-                      checked={allPicked}
+          <div className="mmh-sync-scroll">
+            <table className="mmh-sync-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 36 }}>
+                    <input type="checkbox" aria-label="Select all" checked={allPicked}
                       onChange={(e) => {
                         const next: Record<string, boolean> = {};
                         if (e.target.checked) for (const i of eligible) next[keyOf(i)] = true;
                         setPicked(next);
-                      }}
-                    />
+                      }} />
                   </th>
-                  <th className="p-3">Mock</th>
-                  <th className="p-3">Board</th>
-                  <th className="p-3">Qs</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Checked</th>
+                  <th>Mock</th>
+                  <th>Board</th>
+                  <th>Qs</th>
+                  <th>Status</th>
+                  <th>Checked</th>
                 </tr>
               </thead>
               <tbody>
                 {feed.items.map((i) => {
                   const k = keyOf(i);
                   return (
-                    <tr key={k} className="border-t border-border/70 transition-colors hover:bg-white/[0.02]">
-                      <td className="p-3">
-                        <input
-                          type="checkbox"
-                          checked={!!picked[k]}
-                          disabled={i.status === "imported"}
-                          onChange={(e) => setPicked((cur) => ({ ...cur, [k]: e.target.checked }))}
-                        />
+                    <tr key={k}>
+                      <td>
+                        <input type="checkbox" checked={!!picked[k]} disabled={i.status === "imported"}
+                          onChange={(e) => setPicked((cur) => ({ ...cur, [k]: e.target.checked }))} />
                       </td>
-                      <td className="p-3">
-                        <div className="font-medium">{i.title || i.id}</div>
-                        <div className="text-[11px] text-muted-foreground">{i.id}{i.section ? ` · ${i.section}` : ""}</div>
+                      <td>
+                        <div>{i.title || i.id}</div>
+                        <div className="mmh-sync-t-id">{i.id}{i.section ? ` · ${i.section}` : ""}</div>
                       </td>
-                      <td className="p-3 uppercase">{i.board || "—"}</td>
-                      <td className="p-3">{i.qs || "—"}</td>
-                      <td className="p-3">
-                        <FeedStatus s={i.status} />
-                        {i.error ? <div className="mt-1 max-w-[280px] text-[11px] text-red-400">{i.error}</div> : null}
+                      <td style={{ textTransform: "uppercase" }}>{i.board || "—"}</td>
+                      <td>{i.qs || "—"}</td>
+                      <td>
+                        <span className={`mmh-sync-badge ${i.status === "imported" ? "is-ok" : i.status === "failed" ? "is-err" : "is-new"}`}>
+                          {i.status || "new"}
+                        </span>
+                        {i.error ? <div className="mmh-sync-err">{i.error}</div> : null}
                       </td>
-                      <td className="p-3 text-[11px] text-muted-foreground">{fmtTs(i.checked_at)}</td>
+                      <td style={{ fontSize: 11, color: "var(--muted)" }}>{fmtTs(i.checked_at)}</td>
                     </tr>
                   );
                 })}
