@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Eye, EyeOff, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowUp, Check, Cloud, Eye, EyeOff, KeyRound, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import {
   AI_PRESETS,
   AiConfigStore,
@@ -11,10 +11,15 @@ import {
   aiHostOf,
   callAiChat,
   loadAiConfig,
+  normalizeApiKeys,
   probeWorkingModels,
+  providerApiKeys,
   resolveAiEndpoint,
   saveAiConfig,
+  saveAiConfigToAccount,
+  syncAiConfigFromAccount,
 } from "@/lib/ai-client";
+import { getLocalProfile } from "@/lib/supabase";
 
 function modelListsOf(p: Partial<AiProviderEntry>) {
   const work = Array.from(new Set((p.workingModels || []).filter(Boolean)));
@@ -35,7 +40,7 @@ export function AiSettingsModal({
   const [cfg, setCfg] = useState<AiConfigStore>(() => loadAiConfig());
   const [editing, setEditing] = useState<AiProviderEntry | null>(null);
   const [manualMode, setManualMode] = useState(false);
-  const [showKey, setShowKey] = useState(false);
+  const [showKeyIdx, setShowKeyIdx] = useState<Record<number, boolean>>({});
   const [fetchingModels, setFetchingModels] = useState(false);
   const [probingId, setProbingId] = useState<string | null>(null);
   const [listNote, setListNote] = useState<Record<string, string>>({});
@@ -44,11 +49,21 @@ export function AiSettingsModal({
   const [freeTestResult, setFreeTestResult] = useState<Record<string, string>>({});
   const [statusMsg, setStatusMsg] = useState("");
   const [statusOk, setStatusOk] = useState(true);
+  const [syncNote, setSyncNote] = useState("");
   const probeRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (open) {
       setCfg(loadAiConfig());
+      if (getLocalProfile()) {
+        setSyncNote("Syncing account AI config…");
+        void syncAiConfigFromAccount().then((merged) => {
+          if (merged) setCfg(merged);
+          setSyncNote("Synced with your account ✓");
+        });
+      } else {
+        setSyncNote("Sign in to sync keys & URLs to your account");
+      }
     } else if (probeRef.current) {
       probeRef.current.abort();
       probeRef.current = null;
@@ -78,26 +93,30 @@ export function AiSettingsModal({
       name: "",
       baseUrl: "",
       apiKey: "",
+      apiKeys: [""],
       model: "",
       appendChat: true,
       workingModels: [],
       catalogModels: [],
     });
     setManualMode(false);
-    setShowKey(false);
+    setShowKeyIdx({});
     setStatusMsg("");
   };
 
   const startEdit = (p: AiProviderEntry) => {
     stopProbe();
+    const keys = providerApiKeys(p);
     setEditing({
       ...p,
+      apiKey: keys[0] || "",
+      apiKeys: keys.length ? keys : [""],
       appendChat: p.appendChat !== false,
       workingModels: [...(p.workingModels || [])],
       catalogModels: [...(p.catalogModels || [])],
     });
     setManualMode(false);
-    setShowKey(false);
+    setShowKeyIdx({});
     setStatusMsg("");
   };
 
@@ -220,6 +239,36 @@ export function AiSettingsModal({
     }
   };
 
+  const editorKeysList = (): string[] => {
+    if (!editing) return [""];
+    return Array.isArray(editing.apiKeys) && editing.apiKeys.length > 0
+      ? editing.apiKeys
+      : [editing.apiKey || ""];
+  };
+
+  const updateEditorKeys = (nextKeys: string[]) => {
+    if (!editing) return;
+    const list = nextKeys.length ? nextKeys : [""];
+    const clean = normalizeApiKeys(undefined, list);
+    setEditing({
+      ...editing,
+      apiKey: clean[0] || "",
+      apiKeys: list,
+    });
+  };
+
+  const persistAndSync = async (nextCfg: AiConfigStore) => {
+    setCfg(nextCfg);
+    saveAiConfig(nextCfg, false);
+    if (getLocalProfile()) {
+      setSyncNote("Saving to account…");
+      const res = await saveAiConfigToAccount(nextCfg);
+      setSyncNote(res.ok ? "Saved to your account ✓" : `Saved locally (${res.error || "sync retry later"})`);
+    } else {
+      setSyncNote("Saved on device (sign in to sync to account)");
+    }
+  };
+
   const saveEditorProvider = () => {
     if (!editing || !/^https?:\/\//i.test(editing.baseUrl.trim())) {
       setStatusOk(false);
@@ -227,11 +276,13 @@ export function AiSettingsModal({
       return;
     }
     stopProbe();
+    const cleanKeys = normalizeApiKeys(editing.apiKey, editing.apiKeys);
     const cleaned: AiProviderEntry = {
       ...editing,
       name: editing.name.trim() || aiHostOf(editing.baseUrl),
       baseUrl: editing.baseUrl.trim(),
-      apiKey: editing.apiKey.trim(),
+      apiKey: cleanKeys[0] || "",
+      apiKeys: cleanKeys,
       model: editing.model.trim(),
       appendChat: editing.appendChat !== false,
     };
@@ -239,22 +290,19 @@ export function AiSettingsModal({
       ? cfg.providers.map((p) => (p.id === cleaned.id ? cleaned : p))
       : [...cfg.providers, cleaned];
     const nextCfg: AiConfigStore = { ...cfg, activeId: cleaned.id, providers: nextList };
-    setCfg(nextCfg);
-    saveAiConfig(nextCfg);
+    void persistAndSync(nextCfg);
     setEditing(null);
   };
 
   const selectProvider = (id: string) => {
     const next = { ...cfg, activeId: id };
-    setCfg(next);
-    saveAiConfig(next);
+    void persistAndSync(next);
   };
 
   const changeProviderModel = (id: string, model: string) => {
     const nextList = cfg.providers.map((p) => (p.id === id ? { ...p, model } : p));
     const next = { ...cfg, providers: nextList };
-    setCfg(next);
-    saveAiConfig(next);
+    void persistAndSync(next);
   };
 
   const probeInList = async (p: AiProviderEntry) => {
@@ -313,14 +361,12 @@ export function AiSettingsModal({
       activeId: cfg.activeId === id ? nextList[0]?.id || "pollinations" : cfg.activeId,
       providers: nextList,
     };
-    setCfg(next);
-    saveAiConfig(next);
+    void persistAndSync(next);
   };
 
   const toggleFallback = (checked: boolean) => {
     const next = { ...cfg, autoFallback: checked };
-    setCfg(next);
-    saveAiConfig(next);
+    void persistAndSync(next);
   };
 
   const testFreeProvider = async (id: BuiltinFreeId) => {
@@ -356,9 +402,14 @@ export function AiSettingsModal({
             </h3>
             <div style={{ fontSize: 12, color: "var(--muted)" }}>
               {editing
-                ? "Pick a preset or paste any OpenAI-compatible URL / Cloudflare Worker"
-                : "Pollinations is Free Default · Add Groq, OpenRouter, Gemini, Cerebras & more"}
+                ? "Add 1 or multiple API keys per provider — auto-failover switches keys if one hits a limit"
+                : "Pollinations is Free Default · Custom providers & multi-key pools sync to your account"}
             </div>
+            {syncNote && (
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--primary)", marginTop: 4, fontWeight: 700 }}>
+                <Cloud size={12} /> {syncNote}
+              </div>
+            )}
           </div>
           <button type="button" className="sp-btn" style={{ padding: "6px 8px" }} onClick={handleClose}>
             <X size={16} />
@@ -433,6 +484,7 @@ export function AiSettingsModal({
               const isSelected = cfg.activeId === p.id;
               const lists = modelListsOf(p);
               const note = listNote[p.id];
+              const kCount = providerApiKeys(p).length;
               return (
                 <div
                   key={p.id}
@@ -450,8 +502,13 @@ export function AiSettingsModal({
                       onClick={() => selectProvider(p.id)}
                       style={{ flex: 1, textAlign: "left", border: 0, background: "transparent", cursor: "pointer", color: "var(--text)", padding: 0 }}
                     >
-                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>
-                        🔌 {p.name || aiHostOf(p.baseUrl)}
+                      <div style={{ fontWeight: 700, fontSize: 13.5, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <span>🔌 {p.name || aiHostOf(p.baseUrl)}</span>
+                        {kCount > 1 && (
+                          <span className="sp-badge sp-badge-free" style={{ fontSize: 10 }}>
+                            {kCount} keys · failover
+                          </span>
+                        )}
                       </div>
                       <div style={{ fontSize: 11.5, color: "var(--muted)" }}>
                         {note || `${aiHostOf(p.baseUrl)}${p.model ? ` · ${p.model}` : ""}${lists.work.length ? ` · ${lists.work.length} working` : ""}`}
@@ -570,21 +627,102 @@ export function AiSettingsModal({
               </label>
             </div>
 
-            <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 700 }}>
-              <span>API Key <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional for localhost / Worker)</span></span>
-              <div style={{ display: "flex", gap: 6 }}>
-                <input
-                  type={showKey ? "text" : "password"}
-                  value={editing.apiKey}
-                  onChange={(e) => setEditing({ ...editing, apiKey: e.target.value })}
-                  placeholder="sk-... / gsk_... / AIza..."
-                  style={{ flex: 1, padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
-                />
-                <button type="button" className="sp-btn" style={{ padding: "8px 10px" }} onClick={() => setShowKey((s) => !s)}>
-                  {showKey ? <EyeOff size={14} /> : <Eye size={14} />}
+            <div style={{ display: "grid", gap: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 700 }}>
+                  API Keys <span style={{ fontWeight: 400, color: "var(--muted)" }}>(auto-failover across keys on limit/error)</span>
+                </span>
+                <button
+                  type="button"
+                  className="sp-btn"
+                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  onClick={() => updateEditorKeys([...editorKeysList(), ""])}
+                >
+                  <Plus size={12} /> Add Key
                 </button>
               </div>
-            </label>
+              {editorKeysList().map((kVal, idx) => (
+                <div key={idx} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      color: idx === 0 ? "var(--primary)" : "var(--muted)",
+                      minWidth: 26,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 2,
+                    }}
+                    title={idx === 0 ? "Primary Key" : `Backup Key #${idx + 1}`}
+                  >
+                    <KeyRound size={11} />#{idx + 1}
+                  </span>
+                  <input
+                    type={showKeyIdx[idx] ? "text" : "password"}
+                    value={kVal}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (/[\r\n,]/.test(val)) {
+                        const split = val.split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean);
+                        if (split.length > 1) {
+                          const cur = [...editorKeysList()];
+                          cur.splice(idx, 1, ...split);
+                          updateEditorKeys(cur);
+                          return;
+                        }
+                      }
+                      const cur = [...editorKeysList()];
+                      cur[idx] = val;
+                      updateEditorKeys(cur);
+                    }}
+                    placeholder={idx === 0 ? "Primary key: sk-... / gsk_... / AIza..." : `Backup key #${idx + 1} (for failover)`}
+                    style={{ flex: 1, minWidth: 0, padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
+                  />
+                  <button
+                    type="button"
+                    className="sp-btn"
+                    style={{ padding: "8px 9px" }}
+                    onClick={() => setShowKeyIdx((prev) => ({ ...prev, [idx]: !prev[idx] }))}
+                    title={showKeyIdx[idx] ? "Hide key" : "Show key"}
+                  >
+                    {showKeyIdx[idx] ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                  {idx > 0 && (
+                    <button
+                      type="button"
+                      className="sp-btn"
+                      style={{ padding: "8px 9px" }}
+                      title="Make Primary Key"
+                      onClick={() => {
+                        const cur = [...editorKeysList()];
+                        const [picked] = cur.splice(idx, 1);
+                        updateEditorKeys([picked, ...cur]);
+                      }}
+                    >
+                      <ArrowUp size={14} />
+                    </button>
+                  )}
+                  {editorKeysList().length > 1 && (
+                    <button
+                      type="button"
+                      className="sp-btn"
+                      style={{ padding: "8px 9px", color: "var(--rose)" }}
+                      title="Remove Key"
+                      onClick={() => {
+                        const cur = [...editorKeysList()];
+                        cur.splice(idx, 1);
+                        updateEditorKeys(cur);
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+              ))}
+              <div style={{ fontSize: 11, color: "var(--muted)" }}>
+                Tip: Paste multiple keys separated by commas or newlines to add all at once.
+              </div>
+            </div>
 
             <div style={{ display: "grid", gap: 6 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>

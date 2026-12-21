@@ -1,7 +1,7 @@
 "use client";
 
 import { apiFetch, apiJson } from "./api";
-import { getActiveProvider, loadAiConfig } from "./ai-client";
+import { getActiveProvider, loadAiConfig, providerApiKeys } from "./ai-client";
 
 export interface CourseChapter {
   time: number;
@@ -119,9 +119,11 @@ function activeProviderPayload() {
     const cfg = loadAiConfig();
     const custom = getActiveProvider(cfg);
     if (custom?.baseUrl) {
+      const keys = providerApiKeys(custom);
       return {
         baseUrl: custom.baseUrl,
-        apiKey: custom.apiKey || "",
+        apiKey: keys[0] || "",
+        apiKeys: keys,
         model: custom.model || "",
         mode: custom.mode || "",
         appendChat: custom.appendChat !== false,

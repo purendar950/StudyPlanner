@@ -22,7 +22,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { apiJson } from "@/lib/api";
-import { getActiveProvider, loadAiConfig } from "@/lib/ai-client";
+import { getActiveProvider, loadAiConfig, providerApiKeys } from "@/lib/ai-client";
 import { getLocalProfile } from "@/lib/supabase";
 import type { AssembledQuiz, TestInterfaceMode, TestRunMode } from "@/lib/types";
 import { AiSettingsModal } from "@/components/ai/AiSettingsModal";
@@ -288,7 +288,8 @@ function AiBuilderInner() {
           provider: customProv
             ? {
                 baseUrl: customProv.baseUrl,
-                apiKey: customProv.apiKey,
+                apiKey: providerApiKeys(customProv)[0] || "",
+                apiKeys: providerApiKeys(customProv),
                 model: customProv.model,
                 mode: customProv.mode || "openai",
                 appendChat: customProv.appendChat !== false,

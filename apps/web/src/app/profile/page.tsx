@@ -17,6 +17,7 @@ import {
   User,
 } from "lucide-react";
 import { apiJson } from "@/lib/api";
+import { clearLocalAiConfig } from "@/lib/ai-client";
 import {
   clearLocalProfile,
   fetchAndCacheProfile,
@@ -192,6 +193,7 @@ export default function ProfilePage() {
   const handleLogout = async () => {
     const sb = getSupabase();
     clearLocalProfile();
+    clearLocalAiConfig();
     if (sb) await sb.auth.signOut();
     router.push("/");
   };

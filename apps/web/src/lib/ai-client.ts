@@ -1,6 +1,7 @@
 "use client";
 
 import { apiJson } from "./api";
+import { getLocalProfile } from "./supabase";
 import type { LangText, QuizQuestion, TestRunMode } from "./types";
 import { pickLang } from "@/components/MathText";
 
@@ -9,6 +10,7 @@ export interface AiProviderEntry {
   name: string;
   baseUrl: string;
   apiKey: string;
+  apiKeys?: string[];
   model: string;
   appendChat?: boolean;
   workingModels?: string[];
@@ -166,6 +168,57 @@ function normalizeActiveId(id?: string): string {
   return id;
 }
 
+export function normalizeApiKeys(apiKey?: string, apiKeys?: unknown[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const addRaw = (raw: unknown) => {
+    for (const part of String(raw || "").split(/[\r\n,]+/)) {
+      const k = part.trim();
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        out.push(k);
+      }
+    }
+  };
+  addRaw(apiKey);
+  if (Array.isArray(apiKeys)) {
+    for (const item of apiKeys) addRaw(item);
+  }
+  return out;
+}
+
+export function providerApiKeys(prov?: Pick<AiProviderEntry, "apiKey" | "apiKeys"> | null): string[] {
+  if (!prov) return [];
+  return normalizeApiKeys(prov.apiKey, prov.apiKeys);
+}
+
+function normalizeProvider(x: Partial<AiProviderEntry>): AiProviderEntry {
+  const keys = normalizeApiKeys(x.apiKey, x.apiKeys);
+  return {
+    id: String(x.id || ""),
+    name: String(x.name || aiHostOf(String(x.baseUrl || ""))),
+    baseUrl: String(x.baseUrl || ""),
+    apiKey: keys[0] || "",
+    apiKeys: keys,
+    model: String(x.model || ""),
+    appendChat: x.appendChat !== false,
+    workingModels: normalizeModelList(x.workingModels),
+    catalogModels: normalizeModelList(x.catalogModels),
+    mode: x.mode,
+  };
+}
+
+function sanitizeConfigStore(cfg: Partial<AiConfigStore>): AiConfigStore {
+  const providers = Array.isArray(cfg.providers)
+    ? cfg.providers.filter((x) => x && typeof x === "object" && x.id).map(normalizeProvider)
+    : [];
+  return {
+    activeId: normalizeActiveId(cfg.activeId),
+    autoFallback: cfg.autoFallback !== false,
+    providers,
+  };
+}
+
 export function loadAiConfig(): AiConfigStore {
   if (typeof window === "undefined") return { activeId: "pollinations", autoFallback: true, providers: [] };
   try {
@@ -173,42 +226,111 @@ export function loadAiConfig(): AiConfigStore {
     if (raw) {
       const parsed = JSON.parse(raw) as AiConfigStore;
       if (parsed && Array.isArray(parsed.providers)) {
-        return {
-          activeId: normalizeActiveId(parsed.activeId),
-          autoFallback: parsed.autoFallback !== false,
-          providers: parsed.providers
-            .filter((x) => x && typeof x === "object" && x.id)
-            .map((x) => ({
-              id: String(x.id),
-              name: String(x.name || aiHostOf(x.baseUrl)),
-              baseUrl: String(x.baseUrl || ""),
-              apiKey: String(x.apiKey || ""),
-              model: String(x.model || ""),
-              appendChat: x.appendChat !== false,
-              workingModels: normalizeModelList(x.workingModels),
-              catalogModels: normalizeModelList(x.catalogModels),
-              mode: x.mode,
-            })),
-        };
+        return sanitizeConfigStore(parsed);
       }
     }
   } catch {}
   return { activeId: "pollinations", autoFallback: true, providers: [] };
 }
 
-export function saveAiConfig(cfg: AiConfigStore): void {
+let _cloudSyncTimer: number | null = null;
+
+export async function saveAiConfigToAccount(cfg: AiConfigStore): Promise<{ ok: boolean; error?: string }> {
+  if (typeof window === "undefined" || !getLocalProfile()) {
+    return { ok: false, error: "Sign in to sync to your account." };
+  }
+  const clean = sanitizeConfigStore(cfg);
+  try {
+    await apiJson<{ ok: boolean; config?: AiConfigStore }>("/ai/config", {
+      method: "PUT",
+      body: JSON.stringify(clean),
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Could not sync AI settings" };
+  }
+}
+
+export async function syncAiConfigFromAccount(): Promise<AiConfigStore | null> {
+  if (typeof window === "undefined" || !getLocalProfile()) return null;
+  try {
+    const res = await apiJson<{ ok: boolean; config?: AiConfigStore | null }>("/ai/config");
+    const remote = res?.config ? sanitizeConfigStore(res.config) : null;
+    const local = loadAiConfig();
+
+    if (!remote || (remote.providers.length === 0 && remote.activeId === "pollinations")) {
+      if (local.providers.length > 0 || local.activeId !== "pollinations") {
+        void saveAiConfigToAccount(local);
+      }
+      return local;
+    }
+
+    // Merge remote + any unsynced local providers/keys by id (remote wins scalar prefs; keys unioned)
+    const byId = new Map<string, AiProviderEntry>();
+    for (const p of remote.providers) byId.set(p.id, p);
+    let localHadExtras = false;
+    for (const lp of local.providers) {
+      const existing = byId.get(lp.id);
+      if (!existing) {
+        byId.set(lp.id, lp);
+        localHadExtras = true;
+      } else {
+        const mergedKeys = normalizeApiKeys(existing.apiKey, [
+          ...(existing.apiKeys || []),
+          lp.apiKey,
+          ...(lp.apiKeys || []),
+        ]);
+        if (mergedKeys.length > (existing.apiKeys?.length || 0)) {
+          localHadExtras = true;
+          byId.set(lp.id, { ...existing, apiKey: mergedKeys[0] || "", apiKeys: mergedKeys });
+        }
+      }
+    }
+
+    const merged: AiConfigStore = sanitizeConfigStore({
+      activeId:
+        remote.activeId !== "pollinations" || byId.has(remote.activeId) ? remote.activeId : local.activeId,
+      autoFallback: remote.autoFallback,
+      providers: Array.from(byId.values()),
+    });
+
+    writeLocalAiConfig(merged);
+    if (localHadExtras) {
+      void saveAiConfigToAccount(merged);
+    }
+    return merged;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalAiConfig(cfg: AiConfigStore): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(
-      AI_CFG_KEY,
-      JSON.stringify({
-        activeId: normalizeActiveId(cfg.activeId),
-        autoFallback: cfg.autoFallback !== false,
-        providers: cfg.providers,
-      })
-    );
+    const clean = sanitizeConfigStore(cfg);
+    localStorage.setItem(AI_CFG_KEY, JSON.stringify(clean));
     window.dispatchEvent(new Event("spAiConfigUpdated"));
   } catch {}
+}
+
+export function clearLocalAiConfig(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(AI_CFG_KEY);
+    window.dispatchEvent(new Event("spAiConfigUpdated"));
+  } catch {}
+}
+
+export function saveAiConfig(cfg: AiConfigStore, syncCloud = true): void {
+  writeLocalAiConfig(cfg);
+  if (syncCloud && typeof window !== "undefined" && getLocalProfile()) {
+    if (_cloudSyncTimer) window.clearTimeout(_cloudSyncTimer);
+    const snapshot = sanitizeConfigStore(cfg);
+    _cloudSyncTimer = window.setTimeout(() => {
+      _cloudSyncTimer = null;
+      void saveAiConfigToAccount(snapshot);
+    }, 350);
+  }
 }
 
 export function switchFreeAiProvider(id: BuiltinFreeId): AiConfigStore {
@@ -451,48 +573,75 @@ function rankAndFilterChatModels(rawList: unknown[], preferredModel = ""): strin
   return scored.map((x) => x.id);
 }
 
-export async function fetchProviderModelCandidates(baseUrl: string, apiKey: string): Promise<string[]> {
+export async function fetchProviderModelCandidates(
+  baseUrl: string,
+  apiKey: string,
+  apiKeys?: string[]
+): Promise<string[]> {
   const root = aiRootBase(baseUrl);
   if (!/^https?:\/\//i.test(root)) throw new Error("Invalid Base URL");
   const tryUrls = [`${root}/models`];
   if (!/\/v\d+$/i.test(root)) tryUrls.push(`${root}/v1/models`);
   if (/:11434|ollama/i.test(root)) tryUrls.push(`${root.replace(/\/v1$/i, "")}/api/tags`);
 
+  const keys = normalizeApiKeys(apiKey, apiKeys);
+  const keyRing = keys.length ? keys : [""];
   let authRejected = false;
-  for (const u of tryUrls) {
-    try {
-      const resp = await fetch(u, { method: "GET", headers: buildDirectHeaders(u, apiKey) });
-      if (resp.status === 401 || resp.status === 403) {
-        authRejected = true;
-        break;
-      }
-      if (!resp.ok) continue;
-      const j = (await resp.json()) as { data?: unknown[]; models?: unknown[] } | unknown[];
-      const list = Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : [];
-      if (list.length) return rankAndFilterChatModels(list);
-    } catch {}
+  for (const key of keyRing) {
+    for (const u of tryUrls) {
+      try {
+        const resp = await fetch(u, { method: "GET", headers: buildDirectHeaders(u, key) });
+        if (resp.status === 401 || resp.status === 403) {
+          authRejected = true;
+          continue;
+        }
+        if (!resp.ok) continue;
+        const j = (await resp.json()) as { data?: unknown[]; models?: unknown[] } | unknown[];
+        const list = Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : [];
+        if (list.length) return rankAndFilterChatModels(list);
+      } catch {}
+    }
   }
-  if (authRejected) throw new Error("API key rejected (HTTP 401)");
 
   // Fallback via StudyPlanner backend /ai/models if custom endpoint blocks browser CORS
   if (/^https:\/\//i.test(root)) {
     const res = await apiJson<{ models: string[] }>("/ai/models", {
       method: "POST",
-      body: JSON.stringify({ baseUrl: root, apiKey }),
+      body: JSON.stringify({ baseUrl: root, apiKey: keyRing[0], apiKeys: keys }),
     });
     if (res.models?.length) return rankAndFilterChatModels(res.models);
   }
+  if (authRejected) throw new Error("API key rejected (HTTP 401)");
   throw new Error("Could not fetch /models catalog — use Manual Model ID");
+}
+
+const keyCooldownUntil = new Map<string, number>();
+
+function isKeyCooledDown(endpoint: string, key: string): boolean {
+  const until = keyCooldownUntil.get(`${endpoint}::${key}`);
+  if (!until) return false;
+  if (Date.now() > until) {
+    keyCooldownUntil.delete(`${endpoint}::${key}`);
+    return false;
+  }
+  return true;
+}
+
+function markKeyCooldown(endpoint: string, key: string, status?: number): void {
+  if (!key) return;
+  const ms = status === 401 || status === 403 ? 180_000 : status === 429 || status === 402 ? 90_000 : 30_000;
+  keyCooldownUntil.set(`${endpoint}::${key}`, Date.now() + ms);
 }
 
 async function singleCustomChatCall(
   prov: AiProviderEntry,
   modelId: string,
   messages: ChatMsg[],
-  opts?: { temperature?: number; max_tokens?: number; signal?: AbortSignal }
+  opts?: { temperature?: number; max_tokens?: number; signal?: AbortSignal; overrideKey?: string }
 ): Promise<{ reply: string; provider: string; model: string }> {
   const endpoint = resolveAiEndpoint(prov.baseUrl, prov.appendChat !== false);
   if (!/^https?:\/\//i.test(endpoint)) throw new Error(`Invalid Base URL for ${prov.name || "provider"}.`);
+  const useKey = opts?.overrideKey !== undefined ? opts.overrideKey : prov.apiKey;
   const payload = {
     model: modelId,
     messages: messages.map((m) => ({ role: m.role, content: m.content })),
@@ -502,7 +651,7 @@ async function singleCustomChatCall(
   try {
     const resp = await fetch(endpoint, {
       method: "POST",
-      headers: buildDirectHeaders(endpoint, prov.apiKey),
+      headers: buildDirectHeaders(endpoint, useKey),
       signal: opts?.signal,
       body: JSON.stringify(payload),
     });
@@ -524,17 +673,19 @@ async function singleCustomChatCall(
     return { reply, provider: prov.name || aiHostOf(prov.baseUrl), model: modelId };
   } catch (err) {
     // Only proxy HTTPS remote URLs via backend when CORS blocks browser (never localhost)
-    const isAuth = (err as { status?: number })?.status === 401;
+    const st = (err as { status?: number })?.status;
+    const isHttpFailure = typeof st === "number" && st >= 400;
     const isAbort = (err as { name?: string })?.name === "AbortError";
     const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)/i.test(endpoint);
-    if (!isAuth && !isAbort && !isLocal && /^https:\/\//i.test(endpoint)) {
+    if (!isHttpFailure && !isAbort && !isLocal && /^https:\/\//i.test(endpoint)) {
       return apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
         method: "POST",
         body: JSON.stringify({
           messages: payload.messages,
           provider: {
             baseUrl: prov.baseUrl,
-            apiKey: prov.apiKey,
+            apiKey: useKey,
+            apiKeys: opts?.overrideKey !== undefined ? [useKey] : providerApiKeys(prov),
             model: modelId,
             mode: prov.mode || "",
             appendChat: prov.appendChat !== false,
@@ -549,14 +700,16 @@ async function singleCustomChatCall(
 }
 
 export async function probeWorkingModels(
-  prov: { baseUrl: string; apiKey: string; model?: string; appendChat?: boolean },
+  prov: { baseUrl: string; apiKey: string; apiKeys?: string[]; model?: string; appendChat?: boolean },
   onProgress?: (p: { done: number; total: number; working: string[]; catalog: string[] }) => void,
   signal?: AbortSignal
 ): Promise<{ working: string[]; catalog: string[]; total: number; noCatalog: boolean; authErr: string }> {
+  const keys = normalizeApiKeys(prov.apiKey, prov.apiKeys);
+  const keyRing = keys.length ? keys : [""];
   let candidates: string[] = [];
   let noCatalog = false;
   try {
-    candidates = await fetchProviderModelCandidates(prov.baseUrl, prov.apiKey);
+    candidates = await fetchProviderModelCandidates(prov.baseUrl, keyRing[0], keys);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";
     if (/401/.test(msg)) return { working: [], catalog: [], total: 0, noCatalog: false, authErr: msg };
@@ -578,17 +731,25 @@ export async function probeWorkingModels(
     const tid = setTimeout(() => ac.abort(), isLocal ? 12000 : 8500);
     if (signal) signal.addEventListener("abort", () => ac.abort(), { once: true });
     try {
-      await singleCustomChatCall(
-        { id: "probe", name: "Probe", baseUrl: prov.baseUrl, apiKey: prov.apiKey, model: modelId, appendChat: prov.appendChat },
-        modelId,
-        [{ role: "user", content: "OK" }],
-        { max_tokens: 8, temperature: 0, signal: ac.signal }
-      );
-      working.push(modelId);
-    } catch (e) {
-      if ((e as { status?: number })?.status === 401 && !authErr) {
-        authErr = e instanceof Error ? e.message : "401 Unauthorized";
+      let ok = false;
+      for (const k of keyRing) {
+        try {
+          await singleCustomChatCall(
+            { id: "probe", name: "Probe", baseUrl: prov.baseUrl, apiKey: k, apiKeys: [k], model: modelId, appendChat: prov.appendChat },
+            modelId,
+            [{ role: "user", content: "OK" }],
+            { max_tokens: 8, temperature: 0, signal: ac.signal, overrideKey: k }
+          );
+          ok = true;
+          break;
+        } catch (e) {
+          if ((e as { status?: number })?.status === 401 && !authErr) {
+            authErr = e instanceof Error ? e.message : "401 Unauthorized";
+          }
+          if ((e as { name?: string })?.name === "AbortError") break;
+        }
       }
+      if (ok) working.push(modelId);
     } finally {
       clearTimeout(tid);
       done += 1;
@@ -619,22 +780,37 @@ async function runCustomProvider(
   prov.workingModels?.forEach(pushM);
   if (!tryModels.length) pushM("gpt-4o-mini");
 
+  const endpoint = resolveAiEndpoint(prov.baseUrl, prov.appendChat !== false);
+  const rawKeys = providerApiKeys(prov);
+  const keys = rawKeys.length ? rawKeys : [""];
+  // Prioritize keys not in short-term error cooldown, then cooled-down keys as fallback
+  const orderedKeys = [
+    ...keys.filter((k) => !isKeyCooledDown(endpoint, k)),
+    ...keys.filter((k) => isKeyCooledDown(endpoint, k)),
+  ];
+
   let lastErr: unknown = null;
   for (const mId of tryModels) {
-    try {
-      const out = await singleCustomChatCall(prov, mId, messages);
-      if (mId !== prov.model) {
-        const st = loadAiConfig();
-        const t = st.providers.find((x) => x.id === prov.id);
-        if (t) {
-          t.model = mId;
-          saveAiConfig(st);
+    for (const k of orderedKeys) {
+      try {
+        const out = await singleCustomChatCall(prov, mId, messages, { overrideKey: k });
+        if (mId !== prov.model) {
+          const st = loadAiConfig();
+          const t = st.providers.find((x) => x.id === prov.id);
+          if (t) {
+            t.model = mId;
+            saveAiConfig(st);
+          }
         }
+        return out;
+      } catch (err) {
+        lastErr = err;
+        const stCode = (err as { status?: number })?.status;
+        if (k && (stCode === 401 || stCode === 402 || stCode === 403 || stCode === 429 || (typeof stCode === "number" && stCode >= 500))) {
+          markKeyCooldown(endpoint, k, stCode);
+        }
+        // Fail over cleanly to the next key on this provider before switching models!
       }
-      return out;
-    } catch (err) {
-      lastErr = err;
-      if ((err as { status?: number })?.status === 401) throw err;
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error("Custom AI request failed.");

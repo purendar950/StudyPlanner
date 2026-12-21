@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
+import { clearLocalAiConfig, syncAiConfigFromAccount } from "@/lib/ai-client";
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
 import { AiSettingsModal } from "./ai/AiSettingsModal";
@@ -165,6 +166,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [authChecked, hideShell, profile]);
 
+  useEffect(() => {
+    if (!authChecked || !profile?.id) return;
+    void syncAiConfigFromAccount();
+  }, [authChecked, profile?.id]);
+
   // Close mobile drawer and user popover on route change
   useEffect(() => {
     setMobileOpen(false);
@@ -257,6 +263,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setUserMenuOpen(false);
     const sb = getSupabase();
     clearLocalProfile();
+    clearLocalAiConfig();
     setProfile(null);
     window.dispatchEvent(new Event("spProfileUpdated"));
     if (sb) await sb.auth.signOut();
