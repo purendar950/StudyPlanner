@@ -45,6 +45,7 @@ export function AdminMmhTab() {
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState(false);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [flt, setFlt] = useState<string>("all");
 
   const load = useCallback(async () => {
     try {
@@ -132,7 +133,19 @@ export function AdminMmhTab() {
     return c;
   }, [feed.items]);
 
-  const eligible = feed.items.filter((i) => i.status !== "imported");
+  const boards = useMemo(() => {
+    const b = new Map<string, number>();
+    for (const i of feed.items) {
+      const k = String(i.board || "").toLowerCase();
+      if (k) b.set(k, (b.get(k) || 0) + 1);
+    }
+    return [...b.entries()].sort((a, b) => b[1] - a[1]);
+  }, [feed.items]);
+  const topCount = feed.items.filter((i) => /-TOP\b|TOP-/.test(i.id)).length;
+  const shown = feed.items.filter((i) =>
+    flt === "all" ? true : flt === "top" ? /-TOP\b|TOP-/.test(i.id) : String(i.board || "").toLowerCase() === flt
+  );
+  const eligible = shown.filter((i) => i.status !== "imported");
   const pickedCount = eligible.filter((i) => picked[keyOf(i)]).length;
   const allPicked = eligible.length > 0 && pickedCount === eligible.length;
 
@@ -225,6 +238,17 @@ export function AdminMmhTab() {
           </div>
         </div>
 
+        {feed.items.length > 0 && (
+          <div className="mmh-sync-filter">
+            <button className={`mmh-sync-chip${flt === "all" ? " is-on" : ""}`} onClick={() => setFlt("all")}>All · {feed.items.length}</button>
+            {topCount > 0 && (
+              <button className={`mmh-sync-chip${flt === "top" ? " is-on" : ""}`} onClick={() => setFlt("top")}>⚡ TOP questions · {topCount}</button>
+            )}
+            {boards.map(([b, n]) => (
+              <button key={b} className={`mmh-sync-chip${flt === b ? " is-on" : ""}`} onClick={() => setFlt(b)}>{b.toUpperCase()} · {n}</button>
+            ))}
+          </div>
+        )}
         {!feed.items.length ? (
           <div className="mmh-sync-empty">
             <CloudDownload size={36} />
@@ -252,7 +276,7 @@ export function AdminMmhTab() {
                 </tr>
               </thead>
               <tbody>
-                {feed.items.map((i) => {
+                {shown.map((i) => {
                   const k = keyOf(i);
                   return (
                     <tr key={k}>
@@ -278,6 +302,7 @@ export function AdminMmhTab() {
                 })}
               </tbody>
             </table>
+            <div className="mmh-sync-more">Showing {shown.length} of {feed.items.length} · select rows and press Import</div>
           </div>
         )}
       </div>
