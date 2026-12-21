@@ -272,3 +272,97 @@ export async function generateAiChapters(
     }
   );
 }
+
+const VIDEO_META_STORAGE_KEY = "sp_course_video_meta_v1";
+const VIDEO_META_MAX_ENTRIES = 250;
+const VIDEO_META_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export interface CachedVideoMeta {
+  chapters: CourseChapter[];
+  description?: string;
+  ts: number;
+}
+
+type StorageLike = Pick<Storage, "getItem" | "setItem">;
+
+function getBrowserStorage(override?: StorageLike): StorageLike | null {
+  if (override) return override;
+  try {
+    return typeof window !== "undefined" && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readCachedVideoMetaMap(storageOverride?: StorageLike): Record<string, CachedVideoMeta> {
+  const store = getBrowserStorage(storageOverride);
+  if (!store) return {};
+  try {
+    const raw = store.getItem(VIDEO_META_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, CachedVideoMeta>;
+    if (!parsed || typeof parsed !== "object") return {};
+    const now = Date.now();
+    const valid: Record<string, CachedVideoMeta> = {};
+    for (const [vid, entry] of Object.entries(parsed)) {
+      if (!entry || typeof entry !== "object") continue;
+      if (typeof entry.ts !== "number" || now - entry.ts > VIDEO_META_TTL_MS) continue;
+      valid[vid] = {
+        chapters: Array.isArray(entry.chapters) ? entry.chapters : [],
+        ...(typeof entry.description === "string" ? { description: entry.description } : {}),
+        ts: entry.ts,
+      };
+    }
+    return valid;
+  } catch {
+    return {};
+  }
+}
+
+export function writeCachedVideoMeta(
+  entries: Array<{ videoId: string; chapters?: CourseChapter[]; description?: string }>,
+  storageOverride?: StorageLike
+): void {
+  const store = getBrowserStorage(storageOverride);
+  if (!store || !entries.length) return;
+  try {
+    const cur = readCachedVideoMetaMap(store);
+    const now = Date.now();
+    for (const item of entries) {
+      if (!item.videoId) continue;
+      const prev = cur[item.videoId];
+      const nextChaps =
+        item.chapters !== undefined ? item.chapters : prev?.chapters || [];
+      const nextDesc =
+        typeof item.description === "string" && item.description
+          ? item.description.slice(0, 6000)
+          : prev?.description;
+      cur[item.videoId] = {
+        chapters: nextChaps,
+        ...(nextDesc ? { description: nextDesc } : {}),
+        ts: now,
+      };
+    }
+
+    const keys = Object.keys(cur);
+    if (keys.length > VIDEO_META_MAX_ENTRIES) {
+      keys.sort((a, b) => (cur[a]?.ts || 0) - (cur[b]?.ts || 0));
+      for (const k of keys.slice(0, keys.length - VIDEO_META_MAX_ENTRIES)) {
+        delete cur[k];
+      }
+    }
+    store.setItem(VIDEO_META_STORAGE_KEY, JSON.stringify(cur));
+  } catch {
+    // Fallback if quota is exceeded: trim half the cache and retry
+    try {
+      const store2 = getBrowserStorage(storageOverride);
+      if (!store2) return;
+      const cur = readCachedVideoMetaMap(store2);
+      const keys = Object.keys(cur).sort((a, b) => (cur[a]?.ts || 0) - (cur[b]?.ts || 0));
+      for (const k of keys.slice(0, Math.ceil(keys.length / 2))) {
+        delete cur[k];
+      }
+      store2.setItem(VIDEO_META_STORAGE_KEY, JSON.stringify(cur));
+    } catch {}
+  }
+}

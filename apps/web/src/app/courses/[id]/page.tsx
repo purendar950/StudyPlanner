@@ -22,10 +22,12 @@ import {
   getActiveChapter,
   getCourse,
   getVideoMetadata,
+  readCachedVideoMetaMap,
   reorderCourseVideos,
   scheduleCourse,
   syncCourseChapters,
   updateVideoProgress,
+  writeCachedVideoMeta,
   type CourseChapter,
   type CourseEnrollment,
   type CourseVideo,
@@ -97,14 +99,26 @@ function CourseWorkspaceInner() {
       setSchedDate(data.enrollment.target_date || "");
       setSchedPerDay(data.enrollment.videos_per_day || 1);
 
+      const cached = readCachedVideoMetaMap();
       const cmap: Record<string, CourseChapter[]> = {};
       const dmap: Record<string, string> = {};
+      const toCache: Array<{ videoId: string; chapters?: CourseChapter[]; description?: string }> = [];
+
       for (const v of data.videos || []) {
-        if (Array.isArray(v.chapters_json) && v.chapters_json.length > 0) {
-          cmap[v.youtube_video_id] = v.chapters_json;
+        const vid = v.youtube_video_id;
+        const dbChaps = Array.isArray(v.chapters_json) && v.chapters_json.length > 0 ? v.chapters_json : undefined;
+        const dbDesc = v.description || undefined;
+        const cEntry = cached[vid];
+
+        const chaps = dbChaps ?? (cEntry?.chapters?.length ? cEntry.chapters : undefined);
+        const desc = dbDesc ?? cEntry?.description;
+        if (chaps) cmap[vid] = chaps;
+        if (desc) dmap[vid] = desc;
+        if (dbChaps || dbDesc) {
+          toCache.push({ videoId: vid, chapters: dbChaps, description: dbDesc });
         }
-        if (v.description) dmap[v.youtube_video_id] = v.description;
       }
+      if (toCache.length) writeCachedVideoMeta(toCache);
       setChaptersMap(cmap);
       setDescMap(dmap);
 
@@ -121,7 +135,10 @@ function CourseWorkspaceInner() {
 
       // Auto-backfill chapters/descriptions once for older imported courses missing metadata
       const needsBackfill = (data.videos || []).some(
-        (v) => !v.description && (!Array.isArray(v.chapters_json) || v.chapters_json.length === 0)
+        (v) =>
+          !v.description &&
+          (!Array.isArray(v.chapters_json) || v.chapters_json.length === 0) &&
+          !cached[v.youtube_video_id]
       );
       if (needsBackfill && !syncedCoursesRef.current.has(enrollmentId)) {
         syncedCoursesRef.current.add(enrollmentId);
@@ -156,6 +173,13 @@ function CourseWorkspaceInner() {
               }
               return next;
             });
+            writeCachedVideoMeta(
+              res.videos.map((u) => ({
+                videoId: u.youtube_video_id,
+                chapters: u.chapters_json || [],
+                description: u.description || "",
+              }))
+            );
           })
           .catch(() => {});
       }
@@ -173,6 +197,16 @@ function CourseWorkspaceInner() {
   const requestMetadata = useCallback(
     async (vid: string) => {
       if (!vid || (chaptersMap[vid]?.length && descMap[vid])) return;
+      const localHit = readCachedVideoMetaMap()[vid];
+      if (localHit) {
+        if (localHit.description && !descMap[vid]) {
+          setDescMap((cur) => ({ ...cur, [vid]: localHit.description! }));
+        }
+        if (localHit.chapters.length > 0 && !(chaptersMap[vid]?.length)) {
+          setChaptersMap((cur) => ({ ...cur, [vid]: localHit.chapters }));
+        }
+        return;
+      }
       setLoadingChaptersMap((cur) => ({ ...cur, [vid]: true }));
       try {
         const meta = await getVideoMetadata(vid, enrollmentId);
@@ -182,6 +216,13 @@ function CourseWorkspaceInner() {
         if (Array.isArray(meta.chapters) && meta.chapters.length > 0) {
           setChaptersMap((cur) => ({ ...cur, [vid]: meta.chapters }));
         }
+        writeCachedVideoMeta([
+          {
+            videoId: vid,
+            chapters: Array.isArray(meta.chapters) ? meta.chapters : [],
+            description: meta.description || "",
+          },
+        ]);
       } catch {
       } finally {
         setLoadingChaptersMap((cur) => ({ ...cur, [vid]: false }));
@@ -200,6 +241,7 @@ function CourseWorkspaceInner() {
         setVideos((cur) =>
           cur.map((v) => (v.youtube_video_id === vid ? { ...v, chapters_json: res.chapters } : v))
         );
+        writeCachedVideoMeta([{ videoId: vid, chapters: res.chapters }]);
       }
     } catch (e) {
       setAiChaptersErr((cur) => ({
