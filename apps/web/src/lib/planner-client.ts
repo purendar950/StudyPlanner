@@ -102,3 +102,14 @@ export async function previewMocks(body: GenerateMocksBody): Promise<{ items: Pr
     body: JSON.stringify(body),
   });
 }
+
+export async function rescheduleOverdue(body: {
+  planId?: string;
+  startDate?: string;
+  perDay?: number;
+}): Promise<{ ok: boolean; moved: number; startDate: string }> {
+  return apiJson("/planner/reschedule-overdue", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}

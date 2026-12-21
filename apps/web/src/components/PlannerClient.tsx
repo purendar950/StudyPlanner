@@ -5,7 +5,7 @@ import Link from "next/link";
 import { flushSync } from "react-dom";
 import { apiFetch, apiJson } from "@/lib/api";
 import { importCourse } from "@/lib/courses-client";
-import { createPlan } from "@/lib/planner-client";
+import { createPlan, rescheduleOverdue } from "@/lib/planner-client";
 import { MockAutoScheduler } from "./MockAutoScheduler";
 
 type View = "day" | "week" | "month" | "year";
@@ -25,6 +25,8 @@ interface Task {
   date: string;
   testUrl: string;
   mockKind: string;
+  source: string;
+  quizId: string;
   attemptScore: number | null;
   attemptAtNo: number | null;
   latestScore: number | null;
@@ -47,6 +49,8 @@ interface ApiItem {
   testUrl?: string;
   mock_kind?: string;
   mockKind?: string;
+  source?: string;
+  quiz_id?: string;
   attempt_score?: number | string | null;
   attempt_at_no?: number | null;
   latest_attempt_score?: number | string | null;
@@ -140,11 +144,74 @@ const toTask = (r: ApiItem): Task => ({
   date: (r.date || r.scheduled_date || "").slice(0, 10),
   testUrl: r.test_url || r.testUrl || "",
   mockKind: r.mock_kind || r.mockKind || "",
+  source: r.source || "",
+  quizId: r.quiz_id || "",
   attemptScore: parseOptScore(r.attempt_score),
   attemptAtNo: r.attempt_at_no ? Number(r.attempt_at_no) : null,
   latestScore: parseOptScore(r.latest_attempt_score),
   completionSource: r.completion_source || "",
 });
+
+/** Compute real consecutive daily study streak ending today (or yesterday if today isn't done yet). */
+function computeDailyStreak(tasks: Task[], today: Date): number {
+  const doneDates = new Set<string>();
+  for (const t of tasks) {
+    if (t.status === "done" && t.date) doneDates.add(t.date.slice(0, 10));
+  }
+  if (!doneDates.size) return 0;
+  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (!doneDates.has(toYMD(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+    if (!doneDates.has(toYMD(cursor))) return 0;
+  }
+  let streak = 0;
+  while (doneDates.has(toYMD(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+/** Build a real calendar-aligned array of days for the given year. */
+function buildYearHeatmapCells(year: number, tasks: Task[]): Array<{ ymd: string; done: number; total: number; inYear: boolean }> {
+  const byDay = new Map<string, { done: number; total: number }>();
+  for (const t of tasks) {
+    if (!t.date) continue;
+    const k = t.date.slice(0, 10);
+    const cur = byDay.get(k) || { done: 0, total: 0 };
+    cur.total += 1;
+    if (t.status === "done") cur.done += 1;
+    byDay.set(k, cur);
+  }
+  const jan1 = new Date(year, 0, 1);
+  const startOffset = (jan1.getDay() + 6) % 7; // Mon=0..Sun=6
+  const dec31 = new Date(year, 11, 31);
+  const endOffset = 6 - ((dec31.getDay() + 6) % 7);
+  const start = new Date(year, 0, 1 - startOffset);
+  const end = new Date(year, 11, 31 + endOffset);
+  const cells: Array<{ ymd: string; done: number; total: number; inYear: boolean }> = [];
+  for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const ymd = toYMD(d);
+    const stats = byDay.get(ymd) || { done: 0, total: 0 };
+    cells.push({ ymd, done: stats.done, total: stats.total, inYear: d.getFullYear() === year });
+  }
+  return cells;
+}
+
+/** Derive real weekly focus text from actual scheduled tasks. */
+function describeWeekFocus(weekTasks: Task[]): string {
+  if (!weekTasks.length) return "No tasks scheduled yet";
+  const counts = new Map<string, number>();
+  for (const t of weekTasks) {
+    const label = t.source === "course" || t.quizId.startsWith("yt:") ? "Course Lectures" : t.exam || "General";
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  const top = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([name]) => name);
+  return `Focus: ${top.join(", ")}`;
+}
 
 /* ===== Icons (lucide paths matching the original markup) ===== */
 type IconName =
@@ -226,6 +293,7 @@ const EX: Record<string, string> = {
   UPSC: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-purple-500/10 text-purple-400 border-purple-500/20",
   Coding: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-purple-500/10 text-purple-400 border-purple-500/20",
   GATE: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-orange-500/10 text-orange-400 border-orange-500/20",
+  Course: "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border bg-teal-500/15 text-teal-300 border-teal-500/30",
 };
 const MANUAL_EXAM_CHOICES = [
   "CGL", "CHSL", "MTS", "CPO", "Group D", "NTPC", "ALP", "RRB JE", "General", "JEE", "NEET", "UPSC", "Coding", "GATE",
@@ -249,11 +317,14 @@ export function PlannerClient() {
   const [selected, setSelected] = useState<Date>(today);
   const [showCourseSchedule, setShowCourseSchedule] = useState(false);
   const [courseUrl, setCourseUrl] = useState("");
+  const [courseTargetDate, setCourseTargetDate] = useState("");
   const [courseMsg, setCourseMsg] = useState("");
   const [courseBusy, setCourseBusy] = useState(false);
   const [courseCreatedId, setCourseCreatedId] = useState("");
+  const [plans, setPlans] = useState<PlanRow[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [planId, setPlanId] = useState("");
+  const planIdRef = useRef("");
   const [planExam, setPlanExam] = useState("General");
   const [planExamSlug, setPlanExamSlug] = useState("cgl");
   const [planBoardSlug, setPlanBoardSlug] = useState("ssc");
@@ -261,6 +332,8 @@ export function PlannerClient() {
   const [authNeeded, setAuthNeeded] = useState(false);
   const [msg, setMsg] = useState("");
   const [modal, setModal] = useState<ModalState>(null);
+  const [reschedBusy, setReschedBusy] = useState(false);
+  const [reschedMsg, setReschedMsg] = useState("");
 
   // Add-task modal fields
   const [ntTitle, setNtTitle] = useState("");
@@ -268,6 +341,8 @@ export function PlannerClient() {
   const [ntExam, setNtExam] = useState("General");
   const [ntStatus, setNtStatus] = useState<Status>("todo");
   const [ntTime, setNtTime] = useState("5:00 – 6:00 PM");
+  const [ntDate, setNtDate] = useState("");
+  const [ntDur, setNtDur] = useState("60");
   const [ntNote, setNtNote] = useState("");
   const [ntMsg, setNtMsg] = useState("");
   const [saving, setSaving] = useState(false);
@@ -277,13 +352,17 @@ export function PlannerClient() {
   const [genMsg, setGenMsg] = useState("");
   const [genOk, setGenOk] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (preferredPlanId?: string) => {
     try {
       setLoading(true);
-      const plans = await apiJson<PlanRow[]>("/planner/plans");
-      const plan = Array.isArray(plans) ? plans[0] : undefined;
+      const allPlans = await apiJson<PlanRow[]>("/planner/plans");
+      const list = Array.isArray(allPlans) ? allPlans : [];
+      setPlans(list);
+      const targetId = preferredPlanId || planIdRef.current;
+      const plan = (targetId ? list.find((p) => p.id === targetId) : undefined) || list[0];
       setAuthNeeded(false);
       if (plan?.id) {
+        planIdRef.current = plan.id;
         setPlanId(plan.id);
         const exSlug = String(plan.exam || "cgl").trim().toLowerCase();
         const bdSlug = String(plan.board || "ssc").trim().toLowerCase();
@@ -293,6 +372,7 @@ export function PlannerClient() {
         const rows = await apiJson<ApiItem[]>(`/planner/items?planId=${encodeURIComponent(plan.id)}`);
         setTasks((Array.isArray(rows) ? rows : []).map(toTask));
       } else {
+        planIdRef.current = "";
         setPlanId("");
         setTasks([]);
       }
@@ -309,9 +389,22 @@ export function PlannerClient() {
 
   useEffect(() => {
     void load();
-    try {
-      if (localStorage.getItem("sp_theme") === "light") setDark(false);
-    } catch {}
+    const syncTheme = () => {
+      try {
+        const stored = localStorage.getItem("sp_theme");
+        if (stored === "light" || stored === "dark") {
+          setDark(stored === "dark");
+        } else {
+          setDark(document.documentElement.classList.contains("dark-mode"));
+        }
+      } catch {}
+    };
+    syncTheme();
+    const observer = new MutationObserver(() => {
+      setDark(document.documentElement.classList.contains("dark-mode"));
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("storage", syncTheme);
     try {
       const d = new URLSearchParams(window.location.search).get("d");
       const parsed = parseYMD(d || undefined);
@@ -321,6 +414,10 @@ export function PlannerClient() {
         setCalYear(parsed.getFullYear());
       }
     } catch {}
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("storage", syncTheme);
+    };
   }, [load]);
 
   const toggleTheme = () => {
@@ -453,12 +550,37 @@ export function PlannerClient() {
     }
   };
 
+  const todayYmd = useMemo(() => toYMD(today), [today]);
+  const overdueTasks = useMemo(
+    () => tasks.filter((t) => t.status !== "done" && t.date && t.date < todayYmd),
+    [tasks, todayYmd]
+  );
+  const dailyStreak = useMemo(() => computeDailyStreak(tasks, today), [tasks, today]);
+
+  const handleRescheduleOverdue = async () => {
+    if (reschedBusy || !overdueTasks.length) return;
+    setReschedBusy(true);
+    setReschedMsg("");
+    try {
+      const res = await rescheduleOverdue({ planId, startDate: todayYmd, perDay: 3 });
+      setReschedMsg(`✓ Moved ${res.moved} overdue task${res.moved === 1 ? "" : "s"} forward from today.`);
+      await load(planId);
+      window.setTimeout(() => setReschedMsg(""), 4000);
+    } catch (e) {
+      setReschedMsg(e instanceof Error ? e.message : "Could not reschedule overdue tasks.");
+    } finally {
+      setReschedBusy(false);
+    }
+  };
+
   const openModal = (status: Status) => {
     setNtStatus(status);
     setNtTitle("");
     setNtPriority("medium");
     setNtExam(MANUAL_EXAM_CHOICES.includes(planExam) ? planExam : "General");
     setNtTime("5:00 – 6:00 PM");
+    setNtDate(toYMD(selected));
+    setNtDur("60");
     setNtNote("");
     setNtMsg("");
     setModal({ status });
@@ -470,6 +592,7 @@ export function PlannerClient() {
       setNtMsg("Please enter a task title.");
       return;
     }
+    const parsedDur = Math.max(5, Math.min(480, parseInt(ntDur, 10) || 60));
     setSaving(true);
     setNtMsg("");
     try {
@@ -489,8 +612,9 @@ export function PlannerClient() {
           priority: ntPriority,
           exam: ntExam,
           time: ntTime.trim() || "Anytime",
+          durationMin: parsedDur,
           notes: ntNote.trim(),
-          date: toYMD(selected),
+          date: ntDate || toYMD(selected),
         }),
       });
       if (row?.id) setTasks((cur) => [...cur, toTask(row)]);
@@ -585,6 +709,14 @@ export function PlannerClient() {
             placeholder="https://youtube.com/playlist?list=..."
             className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-emerald-500/50"
           />
+          <label className="text-[11px] text-muted-foreground block">Target finish date (optional — balances lecture length)</label>
+          <input
+            type="date"
+            value={courseTargetDate}
+            min={todayYmd}
+            onChange={(e) => setCourseTargetDate(e.target.value)}
+            className="w-full bg-muted border border-border rounded-xl px-3 py-1.5 text-xs text-foreground focus:outline-none focus:border-emerald-500/50"
+          />
           <button
             disabled={courseBusy}
             onClick={async () => {
@@ -596,7 +728,12 @@ export function PlannerClient() {
               setCourseBusy(true);
               setCourseMsg("Importing playlist...");
               try {
-                const res = await importCourse({ url: raw, scheduleInPlanner: true, videosPerDay: 1 });
+                const res = await importCourse({
+                  url: raw,
+                  targetDate: courseTargetDate || undefined,
+                  scheduleInPlanner: true,
+                  videosPerDay: 1,
+                });
                 setCourseCreatedId(res.enrollment?.id || "");
                 setCourseMsg(`✓ Synced ${res.videos?.length || 0} lectures (${res.scheduledInPlanner || 0} scheduled).`);
                 await load();
@@ -776,7 +913,7 @@ export function PlannerClient() {
                   {x.note && <p className="text-[11px] text-muted-foreground mt-1.5">{x.note}</p>}
                 </div>
                 <div className="flex flex-col items-end gap-2 shrink-0">
-                  <button onClick={() => void removeTask(x.id)} title="Delete task" className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all"><Icon n="trash" c="w-3.5 h-3.5" /></button>
+                  <button onClick={() => void removeTask(x.id)} title="Delete task" className="opacity-60 sm:opacity-0 sm:group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all"><Icon n="trash" c="w-3.5 h-3.5" /></button>
                   <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground whitespace-nowrap"><Icon n="clock" c="w-3 h-3" />{x.time}</span>
                 </div>
               </div>
@@ -838,7 +975,7 @@ export function PlannerClient() {
                       <div className="flex items-start gap-2">
                         {ring(x, "w-5 h-5")}
                         <h4 onClick={() => openStart(x)} className={`flex-1 min-w-0 text-xs sm:text-sm font-medium leading-snug cursor-pointer ${x.status === "done" ? "line-through dark:text-neutral-500 text-muted-foreground" : "text-foreground"}`}>{x.title}</h4>
-                        <button onClick={() => void removeTask(x.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all"><Icon n="trash" c="w-3.5 h-3.5" /></button>
+                        <button onClick={() => void removeTask(x.id)} className="opacity-60 sm:opacity-0 sm:group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all"><Icon n="trash" c="w-3.5 h-3.5" /></button>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-2 pl-7">{badge(x, true)}</div>
                     </div>
@@ -955,20 +1092,14 @@ export function PlannerClient() {
     const rate = total ? Math.round((done / total) * 100) : 0;
     const weeks: Array<[number, number]> = [];
     for (let s = 1; s <= days; s += 7) weeks.push([s, Math.min(s + 6, days)]);
-    const focusMap: Record<number, string> = {
-      1: "Mechanics, NCERT Biology & Array DSA",
-      2: "Organic Chem, Plant Physio & DP",
-      3: "Calculus, Genetics & Graph Theory",
-      4: "Modern Physics, Full Syllabus Mocks",
-    };
     return (
       <>
         {pageHeader(`${MONTHS[calMonth]} ${calYear} Breakdown`, "Month progress and week-by-week analysis")}
         {stats([
           ["Monthly Tasks", String(total), "text-foreground"],
           ["Completed", String(done), "text-emerald-400"],
-          ["Target Score", `${rate}%`, "text-blue-400"],
-          ["Status", rate >= 70 ? "On Track" : "Needs Focus", "text-purple-400"],
+          ["Completion Rate", `${rate}%`, "text-blue-400"],
+          ["Status", total === 0 ? "Empty" : rate >= 70 ? "On Track" : "Needs Focus", "text-purple-400"],
         ])}
         <div className="space-y-3">
           {weeks.map(([a, b], i) => {
@@ -984,7 +1115,7 @@ export function PlannerClient() {
                   <h3 className="text-sm font-bold text-foreground">Week {i + 1} ({MONTHS[calMonth].slice(0, 3)} {a} – {MONTHS[calMonth].slice(0, 3)} {b})</h3>
                   <span className="text-xs font-semibold text-foreground">{wd} / {wt.length} tasks <span className="text-emerald-400">({wp}%)</span></span>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">{focusMap[i + 1] ? `Focus: ${focusMap[i + 1]}` : "Focus: weekly revision & practice"}</p>
+                <p className="text-[11px] text-muted-foreground mt-1">{describeWeekFocus(wt)}</p>
                 <div className="mt-3 h-1.5 bg-muted rounded-full overflow-hidden">
                   <div className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full" style={{ width: `${wp}%` }} />
                 </div>
@@ -1005,8 +1136,12 @@ export function PlannerClient() {
     const total = yearTasks.length;
     const done = yearTasks.filter((x) => x.status === "done").length;
     const rate = total ? Math.round((done / total) * 100) : 0;
-    const minutes = yearTasks.reduce((a, t) => a + parseInt(t.dur || "60", 10), 0);
-    const hours = (minutes / 60).toFixed(1);
+    const doneMinutes = yearTasks.filter((t) => t.status === "done").reduce((a, t) => a + (parseInt(t.dur || "60", 10) || 60), 0);
+    const totalMinutes = yearTasks.reduce((a, t) => a + (parseInt(t.dur || "60", 10) || 60), 0);
+    const hours = (totalMinutes / 60).toFixed(1);
+    const activeDays = new Set(yearTasks.filter((t) => t.status === "done" && t.date).map((t) => t.date.slice(0, 10))).size;
+    const avgHrs = activeDays ? (doneMinutes / 60 / activeDays).toFixed(1) : "0.0";
+    const yearOverdue = overdueTasks.length;
     const ms = MONTHS.map((name, m) => {
       const mt = yearTasks.filter((t) => {
         const d = parseYMD(t.date);
@@ -1015,44 +1150,58 @@ export function PlannerClient() {
       const md = mt.filter((x) => x.status === "done").length;
       return { name, mt, md, pct: mt.length ? Math.round((md / mt.length) * 100) : 0 };
     });
-    const heat = [...Array(26)].map((_, i) => {
-      const c = yearTasks.filter((t) => {
-        const d = parseYMD(t.date);
-        return d ? Math.floor(d.getMonth() * 4.3) === i : false;
-      }).length;
-      return (
-        <div key={i} title={`${c} tasks`} className={`w-5 h-5 rounded-md ${c === 0 ? "bg-muted" : c < 2 ? "bg-emerald-500/20" : c < 4 ? "bg-emerald-500/30" : "bg-emerald-500"}`} />
-      );
-    });
+    const heatCells = buildYearHeatmapCells(y, yearTasks);
     return (
       <>
         {pageHeader(
           `${y} Academic Performance`,
-          "12-month study tracker, milestone roadmap & activity heatmap",
+          "12-month study tracker, milestone roadmap & real daily activity heatmap",
           <div className="flex gap-2">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400">🔥 {Math.max(1, done)} Day Streak</span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">⚡ {rate}% Active</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400">🔥 {dailyStreak} Day Streak</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">⚡ {rate}% Done</span>
           </div>,
         )}
         {stats([
-          ["Yearly Target", "1,500", "text-foreground", <span className="text-emerald-400 font-semibold">{done} Completed</span>],
+          ["Scheduled Tasks", String(total), "text-foreground", <span className="text-emerald-400 font-semibold">{done} Completed</span>],
           ["Completion Rate", `${rate}%`, "text-emerald-400", "", rate],
-          ["Focus Hours", `${hours} hrs`, "text-blue-400", "3.5 hrs/day avg"],
-          ["Exam Readiness", rate >= 70 ? "On Track 🚀" : "Keep Going", "text-purple-400", "Phase 2 Active"],
+          ["Focus Hours", `${hours} hrs`, "text-blue-400", `${avgHrs} hrs/active day`],
+          ["Schedule Health", yearOverdue === 0 ? "On Track" : `${yearOverdue} Overdue`, yearOverdue === 0 ? "text-emerald-400" : "text-amber-400", `${activeDays} active day${activeDays === 1 ? "" : "s"}`],
         ])}
         <div className="bg-card border border-border rounded-2xl p-4 mb-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Annual Activity Heatmap</h3>
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <h3 className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Annual Activity Heatmap ({y})</h3>
             <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
               <span>Less</span>
-              <span className="w-3 h-3 rounded-sm bg-muted" />
-              <span className="w-3 h-3 rounded-sm bg-emerald-500/20" />
-              <span className="w-3 h-3 rounded-sm bg-emerald-500/30" />
-              <span className="w-3 h-3 rounded-sm bg-emerald-500" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-muted" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500/25" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500/55" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
               <span>More</span>
             </div>
           </div>
-          <div className="flex flex-wrap gap-1.5">{heat}</div>
+          <div className="overflow-x-auto pb-1">
+            <div className="grid grid-rows-7 grid-flow-col gap-1 w-max">
+              {heatCells.map((cell) => (
+                <div
+                  key={cell.ymd}
+                  title={cell.inYear ? `${cell.ymd}: ${cell.done}/${cell.total} completed` : ""}
+                  className={`w-2.5 h-2.5 rounded-[2px] ${
+                    !cell.inYear
+                      ? "bg-transparent"
+                      : cell.done === 0
+                        ? cell.total > 0
+                          ? "bg-amber-500/25"
+                          : "bg-muted"
+                        : cell.done === 1
+                          ? "bg-emerald-500/35"
+                          : cell.done < 4
+                            ? "bg-emerald-500/65"
+                            : "bg-emerald-500"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {ms.map((x) => (
@@ -1140,6 +1289,26 @@ export function PlannerClient() {
                 className="w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none"
               />
             </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground block mb-1.5">Date</label>
+              <input
+                type="date"
+                value={ntDate || toYMD(selected)}
+                onChange={(e) => setNtDate(e.target.value)}
+                className="w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground block mb-1.5">Duration (min)</label>
+              <input
+                type="number"
+                min={5}
+                max={480}
+                value={ntDur}
+                onChange={(e) => setNtDur(e.target.value)}
+                className="w-full bg-muted border border-border rounded-xl px-2 py-2 text-xs text-foreground focus:outline-none"
+              />
+            </div>
           </div>
           <label className="text-xs font-medium text-muted-foreground block mb-1.5 mt-3">Note (optional)</label>
           <input
@@ -1214,6 +1383,38 @@ export function PlannerClient() {
               <Icon n="plus" c="w-4 h-4" /> Add Task
             </button>
           </div>
+          {plans.length > 1 && (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground px-1">
+              <span className="font-semibold">Plan:</span>
+              <select
+                value={planId}
+                onChange={(e) => void load(e.target.value)}
+                className="bg-card border border-border rounded-xl px-3 py-1.5 text-xs text-foreground focus:outline-none"
+              >
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title || EXAM_DISPLAY_LABELS[String(p.exam || "").toLowerCase()] || "Study Plan"}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {(overdueTasks.length > 0 || reschedMsg) && (
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs text-amber-300 font-semibold">
+                {reschedMsg || `⚠ ${overdueTasks.length} overdue task${overdueTasks.length === 1 ? "" : "s"} scheduled before today.`}
+              </div>
+              {overdueTasks.length > 0 && (
+                <button
+                  onClick={() => void handleRescheduleOverdue()}
+                  disabled={reschedBusy}
+                  className="text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors disabled:opacity-50"
+                >
+                  {reschedBusy ? "Rescheduling…" : "Reschedule from Today"}
+                </button>
+              )}
+            </div>
+          )}
           <div id="viewRoot" className="bg-card/40 border border-border rounded-2xl p-4 sm:p-5 shadow-xl">
             {content}
           </div>

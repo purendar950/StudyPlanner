@@ -81,3 +81,103 @@ def distribute(start: str, target: str, days: list[int], mix: dict, pool: list[d
                     out.append({"date": d.isoformat(), "entry": nxt})
         d += timedelta(days=1)
     return out
+
+
+def assign_video_dates(
+    videos: list[dict],
+    start_date: date,
+    target_date: date | None = None,
+    videos_per_day: int = 1,
+) -> list[tuple[dict, str]]:
+    """Assign YYYY-MM-DD dates chronologically to videos.
+
+    When target_date >= start_date, balances total lecture duration evenly across the
+    available days so a long one-shot lecture isn't crammed alongside short lectures.
+    Otherwise falls back to fixed videos_per_day pacing.
+    """
+    if not videos:
+        return []
+    per_day = max(1, int(videos_per_day or 1))
+    if target_date is None or target_date < start_date:
+        return [
+            (v, (start_date + timedelta(days=i // per_day)).isoformat())
+            for i, v in enumerate(videos)
+        ]
+
+    span_days = (target_date - start_date).days + 1
+    if span_days <= 1 or len(videos) == 1:
+        return [(v, start_date.isoformat()) for v in videos]
+
+    durations = [max(5, round(int(v.get("duration_sec") or 0) / 60) or 45) for v in videos]
+    total_min = sum(durations)
+    day_target_min = max(15.0, total_min / span_days)
+
+    out: list[tuple[dict, str]] = []
+    day_idx = 0
+    day_used = 0.0
+    n = len(videos)
+
+    for i, (v, dur_min) in enumerate(zip(videos, durations)):
+        remaining_vids = n - i
+        remaining_days = span_days - day_idx
+        if (
+            day_used > 0
+            and day_idx < span_days - 1
+            and (
+                (day_used + dur_min > day_target_min * 1.15)
+                or (remaining_vids <= remaining_days)
+            )
+        ):
+            day_idx += 1
+            day_used = 0.0
+        out.append((v, (start_date + timedelta(days=day_idx)).isoformat()))
+        day_used += dur_min
+    return out
+
+
+def plan_overdue_reschedule(
+    rows: list[dict],
+    start_date: date,
+    per_day: int = 3,
+) -> list[tuple[str, str]]:
+    """Compute (item_id, new_scheduled_date) shifts for overdue todo/in_progress items.
+
+    Preserves original chronological order and respects existing daily task load up to per_day.
+    """
+    cap = max(1, min(15, int(per_day or 3)))
+    start_iso = start_date.isoformat()
+
+    overdue: list[dict] = []
+    daily_load: dict[str, int] = {}
+
+    for r in rows or []:
+        st = str(r.get("status") or "todo")
+        if st == "done":
+            continue
+        sd = str(r.get("scheduled_date") or "")[:10]
+        if not sd:
+            continue
+        if sd < start_iso:
+            if r.get("id"):
+                overdue.append(r)
+        else:
+            daily_load[sd] = daily_load.get(sd, 0) + 1
+
+    if not overdue:
+        return []
+
+    overdue.sort(key=lambda r: (str(r.get("scheduled_date") or ""), str(r.get("created_at") or ""), str(r.get("id") or "")))
+
+    moves: list[tuple[str, str]] = []
+    cur = start_date
+    for r in overdue:
+        cur_iso = cur.isoformat()
+        # Advance to the next day with remaining capacity (guard against huge loops)
+        hops = 0
+        while daily_load.get(cur_iso, 0) >= cap and hops < 365:
+            cur += timedelta(days=1)
+            cur_iso = cur.isoformat()
+            hops += 1
+        moves.append((str(r["id"]), cur_iso))
+        daily_load[cur_iso] = daily_load.get(cur_iso, 0) + 1
+    return moves

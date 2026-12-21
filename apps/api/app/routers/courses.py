@@ -26,7 +26,7 @@ from app.routers.ai import (
 )
 from app.routers.builder import _expand_topic_terms, _get_catalog_index, _user_has_entry_access
 from app.routers.mistakes import _load_manifest_for_quiz
-from app.services import youtube_course
+from app.services import planner_schedule, youtube_course
 
 router = APIRouter(prefix="/api/courses", tags=["courses"])
 
@@ -381,6 +381,7 @@ async def _schedule_videos_in_planner(
     videos: list[dict[str, Any]],
     start_date: date,
     per_day: int,
+    target_date: date | None = None,
 ) -> int:
     plans, _ = await db.select("planner_plans", filters={"user_id": f"eq.{user_id}"}, limit=1)
     if plans:
@@ -411,8 +412,7 @@ async def _schedule_videos_in_planner(
 
     enroll_id = str(enrollment["id"])
     course_title = str(enrollment.get("title") or "Course")[:24]
-    to_insert: list[dict[str, Any]] = []
-    idx = 0
+    pending_videos: list[tuple[dict[str, Any], str, str]] = []
     for v in videos:
         if v.get("completed"):
             continue
@@ -420,8 +420,18 @@ async def _schedule_videos_in_planner(
         qid = f"yt:{enroll_id[:8]}:{vid}"
         if qid in seen_qids:
             continue
-        sched_day = (start_date + timedelta(days=idx // max(1, per_day))).isoformat()
-        idx += 1
+        pending_videos.append((v, vid, qid))
+    if not pending_videos:
+        return 0
+
+    assigned = planner_schedule.assign_video_dates(
+        [item[0] for item in pending_videos],
+        start_date=start_date,
+        target_date=target_date,
+        videos_per_day=per_day,
+    )
+    to_insert: list[dict[str, Any]] = []
+    for (v, vid, qid), (_, sched_day) in zip(pending_videos, assigned):
         dur_min = max(5, min(480, round(int(v.get("duration_sec") or 0) / 60) or 45))
         to_insert.append({
             "plan_id": plan_id,
@@ -573,8 +583,15 @@ async def import_course(body: ImportCourseReq, user: AuthUser = Depends(require_
     )
     scheduled = 0
     if body.scheduleInPlanner:
+        parsed_target: date | None = None
+        raw_td = str(enrollment.get("target_date") or "")[:10]
+        if raw_td:
+            try:
+                parsed_target = date.fromisoformat(raw_td)
+            except ValueError:
+                parsed_target = None
         scheduled = await _schedule_videos_in_planner(
-            user.id, enrollment, saved_vids, date.today(), body.videosPerDay
+            user.id, enrollment, saved_vids, date.today(), body.videosPerDay, target_date=parsed_target
         )
     return {"enrollment": enrollment, "videos": saved_vids, "scheduledInPlanner": scheduled}
 
@@ -723,8 +740,15 @@ async def schedule_course(
             order="position.asc",
             limit=500,
         )
+        parsed_target: date | None = None
+        raw_td = str(body.targetDate or enrollment.get("target_date") or "")[:10]
+        if raw_td:
+            try:
+                parsed_target = date.fromisoformat(raw_td)
+            except ValueError:
+                parsed_target = None
         scheduled = await _schedule_videos_in_planner(
-            user.id, enrollment, videos, date.today(), body.videosPerDay
+            user.id, enrollment, videos, date.today(), body.videosPerDay, target_date=parsed_target
         )
     return {"ok": True, "scheduled": scheduled}
 

@@ -238,3 +238,50 @@ def test_reconcile_rows_links_sectional_and_full_scores():
     assert out[0]["status"] == "todo" and out[0].get("attempt_score") is None
     assert out[1]["status"] == "done" and out[1]["attempt_score"] == 42.5
     assert len(to_persist) == 1 and to_persist[0][0] == "p2"
+
+
+def test_assign_video_dates_balances_duration_and_respects_fallback():
+    from datetime import date
+    from app.services import planner_schedule
+
+    videos = [
+        {"youtube_video_id": "v1", "duration_sec": 36000},  # 10h one-shot
+        {"youtube_video_id": "v2", "duration_sec": 1800},   # 30m
+        {"youtube_video_id": "v3", "duration_sec": 1800},   # 30m
+        {"youtube_video_id": "v4", "duration_sec": 1800},   # 30m
+    ]
+    balanced = planner_schedule.assign_video_dates(
+        videos, start_date=date(2026, 12, 21), target_date=date(2026, 12, 22), videos_per_day=1
+    )
+    # Long 10h video gets Day 1 by itself; shorter 3 videos share Day 2
+    assert [d for _, d in balanced] == ["2026-12-21", "2026-12-22", "2026-12-22", "2026-12-22"]
+
+    fallback = planner_schedule.assign_video_dates(
+        videos, start_date=date(2026, 12, 21), target_date=None, videos_per_day=2
+    )
+    assert [d for _, d in fallback] == ["2026-12-21", "2026-12-21", "2026-12-22", "2026-12-22"]
+
+
+def test_plan_overdue_reschedule_respects_daily_capacity():
+    from datetime import date
+    from app.services import planner_schedule
+
+    rows = [
+        {"id": "o1", "status": "todo", "scheduled_date": "2026-12-18", "created_at": "2026-12-18T01:00:00Z"},
+        {"id": "o2", "status": "in_progress", "scheduled_date": "2026-12-19", "created_at": "2026-12-19T01:00:00Z"},
+        {"id": "o3", "status": "done", "scheduled_date": "2026-12-18", "created_at": "2026-12-18T00:00:00Z"},
+        {"id": "t1", "status": "todo", "scheduled_date": "2026-12-21", "created_at": "2026-12-21T00:00:00Z"},
+        {"id": "t2", "status": "todo", "scheduled_date": "2026-12-21", "created_at": "2026-12-21T01:00:00Z"},
+    ]
+    moves = planner_schedule.plan_overdue_reschedule(rows, start_date=date(2026, 12, 21), per_day=2)
+    # 2026-12-21 already has 2 pending items, so o1 & o2 shift to 2026-12-22; done o3 is untouched
+    assert moves == [("o1", "2026-12-22"), ("o2", "2026-12-22")]
+
+
+def test_reconcile_skips_youtube_course_items():
+    from app.routers.planner import _reconcile_rows_with_attempts
+
+    rows = [{"id": "c1", "quiz_id": "yt:abcd1234:vid1", "status": "todo", "scheduled_date": "2026-12-20"}]
+    attempts = [{"quiz_id": "yt:abcd1234:vid1", "score": 99, "at_no": 1, "created_at": "2026-12-20T10:00:00Z"}]
+    out, to_persist = _reconcile_rows_with_attempts(rows, attempts)
+    assert out[0]["status"] == "todo" and to_persist == []

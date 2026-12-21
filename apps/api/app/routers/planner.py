@@ -27,6 +27,12 @@ class CompleteItemReq(BaseModel):
     score: float | None = None
 
 
+class RescheduleOverdueReq(BaseModel):
+    planId: str = ""
+    startDate: str = ""
+    perDay: int = Field(default=3, ge=1, le=15)
+
+
 class GenerateMocksReq(BaseModel):
     planId: str
     startDate: str
@@ -158,7 +164,7 @@ def _reconcile_rows_with_attempts(rows: list[dict], attempts: list[dict]) -> tup
     for r in rows:
         row = dict(r)
         qid = str(row.get("quiz_id") or "").strip()
-        if qid and not qid.startswith("custom:"):
+        if qid and not qid.startswith(("custom:", "yt:")):
             raw_sec = str(row.get("section") or "")
             sec = "" if raw_sec.startswith("{") else raw_sec
             expected = _effective_attempt_quiz_id(qid, sec).lower()
@@ -205,10 +211,10 @@ async def list_items(planId: str = "", user: AuthUser = Depends(require_user)) -
         filters = {"user_id": f"eq.{user.id}"}
         if planId:
             filters["plan_id"] = f"eq.{planId}"
-        rows, _ = await db.select("planner_items", filters=filters, order="scheduled_date.asc", limit=500)
+        rows, _ = await db.select("planner_items", filters=filters, order="scheduled_date.asc", limit=2000)
         needs_sync = any(
             str(r.get("quiz_id") or "")
-            and not str(r.get("quiz_id") or "").startswith("custom:")
+            and not str(r.get("quiz_id") or "").startswith(("custom:", "yt:"))
             and (r.get("attempt_score") is None or r.get("status") != "done")
             for r in rows
         )
@@ -291,18 +297,109 @@ async def create_item(body: dict, user: AuthUser = Depends(require_user)) -> dic
     return _item_out(created[0]) if created else _item_out(row)
 
 
+async def _sync_course_video_completion(user_id: str, row: dict, completed: bool) -> None:
+    """2-way sync: marking a scheduled YouTube lecture done/todo in Planner updates course_videos."""
+    qid = str(row.get("quiz_id") or "")
+    test_url = str(row.get("test_url") or "")
+    if not (qid.startswith("yt:") or row.get("source") == "course"):
+        return
+    m = re.search(r"/courses/([^/?#]+)\?.*?\bvideo=([^&#]+)", test_url)
+    if not m:
+        return
+    enroll_id, vid = unquote(m.group(1)), unquote(m.group(2))
+    now_iso = datetime.now(timezone.utc).isoformat()
+    try:
+        await db.update(
+            "course_videos",
+            {
+                "enrollment_id": f"eq.{enroll_id}",
+                "user_id": f"eq.{user_id}",
+                "youtube_video_id": f"eq.{vid}",
+            },
+            {"completed": completed, "completed_at": now_iso if completed else None},
+        )
+    except Exception:
+        pass
+
+
 @router.patch("/items/{item_id}")
 async def patch_item(item_id: str, body: dict, user: AuthUser = Depends(require_user)) -> dict:
     if user is None:
         raise HTTPException(status_code=401, detail="Authentication required")
-    allowed = {k: v for k, v in body.items() if k in {"status", "priority", "scheduled_date", "title", "notes", "sort_order"}}
+    allowed: dict = {}
+    if "status" in body:
+        st = str(body["status"] or "")
+        if st not in {"todo", "in_progress", "done"}:
+            raise HTTPException(status_code=400, detail="Invalid status")
+        allowed["status"] = st
+        allowed["completed_at"] = datetime.now(timezone.utc).isoformat() if st == "done" else None
+    if "priority" in body:
+        pr = str(body["priority"] or "")
+        if pr not in {"low", "medium", "high"}:
+            raise HTTPException(status_code=400, detail="Invalid priority")
+        allowed["priority"] = pr
+    if "scheduled_date" in body:
+        sd = str(body["scheduled_date"] or "")[:10]
+        if len(sd) != 10 or sd[4] != "-" or sd[7] != "-":
+            raise HTTPException(status_code=400, detail="scheduled_date must be YYYY-MM-DD")
+        allowed["scheduled_date"] = sd
+    if "title" in body:
+        t = str(body["title"] or "").strip()[:200]
+        if not t:
+            raise HTTPException(status_code=400, detail="Title cannot be empty")
+        allowed["title"] = t
+    if "notes" in body:
+        allowed["notes"] = str(body["notes"] or "")[:2000]
+    if "duration_min" in body:
+        allowed["duration_min"] = _clamp_duration(body["duration_min"])
+    if "sort_order" in body:
+        try:
+            allowed["sort_order"] = int(body["sort_order"])
+        except (TypeError, ValueError):
+            pass
     if not allowed:
         raise HTTPException(status_code=400, detail="Nothing to update")
     rows, _ = await db.select("planner_items", filters={"id": f"eq.{item_id}", "user_id": f"eq.{user.id}"}, limit=1)
     if not rows:
         raise HTTPException(status_code=404, detail="Item not found")
     updated = await db.update("planner_items", {"id": f"eq.{item_id}"}, allowed)
-    return updated[0] if updated else rows[0]
+    if "status" in allowed:
+        await _sync_course_video_completion(user.id, rows[0], allowed["status"] == "done")
+    return _item_out(updated[0]) if updated else _item_out({**rows[0], **allowed})
+
+
+@router.post("/reschedule-overdue")
+async def reschedule_overdue(body: RescheduleOverdueReq, user: AuthUser = Depends(require_user)) -> dict:
+    """Shift overdue todo/in_progress tasks forward from today (or startDate) respecting daily load."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    await enforce_rate_limit("planner_reschedule", user.id, limit=15, window_sec=60.0)
+    try:
+        start_raw = str(body.startDate or "").strip()[:10] or date.today().isoformat()
+        start_dt = max(date.fromisoformat(start_raw), date.today())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="startDate must be YYYY-MM-DD") from None
+
+    filters = {"user_id": f"eq.{user.id}"}
+    if body.planId:
+        filters["plan_id"] = f"eq.{body.planId}"
+    rows, _ = await db.select("planner_items", filters=filters, order="scheduled_date.asc", limit=2000)
+    moves = planner_schedule.plan_overdue_reschedule(rows, start_date=start_dt, per_day=body.perDay)
+    if not moves:
+        return {"ok": True, "moved": 0, "startDate": start_dt.isoformat()}
+
+    sem = asyncio.Semaphore(8)
+
+    async def _move_one(iid: str, new_date: str) -> None:
+        async with sem:
+            await db.update(
+                "planner_items",
+                {"id": f"eq.{iid}", "user_id": f"eq.{user.id}"},
+                {"scheduled_date": new_date},
+            )
+
+    await asyncio.gather(*(_move_one(iid, new_date) for iid, new_date in moves))
+    return {"ok": True, "moved": len(moves), "startDate": start_dt.isoformat()}
 
 
 @router.delete("/items/{item_id}")
