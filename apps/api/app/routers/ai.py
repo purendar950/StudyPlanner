@@ -96,6 +96,8 @@ def _build_horde_prompt(messages: list[ChatMessage]) -> str:
     for m in messages:
         role = m.role.lower().strip()
         txt = _msg_text_only(m.content).strip()
+        if len(txt) > 5500:
+            txt = txt[:4000] + "\n...\n" + txt[-1200:]
         if role == "system":
             parts.append(f"Instructions:\n{txt}")
         elif role == "assistant":
@@ -116,10 +118,10 @@ async def _call_ai_horde(req: AiChatRequest, api_key: str, model: str) -> dict:
     payload: dict = {
         "prompt": _build_horde_prompt(req.messages),
         "params": {
-            "max_length": min(512, max(120, req.max_tokens // 2)),
-            "max_context_length": 2048,
+            "max_length": min(900, max(200, req.max_tokens)),
+            "max_context_length": 4096,
             "temperature": max(0.05, min(1.0, req.temperature)),
-            "stop_sequence": ["\nStudent:", "\nUser:", "\nQ:", "<|im_end|>"],
+            "stop_sequence": ["\nStudent:", "\nUser:", "<|im_end|>"],
         },
     }
     if model and model.lower() not in ("auto", "default"):

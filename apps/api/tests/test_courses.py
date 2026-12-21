@@ -167,6 +167,16 @@ class YouTubeCourseParserTests(unittest.TestCase):
         self.assertEqual(wins[0]["startSec"], 0)
         self.assertIn("Question number 0", wins[0]["text"])
 
+    def test_extract_chapters_resilient_handles_truncated_json_and_plain_lines(self):
+        truncated = 'Here you go:\n[{"timeStr":"00:00","title":"Intro"},{"timeStr":"08:15","title":"Atoms",},{"timeStr":"15:00"'
+        res1 = courses_router._extract_chapters_resilient(truncated, dur=3600)
+        self.assertEqual([c["title"] for c in res1], ["Intro", "Atoms"])
+
+        plain = "00:00 - Introduction\n09:30 - Chemical Bonding\n24:00 - Acids and Bases"
+        res2 = courses_router._extract_chapters_resilient(plain, dur=3600)
+        self.assertEqual(len(res2), 3)
+        self.assertEqual(res2[1]["time"], 570)
+
 
 class AsyncTranscriptCascadeTests(unittest.IsolatedAsyncioTestCase):
     async def test_android_innertube_m4_cascade_with_json3(self):

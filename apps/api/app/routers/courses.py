@@ -86,25 +86,84 @@ def _require_paid_pass(user: AuthUser, feature: str) -> None:
         )
 
 
-def _extract_json_array(text: str, max_items: int | None = None) -> list[dict[str, Any]]:
-    raw = str(text or "").strip()
-    fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", raw, re.I)
+def _parse_json_list_resilient(raw: str) -> list[dict[str, Any]]:
+    """Parse JSON list/wrapper or recover individual JSON objects from truncated LLM output."""
+    text = str(raw or "").strip()
+    fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, re.I)
     if fence:
-        raw = fence.group(1).strip()
-    start = raw.find("[")
-    end = raw.rfind("]")
+        text = fence.group(1).strip()
+    text = re.sub(r",\s*([\]}])", r"\1", text)
+
+    parsed: Any = None
+    start, end = text.find("["), text.rfind("]")
+    candidates = [text]
     if start != -1 and end > start:
-        raw = raw[start : end + 1]
-    parsed = json.loads(raw)
-    if isinstance(parsed, dict) and isinstance(parsed.get("questions"), list):
-        parsed = parsed["questions"]
-    if not isinstance(parsed, list):
+        candidates.insert(0, text[start : end + 1])
+    for cand in candidates:
+        try:
+            parsed = json.loads(cand)
+            break
+        except Exception:
+            continue
+
+    if isinstance(parsed, dict):
+        for k in ("questions", "chapters", "subchapters", "topics", "items", "data"):
+            if isinstance(parsed.get(k), list):
+                parsed = parsed[k]
+                break
+    if isinstance(parsed, list):
+        return [x for x in parsed if isinstance(x, dict)]
+
+    # Recover individual complete {...} JSON objects if array closing bracket was truncated
+    recovered: list[dict[str, Any]] = []
+    for m in re.finditer(r"\{[^{}]+\}", text):
+        try:
+            obj = json.loads(re.sub(r",\s*}", "}", m.group(0)))
+            if isinstance(obj, dict):
+                recovered.append(obj)
+        except Exception:
+            continue
+    return recovered
+
+
+def _extract_chapters_resilient(raw: str, dur: int = 0) -> list[dict[str, Any]]:
+    """Extract sorted clickable chapters from JSON, truncated JSON, or plain [MM:SS] lines."""
+    rows = _parse_json_list_resilient(raw)
+    parsed_rows: list[dict[str, Any]] = []
+    for row in rows[:24]:
+        title_txt = str(row.get("title") or row.get("topic") or row.get("name") or "").strip()[:75]
+        t_str = str(row.get("timeStr") or row.get("timestamp") or row.get("start") or "").strip()
+        sec = youtube_course.parse_clock_duration(t_str) if t_str else -1
+        if sec < 0 and row.get("time") is not None:
+            try:
+                sec = max(0, int(float(row.get("time"))))
+            except (TypeError, ValueError):
+                sec = -1
+        if sec < 0 or not title_txt or (dur and sec >= dur):
+            continue
+        parsed_rows.append({"time": sec, "timeStr": youtube_course._fmt_stamp(sec), "title": title_txt})
+
+    if not parsed_rows:
+        parsed_rows = youtube_course.parse_chapters(raw, dur)
+
+    parsed_rows.sort(key=lambda x: x["time"])
+    clean: list[dict[str, Any]] = []
+    for item in parsed_rows:
+        if any(abs(prev["time"] - item["time"]) < 15 for prev in clean):
+            continue
+        clean.append(item)
+    if clean and clean[0]["time"] > 15:
+        clean.insert(0, {"time": 0, "timeStr": "0:00", "title": "Introduction & Overview"})
+    return clean
+
+
+def _extract_json_array(text: str, max_items: int | None = None) -> list[dict[str, Any]]:
+    rows = _parse_json_list_resilient(text)
+    if not rows:
         raise ValueError("Expected list of questions")
     clean: list[dict[str, Any]] = []
-    source_rows = parsed if max_items is None else parsed[:max_items]
+    source_rows = rows if max_items is None else rows[:max_items]
     for q in source_rows:
-        if not isinstance(q, dict):
-            continue
         q_text = str(q.get("question") or "").strip()
         opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()][:4]
         if not q_text or len(opts) < 2:
@@ -1217,7 +1276,7 @@ async def generate_ai_chapters(
 
     meta = await youtube_course.fetch_video_metadata(video_id, include_transcript=True)
     full_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "")
-    sampled = youtube_course.sample_transcript_for_chapters(full_tx, max_chars=11000)
+    sampled = youtube_course.sample_transcript_for_chapters(full_tx, max_chars=5500)
     title = str(meta.get("title") or db_row.get("title") or "").strip()
     desc = str(meta.get("description") or db_row.get("description") or "").strip()
     dur = int(meta.get("durationSec") or db_row.get("duration_sec") or 0)
@@ -1235,17 +1294,17 @@ async def generate_ai_chapters(
             pass
 
     prompt = (
-        "Break this lecture into 6 to 14 sequential clickable study subchapters with accurate timestamps.\n"
+        "Break this lecture into 6 to 12 sequential clickable study subchapters with accurate timestamps.\n"
         f"Lecture Title: {title or 'Lecture'}\n"
         f"Duration (sec): {dur} ({youtube_course._fmt_stamp(dur) if dur else 'unknown'})\n"
-        + (f"Description:\n{desc[:2200]}\n" if desc else "")
+        + (f"Description:\n{desc[:1600]}\n" if desc else "")
         + (
             "Timestamped Transcript Excerpts (copy exact [MM:SS] or [H:MM:SS] timestamps from where each new topic begins):\n"
             + f"{sampled}\n"
             if sampled
             else "Note: Transcript unavailable; distribute clear topic checkpoints smoothly from 00:00 up to the video duration.\n"
         )
-        + "\nReturn STRICT JSON array ONLY (no markdown, no prose), sorted by time:\n"
+        + "\nReturn JSON array ONLY sorted by time:\n"
         '[{"timeStr": "00:00", "title": "Introduction & Overview"}, {"timeStr": "08:15", "title": "Topic Name"}]'
     )
 
@@ -1265,45 +1324,9 @@ async def generate_ai_chapters(
         user=user,
     )
     raw = str(ai_res.get("reply") or "").strip()
-    fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", raw, re.I)
-    if fence:
-        raw = fence.group(1).strip()
-    start, end = raw.find("["), raw.rfind("]")
-    if start != -1 and end > start:
-        raw = raw[start : end + 1]
-    try:
-        parsed = json.loads(raw)
-        if not isinstance(parsed, list):
-            raise ValueError("Expected array")
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail="AI returned invalid chapter format — please retry.") from exc
-
-    parsed_rows: list[dict[str, Any]] = []
-    for row in parsed[:20]:
-        if not isinstance(row, dict):
-            continue
-        title_txt = str(row.get("title") or "").strip()[:75]
-        t_str = str(row.get("timeStr") or "").strip()
-        sec = youtube_course.parse_clock_duration(t_str) if t_str else -1
-        if sec < 0 and row.get("time") is not None:
-            try:
-                sec = max(0, int(row.get("time")))
-            except (TypeError, ValueError):
-                sec = -1
-        if sec < 0 or not title_txt or (dur and sec >= dur):
-            continue
-        parsed_rows.append({"time": sec, "timeStr": youtube_course._fmt_stamp(sec), "title": title_txt})
-
-    parsed_rows.sort(key=lambda x: x["time"])
-    clean: list[dict[str, Any]] = []
-    for item in parsed_rows:
-        if any(abs(prev["time"] - item["time"]) < 15 for prev in clean):
-            continue
-        clean.append(item)
-    if clean and clean[0]["time"] > 15:
-        clean.insert(0, {"time": 0, "timeStr": "0:00", "title": "Introduction & Overview"})
+    clean = _extract_chapters_resilient(raw, dur=dur)
     if not clean:
-        raise HTTPException(status_code=502, detail="Could not extract chapters from AI reply.")
+        raise HTTPException(status_code=502, detail="AI returned invalid chapter format — please retry.")
 
     await db.update(
         "course_videos",
