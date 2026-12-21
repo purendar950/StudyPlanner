@@ -418,7 +418,7 @@ function CourseWorkspaceInner() {
           display: grid;
           gap: 16px;
           align-items: start;
-          grid-template-columns: minmax(0, 1.65fr) minmax(350px, 1fr);
+          grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
         }
         .sp-course-split--focus {
           grid-template-columns: 1fr;
