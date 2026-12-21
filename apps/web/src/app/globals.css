@@ -8810,3 +8810,72 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   font-weight: 600;
   color: var(--muted);
 }
+
+/* ── Admin · MMH Sync tab ─────────────────────────────────────────────── */
+.mmh-sync { display: grid; gap: 14px; }
+.mmh-sync-hero {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 16px 18px; border-radius: 16px; border: 1px solid var(--border);
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%);
+}
+.mmh-sync-hero-ico {
+  display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+  color: var(--emerald); background: var(--emerald-soft); border: 1px solid color-mix(in srgb, var(--emerald) 30%, transparent);
+}
+html.dark-mode .mmh-sync-hero-ico { background: rgba(16, 185, 129, .12); }
+.mmh-sync-hero h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--text); }
+.mmh-sync-hero p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.mmh-sync-pill {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  border: 1px solid var(--border); color: var(--muted); background: var(--surface-2);
+}
+.mmh-sync-pill.is-on { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 35%, transparent); background: var(--emerald-soft); }
+.mmh-sync-pill.is-warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, transparent); background: var(--amber-soft); }
+.mmh-sync-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.mmh-sync-card {
+  padding: 16px 18px; border-radius: 16px; border: 1px solid var(--border);
+  background: var(--surface);
+}
+.mmh-sync-card-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.mmh-sync-card-h h3 { margin: 0; font-size: 14px; font-weight: 800; color: var(--text); }
+.mmh-sync-card-h .mmh-sync-sub { font-size: 11px; color: var(--muted); }
+.mmh-sync-card-h .mmh-sync-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mmh-sync-form { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) { .mmh-sync-form { grid-template-columns: 1fr; } }
+.mmh-sync-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.mmh-sync-input {
+  width: 100%; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text); outline: none;
+}
+.mmh-sync-input:focus { border-color: color-mix(in srgb, var(--emerald) 55%, var(--border)); }
+.mmh-sync-btn {
+  display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 10px;
+  font-size: 13px; font-weight: 700; cursor: pointer; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text);
+}
+.mmh-sync-btn.is-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.mmh-sync-btn:disabled { opacity: .5; cursor: not-allowed; }
+.mmh-sync-hint { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.mmh-sync-msg { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--amber); }
+.mmh-sync-msg.is-ok { color: var(--emerald); }
+.mmh-sync-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.mmh-sync-badge { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); color: var(--muted); background: var(--surface-2); }
+.mmh-sync-badge.is-new { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 35%, transparent); background: var(--primary-soft); }
+.mmh-sync-badge.is-ok { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 35%, transparent); background: var(--emerald-soft); }
+.mmh-sync-badge.is-err { color: var(--rose); border-color: color-mix(in srgb, var(--rose) 35%, transparent); background: var(--rose-soft); }
+.mmh-sync-scroll { max-height: 520px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; }
+.mmh-sync-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mmh-sync-table th {
+  position: sticky; top: 0; z-index: 1; text-align: left; padding: 10px 12px;
+  font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--border);
+}
+.mmh-sync-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+.mmh-sync-table tr:hover td { background: var(--surface-2); }
+.mmh-sync-t-id { font-size: 11px; color: var(--muted); }
+.mmh-sync-empty { padding: 36px 18px; text-align: center; color: var(--muted); }
+.mmh-sync-empty svg { margin: 0 auto 10px; display: block; opacity: .5; }
+.mmh-sync-empty b { display: block; color: var(--text); font-size: 13px; margin-bottom: 3px; }
+.mmh-sync-empty span { font-size: 12px; }
+.mmh-sync-err { margin-top: 4px; font-size: 11px; color: var(--rose); max-width: 320px; }
