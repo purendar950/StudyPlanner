@@ -120,6 +120,17 @@ class YouTubeCourseParserTests(unittest.TestCase):
         self.assertLessEqual(len(sampled), 1200)
         self.assertGreater(len(sampled.splitlines()), 5)
 
+    def test_parse_srv3_xml_transcript(self):
+        srv3 = (
+            '<?xml version="1.0" encoding="utf-8" ?>'
+            '<timedtext format="3"><body>'
+            '<p t="1200" d="3000"><s>Polity </s><s>class</s></p>'
+            '<p t="25000" d="2000"><s>Article 14</s></p>'
+            '</body></timedtext>'
+        )
+        out = youtube_course._parse_xml_transcript(srv3)
+        self.assertEqual(out, "[00:01] Polity class\n[00:25] Article 14")
+
 
 class AsyncTranscriptCascadeTests(unittest.IsolatedAsyncioTestCase):
     async def test_android_innertube_m4_cascade_with_json3(self):

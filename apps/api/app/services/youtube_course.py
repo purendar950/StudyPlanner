@@ -400,24 +400,31 @@ async def _fetch_playlist_scrape(playlist_id: str) -> dict[str, Any] | None:
     if owners:
         channel = _text_runs(owners[0].get("title"))
 
-    # Enrich scraped playlist items concurrently via lightweight ANDROID InnerTube /player
-    # so descriptions, durations, and subchapters populate immediately on import.
+    # Enrich scraped playlist items concurrently via ANDROID /player, falling back to /next
+    # so descriptions, durations, and subchapters populate even from cloud IPs.
     sem = asyncio.Semaphore(10)
 
     async def _enrich_scraped(row: dict[str, Any]) -> None:
         vid = row["youtube_video_id"]
         async with sem:
             pr = await _fetch_player_android(client, vid)
-        if not pr:
-            return
-        vd = pr.get("videoDetails") or {}
-        if isinstance(vd, dict):
-            desc = str(vd.get("shortDescription") or "")
-            dur = int(vd["lengthSeconds"]) if str(vd.get("lengthSeconds") or "").isdigit() else row["duration_sec"]
+            desc = ""
+            dur = row["duration_sec"]
+            chaps: list[dict[str, Any]] = []
+            if pr:
+                vd = pr.get("videoDetails") or {}
+                if isinstance(vd, dict):
+                    desc = str(vd.get("shortDescription") or "")
+                    if str(vd.get("lengthSeconds") or "").isdigit():
+                        dur = int(vd["lengthSeconds"])
+            if not desc:
+                nxt = await _fetch_next_info(client, vid)
+                desc = nxt.get("description") or ""
+                chaps = nxt.get("chapters") or []
             row["description"] = desc
             if dur > 0:
                 row["duration_sec"] = dur
-            row["chapters_json"] = parse_chapters(desc, row["duration_sec"])
+            row["chapters_json"] = parse_chapters(desc, row["duration_sec"]) or chaps
 
     await asyncio.gather(*(_enrich_scraped(v) for v in videos[:60]))
 
@@ -512,11 +519,22 @@ def _parse_xml_transcript(raw_xml: str, max_chars: int = 450000) -> str:
     except Exception:
         return ""
     segs: list[tuple[int, str]] = []
+    # srv1 (<text start="sec">)
     for el in root.findall(".//text"):
         st = max(0, int(float(el.attrib.get("start") or 0)))
         txt = html.unescape("".join(el.itertext())).replace("\n", " ").strip()
         if txt:
             segs.append((st, txt))
+    # srv3 (<p t="ms" d="ms"><s>word</s></p>)
+    if not segs:
+        for el in root.findall(".//p"):
+            t_ms = el.attrib.get("t")
+            if t_ms is None:
+                continue
+            st = max(0, int(int(float(t_ms)) / 1000))
+            txt = html.unescape("".join(el.itertext())).replace("\n", " ").strip()
+            if txt:
+                segs.append((st, txt))
     return format_transcript_segments(segs, max_chars=max_chars)
 
 
@@ -591,18 +609,18 @@ def _find_nested_key(node: Any, key: str) -> Any:
 
 
 async def _fetch_caption_track_text(client: Any, base_url: str) -> str:
-    """Fetch caption track as JSON3 first (Personal_YT pattern), falling back to XML."""
+    """Fetch caption track as JSON3 first (Personal_YT pattern), falling back to srv3/srv1 XML."""
     clean_url = re.sub(r"&fmt=[^&]*", "", base_url)
     for url, is_json3 in ((f"{clean_url}&fmt=json3", True), (clean_url, False)):
         try:
             res = await client.get(url, headers=_YT_HEADERS, timeout=12.0)
             if res.status_code != 200 or not res.text.strip():
                 continue
-            if is_json3:
+            if is_json3 and res.text.lstrip().startswith("{"):
                 txt = parse_json3_transcript(res.text)
                 if txt:
                     return txt
-            elif "<text" in res.text:
+            elif "<text" in res.text or "<timedtext" in res.text or "<p " in res.text:
                 txt = _parse_xml_transcript(res.text)
                 if txt:
                     return txt
@@ -611,12 +629,37 @@ async def _fetch_caption_track_text(client: Any, base_url: str) -> str:
     return ""
 
 
-async def _fetch_player_android(client: Any, vid: str) -> dict[str, Any] | None:
+async def _fetch_embed_tokens(client: Any, vid: str) -> tuple[str, str]:
+    """Fetch INNERTUBE_API_KEY + VISITOR_DATA from lightweight youtube.com/embed/{vid}."""
+    try:
+        res = await client.get(
+            f"https://www.youtube.com/embed/{vid}",
+            headers={"User-Agent": _YT_HEADERS["User-Agent"], "Accept-Language": "en-US,en;q=0.9"},
+            timeout=10.0,
+        )
+        if res.status_code != 200:
+            return "", ""
+        m_key = re.search(r'"INNERTUBE_API_KEY":"([^"]+)"', res.text)
+        m_vis = re.search(r'"VISITOR_DATA":"([^"]+)"', res.text)
+        return (m_key.group(1) if m_key else ""), (m_vis.group(1) if m_vis else "")
+    except Exception:
+        return "", ""
+
+
+async def _fetch_player_android(
+    client: Any, vid: str, api_key: str = "", visitor_data: str = ""
+) -> dict[str, Any] | None:
     """Personal_YT M4 method: InnerTube ANDROID /youtubei/v1/player (~20KB vs 1MB HTML)."""
     try:
+        hdrs = dict(_ANDROID_HEADERS)
+        if visitor_data:
+            hdrs["X-Goog-Visitor-Id"] = visitor_data
+        url = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
+        if api_key:
+            url += f"&key={api_key}"
         res = await client.post(
-            "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-            headers=_ANDROID_HEADERS,
+            url,
+            headers=hdrs,
             json={
                 "context": {
                     "client": {
@@ -639,8 +682,57 @@ async def _fetch_player_android(client: Any, vid: str) -> dict[str, Any] | None:
         return None
 
 
-async def _fetch_transcript_via_innertube_panel(client: Any, vid: str) -> str:
-    """Personal_YT M1 method: /youtubei/v1/next -> getTranscriptEndpoint -> /get_transcript."""
+async def _fetch_player_ios(
+    client: Any, vid: str, api_key: str, visitor_data: str = ""
+) -> dict[str, Any] | None:
+    """IOS InnerTube /player fallback using embed INNERTUBE_API_KEY + VISITOR_DATA."""
+    if not api_key:
+        return None
+    try:
+        hdrs = {
+            "Content-Type": "application/json",
+            "User-Agent": "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X)",
+            "X-YouTube-Client-Name": "5",
+            "X-YouTube-Client-Version": "20.10.4",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+        if visitor_data:
+            hdrs["X-Goog-Visitor-Id"] = visitor_data
+        res = await client.post(
+            f"https://www.youtube.com/youtubei/v1/player?key={api_key}&prettyPrint=false",
+            headers=hdrs,
+            json={
+                "context": {
+                    "client": {
+                        "clientName": "IOS",
+                        "clientVersion": "20.10.4",
+                        "deviceMake": "Apple",
+                        "deviceModel": "iPhone16,2",
+                        "hl": "en",
+                        "gl": "IN",
+                    }
+                },
+                "videoId": vid,
+            },
+            timeout=12.0,
+        )
+        if res.status_code != 200:
+            return None
+        data = res.json()
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+async def _fetch_next_info(client: Any, vid: str) -> dict[str, Any]:
+    """Call InnerTube /youtubei/v1/next (works even when /player hits datacenter LOGIN_REQUIRED)."""
+    out: dict[str, Any] = {
+        "title": "",
+        "description": "",
+        "chapters": [],
+        "transcript_params": "",
+        "visitor_data": "",
+    }
     ctx = {
         "client": {
             "clientName": "WEB",
@@ -652,19 +744,90 @@ async def _fetch_transcript_via_innertube_panel(client: Any, vid: str) -> str:
     try:
         nres = await client.post(
             "https://www.youtube.com/youtubei/v1/next?prettyPrint=false",
-            headers=_WEB_INNERTUBE_HEADERS,
+            headers={**_WEB_INNERTUBE_HEADERS, "Origin": "https://www.youtube.com"},
             json={"context": ctx, "videoId": vid},
             timeout=12.0,
         )
         if nres.status_code != 200:
-            return ""
-        ep = _find_nested_key(nres.json(), "getTranscriptEndpoint")
-        params = ep.get("params") if isinstance(ep, dict) else None
+            return out
+        nj = nres.json()
+        if not isinstance(nj, dict):
+            return out
+        out["visitor_data"] = str((nj.get("responseContext") or {}).get("visitorData") or "")
+
+        vp: list[dict[str, Any]] = []
+        _walk_renderers(nj, "videoPrimaryInfoRenderer", vp)
+        if vp:
+            out["title"] = _text_runs(vp[0].get("title")).strip()
+
+        exp_body: list[dict[str, Any]] = []
+        _walk_renderers(nj, "expandableVideoDescriptionBodyRenderer", exp_body)
+        if exp_body:
+            attr = exp_body[0].get("attributedDescriptionBodyText")
+            if isinstance(attr, dict) and attr.get("content"):
+                out["description"] = str(attr["content"])
+
+        if not out["description"]:
+            vs: list[dict[str, Any]] = []
+            _walk_renderers(nj, "videoSecondaryInfoRenderer", vs)
+            if vs:
+                attr = vs[0].get("attributedDescription")
+                if isinstance(attr, dict) and attr.get("content"):
+                    out["description"] = str(attr["content"])
+                elif vs[0].get("description"):
+                    out["description"] = _text_runs(vs[0]["description"])
+
+        crends: list[dict[str, Any]] = []
+        _walk_renderers(nj, "chapterRenderer", crends)
+        if not crends:
+            _walk_renderers(nj, "macroMarkersListItemRenderer", crends)
+        seen_t: set[int] = set()
+        extracted: list[dict[str, Any]] = []
+        for r in crends:
+            ms = int(r.get("timeRangeStartMillis") or -1)
+            t_str = _text_runs(r.get("timeDescription"))
+            sec = ms // 1000 if ms >= 0 else parse_clock_duration(t_str)
+            ctitle = _text_runs(r.get("title")).strip()
+            if sec >= 0 and ctitle and sec not in seen_t:
+                seen_t.add(sec)
+                extracted.append({"time": sec, "timeStr": t_str or _fmt_stamp(sec), "title": ctitle[:75]})
+        extracted.sort(key=lambda x: x["time"])
+        if len(extracted) >= 2:
+            out["chapters"] = extracted
+
+        ep = _find_nested_key(nj, "getTranscriptEndpoint")
+        if isinstance(ep, dict) and ep.get("params"):
+            out["transcript_params"] = str(ep["params"])
+    except Exception:
+        pass
+    return out
+
+
+async def _fetch_transcript_via_innertube_panel(
+    client: Any, vid: str, params: str = "", visitor_data: str = ""
+) -> str:
+    """Personal_YT M1 method: /youtubei/v1/next -> getTranscriptEndpoint -> /get_transcript."""
+    ctx = {
+        "client": {
+            "clientName": "WEB",
+            "clientVersion": "2.20241120.01.00",
+            "hl": "en",
+            "gl": "IN",
+        }
+    }
+    try:
+        if not params:
+            info = await _fetch_next_info(client, vid)
+            params = info["transcript_params"]
+            visitor_data = visitor_data or info["visitor_data"]
         if not params:
             return ""
+        hdrs = {**_WEB_INNERTUBE_HEADERS, "Origin": "https://www.youtube.com"}
+        if visitor_data:
+            hdrs["X-Goog-Visitor-Id"] = visitor_data
         tres = await client.post(
             "https://www.youtube.com/youtubei/v1/get_transcript?prettyPrint=false",
-            headers=_WEB_INNERTUBE_HEADERS,
+            headers=hdrs,
             json={"context": ctx, "params": params},
             timeout=12.0,
         )
@@ -765,7 +928,25 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
                 if pick:
                     transcript_full = await _fetch_caption_track_text(client, str(pick["baseUrl"]))
 
-    # Fallback 1: Web watch?v=... HTML ytInitialPlayerResponse
+    # Fallback 1: Embed tokens + IOS/ANDROID /player when unkeyed /player hit LOGIN_REQUIRED
+    if not description or (include_transcript and not transcript_full):
+        emb_key, emb_vis = await _fetch_embed_tokens(client, vid)
+        if emb_key:
+            for pr_fn in (_fetch_player_ios, _fetch_player_android):
+                pr_tok = await pr_fn(client, vid, emb_key, emb_vis)
+                if pr_tok:
+                    tracks = _absorb_player_response(pr_tok)
+                    if include_transcript and not transcript_full and tracks:
+                        pick = pick_caption_track(tracks)
+                        if pick:
+                            transcript_full = await _fetch_caption_track_text(client, str(pick["baseUrl"]))
+                            if transcript_full:
+                                break
+                if description and (not include_transcript or transcript_full):
+                    break
+
+    # Fallback 2: Web watch?v=... HTML ytInitialPlayerResponse
+    next_chapters: list[dict[str, Any]] = []
     if not description or (include_transcript and not transcript_full):
         try:
             wres = await client.get(
@@ -787,9 +968,16 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
         except Exception:
             pass
 
-    # Fallback 2: Personal_YT M1 (InnerTube /next -> /get_transcript panel)
-    if include_transcript and not transcript_full:
-        transcript_full = await _fetch_transcript_via_innertube_panel(client, vid)
+    # Fallback 3: InnerTube /youtubei/v1/next (yields title, full description, & chapters even on cloud IPs)
+    if not description or not title or (include_transcript and not transcript_full):
+        nxt = await _fetch_next_info(client, vid)
+        title = title or nxt.get("title") or ""
+        description = description or nxt.get("description") or ""
+        next_chapters = nxt.get("chapters") or []
+        if include_transcript and not transcript_full and nxt.get("transcript_params"):
+            transcript_full = await _fetch_transcript_via_innertube_panel(
+                client, vid, params=nxt["transcript_params"], visitor_data=nxt["visitor_data"]
+            )
 
     if not title:
         try:
@@ -805,7 +993,7 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
         except Exception:
             pass
 
-    chapters = parse_chapters(description, duration_sec)
+    chapters = parse_chapters(description, duration_sec) or next_chapters
     # Fallback: inspect YouTube watch ytInitialData native chapterRenderer if description yielded none
     if not chapters:
         try:

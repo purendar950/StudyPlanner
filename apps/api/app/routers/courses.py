@@ -751,19 +751,43 @@ async def generate_ai_chapters(
         detail="Please wait a couple of minutes before regenerating AI subchapters for this video.",
     )
 
+    db_rows, _ = await db.select(
+        "course_videos",
+        select="title,description,duration_sec",
+        filters={"enrollment_id": f"eq.{enrollment_id}", "user_id": f"eq.{user.id}", "youtube_video_id": f"eq.{video_id}"},
+        limit=1,
+    )
+    db_row = db_rows[0] if db_rows else {}
+
     meta = await youtube_course.fetch_video_metadata(video_id, include_transcript=True)
     full_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "")
     sampled = youtube_course.sample_transcript_for_chapters(full_tx, max_chars=7500)
-    desc = str(meta.get("description") or "")
-    if not sampled and not desc:
-        raise HTTPException(status_code=422, detail="No transcript or description available for this video.")
+    title = str(meta.get("title") or db_row.get("title") or "").strip()
+    desc = str(meta.get("description") or db_row.get("description") or "").strip()
+    dur = int(meta.get("durationSec") or db_row.get("duration_sec") or 0)
+    if not sampled and not desc and not title:
+        raise HTTPException(status_code=422, detail="No transcript, description, or title available for this video.")
+
+    if desc and meta.get("description") and not db_row.get("description"):
+        try:
+            await db.update(
+                "course_videos",
+                {"enrollment_id": f"eq.{enrollment_id}", "user_id": f"eq.{user.id}", "youtube_video_id": f"eq.{video_id}"},
+                {"description": desc[:20000]},
+            )
+        except Exception:
+            pass
 
     prompt = (
         "Break this lecture into 6 to 14 logical sequential study subchapters.\n"
-        f"Lecture Title: {meta.get('title') or 'Lecture'}\n"
-        f"Duration (sec): {meta.get('durationSec') or 0}\n"
-        + (f"Description:\n{desc[:1800]}\n" if desc else "")
-        + (f"Timestamped Transcript Excerpts:\n{sampled}\n" if sampled else "")
+        f"Lecture Title: {title or 'Lecture'}\n"
+        f"Duration (sec): {dur}\n"
+        + (f"Description:\n{desc[:2200]}\n" if desc else "")
+        + (
+            f"Timestamped Transcript Excerpts:\n{sampled}\n"
+            if sampled
+            else "Note: Transcript is unavailable; distribute logical study checkpoints evenly from 0 up to duration_sec matching the topics in the description/title.\n"
+        )
         + "\nReturn STRICT JSON array ONLY (no prose) sorted by time:\n"
         '[{"time": 0, "title": "Introduction & Overview"}, {"time": 345, "title": "Topic Name"}]'
     )
@@ -797,7 +821,6 @@ async def generate_ai_chapters(
     except Exception as exc:
         raise HTTPException(status_code=502, detail="AI returned invalid chapter format — please retry.") from exc
 
-    dur = int(meta.get("durationSec") or 0)
     clean: list[dict[str, Any]] = []
     seen_t: set[int] = set()
     for row in parsed[:20]:
