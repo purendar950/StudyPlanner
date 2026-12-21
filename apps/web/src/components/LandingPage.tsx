@@ -52,7 +52,7 @@ const FAQS = [
 
 function openAuth(mode: "signin" | "signup") {
   window.dispatchEvent(
-    new CustomEvent("spOpenAuth", { detail: { stage: "form", mode } })
+    new CustomEvent("spOpenAuth", { detail: { stage: "welcome", mode } })
   );
 }
 
