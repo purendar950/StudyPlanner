@@ -4929,12 +4929,6 @@
 @media (max-width:767px){.planner-root .feature-focus-sidebar{animation:none;display:none}.planner-root .feature-focus-toast{opacity:1;animation:none;transform:translate(-50%)}.planner-root .feature-focus-glow, .planner-root .feature-syllabus-scroll{animation:none}}
 .planner-root .content-auto{content-visibility:auto;contain-intrinsic-size:0 600px}
 @media (prefers-reduced-motion:reduce){.planner-root *, .planner-root :after, .planner-root :before{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}.planner-root .animate-marquee, .planner-root .animate-marquee2, .planner-root .feature-focus-glow, .planner-root .feature-focus-sidebar, .planner-root .feature-focus-toast, .planner-root .feature-syllabus-scroll, .planner-root .skeleton-scan{animation:none!important}}
-::view-transition-group(root){z-index:9999;animation-timing-function:cubic-bezier(.7,0,.84,0)}
-::view-transition-old(root){mix-blend-mode:normal;animation:theme-mask-reveal 1.75s cubic-bezier(.7,0,.84,0) both}
-::view-transition-new(root){mix-blend-mode:normal;animation:theme-mask-reveal 1.75s cubic-bezier(.7,0,.84,0) both}
-::view-transition-new(root){-webkit-mask:url(/planner/shigure-ui-smol.gif) 50%/0 no-repeat;mask:url(/planner/shigure-ui-smol.gif) 50%/0 no-repeat}
-@keyframes theme-mask-reveal{0%{-webkit-mask-size:0;mask-size:0}10%{-webkit-mask-size:25vmax;mask-size:25vmax}90%{-webkit-mask-size:25vmax;mask-size:25vmax}to{-webkit-mask-size:750vmax;mask-size:750vmax}}
-@media (prefers-reduced-motion:reduce){::view-transition-old(root){animation:none}::view-transition-new(root){animation:none}::view-transition-new(root){-webkit-mask:none;mask:none}}
 .planner-root .cp-button{white-space:nowrap;cursor:pointer;-webkit-user-select:none;user-select:none;justify-content:center;align-items:center;gap:10px;padding:10px 20px;font-size:14px;font-weight:500;line-height:1.4;text-decoration:none;transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s cubic-bezier(.16,1,.3,1),background .2s cubic-bezier(.16,1,.3,1),border-color .2s;display:inline-flex}
 .planner-root :where(.cp-button:not([class*=rounded-])){border-radius:12px}
 .planner-root .cp-button:hover:not(:disabled){transform:translateY(-2px)}
@@ -5054,12 +5048,6 @@
 @font-face;
 .planner-root .__className_cf84ab{font-family:Poppins,Poppins Fallback;font-style:normal}
 .planner-root .__variable_cf84ab{--font-poppins:"Poppins","Poppins Fallback"}
-::view-transition-group(root){z-index:9999;animation-timing-function:cubic-bezier(.7,0,.84,0)}
-::view-transition-old(root){mix-blend-mode:normal;animation:theme-mask-reveal 1.75s cubic-bezier(.7,0,.84,0) both}
-::view-transition-new(root){mix-blend-mode:normal;animation:theme-mask-reveal 1.75s cubic-bezier(.7,0,.84,0) both}
-::view-transition-new(root){-webkit-mask:url(/planner/shigure-ui-smol.gif) 50%/0 no-repeat;mask:url(/planner/shigure-ui-smol.gif) 50%/0 no-repeat}
-@keyframes theme-mask-reveal{0%{mask-size:0;-webkit-mask-size:0}10%{mask-size:25vmax;-webkit-mask-size:25vmax}90%{mask-size:25vmax;-webkit-mask-size:25vmax}to{mask-size:750vmax;-webkit-mask-size:750vmax}}
-@media (prefers-reduced-motion:reduce){::view-transition-old(root), ::view-transition-new(root){animation:none}::view-transition-new(root){-webkit-mask:none;mask:none}}
 .planner-root .theme-toggle{position:relative;display:inline-flex;align-items:center;height:2.25rem;width:5rem;flex-shrink:0;cursor:pointer;border-radius:9999px;border:2px solid;transition:background-color .5s,border-color .5s;box-shadow:0 2px 6px #0003;outline:none}
 .planner-root .theme-toggle.dark{background-color:#09090be6;border-color:#52525b;backdrop-filter:blur(12px)}
 .planner-root .theme-toggle.light{background-color:#ffffffcc;border-color:#a1a1aa;backdrop-filter:blur(12px)}

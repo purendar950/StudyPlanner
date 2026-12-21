@@ -36,6 +36,37 @@ html.dark-mode {
   --amber-soft: rgba(251, 191, 36, 0.14);
 }
 
+/* Global theme switch View Transition (dancing girl mask reveal) */
+::view-transition-group(root) {
+  z-index: 9999;
+  animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: sp-theme-mask-reveal 1.75s cubic-bezier(0.7, 0, 0.84, 0) both;
+}
+::view-transition-new(root) {
+  -webkit-mask: url(/planner/shigure-ui-smol.gif) 50% / 0 no-repeat;
+  mask: url(/planner/shigure-ui-smol.gif) 50% / 0 no-repeat;
+}
+@keyframes sp-theme-mask-reveal {
+  0% { -webkit-mask-size: 0; mask-size: 0; }
+  10% { -webkit-mask-size: 25vmax; mask-size: 25vmax; }
+  90% { -webkit-mask-size: 25vmax; mask-size: 25vmax; }
+  to { -webkit-mask-size: 750vmax; mask-size: 750vmax; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  ::view-transition-new(root) {
+    -webkit-mask: none;
+    mask: none;
+  }
+}
+
 * { box-sizing: border-box; }
 
 html, body {

@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { flushSync } from "react-dom";
 import { apiFetch, apiJson } from "@/lib/api";
 import { importCourse } from "@/lib/courses-client";
 import { createPlan, rescheduleOverdue } from "@/lib/planner-client";
@@ -419,24 +418,6 @@ export function PlannerClient() {
       window.removeEventListener("storage", syncTheme);
     };
   }, [load]);
-
-  const toggleTheme = () => {
-    const next = !dark;
-    const apply = () => {
-      flushSync(() => setDark(next));
-      try {
-        localStorage.setItem("sp_theme", next ? "dark" : "light");
-        document.documentElement.classList.toggle("dark-mode", next);
-      } catch {}
-    };
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
-    try {
-      if (doc.startViewTransition) doc.startViewTransition(apply);
-      else apply();
-    } catch {
-      apply();
-    }
-  };
 
   /* ===== Task helpers ===== */
   const tasksFor = (d: Date) =>
@@ -1372,18 +1353,6 @@ export function PlannerClient() {
                 ))}
               </div>
             )}
-            <button
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-              title="Toggle theme"
-              className={`theme-toggle ${dark ? "dark" : "light"}`}
-            >
-              <span className="absolute inset-0 flex items-center justify-between px-2.5 pointer-events-none">
-                <span className="tt-sun"><svg viewBox="0 0 24 24" className="w-full h-full text-amber-500"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>
-                <span className="tt-moon"><svg viewBox="0 0 24 24" className="w-full h-full text-white/70"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg></span>
-              </span>
-              <span className="tt-knob" />
-            </button>
             <button
               onClick={() => openModal("todo")}
               className="cp-button cp-primary text-xs sm:text-sm px-3.5 sm:px-4 py-1.5 sm:py-2 gap-1.5 ml-auto"

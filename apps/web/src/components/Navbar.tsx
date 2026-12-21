@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { Bookmark, BookOpen, CalendarDays, ClipboardCheck, Flag, Flame, Home, Layers, LogOut, Moon, ShieldCheck, Sparkles, Sun, User, Wand2, X } from "lucide-react";
 import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
@@ -73,11 +74,20 @@ export function Navbar() {
 
   const toggleTheme = () => {
     const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark-mode", next);
+    const apply = () => {
+      flushSync(() => setDark(next));
+      document.documentElement.classList.toggle("dark-mode", next);
+      try {
+        localStorage.setItem("sp_theme", next ? "dark" : "light");
+      } catch {}
+    };
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
     try {
-      localStorage.setItem("sp_theme", next ? "dark" : "light");
-    } catch {}
+      if (doc.startViewTransition) doc.startViewTransition(apply);
+      else apply();
+    } catch {
+      apply();
+    }
   };
 
   const handleLogout = async () => {

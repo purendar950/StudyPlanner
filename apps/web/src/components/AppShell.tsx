@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   Bookmark,
   BookOpen,
@@ -172,11 +173,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const toggleTheme = () => {
     const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark-mode", next);
+    const apply = () => {
+      flushSync(() => setDark(next));
+      document.documentElement.classList.toggle("dark-mode", next);
+      try {
+        localStorage.setItem("sp_theme", next ? "dark" : "light");
+      } catch {}
+    };
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
     try {
-      localStorage.setItem("sp_theme", next ? "dark" : "light");
-    } catch {}
+      if (doc.startViewTransition) doc.startViewTransition(apply);
+      else apply();
+    } catch {
+      apply();
+    }
   };
 
   const toggleCollapsed = () => {
