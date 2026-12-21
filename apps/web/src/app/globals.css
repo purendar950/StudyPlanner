@@ -2928,6 +2928,9 @@ html.dark-mode .res-wrap {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
+  .mmh-nav-list.is-single {
+    grid-template-columns: 1fr;
+  }
 }
 
 .mmh-nav-card {
@@ -6860,8 +6863,15 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
 }
 
 @media (min-width: 900px) {
+  html:has(.sp-app-frame),
+  html:has(.sp-app-frame) body {
+    height: 100%;
+    min-height: 0 !important;
+    overflow: hidden;
+  }
+
   .sp-app-frame {
-    height: 100dvh;
+    height: 100%;
     min-height: 0;
     overflow: hidden;
   }

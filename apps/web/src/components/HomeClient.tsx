@@ -280,7 +280,7 @@ export function HomeClient({
             RECOMMENDED FOR YOU · {targetExam.toUpperCase()}
             {profile?.state ? ` (${profile.state.toUpperCase()})` : ""}
           </div>
-          <div className="mmh-nav-list">
+          <div className={recommendedExams.length === 1 ? "mmh-nav-list is-single" : "mmh-nav-list"}>
             {recommendedExams.map((item, idx) => (
               <Link
                 key={`rec-${item.boardId}-${item.id}`}

@@ -38,7 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <body style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
         <PwaClient />
         <AppShell>
           <main style={{ flex: 1, minWidth: 0, width: "100%" }}>{children}</main>
