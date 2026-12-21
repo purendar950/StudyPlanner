@@ -43,6 +43,10 @@ _CHAPTER_LINE_RE = re.compile(
     r"(?:\[|\()?((?:(\d{1,2}):)?([0-5]?\d):([0-5]\d))(?:\]|\))?"
     r"\s*[-:–—|•]?\s*(.+?)(?=\r?\n|$)"
 )
+_CHAPTER_TAIL_RE = re.compile(
+    r"(?:^|\n)(?:(?:\d+\.|\*|-|•)\s*)?([^@\r\n]{2,80}?)\s*(?:[-:–—|•(]\s*|\s+)"
+    r"((?:(\d{1,2}):)?([0-5]?\d):([0-5]\d))\)?\s*(?=\r?\n|$)"
+)
 _ISO_DUR_RE = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$")
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _PLAYLIST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,80}$")
@@ -111,8 +115,9 @@ def parse_iso_duration(val: str) -> int:
 
 
 def parse_clock_duration(text: str) -> int:
-    """Parse YouTube clock strings like '10:42:36' or '12:05' into seconds."""
-    parts = [p for p in str(text or "").strip().split(":") if p.isdigit()]
+    """Parse YouTube clock strings like '10:42:36' or '[12:05]' into seconds."""
+    cleaned = str(text or "").strip().strip("[]() ")
+    parts = [p for p in cleaned.split(":") if p.isdigit()]
     if len(parts) == 3:
         return int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])
     if len(parts) == 2:
@@ -139,6 +144,22 @@ def parse_chapters(description: str, duration_sec: int = 0) -> list[dict[str, An
         if low.startswith(("http://", "https://", "@", "subscribe", "telegram")):
             continue
         raw_hits.append({"time": sec, "timeStr": time_str, "title": title[:75]})
+
+    if len(raw_hits) < 2:
+        for m in _CHAPTER_TAIL_RE.finditer(description):
+            title = re.sub(r"^[-:–—|•\s]+", "", (m.group(1) or "").strip())
+            title = re.sub(r"[-:–—|•(\s]+$", "", title)
+            time_str = m.group(2)
+            hh = int(m.group(3) or 0)
+            mm = int(m.group(4) or 0)
+            ss = int(m.group(5) or 0)
+            sec = hh * 3600 + mm * 60 + ss
+            low = title.lower()
+            if len(title) < 2 or "http" in low or "@" in title:
+                continue
+            if low.startswith(("subscribe", "telegram", "call", "whatsapp")):
+                continue
+            raw_hits.append({"time": sec, "timeStr": time_str, "title": title[:75]})
 
     raw_hits.sort(key=lambda x: x["time"])
     deduped: list[dict[str, Any]] = []
@@ -846,7 +867,7 @@ async def _fetch_transcript_via_innertube_panel(
         return ""
 
 
-def sample_transcript_for_chapters(transcript: str, max_chars: int = 7500) -> str:
+def sample_transcript_for_chapters(transcript: str, max_chars: int = 11000) -> str:
     """Sample evenly spaced timestamped lines across a full lecture transcript for AI chaptering."""
     lines = [ln.strip() for ln in str(transcript or "").splitlines() if ln.strip()]
     if not lines:
@@ -854,7 +875,7 @@ def sample_transcript_for_chapters(transcript: str, max_chars: int = 7500) -> st
     joined = "\n".join(lines)
     if len(joined) <= max_chars:
         return joined
-    step = max(1, len(lines) // 28)
+    step = max(1, len(lines) // 42)
     picked = lines[::step]
     out: list[str] = []
     used = 0

@@ -131,6 +131,18 @@ class YouTubeCourseParserTests(unittest.TestCase):
         out = youtube_course._parse_xml_transcript(srv3)
         self.assertEqual(out, "[00:01] Polity class\n[00:25] Article 14")
 
+    def test_parse_chapters_tail_timestamps_and_brackets(self):
+        self.assertEqual(youtube_course.parse_clock_duration("[1:01:05]"), 3665)
+        desc = "\n".join([
+            "1. Scalar & Vector - 05:10",
+            "2. Newton Laws (18:45)",
+            "Subscribe 22:00",
+        ])
+        chaps = youtube_course.parse_chapters(desc, duration_sec=3600)
+        self.assertEqual([c["time"] for c in chaps], [0, 310, 1125])
+        self.assertEqual(chaps[1]["title"], "Scalar & Vector")
+        self.assertEqual(chaps[2]["title"], "Newton Laws")
+
 
 class AsyncTranscriptCascadeTests(unittest.IsolatedAsyncioTestCase):
     async def test_android_innertube_m4_cascade_with_json3(self):

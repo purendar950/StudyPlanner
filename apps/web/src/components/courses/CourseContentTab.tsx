@@ -151,7 +151,8 @@ export function CourseContentTab({
         {videos.map((v, idx) => {
           const isCurrent = v.youtube_video_id === currentVideoId;
           const chapters = chaptersMap[v.youtube_video_id] || v.chapters_json || [];
-          const isOpen = expanded[v.youtube_video_id] ?? (isCurrent && chapters.length > 0);
+          const isAiBusy = Boolean(aiChaptersBusy[v.youtube_video_id]);
+          const isOpen = expanded[v.youtube_video_id] ?? (isCurrent && (chapters.length > 0 || isAiBusy));
 
           return (
             <div
@@ -280,7 +281,11 @@ export function CourseContentTab({
                       }}
                     >
                       <BookOpen size={11} />
-                      {chapters.length > 0 ? `${chapters.length} Subchapters` : "Topics"}
+                      {chapters.length > 0
+                        ? `${chapters.length} Subchapters`
+                        : isAiBusy
+                          ? "Building Subchapters..."
+                          : "Topics"}
                       <ChevronDown
                         size={12}
                         style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform .2s" }}
@@ -460,9 +465,10 @@ export function CourseContentTab({
                 const outline = extractOutlineTopics(descMap[v.youtube_video_id] || v.description || "");
                 return (
                   <div style={{ padding: "10px 12px", borderTop: "1px solid var(--border)", background: "var(--surface)", display: "flex", flexDirection: "column", gap: 8 }}>
-                    {isMetaLoading ? (
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: "var(--muted)" }}>
-                        <Loader2 size={13} className="animate-spin" /> Loading subchapters &amp; topics...
+                    {isMetaLoading || isAiBusy ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: "#34d399", fontWeight: 600 }}>
+                        <Loader2 size={13} className="animate-spin" />
+                        {isAiBusy ? "Building accurate clickable subchapters..." : "Loading subchapters & topics..."}
                       </div>
                     ) : (
                       <>

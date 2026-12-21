@@ -60,6 +60,7 @@ function CourseWorkspaceInner() {
 
   const playerRef = useRef<CoursePlayerHandle | null>(null);
   const syncedCoursesRef = useRef<Set<string>>(new Set());
+  const autoAiTriggeredRef = useRef<Set<string>>(new Set());
   const [enrollment, setEnrollment] = useState<CourseEnrollment | null>(null);
   const [videos, setVideos] = useState<CourseVideo[]>([]);
   const [currentVideoId, setCurrentVideoId] = useState("");
@@ -194,44 +195,7 @@ function CourseWorkspaceInner() {
     void loadCourse();
   }, [loadCourse]);
 
-  const requestMetadata = useCallback(
-    async (vid: string) => {
-      if (!vid || (chaptersMap[vid]?.length && descMap[vid])) return;
-      const localHit = readCachedVideoMetaMap()[vid];
-      if (localHit) {
-        if (localHit.description && !descMap[vid]) {
-          setDescMap((cur) => ({ ...cur, [vid]: localHit.description! }));
-        }
-        if (localHit.chapters.length > 0 && !(chaptersMap[vid]?.length)) {
-          setChaptersMap((cur) => ({ ...cur, [vid]: localHit.chapters }));
-        }
-        return;
-      }
-      setLoadingChaptersMap((cur) => ({ ...cur, [vid]: true }));
-      try {
-        const meta = await getVideoMetadata(vid, enrollmentId);
-        if (meta.description) {
-          setDescMap((cur) => ({ ...cur, [vid]: meta.description }));
-        }
-        if (Array.isArray(meta.chapters) && meta.chapters.length > 0) {
-          setChaptersMap((cur) => ({ ...cur, [vid]: meta.chapters }));
-        }
-        writeCachedVideoMeta([
-          {
-            videoId: vid,
-            chapters: Array.isArray(meta.chapters) ? meta.chapters : [],
-            description: meta.description || "",
-          },
-        ]);
-      } catch {
-      } finally {
-        setLoadingChaptersMap((cur) => ({ ...cur, [vid]: false }));
-      }
-    },
-    [enrollmentId, chaptersMap, descMap]
-  );
-
-  const handleGenerateAiChapters = async (vid: string) => {
+  const handleGenerateAiChapters = useCallback(async (vid: string) => {
     setAiChaptersBusy((cur) => ({ ...cur, [vid]: true }));
     setAiChaptersErr((cur) => ({ ...cur, [vid]: "" }));
     try {
@@ -251,10 +215,65 @@ function CourseWorkspaceInner() {
     } finally {
       setAiChaptersBusy((cur) => ({ ...cur, [vid]: false }));
     }
-  };
+  }, [enrollmentId]);
+
+  const requestMetadata = useCallback(
+    async (vid: string, autoBuildIfMissing = false) => {
+      if (!vid) return;
+      const existingChaps = chaptersMap[vid];
+      if (existingChaps?.length && descMap[vid]) return;
+
+      const localHit = readCachedVideoMetaMap()[vid];
+      if (localHit) {
+        if (localHit.description && !descMap[vid]) {
+          setDescMap((cur) => ({ ...cur, [vid]: localHit.description! }));
+        }
+        if (localHit.chapters.length > 0) {
+          if (!existingChaps?.length) {
+            setChaptersMap((cur) => ({ ...cur, [vid]: localHit.chapters }));
+          }
+          return;
+        }
+        if (autoBuildIfMissing && isPaid && !autoAiTriggeredRef.current.has(vid)) {
+          autoAiTriggeredRef.current.add(vid);
+          void handleGenerateAiChapters(vid);
+        }
+        return;
+      }
+
+      setLoadingChaptersMap((cur) => ({ ...cur, [vid]: true }));
+      let resolvedChaps: CourseChapter[] = existingChaps || [];
+      try {
+        const meta = await getVideoMetadata(vid, enrollmentId);
+        if (meta.description) {
+          setDescMap((cur) => ({ ...cur, [vid]: meta.description }));
+        }
+        if (Array.isArray(meta.chapters) && meta.chapters.length > 0) {
+          resolvedChaps = meta.chapters;
+          setChaptersMap((cur) => ({ ...cur, [vid]: meta.chapters }));
+        }
+        writeCachedVideoMeta([
+          {
+            videoId: vid,
+            chapters: Array.isArray(meta.chapters) ? meta.chapters : [],
+            description: meta.description || "",
+          },
+        ]);
+      } catch {
+      } finally {
+        setLoadingChaptersMap((cur) => ({ ...cur, [vid]: false }));
+      }
+
+      if (autoBuildIfMissing && resolvedChaps.length === 0 && isPaid && !autoAiTriggeredRef.current.has(vid)) {
+        autoAiTriggeredRef.current.add(vid);
+        void handleGenerateAiChapters(vid);
+      }
+    },
+    [enrollmentId, chaptersMap, descMap, isPaid, handleGenerateAiChapters]
+  );
 
   useEffect(() => {
-    if (currentVideoId) void requestMetadata(currentVideoId);
+    if (currentVideoId) void requestMetadata(currentVideoId, true);
   }, [currentVideoId, requestMetadata]);
 
   const currentIdx = videos.findIndex((v) => v.youtube_video_id === currentVideoId);
@@ -695,7 +714,7 @@ function CourseWorkspaceInner() {
                   isPaid={isPaid}
                   onSelectVideo={handleSelectVideo}
                   onToggleComplete={(vid, next) => void handleToggleComplete(vid, next)}
-                  onRequestChapters={(vid) => void requestMetadata(vid)}
+                  onRequestChapters={(vid) => void requestMetadata(vid, true)}
                   onGenerateAiChapters={(vid) => void handleGenerateAiChapters(vid)}
                   onReorder={(ids) => void handleReorder(ids)}
                 />

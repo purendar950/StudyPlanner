@@ -750,6 +750,7 @@ async def generate_ai_chapters(
         window_sec=180.0,
         detail="Please wait a couple of minutes before regenerating AI subchapters for this video.",
     )
+    await enforce_rate_limit("course_ai_chapters_user", user.id, limit=25, window_sec=600.0)
 
     db_rows, _ = await db.select(
         "course_videos",
@@ -761,7 +762,7 @@ async def generate_ai_chapters(
 
     meta = await youtube_course.fetch_video_metadata(video_id, include_transcript=True)
     full_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "")
-    sampled = youtube_course.sample_transcript_for_chapters(full_tx, max_chars=7500)
+    sampled = youtube_course.sample_transcript_for_chapters(full_tx, max_chars=11000)
     title = str(meta.get("title") or db_row.get("title") or "").strip()
     desc = str(meta.get("description") or db_row.get("description") or "").strip()
     dur = int(meta.get("durationSec") or db_row.get("duration_sec") or 0)
@@ -779,17 +780,18 @@ async def generate_ai_chapters(
             pass
 
     prompt = (
-        "Break this lecture into 6 to 14 logical sequential study subchapters.\n"
+        "Break this lecture into 6 to 14 sequential clickable study subchapters with accurate timestamps.\n"
         f"Lecture Title: {title or 'Lecture'}\n"
-        f"Duration (sec): {dur}\n"
+        f"Duration (sec): {dur} ({youtube_course._fmt_stamp(dur) if dur else 'unknown'})\n"
         + (f"Description:\n{desc[:2200]}\n" if desc else "")
         + (
-            f"Timestamped Transcript Excerpts:\n{sampled}\n"
+            "Timestamped Transcript Excerpts (copy exact [MM:SS] or [H:MM:SS] timestamps from where each new topic begins):\n"
+            + f"{sampled}\n"
             if sampled
-            else "Note: Transcript is unavailable; distribute logical study checkpoints evenly from 0 up to duration_sec matching the topics in the description/title.\n"
+            else "Note: Transcript unavailable; distribute clear topic checkpoints smoothly from 00:00 up to the video duration.\n"
         )
-        + "\nReturn STRICT JSON array ONLY (no prose) sorted by time:\n"
-        '[{"time": 0, "title": "Introduction & Overview"}, {"time": 345, "title": "Topic Name"}]'
+        + "\nReturn STRICT JSON array ONLY (no markdown, no prose), sorted by time:\n"
+        '[{"timeStr": "00:00", "title": "Introduction & Overview"}, {"timeStr": "08:15", "title": "Topic Name"}]'
     )
 
     ai_res = await ai_chat(
@@ -821,25 +823,30 @@ async def generate_ai_chapters(
     except Exception as exc:
         raise HTTPException(status_code=502, detail="AI returned invalid chapter format — please retry.") from exc
 
-    clean: list[dict[str, Any]] = []
-    seen_t: set[int] = set()
+    parsed_rows: list[dict[str, Any]] = []
     for row in parsed[:20]:
         if not isinstance(row, dict):
             continue
         title_txt = str(row.get("title") or "").strip()[:75]
-        try:
-            sec = max(0, int(row.get("time") or 0))
-        except (TypeError, ValueError):
-            sec = youtube_course.parse_clock_duration(str(row.get("timeStr") or ""))
-        if not title_txt or (dur and sec > dur) or sec in seen_t:
+        t_str = str(row.get("timeStr") or "").strip()
+        sec = youtube_course.parse_clock_duration(t_str) if t_str else -1
+        if sec < 0 and row.get("time") is not None:
+            try:
+                sec = max(0, int(row.get("time")))
+            except (TypeError, ValueError):
+                sec = -1
+        if sec < 0 or not title_txt or (dur and sec >= dur):
             continue
-        seen_t.add(sec)
-        clean.append({
-            "time": sec,
-            "timeStr": youtube_course._fmt_stamp(sec),
-            "title": title_txt,
-        })
-    clean.sort(key=lambda x: x["time"])
+        parsed_rows.append({"time": sec, "timeStr": youtube_course._fmt_stamp(sec), "title": title_txt})
+
+    parsed_rows.sort(key=lambda x: x["time"])
+    clean: list[dict[str, Any]] = []
+    for item in parsed_rows:
+        if any(abs(prev["time"] - item["time"]) < 15 for prev in clean):
+            continue
+        clean.append(item)
+    if clean and clean[0]["time"] > 15:
+        clean.insert(0, {"time": 0, "timeStr": "0:00", "title": "Introduction & Overview"})
     if not clean:
         raise HTTPException(status_code=502, detail="Could not extract chapters from AI reply.")
 
@@ -852,4 +859,4 @@ async def generate_ai_chapters(
         },
         {"chapters_json": clean},
     )
-    return {"chapters": clean}
+    return {"chapters": clean, "source": "transcript" if sampled else "outline"}
