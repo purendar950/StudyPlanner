@@ -7,6 +7,7 @@ It requires a browser-like User-Agent and a mockmatrixhub.in Referer.
 from __future__ import annotations
 
 import json
+from urllib.parse import urljoin
 
 import httpx
 
@@ -76,6 +77,9 @@ def collect_tests(node: dict, board: str, path: list[str], out: dict[str, dict])
             raw = str(x.get("linkStr") or x.get("id") or "")
             if not raw or (raw.isdigit() and len(raw) == 4):   # bare year nodes
                 continue
+            # Real tests carry paper info; exam cards/containers are just a name.
+            if not any(x.get(k) for k in ("qs", "totalQs", "marks", "time", "parts", "linkStr")):
+                continue
             tid, _, q = raw.partition("&")
             section = ""
             for kv in q.split("&"):
@@ -134,27 +138,36 @@ async def check_for_new(known: set[str]) -> dict:
             board_ids.append(bid)
     if not board_ids:
         errors.append("boards.json unavailable")
-    queue: list[tuple[str, dict, list[str]]] = []
+    queue: list[tuple[str, dict, list[str], str]] = []
     for b in board_ids:
-        doc = await fetch_mmh_doc(SITE_BASE + f"{b}.json")
+        url = SITE_BASE + f"{b}.json"
+        doc = await fetch_mmh_doc(url)
         if doc:
-            queue.append((b, doc, [b]))
+            queue.append((b, doc, [b], url))
         else:
             errors.append(f"{b}.json unavailable")
     seen: set[str] = set()
     count = 0
     while queue and count < MAX_DOCS:
-        board, doc, path = queue.pop(0)
+        board, doc, path, url = queue.pop(0)
         count += 1
         collect_tests(doc, board, path, out)
         for src in _src_refs(doc):
-            clean = clean_src(src)
-            if not clean or clean in seen:
-                continue
-            seen.add(clean)
-            child = await fetch_mmh_doc(clean)
-            if child:
-                queue.append((board, child, path + [clean.replace(".json", "")]))
+            # src paths are resolved relative to the referencing doc first, then
+            # from the data-host root (the app uses both bases).
+            raw = str(src).strip()
+            candidates = [urljoin(url, raw), DATA_BASE + raw.lstrip("/")]
+            if not raw.startswith("v2/"):
+                candidates.append(DATA_BASE + "v2/" + raw.lstrip("/"))
+            for target in dict.fromkeys(candidates):
+                if target in seen:
+                    continue
+                seen.add(target)
+                child = await fetch_mmh_doc(target)
+                if child:
+                    tail = target.rsplit("/", 1)[-1].replace(".json", "")
+                    queue.append((board, child, path + [tail], target))
+                    break
     items = [v for v in out.values() if not _covered(v, known)]
     items.sort(key=lambda x: (x["board"], x["id"], x["section"]))
     return {"items": items, "errors": errors}

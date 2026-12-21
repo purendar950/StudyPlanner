@@ -261,7 +261,7 @@ export function AdminMmhTab() {
                           onChange={(e) => setPicked((cur) => ({ ...cur, [k]: e.target.checked }))} />
                       </td>
                       <td>
-                        <div>{i.title || i.id}</div>
+                        <div className="mmh-sync-t-title" title={i.title || i.id}>{i.title || i.id}</div>
                         <div className="mmh-sync-t-id">{i.id}{i.section ? ` · ${i.section}` : ""}</div>
                       </td>
                       <td style={{ textTransform: "uppercase" }}>{i.board || "—"}</td>
