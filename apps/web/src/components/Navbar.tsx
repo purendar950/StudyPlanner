@@ -94,7 +94,9 @@ export function Navbar() {
     const sb = getSupabase();
     clearLocalProfile();
     setProfile(null);
+    window.dispatchEvent(new Event("spProfileUpdated"));
     if (sb) await sb.auth.signOut();
+    window.location.href = "/";
   };
 
   return (

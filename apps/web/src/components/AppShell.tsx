@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -64,13 +64,28 @@ function getInitials(profile: UserProfile | null): string {
   return raw.slice(0, 2).toUpperCase();
 }
 
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/about-us",
+  "/contact-us",
+  "/privacy-policy",
+  "/refund-policy",
+  "/terms-conditions",
+  "/reset-password",
+]);
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const hideShell = pathname?.startsWith("/test");
+  const isPublicPath = Boolean(pathname && PUBLIC_PATHS.has(pathname));
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [dark, setDark] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [authStage, setAuthStage] = useState<"welcome" | "form">("welcome");
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const aiShortLabel = useAiShortLabel();
   const [flags, setFlags] = useState<AppFlags | null>(null);
@@ -100,29 +115,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setProfile(initial);
 
     fetchAndCacheProfile(true).then((p) => {
-      if (p) setProfile(p);
-      else if (typeof window !== "undefined" && !window.location.pathname.startsWith("/test")) {
-        try {
-          if (!localStorage.getItem("sp_auth_seen_v1")) {
-            setTimeout(() => {
-              if (!getLocalProfile()) setAuthOpen(true);
-            }, 700);
-          }
-        } catch {}
+      if (p) {
+        setProfile(p);
+      } else {
+        setProfile(null);
       }
+      setAuthChecked(true);
     });
 
     const authSub = sb?.auth.onAuthStateChange((_ev, session) => {
       if (session?.user) {
-        fetchAndCacheProfile(true).then((p) => p && setProfile(p));
+        fetchAndCacheProfile(true).then((p) => {
+          if (p) setProfile(p);
+          setAuthChecked(true);
+        });
       } else {
         clearLocalProfile();
         setProfile(null);
+        setAuthChecked(true);
       }
     });
 
     const onUpdate = () => setProfile(getLocalProfile());
-    const onOpenAuth = () => setAuthOpen(true);
+    const onOpenAuth = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ stage?: "welcome" | "form"; mode?: "signin" | "signup" }>).detail;
+      setAuthStage(detail?.stage || "welcome");
+      setAuthMode(detail?.mode || "signin");
+      setAuthOpen(true);
+    };
     window.addEventListener("spProfileUpdated", onUpdate);
     window.addEventListener("spOpenAuth", onOpenAuth);
     return () => {
@@ -199,12 +219,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const isLandingMode = pathname === "/" && !profile;
+  const needsLoginRedirect = authChecked && !profile && !isPublicPath;
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isLandingMode) {
+      document.documentElement.setAttribute("data-sp-landing", "1");
+    } else {
+      document.documentElement.removeAttribute("data-sp-landing");
+    }
+    return () => {
+      document.documentElement.removeAttribute("data-sp-landing");
+    };
+  }, [isLandingMode]);
+
+  useEffect(() => {
+    if (needsLoginRedirect) {
+      router.replace("/");
+    }
+  }, [needsLoginRedirect, router]);
+
   const handleLogout = async () => {
     setUserMenuOpen(false);
     const sb = getSupabase();
     clearLocalProfile();
     setProfile(null);
+    window.dispatchEvent(new Event("spProfileUpdated"));
     if (sb) await sb.auth.signOut();
+    router.replace("/");
   };
 
   const isAdmin = profile?.role === "admin" || profile?.role === "owner";
@@ -243,11 +286,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return item.matchPrefix.some((p) => (p === "/" ? pathname === "/" : pathname === p || pathname.startsWith(`${p}/`)));
   };
 
+  if (needsLoginRedirect) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 14,
+          background: "var(--bg)",
+          color: "var(--text)",
+          padding: 24,
+          textAlign: "center",
+        }}
+      >
+        <div style={{ fontSize: 16, fontWeight: 800 }}>Sign in required</div>
+        <div style={{ fontSize: 13, color: "var(--muted)" }}>Redirecting to StudyPlanner home…</div>
+        <button
+          type="button"
+          className="sp-btn sp-btn-primary"
+          onClick={() => {
+            setAuthStage("form");
+            setAuthMode("signin");
+            setAuthOpen(true);
+          }}
+        >
+          Login Now
+        </button>
+        <AuthModal open={authOpen} initialStage={authStage} initialMode={authMode} onClose={() => setAuthOpen(false)} />
+      </div>
+    );
+  }
+
+  if (isLandingMode) {
+    return (
+      <>
+        <div style={{ minHeight: "100vh", width: "100%" }}>{children}</div>
+        <AuthModal open={authOpen} initialStage={authStage} initialMode={authMode} onClose={() => setAuthOpen(false)} />
+        <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
+      </>
+    );
+  }
+
   if (hideShell) {
     return (
       <>
         <main style={{ flex: 1 }}>{children}</main>
-        <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+        <AuthModal open={authOpen} initialStage={authStage} initialMode={authMode} onClose={() => setAuthOpen(false)} />
         <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
       </>
     );
@@ -653,7 +740,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="sp-main-area">{children}</div>
       </div>
 
-      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+      <AuthModal open={authOpen} initialStage={authStage} initialMode={authMode} onClose={() => setAuthOpen(false)} />
       <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
     </div>
   );

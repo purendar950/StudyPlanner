@@ -36,6 +36,10 @@ html.dark-mode {
   --amber-soft: rgba(251, 191, 36, 0.14);
 }
 
+html[data-sp-landing="1"] .sp-global-footer {
+  display: none;
+}
+
 /* Global theme switch View Transition (dancing girl mask reveal) */
 ::view-transition-group(root) {
   z-index: 9999;

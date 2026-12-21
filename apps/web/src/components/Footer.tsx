@@ -30,7 +30,7 @@ export function Footer() {
 
   return (
     <footer
-      className="no-print"
+      className="no-print sp-global-footer"
       style={{
         borderTop: "1px solid var(--border)",
         background: "var(--surface)",
