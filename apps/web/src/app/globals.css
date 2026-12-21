@@ -8864,7 +8864,7 @@ html.dark-mode .mmh-sync-hero-ico { background: rgba(16, 185, 129, .12); }
 .mmh-sync-badge.is-new { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 35%, transparent); background: var(--primary-soft); }
 .mmh-sync-badge.is-ok { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 35%, transparent); background: var(--emerald-soft); }
 .mmh-sync-badge.is-err { color: var(--rose); border-color: color-mix(in srgb, var(--rose) 35%, transparent); background: var(--rose-soft); }
-.mmh-sync-scroll { max-height: 520px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; }
+.mmh-sync-scroll { max-height: 62vh; overflow: auto; border: 1px solid var(--border); border-radius: 12px; }
 .mmh-sync-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .mmh-sync-table th {
   position: sticky; top: 0; z-index: 1; text-align: left; padding: 10px 12px;
@@ -8886,3 +8886,11 @@ html.dark-mode .mmh-sync-hero-ico { background: rgba(16, 185, 129, .12); }
 .mmh-sync-empty b { display: block; color: var(--text); font-size: 13px; margin-bottom: 3px; }
 .mmh-sync-empty span { font-size: 12px; }
 .mmh-sync-err { margin-top: 4px; font-size: 11px; color: var(--rose); max-width: 320px; }
+
+.mmh-sync-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.mmh-sync-chip {
+  padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer;
+}
+.mmh-sync-chip.is-on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.mmh-sync-more { padding: 10px 12px; text-align: center; font-size: 11px; color: var(--muted); border-top: 1px dashed var(--border); }
