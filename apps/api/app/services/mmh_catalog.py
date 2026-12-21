@@ -10,7 +10,9 @@ import json
 
 import httpx
 
-BASE = "https://data.mockmatrixhub.in/data/v2/"
+# Board index/docs live on the site host; section/year docs on the data host.
+SITE_BASE = "https://mockmatrixhub.in/data/exams/v2/"
+DATA_BASE = "https://data.mockmatrixhub.in/data/"
 HEADERS = {"User-Agent": "Mozilla/5.0", "Referer": "https://mockmatrixhub.in/"}
 MAX_DOCS = 400
 
@@ -24,7 +26,7 @@ async def fetch_mmh_doc(name: str) -> dict | None:
     """Fetch one MMH catalog JSON. Returns None for HTML fallbacks or errors."""
     if not name:
         return None
-    url = name if name.startswith("http") else BASE + str(name).lstrip("/")
+    url = name if name.startswith("http") else DATA_BASE + str(name).lstrip("/")
     try:
         r = await _http_get(url)
     except Exception:
@@ -42,11 +44,8 @@ async def fetch_mmh_doc(name: str) -> dict | None:
 
 
 def clean_src(src: str) -> str:
-    s = str(src or "").strip()
-    if s.startswith("http"):
-        return s
-    s = s.lstrip("/")
-    return s[3:] if s.startswith("v2/") else s
+    """Src paths are relative to the data host root (/data/)."""
+    return str(src or "").strip().lstrip("/")
 
 
 def _iter_item_lists(node: dict):
@@ -112,11 +111,22 @@ def _src_refs(node) -> list[str]:
     return refs
 
 
+def _covered(item: dict, known: set[str]) -> bool:
+    """A test counts as known if any manifest alias for it exists."""
+    tid = str(item.get("id") or "")
+    sec = str(item.get("section") or "")
+    cands = {tid, f"{tid}|{sec}"}
+    if sec:
+        sl = sec.lower()
+        cands |= {f"{tid}-{sl}", f"{tid}-{sl.replace(' ', '-')}"}
+    return bool(cands & known)
+
+
 async def check_for_new(known: set[str]) -> dict:
-    """Fetch every board catalog and return tests whose '<id>|<section>' is not in `known`."""
+    """Fetch every board catalog and return tests that are not in `known`."""
     out: dict[str, dict] = {}
     errors: list[str] = []
-    boards = await fetch_mmh_doc("boards.json")
+    boards = await fetch_mmh_doc(SITE_BASE + "boards.json")
     board_ids = []
     for b in (boards or {}).get("boards") or []:
         bid = str(b.get("id") or "") if isinstance(b, dict) else str(b)
@@ -126,7 +136,7 @@ async def check_for_new(known: set[str]) -> dict:
         errors.append("boards.json unavailable")
     queue: list[tuple[str, dict, list[str]]] = []
     for b in board_ids:
-        doc = await fetch_mmh_doc(f"{b}.json")
+        doc = await fetch_mmh_doc(SITE_BASE + f"{b}.json")
         if doc:
             queue.append((b, doc, [b]))
         else:
@@ -145,6 +155,6 @@ async def check_for_new(known: set[str]) -> dict:
             child = await fetch_mmh_doc(clean)
             if child:
                 queue.append((board, child, path + [clean.replace(".json", "")]))
-    items = [v for k, v in out.items() if k not in known]
+    items = [v for v in out.values() if not _covered(v, known)]
     items.sort(key=lambda x: (x["board"], x["id"], x["section"]))
     return {"items": items, "errors": errors}
