@@ -9,24 +9,37 @@ import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from app.core.b2 import b2_storage
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
-from app.routers.ai import AiChatRequest, ChatMessage, CustomProviderConfig, ai_chat
+from app.routers.ai import AiChatRequest, ChatMessage, CustomProviderConfig, ai_chat, stream_ai_chat_events
+from app.routers.builder import _expand_topic_terms, _get_catalog_index, _user_has_entry_access
+from app.routers.mistakes import _load_manifest_for_quiz
 from app.services import youtube_course
 
 router = APIRouter(prefix="/api/courses", tags=["courses"])
 
-_ALLOWED_TAGS = {"p", "br", "strong", "b", "em", "i", "u", "ul", "ol", "li", "span", "div", "h2", "h3", "blockquote"}
+_ALLOWED_TAGS = {"p", "br", "strong", "b", "em", "i", "u", "ul", "ol", "li", "span", "div", "h2", "h3", "h4", "blockquote", "hr"}
 _TAG_RE = re.compile(r"<(/?)([a-zA-Z0-9]+)([^>]*)>")
-_HEX_COLOR_RE = re.compile(r"color\s*:\s*(#[0-9a-fA-F]{3,8}|rgb\([^)]+\))", re.I)
+_COLOR_VAL = r"(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0?\.\d+|1|0))?\s*\))"
+_STYLE_PATTERNS = (
+    re.compile(rf"(?:^|[;\s\"'])color\s*:\s*({_COLOR_VAL})", re.I),
+    re.compile(rf"(?:^|[;\s\"'])background(?:-color)?\s*:\s*({_COLOR_VAL})", re.I),
+    re.compile(rf"(?:^|[;\s\"'])border-left\s*:\s*(\d{{1,2}}px\s+solid\s+{_COLOR_VAL})", re.I),
+    re.compile(r"(?:^|[;\s\"'])border-radius\s*:\s*(\d{1,2}px)", re.I),
+    re.compile(r"(?:^|[;\s\"'])padding\s*:\s*(\d{1,2}px(?:\s+\d{1,2}px){0,3})", re.I),
+    re.compile(r"(?:^|[;\s\"'])margin\s*:\s*(\d{1,2}px(?:\s+\d{1,2}px){0,3})", re.I),
+)
+_STYLE_PROP_NAMES = ("color", "background-color", "border-left", "border-radius", "padding", "margin")
 _TS_ATTR_RE = re.compile(r'data-timestamp\s*=\s*"(\[(?:\d{1,2}:)?\d{2}:\d{2}\])"')
 
 
 def sanitize_note_html(raw: str) -> str:
-    """Keep only safe formatting tags, color spans, and data-timestamp attributes."""
+    """Keep only safe formatting tags, whitelisted color/layout styles, and data-timestamp attributes."""
     text = str(raw or "")[:60000]
     text = re.sub(r"<(script|style|iframe|object|embed)[^>]*>.*?</\1>", "", text, flags=re.I | re.S)
 
@@ -41,9 +54,13 @@ def sanitize_note_html(raw: str) -> str:
             ts = _TS_ATTR_RE.search(attrs)
             if ts:
                 kept.append(f'data-timestamp="{html.escape(ts.group(1), quote=True)}"')
-            col = _HEX_COLOR_RE.search(attrs)
-            if col:
-                kept.append(f'style="color:{col.group(1)}"')
+        style_parts: list[str] = []
+        for prop_name, pat in zip(_STYLE_PROP_NAMES, _STYLE_PATTERNS):
+            hit = pat.search(attrs)
+            if hit:
+                style_parts.append(f"{prop_name}:{hit.group(1)}")
+        if style_parts:
+            kept.append(f'style="{";".join(style_parts)}"')
         attr_str = (" " + " ".join(kept)) if kept else ""
         return f"<{tag}{attr_str}>"
 
@@ -138,7 +155,21 @@ class CourseChatReq(BaseModel):
     videoDescription: str = ""
     timestamp: float = 0
     activeChapter: str = ""
+    mode: str = "simple"  # "simple" | "hinglish" | "tricks" | "socratic"
+    imageDataUrl: str = Field(default="", max_length=3_000_000)
     messages: list[ChatMessage] = Field(..., min_length=1, max_length=24)
+    provider: CustomProviderConfig | None = None
+
+
+class CoursePyqReq(BaseModel):
+    videoTitle: str = ""
+    activeChapter: str = ""
+    topicQuery: str = ""
+    limit: int = Field(default=5, ge=1, le=8)
+
+
+class CourseNotesGenReq(BaseModel):
+    style: str = "complete"
     provider: CustomProviderConfig | None = None
 
 
@@ -570,11 +601,35 @@ async def save_course_note(
     return {"ok": True, "contentHtml": clean_html, "updatedAt": rows[0].get("updated_at") if rows else now_iso}
 
 
-@router.post("/ai/chat")
-async def course_ai_chat(body: CourseChatReq, user: AuthUser = Depends(require_user)) -> dict[str, Any]:
-    _require_paid_pass(user, "Course AI Tutor")
-    await enforce_rate_limit("course_ai_chat", user.id, limit=20, window_sec=60.0)
+_TUTOR_MODE_INSTRUCTIONS = {
+    "hinglish": (
+        "Mode: Hinglish + Simple. Explain in natural everyday Hinglish (Roman Hindi + English technical terms) "
+        "using clean bullets, real-life analogies, formulas in LaTeX ($...$), and exact [MM:SS] timestamps."
+    ),
+    "tricks": (
+        "Mode: Exam Shortcuts & Tricks. Focus on fast CBT solving shortcuts, elimination rules, units/dimension checks, "
+        "exception traps tested in SSC/RRB/NEET exams, and exact [MM:SS] timestamps."
+    ),
+    "socratic": (
+        "Mode: Interactive Socratic Check. Give a crisp 2-3 line intuitive hint first, then ask 1 focused concept-check "
+        "question to test the student before giving away the final conclusion (unless they just answered your check)."
+    ),
+    "simple": (
+        "Mode: Structured Step-by-Step. Answer clearly, concisely, step-by-step. Use LaTeX ($...$) for formulas and cite "
+        "clickable timestamps like [MM:SS] or [H:MM:SS] where helpful."
+    ),
+}
 
+_DATA_IMAGE_RE = re.compile(r"^data:image/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$", re.I)
+_PYQ_STOPWORDS = {
+    "the", "and", "for", "with", "from", "this", "that", "into", "one", "shot", "part", "lec", "lecture",
+    "class", "series", "pyq", "pyqs", "complete", "full", "chapter", "unit", "rrb", "ntpc", "ssc", "cgl",
+    "chsl", "mts", "gd", "neet", "jee", "sir", "mam", "introduction", "intro", "overview", "part", "day",
+    "grad", "2024", "2025", "2026", "2027",
+}
+
+
+async def _build_course_chat_request(body: CourseChatReq) -> AiChatRequest:
     meta_desc = body.videoDescription or ""
     transcript = ""
     if body.videoId:
@@ -583,32 +638,285 @@ async def course_ai_chat(body: CourseChatReq, user: AuthUser = Depends(require_u
             meta_desc = meta_desc or str(meta.get("description") or "")
             raw_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "")
             transcript = youtube_course.slice_transcript_for_prompt(
-                raw_tx, timestamp_sec=body.timestamp or 0, max_chars=4000
+                raw_tx, timestamp_sec=body.timestamp or 0, max_chars=4500
             )
         except Exception:
             pass
 
     ts_label = _format_hms(int(body.timestamp or 0))
+    mode_key = body.mode.lower().strip()
+    mode_instr = _TUTOR_MODE_INSTRUCTIONS.get(mode_key, _TUTOR_MODE_INSTRUCTIONS["simple"])
+
     sys_parts = [
-        "You are an expert StudyPlanner AI Tutor helping a student watching a lecture video.",
+        "You are an expert StudyPlanner AI Tutor helping a student watching an exam preparation lecture.",
         f"Video title: {body.videoTitle or 'Lecture'}",
         f"Current playback timestamp: {ts_label}",
     ]
     if body.activeChapter:
         sys_parts.append(f"Active chapter at this timestamp: {body.activeChapter}")
     if meta_desc:
-        sys_parts.append(f"Video description / chapters:\n{meta_desc[:2500]}")
+        sys_parts.append(f"Video description / topics:\n{meta_desc[:2500]}")
     if transcript:
-        sys_parts.append(f"Caption excerpt:\n{transcript[:4000]}")
-    sys_parts.append(
-        "Answer clearly, concisely, step-by-step. Use LaTeX ($...$) for formulas and cite timestamps like [MM:SS] where helpful."
+        sys_parts.append(f"Spoken caption excerpt around {ts_label}:\n{transcript[:4500]}")
+    sys_parts.append(mode_instr)
+
+    history = [ChatMessage(role=m.role, content=m.content) for m in body.messages[-16:]]
+    img = (body.imageDataUrl or "").strip()
+    if img and _DATA_IMAGE_RE.match(img) and history:
+        last = history[-1]
+        last_text = last.content if isinstance(last.content, str) else str(last.content)
+        history[-1] = ChatMessage(
+            role=last.role,
+            content=[
+                {"type": "text", "text": last_text or "Solve and explain the uploaded problem screenshot."},
+                {"type": "image_url", "image_url": {"url": img}},
+            ],
+        )
+
+    msgs = [ChatMessage(role="system", content="\n".join(sys_parts)), *history]
+    return AiChatRequest(messages=msgs, provider=body.provider, temperature=0.4, max_tokens=1400)
+
+
+@router.post("/ai/chat")
+async def course_ai_chat(body: CourseChatReq, user: AuthUser = Depends(require_user)) -> dict[str, Any]:
+    _require_paid_pass(user, "Course AI Tutor")
+    await enforce_rate_limit("course_ai_chat", user.id, limit=25, window_sec=60.0)
+    ai_req = await _build_course_chat_request(body)
+    return await ai_chat(ai_req, user=user)
+
+
+@router.post("/ai/stream")
+async def course_ai_stream(body: CourseChatReq, user: AuthUser = Depends(require_user)) -> StreamingResponse:
+    _require_paid_pass(user, "Course AI Tutor")
+    await enforce_rate_limit("course_ai_chat", user.id, limit=25, window_sec=60.0)
+    ai_req = await _build_course_chat_request(body)
+    return StreamingResponse(
+        stream_ai_chat_events(ai_req, user=user),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
-    msgs = [ChatMessage(role="system", content="\n".join(sys_parts)), *body.messages[-16:]]
-    return await ai_chat(
-        AiChatRequest(messages=msgs, provider=body.provider, temperature=0.4, max_tokens=1200),
+
+@router.get("/transcript-snippet")
+async def get_transcript_snippet(
+    videoId: str = Query(..., min_length=11, max_length=16),
+    timestamp: float = Query(default=0, ge=0),
+    user: AuthUser = Depends(require_user),
+) -> dict[str, Any]:
+    """Return ~45-second spoken transcript lines right around the current video playback timestamp."""
+    await enforce_rate_limit("course_snippet", user.id, limit=60, window_sec=60.0)
+    try:
+        meta = await youtube_course.fetch_video_metadata(videoId, include_transcript=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    full_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "")
+    snippet = youtube_course.slice_transcript_for_prompt(full_tx, timestamp_sec=timestamp, max_chars=700)
+    return {
+        "videoId": meta["videoId"],
+        "timestamp": int(timestamp),
+        "timeStr": _format_hms(int(timestamp)),
+        "snippet": snippet,
+    }
+
+
+@router.post("/pyqs")
+async def find_course_pyqs(body: CoursePyqReq, user: AuthUser = Depends(require_user)) -> dict[str, Any]:
+    """Find real PYQs from the StudyPlanner B2 Question Bank matching the current lecture/chapter."""
+    _require_paid_pass(user, "Topic PYQ Finder")
+    await enforce_rate_limit("course_pyqs", user.id, limit=25, window_sec=60.0)
+
+    raw_phrase = " ".join(p for p in (body.topicQuery, body.activeChapter, body.videoTitle) if p).strip()
+    tokens = [w for w in re.findall(r"[a-z0-9]{3,}", raw_phrase.lower()) if w not in _PYQ_STOPWORDS]
+    focus_phrase = (body.topicQuery or body.activeChapter or body.videoTitle).strip()
+    expanded = _expand_topic_terms([focus_phrase, *tokens[:6]]) if focus_phrase else []
+    search_terms = list(dict.fromkeys([*expanded, *tokens[:8]]))[:14]
+    if not search_terms:
+        return {"items": [], "terms": []}
+
+    index = await _get_catalog_index()
+    scored: list[tuple[int, dict[str, Any]]] = []
+    for entry in index:
+        if not _user_has_entry_access(entry, user):
+            continue
+        etopic = str(entry.get("topic") or "").lower()
+        etitle = str(entry.get("title") or "").lower()
+        esubj = str(entry.get("subject") or "").lower()
+        score = 0
+        for term in search_terms:
+            if term in etopic:
+                score += 12
+            elif term in etitle:
+                score += 6
+            elif term in esubj:
+                score += 2
+        if score > 0:
+            scored.append((score, entry))
+
+    scored.sort(key=lambda x: (-x[0], -int(x[1].get("qs") or 0)))
+    chosen = [e for _, e in scored[:5]]
+    if not chosen:
+        return {"items": [], "terms": search_terms[:6]}
+
+    mans = await asyncio.gather(*[_load_manifest_for_quiz(e["test_id"], user_id=user.id) for e in chosen])
+    pack_keys: list[str] = []
+    pack_exam_map: dict[str, str] = {}
+    for entry, (man, _) in zip(chosen, mans):
+        if not man:
+            continue
+        for pk in (man.get("pack_keys") or [])[:3]:
+            if pk not in pack_exam_map:
+                pack_keys.append(pk)
+                pack_exam_map[pk] = str(entry.get("title") or entry.get("test_id") or "")
+
+    loaded = await asyncio.gather(*[b2_storage.get_json("private", pk) for pk in pack_keys[:10]], return_exceptions=True)
+
+    def _clean_text(val: Any) -> str:
+        if isinstance(val, dict):
+            return str(val.get("en") or val.get("hi") or "")
+        return str(val or "")
+
+    results: list[tuple[int, dict[str, Any]]] = []
+    seen_qids: set[str] = set()
+    for pk, pack in zip(pack_keys[:10], loaded):
+        if not isinstance(pack, dict):
+            continue
+        exam_label = pack_exam_map.get(pk, "")
+        for qid, q in pack.items():
+            if qid in seen_qids or not isinstance(q, dict):
+                continue
+            qtxt = _clean_text(q.get("question"))
+            if not qtxt:
+                continue
+            hay = f"{q.get('topic', '')} {q.get('subject', '')} {qtxt}".lower()
+            qscore = sum(3 if t in str(q.get("topic") or "").lower() else 1 for t in search_terms if t in hay)
+            if qscore <= 0:
+                continue
+            seen_qids.add(qid)
+            opts = [_clean_text(q.get(f"option_{i}")) for i in range(1, 5)]
+            if len([o for o in opts if o]) < 2:
+                continue
+            results.append((
+                qscore,
+                {
+                    "quid": qid,
+                    "examTitle": exam_label,
+                    "topic": str(q.get("topic") or ""),
+                    "subject": str(q.get("subject") or ""),
+                    "question": qtxt,
+                    "options": opts,
+                    "answer": str(q.get("answer") or "1"),
+                    "solution": _clean_text(q.get("solution_text")),
+                },
+            ))
+
+    results.sort(key=lambda x: -x[0])
+    return {"items": [item for _, item in results[: body.limit]], "terms": search_terms[:6]}
+
+
+@router.post("/{enrollment_id}/notes/{video_id}/generate")
+async def generate_complete_video_notes(
+    enrollment_id: str,
+    video_id: str,
+    body: CourseNotesGenReq,
+    user: AuthUser = Depends(require_user),
+) -> dict[str, Any]:
+    """Generate complete, strictly sequential, color-coded HTML study notes saved directly into course_notes."""
+    _require_paid_pass(user, "AI Complete Lecture Notes")
+    await _ensure_course_owner(enrollment_id, user.id)
+    await enforce_rate_limit(
+        "course_notes_gen",
+        f"{user.id}:{video_id}",
+        limit=2,
+        window_sec=180.0,
+        detail="Please wait 3 minutes before regenerating complete notes for this lecture.",
+    )
+
+    db_rows, _ = await db.select(
+        "course_videos",
+        select="title,description,chapters_json,duration_sec",
+        filters={"enrollment_id": f"eq.{enrollment_id}", "user_id": f"eq.{user.id}", "youtube_video_id": f"eq.{video_id}"},
+        limit=1,
+    )
+    db_row = db_rows[0] if db_rows else {}
+
+    meta = await youtube_course.fetch_video_metadata(video_id, include_transcript=True)
+    title = str(meta.get("title") or db_row.get("title") or "Lecture Notes").strip()
+    desc = str(meta.get("description") or db_row.get("description") or "").strip()
+    chapters = meta.get("chapters") or db_row.get("chapters_json") or []
+    full_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "")
+    sampled = youtube_course.sample_transcript_for_chapters(full_tx, max_chars=13000)
+
+    chap_lines = "\n".join(f"[{c.get('timeStr')}] {c.get('title')}" for c in chapters[:45] if isinstance(c, dict))
+
+    prompt = (
+        "Create COMPLETE, strictly SEQUENTIAL, systemic, colorful HTML study notes for this entire lecture.\n"
+        f"Lecture Title: {title}\n"
+        + (f"Chapter Breakdown:\n{chap_lines}\n" if chap_lines else "")
+        + (f"Description / Topics Covered:\n{desc[:2400]}\n" if desc else "")
+        + (f"Timestamped Transcript Coverage:\n{sampled}\n" if sampled else "")
+        + "\nSTRICT FORMATTING RULES:\n"
+        "1. Return clean HTML ONLY (no markdown fences ```, no <html>/<body> wrappers).\n"
+        "2. Cover EVERY topic strictly sequentially from start to end of the lecture.\n"
+        "3. Use ONLY these safe HTML tags: <h2>, <h3>, <p>, <strong>, <em>, <ul>, <ol>, <li>, <blockquote>, <div>, <span>, <hr>.\n"
+        "4. Include clickable timestamp tags in headings/bullets using exact format: "
+        '<strong data-timestamp="[MM:SS]" style="color:#34d399">[MM:SS]</strong>.\n'
+        "5. Use systematic, readable multi-color accents on inline styles so notes look crisp and organized:\n"
+        "   - Section Headings (<h3>): style=\"color:#60a5fa\"\n"
+        "   - Core Definitions / Key Facts highlight: <span style=\"color:#93c5fd\"> or <strong>\n"
+        "   - Formulas / Rules / Dates / Articles box (<blockquote style=\"border-left:3px solid #34d399;background-color:rgba(16,185,129,0.08);padding:10px 12px;border-radius:10px\">)\n"
+        "   - Exam Traps / Common Mistakes box (<blockquote style=\"border-left:3px solid #fbbf24;background-color:rgba(251,191,36,0.09);padding:10px 12px;border-radius:10px\">)\n"
+        "   - Memory Tricks / Mnemonics (<span style=\"color:#c084fc\">) & Critical Exceptions (<span style=\"color:#f87171\">)\n"
+        "6. End with a High-Yield Quick Revision Checklist (<ul><li>...</li></ul>)."
+    )
+
+    ai_res = await ai_chat(
+        AiChatRequest(
+            messages=[
+                ChatMessage(
+                    role="system",
+                    content="You write strictly sequential, exam-ready, color-coded structured HTML lecture notes.",
+                ),
+                ChatMessage(role="user", content=prompt),
+            ],
+            provider=body.provider,
+            temperature=0.3,
+            max_tokens=3600,
+        ),
         user=user,
     )
+    raw_html = str(ai_res.get("reply") or "").strip()
+    fence = re.search(r"```(?:html)?\s*([\s\S]*?)```", raw_html, re.I)
+    if fence:
+        raw_html = fence.group(1).strip()
+    if "<" not in raw_html:
+        raw_html = f'<h2 style="color:#60a5fa">{html.escape(title)}</h2><p>{html.escape(raw_html)}</p>'
+
+    clean_html = sanitize_note_html(raw_html)
+    if not clean_html.replace(" ", ""):
+        raise HTTPException(status_code=502, detail="Could not generate structured notes — please retry.")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    client = await db.get_client()
+    res = await client.post(
+        db._rest_url("course_notes"),
+        headers=db._headers("resolution=merge-duplicates,return=representation"),
+        params={"on_conflict": "user_id,enrollment_id,video_id"},
+        json={
+            "user_id": user.id,
+            "enrollment_id": enrollment_id,
+            "video_id": video_id,
+            "content_html": clean_html,
+            "updated_at": now_iso,
+        },
+    )
+    res.raise_for_status()
+    return {
+        "ok": True,
+        "contentHtml": clean_html,
+        "updatedAt": now_iso,
+        "provider": ai_res.get("provider"),
+        "model": ai_res.get("model"),
+    }
 
 
 @router.post("/quiz/generate")

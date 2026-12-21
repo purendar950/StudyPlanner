@@ -54,11 +54,20 @@ class YouTubeCourseParserTests(unittest.TestCase):
         self.assertEqual(chaps[1]["time"], 30)
 
     def test_sanitize_note_html_keeps_timestamp_and_colors(self):
-        dirty = '<p><strong data-timestamp="[12:34]" onclick="alert(1)">[12:34]</strong> <span style="color:#34d399;position:fixed">Key</span><script>bad()</script></p>'
+        dirty = (
+            '<h3 style="color:#60a5fa">Topic 1</h3>'
+            '<blockquote style="border-left:3px solid #34d399;background-color:rgba(16,185,129,0.08);padding:10px 12px;border-radius:10px">'
+            '<p><strong data-timestamp="[12:34]" onclick="alert(1)">[12:34]</strong> '
+            '<span style="color:#34d399;position:fixed">Key</span><script>bad()</script></p>'
+            '</blockquote>'
+        )
         clean = courses_router.sanitize_note_html(dirty)
         self.assertIn('data-timestamp="[12:34]"', clean)
-        self.assertIn('style="color:#34d399"', clean)
+        self.assertIn("color:#34d399", clean)
+        self.assertIn("color:#60a5fa", clean)
+        self.assertIn("border-left:3px solid #34d399", clean)
         self.assertNotIn("onclick", clean)
+        self.assertNotIn("position:fixed", clean)
         self.assertNotIn("<script", clean)
 
     def test_extract_json_array_and_paid_gate(self):

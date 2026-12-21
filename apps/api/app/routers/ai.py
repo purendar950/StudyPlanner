@@ -1,6 +1,9 @@
 import asyncio
 import ipaddress
+import json
 import socket
+from collections.abc import AsyncIterator
+from typing import Any
 from urllib.parse import urlparse
 
 import httpx
@@ -19,7 +22,7 @@ router = APIRouter(prefix="/api/ai", tags=["ai"])
 
 class ChatMessage(BaseModel):
     role: str
-    content: str
+    content: str | list[dict[str, Any]]
 
 
 class CustomProviderConfig(BaseModel):
@@ -78,16 +81,27 @@ def _chat_endpoint(base_url: str, append_chat: bool = True) -> str:
     return f"{clean}/chat/completions"
 
 
+def _msg_text_only(content: str | list[dict[str, Any]]) -> str:
+    if isinstance(content, str):
+        return content
+    parts: list[str] = []
+    for p in content:
+        if isinstance(p, dict) and p.get("type") == "text" and isinstance(p.get("text"), str):
+            parts.append(p["text"])
+    return "\n".join(parts)
+
+
 def _build_horde_prompt(messages: list[ChatMessage]) -> str:
     parts: list[str] = []
     for m in messages:
         role = m.role.lower().strip()
+        txt = _msg_text_only(m.content).strip()
         if role == "system":
-            parts.append(f"Instructions:\n{m.content.strip()}")
+            parts.append(f"Instructions:\n{txt}")
         elif role == "assistant":
-            parts.append(f"Mentor: {m.content.strip()}")
+            parts.append(f"Mentor: {txt}")
         else:
-            parts.append(f"Student: {m.content.strip()}")
+            parts.append(f"Student: {txt}")
     parts.append("Mentor:")
     return "\n\n".join(parts)
 
@@ -138,6 +152,132 @@ async def _call_ai_horde(req: AiChatRequest, api_key: str, model: str) -> dict:
     raise HTTPException(status_code=504, detail="AI Horde queue timed out (45s) — try Pollinations or retry.")
 
 
+def _resolve_provider(req: AiChatRequest) -> tuple[bool, str, str, str, str, bool]:
+    """Return (is_horde, base_url, api_key, model, prov_label, append_chat)."""
+    settings = get_settings()
+    custom = req.provider
+    if custom and (custom.mode.lower() == "horde" or "aihorde.net" in custom.baseUrl.lower()):
+        return True, "", custom.apiKey, custom.model, "AI Horde Free", False
+    if custom and custom.baseUrl.strip():
+        base_url = _validate_public_https(custom.baseUrl)
+        return (
+            False,
+            base_url,
+            custom.apiKey.strip(),
+            custom.model.strip() or "gpt-4o-mini",
+            urlparse(base_url).hostname or "Custom",
+            custom.appendChat,
+        )
+    if settings.ai_api_key:
+        return (
+            False,
+            settings.ai_base_url.strip(),
+            settings.ai_api_key.strip(),
+            settings.ai_model.strip() or "openai",
+            "Server AI",
+            True,
+        )
+    return False, "https://text.pollinations.ai/openai", "", "openai-fast", "Pollinations AI (Free)", True
+
+
+async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIterator[str]:
+    """Yield SSE `data: ...` lines streaming tokens when supported, with clean non-stream fallback."""
+    await enforce_rate_limit(
+        "ai_chat",
+        user.id,
+        limit=20,
+        window_sec=60.0,
+        detail="Too many AI requests. Please wait a moment and try again.",
+    )
+    try:
+        flags = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=60)
+        if isinstance(flags, dict) and flags.get("ai", {}).get("enabled") is False:
+            yield f"data: {json.dumps({'error': 'AI Tutor is temporarily disabled by Admin.'})}\n\n"
+            return
+    except Exception:
+        pass
+
+    is_horde, base_url, api_key, model, prov_label, append_chat = _resolve_provider(req)
+    if is_horde:
+        try:
+            res = await _call_ai_horde(req, api_key, model)
+            yield f"data: {json.dumps({'delta': res['reply']})}\n\n"
+            yield f"data: {json.dumps({'done': True, 'provider': res['provider'], 'model': res['model']})}\n\n"
+        except HTTPException as exc:
+            yield f"data: {json.dumps({'error': str(exc.detail)})}\n\n"
+        return
+
+    endpoint = _chat_endpoint(base_url, append_chat)
+    headers = {"Content-Type": "application/json", "Accept": "text/event-stream, application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    if "openrouter.ai" in endpoint.lower():
+        headers["HTTP-Referer"] = "https://study-planner-sepia.vercel.app"
+        headers["X-Title"] = "StudyPlanner AI Tutor"
+
+    payload = {
+        "model": model,
+        "messages": [{"role": m.role, "content": m.content} for m in req.messages],
+        "temperature": max(0.0, min(1.2, req.temperature)),
+        "max_tokens": min(4000, max(200, req.max_tokens)),
+        "stream": True,
+    }
+
+    try:
+        client = await db.get_client()
+        async with client.stream("POST", endpoint, headers=headers, json=payload, timeout=55.0) as res:
+            if res.status_code >= 400:
+                await res.aread()
+                # Non-streaming fallback (handles providers rejecting stream=True or Pollinations busy)
+                try:
+                    fallback = await ai_chat(req, user=user)
+                    yield f"data: {json.dumps({'delta': fallback['reply']})}\n\n"
+                    yield f"data: {json.dumps({'done': True, 'provider': fallback['provider'], 'model': fallback['model']})}\n\n"
+                except HTTPException as exc:
+                    yield f"data: {json.dumps({'error': str(exc.detail)})}\n\n"
+                return
+
+            ctype = (res.headers.get("content-type") or "").lower()
+            if "application/json" in ctype:
+                raw = await res.aread()
+                data = json.loads(raw.decode("utf-8", errors="ignore"))
+                txt = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or data.get("text") or ""
+                if txt:
+                    yield f"data: {json.dumps({'delta': txt})}\n\n"
+                    yield f"data: {json.dumps({'done': True, 'provider': prov_label, 'model': model})}\n\n"
+                else:
+                    yield f"data: {json.dumps({'error': 'AI returned an empty response.'})}\n\n"
+                return
+
+            emitted = False
+            async for line in res.aiter_lines():
+                if not line or not line.startswith("data:"):
+                    continue
+                chunk = line[5:].strip()
+                if chunk == "[DONE]":
+                    break
+                try:
+                    obj = json.loads(chunk)
+                    delta = ((obj.get("choices") or [{}])[0].get("delta") or {}).get("content") or ""
+                    if delta:
+                        emitted = True
+                        yield f"data: {json.dumps({'delta': delta})}\n\n"
+                except Exception:
+                    continue
+
+            if not emitted:
+                fallback = await ai_chat(req, user=user)
+                yield f"data: {json.dumps({'delta': fallback['reply']})}\n\n"
+                yield f"data: {json.dumps({'done': True, 'provider': fallback['provider'], 'model': fallback['model']})}\n\n"
+                return
+
+            yield f"data: {json.dumps({'done': True, 'provider': prov_label, 'model': model})}\n\n"
+    except HTTPException as exc:
+        yield f"data: {json.dumps({'error': str(exc.detail)})}\n\n"
+    except Exception as exc:
+        yield f"data: {json.dumps({'error': f'AI stream error: {exc}'})}\n\n"
+
+
 @router.post("/chat")
 async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
     await enforce_rate_limit(
@@ -156,30 +296,11 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
     except Exception:
         pass
 
-    settings = get_settings()
-    custom = req.provider
+    is_horde, base_url, api_key, model, prov_label, append_chat = _resolve_provider(req)
+    if is_horde:
+        return await _call_ai_horde(req, api_key, model)
 
-    if custom and (custom.mode.lower() == "horde" or "aihorde.net" in custom.baseUrl.lower()):
-        return await _call_ai_horde(req, custom.apiKey, custom.model)
-
-    if custom and custom.baseUrl.strip():
-        base_url = _validate_public_https(custom.baseUrl)
-        api_key = custom.apiKey.strip()
-        model = custom.model.strip() or "gpt-4o-mini"
-        prov_label = urlparse(base_url).hostname or "Custom"
-        _validate_public_https(base_url)
-    elif settings.ai_api_key:
-        base_url = settings.ai_base_url.strip()
-        api_key = settings.ai_api_key.strip()
-        model = settings.ai_model.strip() or "openai"
-        prov_label = "Server AI"
-    else:
-        base_url = "https://text.pollinations.ai/openai"
-        api_key = ""
-        model = "openai-fast"
-        prov_label = "Pollinations AI (Free)"
-
-    endpoint = _chat_endpoint(base_url, custom.appendChat if custom else True)
+    endpoint = _chat_endpoint(base_url, append_chat)
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
@@ -191,7 +312,7 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
         "model": model,
         "messages": [{"role": m.role, "content": m.content} for m in req.messages],
         "temperature": max(0.0, min(1.2, req.temperature)),
-        "max_tokens": min(2500, max(200, req.max_tokens)),
+        "max_tokens": min(4000, max(200, req.max_tokens)),
     }
 
     try:

@@ -1,6 +1,6 @@
 "use client";
 
-import { apiJson } from "./api";
+import { apiFetch, apiJson } from "./api";
 import { getActiveProvider, loadAiConfig } from "./ai-client";
 
 export interface CourseChapter {
@@ -220,6 +220,19 @@ export async function saveCourseNote(
   });
 }
 
+export type TutorMode = "simple" | "hinglish" | "tricks" | "socratic";
+
+export interface CoursePyqItem {
+  quid: string;
+  examTitle: string;
+  topic: string;
+  subject: string;
+  question: string;
+  options: string[];
+  answer: string;
+  solution?: string;
+}
+
 export async function courseAiChat(body: {
   enrollmentId: string;
   videoId: string;
@@ -227,12 +240,135 @@ export async function courseAiChat(body: {
   videoDescription: string;
   timestamp: number;
   activeChapter: string;
+  mode?: TutorMode;
+  imageDataUrl?: string;
   messages: Array<{ role: "user" | "assistant"; content: string }>;
 }): Promise<{ reply: string; provider: string; model: string }> {
   return apiJson("/courses/ai/chat", {
     method: "POST",
     body: JSON.stringify({ ...body, provider: activeProviderPayload() }),
   });
+}
+
+export async function courseAiChatStream(
+  body: {
+    enrollmentId: string;
+    videoId: string;
+    videoTitle: string;
+    videoDescription: string;
+    timestamp: number;
+    activeChapter: string;
+    mode?: TutorMode;
+    imageDataUrl?: string;
+    messages: Array<{ role: "user" | "assistant"; content: string }>;
+  },
+  callbacks: {
+    onDelta: (chunk: string) => void;
+    onDone?: (meta: { provider?: string; model?: string }) => void;
+    signal?: AbortSignal;
+  }
+): Promise<string> {
+  const res = await apiFetch("/courses/ai/stream", {
+    method: "POST",
+    signal: callbacks.signal,
+    body: JSON.stringify({ ...body, provider: activeProviderPayload() }),
+  });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    const err = new Error((errBody && (errBody.detail || errBody.error)) || `HTTP ${res.status}`) as Error & {
+      status?: number;
+    };
+    err.status = res.status;
+    throw err;
+  }
+  if (!res.body) {
+    const fallback = await courseAiChat(body);
+    callbacks.onDelta(fallback.reply);
+    callbacks.onDone?.({ provider: fallback.provider, model: fallback.model });
+    return fallback.reply;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  let full = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop() || "";
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const payloadStr = trimmed.slice(5).trim();
+      if (!payloadStr) continue;
+      try {
+        const obj = JSON.parse(payloadStr) as {
+          delta?: string;
+          done?: boolean;
+          error?: string;
+          provider?: string;
+          model?: string;
+        };
+        if (obj.error) throw new Error(obj.error);
+        if (obj.delta) {
+          full += obj.delta;
+          callbacks.onDelta(obj.delta);
+        }
+        if (obj.done) {
+          callbacks.onDone?.({ provider: obj.provider, model: obj.model });
+        }
+      } catch (e) {
+        if (e instanceof Error && !(e instanceof SyntaxError)) throw e;
+      }
+    }
+  }
+  return full;
+}
+
+export async function getTranscriptSnippet(
+  videoId: string,
+  timestamp: number
+): Promise<{ videoId: string; timestamp: number; timeStr: string; snippet: string }> {
+  const qs = new URLSearchParams({ videoId, timestamp: String(Math.floor(timestamp || 0)) });
+  return apiJson(`/courses/transcript-snippet?${qs.toString()}`);
+}
+
+export async function findCoursePyqs(body: {
+  videoTitle: string;
+  activeChapter: string;
+  topicQuery?: string;
+  limit?: number;
+}): Promise<{ items: CoursePyqItem[]; terms: string[] }> {
+  return apiJson("/courses/pyqs", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function generateCompleteVideoNotes(
+  enrollmentId: string,
+  videoId: string
+): Promise<{ ok: boolean; contentHtml: string; updatedAt: string; provider?: string; model?: string }> {
+  return apiJson(
+    `/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}/generate`,
+    {
+      method: "POST",
+      body: JSON.stringify({ style: "complete", provider: activeProviderPayload() }),
+    }
+  );
+}
+
+export function notifyCourseNoteUpdated(enrollmentId: string, videoId: string, contentHtml: string): void {
+  try {
+    if (typeof window !== "undefined") {
+      localStorage.setItem(`sp_course_note_v1:${enrollmentId}:${videoId}`, contentHtml);
+      window.dispatchEvent(
+        new CustomEvent("sp-course-note-updated", { detail: { enrollmentId, videoId, contentHtml } })
+      );
+    }
+  } catch {}
 }
 
 export async function generateCourseQuiz(body: {

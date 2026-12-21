@@ -14,9 +14,15 @@ import {
   Loader2,
   NotebookPen,
   Save,
+  Sparkles,
   Underline,
 } from "lucide-react";
-import { getCourseNote, saveCourseNote } from "@/lib/courses-client";
+import {
+  generateCompleteVideoNotes,
+  getCourseNote,
+  notifyCourseNoteUpdated,
+  saveCourseNote,
+} from "@/lib/courses-client";
 
 function parseTimestampSec(raw: string): number | null {
   const clean = raw.replace(/[\[\]]/g, "").trim();
@@ -60,11 +66,13 @@ function writeLocalNote(enrollmentId: string, videoId: string, html: string): vo
 export function NotesTab({
   enrollmentId,
   videoId,
+  isPaid = false,
   onGetTimestamp,
   onSeekTo,
 }: {
   enrollmentId: string;
   videoId: string;
+  isPaid?: boolean;
   onGetTimestamp: () => number;
   onSeekTo: (seconds: number) => void;
 }) {
@@ -77,6 +85,8 @@ export function NotesTab({
   const [started, setStarted] = useState(false);
   const [htmlState, setHtmlState] = useState("");
   const [copied, setCopied] = useState(false);
+  const [aiNotesBusy, setAiNotesBusy] = useState(false);
+  const [aiNotesErr, setAiNotesErr] = useState("");
 
   const persistNow = useCallback(
     async (html: string, eid = enrollmentId, vid = videoId) => {
@@ -151,7 +161,42 @@ export function NotesTab({
     if (started && editorRef.current && editorRef.current.innerHTML !== htmlState) {
       editorRef.current.innerHTML = htmlState;
     }
-  }, [started]);
+  }, [started, htmlState]);
+
+  useEffect(() => {
+    const onExternalUpdate = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ enrollmentId: string; videoId: string; contentHtml: string }>).detail;
+      if (!detail || detail.enrollmentId !== enrollmentId || detail.videoId !== videoId) return;
+      const next = detail.contentHtml || "";
+      setHtmlState(next);
+      setStarted(next.replace(/<[^>]*>/g, "").trim().length > 0);
+      dirtyRef.current = false;
+      if (editorRef.current) editorRef.current.innerHTML = next;
+    };
+    window.addEventListener("sp-course-note-updated", onExternalUpdate);
+    return () => window.removeEventListener("sp-course-note-updated", onExternalUpdate);
+  }, [enrollmentId, videoId]);
+
+  const handleGenerateFullNotes = async () => {
+    if (aiNotesBusy) return;
+    setAiNotesBusy(true);
+    setAiNotesErr("");
+    try {
+      const res = await generateCompleteVideoNotes(enrollmentId, videoId);
+      const html = res.contentHtml || "";
+      setHtmlState(html);
+      setStarted(true);
+      dirtyRef.current = false;
+      notifyCourseNoteUpdated(enrollmentId, videoId, html);
+      if (editorRef.current) editorRef.current.innerHTML = html;
+      setStatus("saved");
+      window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2000);
+    } catch (err) {
+      setAiNotesErr(err instanceof Error ? err.message : "Could not generate AI lecture notes.");
+    } finally {
+      setAiNotesBusy(false);
+    }
+  };
 
   const scheduleSave = (html: string) => {
     setHtmlState(html);
@@ -261,29 +306,55 @@ export function NotesTab({
             Write and save notes for this video. Add <strong style={{ color: "var(--text)" }}>timestamps</strong> that jump directly to that moment in the video.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setStarted(true);
-            window.setTimeout(() => editorRef.current?.focus(), 40);
-          }}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "10px 20px",
-            borderRadius: 10,
-            border: "none",
-            background: "#2563eb",
-            color: "#fff",
-            fontWeight: 700,
-            fontSize: 13.5,
-            cursor: "pointer",
-            boxShadow: "0 6px 20px rgba(37,99,235,0.35)",
-          }}
-        >
-          <NotebookPen size={15} /> Start Taking Notes
-        </button>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+          <button
+            type="button"
+            onClick={() => {
+              setStarted(true);
+              window.setTimeout(() => editorRef.current?.focus(), 40);
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "10px 18px",
+              borderRadius: 10,
+              border: "none",
+              background: "#2563eb",
+              color: "#fff",
+              fontWeight: 700,
+              fontSize: 13,
+              cursor: "pointer",
+              boxShadow: "0 6px 20px rgba(37,99,235,0.35)",
+            }}
+          >
+            <NotebookPen size={15} /> Start Taking Notes
+          </button>
+          {isPaid && (
+            <button
+              type="button"
+              disabled={aiNotesBusy}
+              onClick={() => void handleGenerateFullNotes()}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 7,
+                padding: "10px 16px",
+                borderRadius: 10,
+                border: "1px solid rgba(16,185,129,0.45)",
+                background: "rgba(16,185,129,0.16)",
+                color: "#34d399",
+                fontWeight: 700,
+                fontSize: 13,
+                cursor: aiNotesBusy ? "wait" : "pointer",
+              }}
+            >
+              {aiNotesBusy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+              {aiNotesBusy ? "Writing Complete Notes..." : "AI Full Color Notes"}
+            </button>
+          )}
+        </div>
+        {aiNotesErr && <div style={{ fontSize: 11.5, color: "#f87171" }}>{aiNotesErr}</div>}
       </div>
     );
   }
@@ -299,7 +370,9 @@ export function NotesTab({
         }
         .sp-notes-editor ul { list-style: disc; padding-left: 20px; margin: 6px 0; }
         .sp-notes-editor ol { list-style: decimal; padding-left: 20px; margin: 6px 0; }
-        .sp-notes-editor h2, .sp-notes-editor h3 { font-size: 15px; font-weight: 800; margin: 8px 0 4px; }
+        .sp-notes-editor h2, .sp-notes-editor h3, .sp-notes-editor h4 { font-size: 14.5px; font-weight: 800; margin: 12px 0 5px; }
+        .sp-notes-editor blockquote { margin: 8px 0; }
+        .sp-notes-editor [data-timestamp] { cursor: pointer; font-family: monospace; background: rgba(16,185,129,0.14); padding: 1px 6px; border-radius: 6px; }
         .sp-notes-editor [data-timestamp]:hover { text-decoration: underline; }
       `}</style>
 
@@ -383,6 +456,30 @@ export function NotesTab({
             {status === "saved" && "Saved"}
             {status === "error" && "Saved locally"}
           </span>
+          {isPaid && (
+            <button
+              type="button"
+              disabled={aiNotesBusy}
+              onClick={() => void handleGenerateFullNotes()}
+              title="Generate complete sequential color-coded lecture notes"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                padding: "4px 8px",
+                borderRadius: 8,
+                border: "1px solid rgba(16,185,129,0.35)",
+                background: "rgba(16,185,129,0.14)",
+                color: "#34d399",
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: aiNotesBusy ? "wait" : "pointer",
+              }}
+            >
+              {aiNotesBusy ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
+              {aiNotesBusy ? "Writing..." : "AI Full Notes"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void copyNotesText()}

@@ -723,6 +723,7 @@ function CourseWorkspaceInner() {
                 <NotesTab
                   enrollmentId={enrollmentId}
                   videoId={currentVideo.youtube_video_id}
+                  isPaid={isPaid}
                   onGetTimestamp={() => playerRef.current?.getCurrentTime() || currentTimeSec}
                   onSeekTo={(sec) => playerRef.current?.seekTo(sec)}
                 />
@@ -734,7 +735,10 @@ function CourseWorkspaceInner() {
                   videoTitle={currentVideo.title}
                   videoDescription={currentDesc}
                   activeChapter={activeChapter?.title || ""}
+                  currentTimeSec={currentTimeSec}
                   getTimestamp={() => playerRef.current?.getCurrentTime() || currentTimeSec}
+                  onSeekTo={(sec) => playerRef.current?.seekTo(sec)}
+                  onSwitchTab={(t) => setTab(t)}
                   isPaid={isPaid}
                 />
               )}
