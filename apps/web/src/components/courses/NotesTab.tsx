@@ -13,9 +13,11 @@ import {
   ListOrdered,
   Loader2,
   NotebookPen,
+  RotateCcw,
   Save,
   Sparkles,
   Square,
+  Trash2,
   Underline,
 } from "lucide-react";
 import {
@@ -63,6 +65,9 @@ function fixMojibake(text: string): string {
 function cleanLoadedNoteHtml(raw: string): string {
   if (!raw) return "";
   return fixMojibake(raw)
+    .replace(/^\s*```(?:html|md|markdown)?\s*(?:<br\s*\/?>)?\s*/i, "")
+    .replace(/\s*(?:<br\s*\/?>)?\s*```\s*$/i, "")
+    .replace(/<p>\s*```(?:html|md|markdown)?\s*<\/p>/gi, "")
     .replace(/>\s*\r?\n\s*</g, "><")
     .replace(/<p>\s*(?:&nbsp;|<br\s*\/?>)?\s*<\/p>/gi, "")
     .trim();
@@ -133,6 +138,7 @@ export function NotesTab({
   const [aiNotesBusy, setAiNotesBusy] = useState(false);
   const [aiNotesErr, setAiNotesErr] = useState("");
   const [aiProgress, setAiProgress] = useState<{ done: number; total: number; label: string } | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const persistNow = useCallback(
     async (html: string, eid = enrollmentId, vid = videoId) => {
@@ -726,7 +732,11 @@ export function NotesTab({
             <button
               type="button"
               onClick={() => void handleGenerateFullNotes()}
-              title="Generate complete sequential color-coded lecture notes across full transcript"
+              title={
+                htmlState.replace(/<[^>]*>/g, "").trim().length > 0
+                  ? "Replace and regenerate complete sequential lecture notes across full transcript"
+                  : "Generate complete sequential color-coded lecture notes across full transcript"
+              }
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -741,7 +751,52 @@ export function NotesTab({
                 cursor: "pointer",
               }}
             >
-              <Sparkles size={11} /> AI Full Notes
+              {htmlState.replace(/<[^>]*>/g, "").trim().length > 0 ? (
+                <>
+                  <RotateCcw size={11} /> Regenerate
+                </>
+              ) : (
+                <>
+                  <Sparkles size={11} /> AI Full Notes
+                </>
+              )}
+            </button>
+          )}
+          {!aiNotesBusy && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirmClear) {
+                  setConfirmClear(true);
+                  window.setTimeout(() => setConfirmClear(false), 3000);
+                  return;
+                }
+                setConfirmClear(false);
+                if (saveTimerRef.current) {
+                  window.clearTimeout(saveTimerRef.current);
+                  saveTimerRef.current = null;
+                }
+                dirtyRef.current = false;
+                setHtmlState("");
+                setStarted(false);
+                setAiNotesErr("");
+                if (editorRef.current) editorRef.current.innerHTML = "";
+                notifyCourseNoteUpdated(enrollmentId, videoId, "");
+                void saveCourseNote(enrollmentId, videoId, "").catch(() => {});
+              }}
+              title={confirmClear ? "Tap again to clear notes" : "Clear notes"}
+              style={{
+                ...tbBtnStyle,
+                width: confirmClear ? "auto" : 26,
+                padding: confirmClear ? "0 7px" : 0,
+                fontSize: 10.5,
+                fontWeight: 700,
+                color: confirmClear ? "#f87171" : "var(--muted)",
+                background: confirmClear ? "rgba(239,68,68,0.14)" : "transparent",
+                border: confirmClear ? "1px solid rgba(239,68,68,0.35)" : "none",
+              }}
+            >
+              {confirmClear ? "Clear?" : <Trash2 size={13} />}
             </button>
           )}
           {aiNotesBusy && (
@@ -856,11 +911,14 @@ export function NotesTab({
           flex: 1,
           minHeight: 0,
           overflowY: "auto",
-          padding: "12px 13px",
+          overflowX: "hidden",
+          padding: "12px 16px 20px 13px",
           fontSize: 13,
           lineHeight: 1.52,
           color: "var(--text)",
           outline: "none",
+          overflowWrap: "anywhere",
+          wordBreak: "break-word",
         }}
       />
     </div>

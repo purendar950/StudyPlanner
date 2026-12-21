@@ -137,6 +137,9 @@ def _normalize_generated_note_html(raw: str, title: str = "") -> str:
     fence = re.search(r"```(?:html)?\s*([\s\S]*?)```", text, re.I)
     if fence:
         text = fence.group(1).strip()
+    # Also remove stray unclosed leading/trailing markdown code fences
+    text = re.sub(r"^\s*```(?:html|md|markdown)?\s*", "", text, flags=re.I)
+    text = re.sub(r"\s*```\s*$", "", text).strip()
     if "<" not in text:
         body_html = _markdown_to_basic_note_html(text)
         text = (
