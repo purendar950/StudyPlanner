@@ -26,6 +26,7 @@ import {
 } from "@/lib/supabase";
 import type { PaymentReceipt, UserPass, UserProfile } from "@/lib/types";
 import { PaymentReceiptsModal } from "@/components/profile/PaymentReceiptsModal";
+import { TelegramSettingsCard } from "@/components/TelegramSettingsCard";
 
 function fmtDate(raw?: string | number | null): string {
   if (!raw) return "—";
@@ -517,6 +518,11 @@ export default function ProfilePage() {
           </div>
         </div>
       </section>
+
+      <TelegramSettingsCard
+        isAdmin={profile.role === "admin" || profile.role === "owner"}
+        onToast={notify}
+      />
 
       <PaymentReceiptsModal
         open={receiptsOpen}

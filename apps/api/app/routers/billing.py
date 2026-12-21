@@ -271,6 +271,13 @@ async def submit_upi_payment(
         orders[order_id] = order_rec
         await save_orders_index(orders)
 
+    try:
+        from app.services.telegram_bot import notify_admins_upi_order
+
+        await notify_admins_upi_order(order_rec)
+    except Exception as exc:
+        logger.warning("Admin UPI notification skipped for %s: %s", order_id, exc)
+
     return {"ok": True, "order": order_rec}
 
 

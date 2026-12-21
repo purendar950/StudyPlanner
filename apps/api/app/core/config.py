@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     upstash_redis_rest_url: str = ""
     upstash_redis_rest_token: str = ""
 
+    # Telegram Bot + notifications (optional; all calls safely no-op if unset)
+    telegram_bot_token: str = ""
+    telegram_bot_username: str = ""
+    telegram_webhook_secret: str = ""
+    telegram_admin_chat_ids: str = ""
+    frontend_url: str = "https://study-planner-sepia.vercel.app"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

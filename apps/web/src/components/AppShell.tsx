@@ -35,6 +35,7 @@ import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase }
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
 import { AiSettingsModal } from "./ai/AiSettingsModal";
+import { NotificationCenter } from "./NotificationCenter";
 import { useAiShortLabel } from "./ai/FreeAiProviderStrip";
 
 interface AppFlags {
@@ -393,6 +394,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             {dark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
+          {profile && <NotificationCenter />}
 
           <Link
             href="/my-passes"

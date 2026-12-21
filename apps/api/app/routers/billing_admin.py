@@ -266,6 +266,12 @@ async def admin_verify_upi_order(
                     "coupon": coupon_code,
                 },
             )
+            try:
+                from app.services.telegram_bot import notify_user_payment_decision
+
+                await notify_user_payment_decision(rec, approved=True, pass_exp=new_exp_iso, note=rec["admin_note"])
+            except Exception as exc:
+                logger.warning("User payment approval notify skipped for %s: %s", order_id, exc)
             return {"ok": True, "order": rec, "passExp": new_exp_iso}
 
         # Reject path (also atomic claim on pending_verification)
@@ -314,4 +320,10 @@ async def admin_verify_upi_order(
                 "note": rec["admin_note"],
             },
         )
+        try:
+            from app.services.telegram_bot import notify_user_payment_decision
+
+            await notify_user_payment_decision(rec, approved=False, note=rec["admin_note"])
+        except Exception as exc:
+            logger.warning("User payment rejection notify skipped for %s: %s", order_id, exc)
         return {"ok": True, "order": rec}

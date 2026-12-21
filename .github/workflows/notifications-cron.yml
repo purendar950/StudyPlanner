@@ -1,0 +1,30 @@
+name: Scheduled Notifications Cron
+
+on:
+  schedule:
+    # 02:00 UTC == 07:30 IST daily morning digest + overdue alerts + admin summary
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Notification job to run (all, morning, overdue, reminders)"
+        required: false
+        default: "all"
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch Telegram & In-App Reminders
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          JOB: ${{ github.event.inputs.job || 'all' }}
+        run: |
+          if [ -z "$API_BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set API_BASE_URL and CRON_SECRET repository secrets to enable daily cron."
+            exit 0
+          fi
+          curl -sfS -X POST "${API_BASE_URL%/}/api/notifications/cron/dispatch?job=${JOB}" \
+            -H "X-Cron-Secret: ${CRON_SECRET}" \
+            -H "Content-Type: application/json"

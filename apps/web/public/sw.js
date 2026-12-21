@@ -74,3 +74,46 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+self.addEventListener("push", (event) => {
+  let payload = { title: "StudyPlanner", body: "You have a new study reminder.", href: "/" };
+  try {
+    const data = event.data ? event.data.json() : null;
+    if (data && typeof data === "object") {
+      payload = {
+        title: String(data.title || payload.title),
+        body: String(data.body || payload.body),
+        href: String(data.href || payload.href),
+      };
+    }
+  } catch {
+    const txt = event.data ? event.data.text() : "";
+    if (txt) payload.body = txt;
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      data: { href: payload.href },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const href = (event.notification.data && event.notification.data.href) || "/";
+  const targetUrl = new URL(href, self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          client.navigate(targetUrl).catch(() => {});
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+      return undefined;
+    })
+  );
+});
