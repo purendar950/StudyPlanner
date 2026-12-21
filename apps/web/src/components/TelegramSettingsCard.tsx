@@ -131,9 +131,20 @@ export function TelegramSettingsCard({
       toast("This browser does not support notifications.");
       return;
     }
+    if (Notification.permission === "denied") {
+      setBrowserPerm("denied");
+      toast("Notifications are blocked by your browser. Allow them via the URL bar icon → Permissions.");
+      return;
+    }
     const perm = await Notification.requestPermission();
     setBrowserPerm(perm);
-    toast(perm === "granted" ? "Browser notifications enabled!" : "Browser notification permission denied.");
+    if (perm === "granted") {
+      toast("Browser notifications enabled!");
+    } else if (perm === "denied") {
+      toast("Blocked by browser. Allow notifications in site Permissions (URL bar icon).");
+    } else {
+      toast("Permission prompt dismissed. Tap Enable Browser Alerts again and choose Allow.");
+    }
   };
 
   const registerWebhook = async () => {
@@ -239,7 +250,11 @@ export function TelegramSettingsCard({
               onClick={() => void requestBrowserPush()}
             >
               <Bell size={13} />
-              {browserPerm === "granted" ? "Browser Alerts On" : "Enable Browser Alerts"}
+              {browserPerm === "granted"
+                ? "Browser Alerts On"
+                : browserPerm === "denied"
+                ? "Browser Alerts Blocked"
+                : "Enable Browser Alerts"}
             </button>
 
             {linkCode && !status?.linked && (
@@ -248,6 +263,24 @@ export function TelegramSettingsCard({
               </button>
             )}
           </div>
+
+          {browserPerm === "denied" && (
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--amber)",
+                background: "var(--amber-soft)",
+                padding: "9px 12px",
+                borderRadius: 10,
+                lineHeight: 1.45,
+              }}
+            >
+              <strong>Browser notifications are blocked for this site.</strong> Tap the{" "}
+              <strong>lock / settings icon</strong> on the left side of your browser address bar →{" "}
+              <strong>Permissions / Site settings</strong> → <strong>Notifications → Allow</strong>, then reload this page.
+              (Also ensure Android Settings → Apps → Browser → Notifications is On.)
+            </div>
+          )}
 
           {!status?.configured && (
             <div style={{ fontSize: 11.5, color: "var(--amber)", background: "var(--amber-soft)", padding: "8px 11px", borderRadius: 9 }}>

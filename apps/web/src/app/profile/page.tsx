@@ -27,6 +27,7 @@ import {
 import type { PaymentReceipt, UserPass, UserProfile } from "@/lib/types";
 import { PaymentReceiptsModal } from "@/components/profile/PaymentReceiptsModal";
 import { TelegramSettingsCard } from "@/components/TelegramSettingsCard";
+import { INDIAN_STATES_AND_UTS, TARGET_EXAM_OPTIONS } from "@/lib/constants/onboarding";
 
 function fmtDate(raw?: string | number | null): string {
   if (!raw) return "—";
@@ -45,7 +46,7 @@ export default function ProfilePage() {
   const [toast, setToast] = useState("");
   const [receiptsOpen, setReceiptsOpen] = useState(false);
 
-  const [editField, setEditField] = useState<"username" | "full_name" | "email" | "mobile" | null>(null);
+  const [editField, setEditField] = useState<"username" | "full_name" | "email" | "mobile" | "state" | "target_exam" | null>(null);
   const [editVal, setEditVal] = useState("");
   const [savingField, setSavingField] = useState(false);
 
@@ -84,14 +85,20 @@ export default function ProfilePage() {
           full_name: data.profile.full_name || cached.full_name,
           email: data.profile.email || cached.email,
           mobile: data.profile.mobile ?? cached.mobile ?? "",
+          state: data.profile.state ?? cached.state ?? "",
+          target_exam: data.profile.target_exam ?? cached.target_exam ?? "",
+          onboarding_completed:
+            typeof data.profile.onboarding_completed === "boolean"
+              ? data.profile.onboarding_completed
+              : cached.onboarding_completed,
           created_at: data.profile.created_at ?? cached.created_at ?? null,
           passes: data.passes || cached.passes || [],
           is_paid: Boolean(data.profile.is_paid) || (data.passes || []).some((x) => x.exp > Math.floor(Date.now() / 1000)),
         };
+        saveLocalProfile(merged);
         setProfile(merged);
         setPasses(merged.passes);
         setPayments(data.payments || []);
-        saveLocalProfile(merged);
       }
     } finally {
       setLoading(false);
@@ -106,7 +113,18 @@ export default function ProfilePage() {
       setPasses(local.passes || []);
     }
     loadFromServer(false);
-    const onProf = () => setProfile(getLocalProfile());
+    const onProf = () => {
+      const lp = getLocalProfile();
+      if (!lp) {
+        setProfile(null);
+        return;
+      }
+      setProfile((cur) =>
+        cur && cur.id === lp.id
+          ? { ...lp, email: lp.email || cur.email, mobile: lp.mobile || cur.mobile }
+          : lp
+      );
+    };
     window.addEventListener("spProfileUpdated", onProf);
     return () => window.removeEventListener("spProfileUpdated", onProf);
   }, [loadFromServer]);
@@ -130,7 +148,7 @@ export default function ProfilePage() {
     return "Free tier";
   }, [activePass, profile?.expires_at]);
 
-  const startEdit = (field: "username" | "full_name" | "email" | "mobile", current: string) => {
+  const startEdit = (field: "username" | "full_name" | "email" | "mobile" | "state" | "target_exam", current: string) => {
     setEditField(field);
     setEditVal(current || "");
   };
@@ -233,7 +251,7 @@ export default function ProfilePage() {
   const ringDash = ringC - (ringPct / 100) * ringC;
 
   const accountRows: Array<{
-    key: "username" | "full_name" | "email" | "mobile";
+    key: "username" | "full_name" | "email" | "mobile" | "state" | "target_exam";
     label: string;
     val: string;
   }> = [
@@ -241,6 +259,8 @@ export default function ProfilePage() {
     { key: "full_name", label: "FULL NAME", val: profile.full_name || "" },
     { key: "email", label: "EMAIL", val: profile.email || "" },
     { key: "mobile", label: "MOBILE", val: profile.mobile || "" },
+    { key: "state", label: "STATE / UT", val: profile.state || "" },
+    { key: "target_exam", label: "TARGET EXAM", val: profile.target_exam || "" },
   ];
 
   return (
@@ -351,20 +371,46 @@ export default function ProfilePage() {
                   <div className="mmh-acc-lbl">{row.label}</div>
                   {editField === row.key ? (
                     <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-                      <input
-                        value={editVal}
-                        onChange={(e) => setEditVal(e.target.value)}
-                        style={{
-                          flex: 1,
-                          minWidth: 0,
-                          padding: "6px 9px",
-                          fontSize: 13,
-                          borderRadius: 8,
-                          border: "1px solid var(--primary)",
-                          background: "var(--surface-2)",
-                          color: "var(--text)",
-                        }}
-                      />
+                      {row.key === "state" || row.key === "target_exam" ? (
+                        <select
+                          value={editVal}
+                          onChange={(e) => setEditVal(e.target.value)}
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            padding: "6px 9px",
+                            fontSize: 13,
+                            borderRadius: 8,
+                            border: "1px solid var(--primary)",
+                            background: "var(--surface-2)",
+                            color: "var(--text)",
+                          }}
+                        >
+                          <option value="">
+                            {row.key === "state" ? "Select State / UT" : "Select Target Exam"}
+                          </option>
+                          {(row.key === "state" ? INDIAN_STATES_AND_UTS : TARGET_EXAM_OPTIONS).map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          value={editVal}
+                          onChange={(e) => setEditVal(e.target.value)}
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            padding: "6px 9px",
+                            fontSize: 13,
+                            borderRadius: 8,
+                            border: "1px solid var(--primary)",
+                            background: "var(--surface-2)",
+                            color: "var(--text)",
+                          }}
+                        />
+                      )}
                       <button
                         type="button"
                         className="sp-btn sp-btn-primary"

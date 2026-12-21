@@ -156,6 +156,9 @@ export interface UserProfile {
   username: string;
   full_name: string;
   mobile?: string;
+  state?: string;
+  target_exam?: string;
+  onboarding_completed?: boolean;
   role: string;
   is_paid: boolean;
   expires_at?: string | null;

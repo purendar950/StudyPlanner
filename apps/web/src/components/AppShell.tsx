@@ -36,6 +36,7 @@ import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
 import { AiSettingsModal } from "./ai/AiSettingsModal";
 import { NotificationCenter } from "./NotificationCenter";
+import { OnboardingModal } from "./OnboardingModal";
 import { useAiShortLabel } from "./ai/FreeAiProviderStrip";
 
 interface AppFlags {
@@ -87,6 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [authOpen, setAuthOpen] = useState(false);
   const [authStage, setAuthStage] = useState<"welcome" | "form">("welcome");
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [onboardingActive, setOnboardingActive] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const aiShortLabel = useAiShortLabel();
   const [flags, setFlags] = useState<AppFlags | null>(null);
@@ -152,6 +154,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("spOpenAuth", onOpenAuth);
     };
   }, []);
+
+  useEffect(() => {
+    if (!authChecked || hideShell) return;
+    if (profile && profile.onboarding_completed === false) {
+      setOnboardingActive(true);
+      setAuthOpen(false);
+    } else if (!profile) {
+      setOnboardingActive(false);
+    }
+  }, [authChecked, hideShell, profile]);
 
   // Close mobile drawer and user popover on route change
   useEffect(() => {
@@ -743,6 +755,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <AuthModal open={authOpen} initialStage={authStage} initialMode={authMode} onClose={() => setAuthOpen(false)} />
+      <OnboardingModal
+        open={onboardingActive && Boolean(profile) && !hideShell}
+        profile={profile}
+        onCompleted={(updated) => {
+          setOnboardingActive(false);
+          if (updated) setProfile(updated);
+          else if (updated === null) setProfile(getLocalProfile());
+        }}
+      />
       <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
     </div>
   );

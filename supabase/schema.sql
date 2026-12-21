@@ -10,6 +10,9 @@ create table if not exists public.profiles (
   username text unique,
   full_name text,
   mobile text unique,
+  state text,
+  target_exam text,
+  onboarding_completed boolean not null default false,
   role text not null default 'user' check (role in ('user', 'admin', 'owner')),
   is_paid boolean not null default false,
   expires_at timestamptz,
@@ -27,18 +30,24 @@ declare
   v_username text;
   v_full_name text;
   v_mobile text;
+  v_state text;
+  v_target_exam text;
 begin
   v_username := nullif(trim(new.raw_user_meta_data ->> 'username'), '');
   v_full_name := nullif(trim(new.raw_user_meta_data ->> 'full_name'), '');
   v_mobile := nullif(trim(new.raw_user_meta_data ->> 'mobile'), '');
+  v_state := nullif(trim(new.raw_user_meta_data ->> 'state'), '');
+  v_target_exam := nullif(trim(new.raw_user_meta_data ->> 'target_exam'), '');
 
-  insert into public.profiles (id, email, username, full_name, mobile)
-  values (new.id, new.email, v_username, v_full_name, v_mobile)
+  insert into public.profiles (id, email, username, full_name, mobile, state, target_exam)
+  values (new.id, new.email, v_username, v_full_name, v_mobile, v_state, v_target_exam)
   on conflict (id) do update set
     email = coalesce(excluded.email, public.profiles.email),
     username = coalesce(excluded.username, public.profiles.username),
     full_name = coalesce(excluded.full_name, public.profiles.full_name),
     mobile = coalesce(excluded.mobile, public.profiles.mobile),
+    state = coalesce(excluded.state, public.profiles.state),
+    target_exam = coalesce(excluded.target_exam, public.profiles.target_exam),
     updated_at = now();
 
   return new;

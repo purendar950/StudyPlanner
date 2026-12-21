@@ -102,16 +102,30 @@ export async function fetchAndCacheProfile(force = false): Promise<UserProfile |
   const cached = existing && existing.id === user.id && existing.username ? existing : null;
   // Always revalidate: a cached profile can hold stale pass coverage (for
   // example after fixing catalog RLS), so the cache is only a fallback.
-  const { data: row } = await client
+  let row: Record<string, unknown> | null = null;
+  const fullRes = await client
     .from("profiles")
-    .select("id,email,username,full_name,mobile,role,is_paid,expires_at,created_at,user_passes(package_id,exp,packages(name,package_items(pkg)))")
+    .select(
+      "id,email,username,full_name,mobile,state,target_exam,onboarding_completed,role,is_paid,expires_at,created_at,user_passes(package_id,exp,packages(name,package_items(pkg)))"
+    )
     .eq("id", user.id)
     .maybeSingle();
+
+  if (fullRes.error) {
+    const baseRes = await client
+      .from("profiles")
+      .select("id,email,username,full_name,mobile,role,is_paid,expires_at,created_at,user_passes(package_id,exp,packages(name,package_items(pkg)))")
+      .eq("id", user.id)
+      .maybeSingle();
+    row = (baseRes.data as Record<string, unknown> | null) ?? null;
+  } else {
+    row = (fullRes.data as Record<string, unknown> | null) ?? null;
+  }
   if (!row) return cached;
 
   const prevPasses = new Map((cached?.passes || []).map((p) => [p.id, p]));
-  const passes: UserPass[] = Array.isArray((row as Record<string, unknown> | null)?.user_passes)
-    ? ((row as Record<string, unknown>).user_passes as Array<Record<string, unknown>>).map((up) => {
+  const passes: UserPass[] = Array.isArray(row.user_passes)
+    ? (row.user_passes as Array<Record<string, unknown>>).map((up) => {
         const pk = (up.packages as Record<string, unknown>) || {};
         const items = Array.isArray(pk.package_items)
           ? (pk.package_items as Array<{ pkg?: string }>).map((x) => x.pkg || "").filter(Boolean)
@@ -129,18 +143,32 @@ export async function fetchAndCacheProfile(force = false): Promise<UserProfile |
       })
     : [];
 
-  const emailVal = row?.email || user.email || "";
+  const meta = (user.user_metadata || {}) as Record<string, unknown>;
+  const emailVal = String(row.email || user.email || "");
   const fallbackName = emailVal ? emailVal.split("@")[0] : "Aspirant";
+  const fullNameVal = String(row.full_name || meta.full_name || "");
+  const mobileVal = String(row.mobile || meta.mobile || "");
+  const stateVal = String(row.state || meta.state || "");
+  const targetExamVal = String(row.target_exam || meta.target_exam || "");
+  const onboarded = Boolean(
+    row.onboarding_completed ||
+      meta.onboarding_completed ||
+      (fullNameVal.trim() && mobileVal.trim() && stateVal.trim() && targetExamVal.trim())
+  );
+
   const profile: UserProfile = {
     id: user.id,
     email: emailVal,
-    username: row?.username || (user.user_metadata?.username as string) || fallbackName,
-    full_name: row?.full_name || (user.user_metadata?.full_name as string) || "",
-    mobile: row?.mobile || (user.user_metadata?.mobile as string) || "",
-    role: row?.role || "user",
-    is_paid: Boolean(row?.is_paid) || passes.some((x) => x.exp > Math.floor(Date.now() / 1000)),
-    expires_at: row?.expires_at || null,
-    created_at: row?.created_at || user.created_at || null,
+    username: String(row.username || meta.username || fallbackName),
+    full_name: fullNameVal,
+    mobile: mobileVal,
+    state: stateVal,
+    target_exam: targetExamVal,
+    onboarding_completed: onboarded,
+    role: String(row.role || "user"),
+    is_paid: Boolean(row.is_paid) || passes.some((x) => x.exp > Math.floor(Date.now() / 1000)),
+    expires_at: (row.expires_at as string | null | undefined) || null,
+    created_at: (row.created_at as string | null | undefined) || user.created_at || null,
     passes,
   };
 

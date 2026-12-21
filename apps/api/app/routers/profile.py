@@ -19,6 +19,9 @@ class UpdateProfileReq(BaseModel):
     full_name: str | None = None
     email: str | None = None
     mobile: str | None = None
+    state: str | None = None
+    target_exam: str | None = None
+    onboarding_completed: bool | None = None
 
 
 def _clean_mobile(raw: str | None) -> str | None:
@@ -83,15 +86,38 @@ async def _update_auth_user(user_id: str, metadata: dict[str, Any] | None = None
         raise HTTPException(status_code=400, detail=f"Auth update rejected: {detail}")
 
 
+def _clean_short_choice(raw: str | None, field_name: str, max_len: int = 80) -> str | None:
+    if raw is None:
+        return None
+    val = " ".join(raw.strip().split())
+    if not val:
+        raise HTTPException(status_code=400, detail=f"{field_name} cannot be empty.")
+    if len(val) > max_len:
+        raise HTTPException(status_code=400, detail=f"{field_name} must be {max_len} characters or fewer.")
+    return val
+
+
+async def _fetch_profile_row_safe(user_id: str):
+    try:
+        return await db.select(
+            "profiles",
+            select="id,email,username,full_name,mobile,state,target_exam,onboarding_completed,role,is_paid,expires_at,created_at",
+            filters={"id": f"eq.{user_id}"},
+            limit=1,
+        )
+    except Exception:
+        return await db.select(
+            "profiles",
+            select="id,email,username,full_name,mobile,role,is_paid,expires_at,created_at",
+            filters={"id": f"eq.{user_id}"},
+            limit=1,
+        )
+
+
 @router.get("/me")
 async def get_my_profile(user: AuthUser = Depends(require_fresh_user)):
     (prof_rows, _), (passes_rows, _), (pkg_rows, _), (pay_rows, _) = await asyncio.gather(
-        db.select(
-            "profiles",
-            select="id,email,username,full_name,mobile,role,is_paid,expires_at,created_at",
-            filters={"id": f"eq.{user.id}"},
-            limit=1,
-        ),
+        _fetch_profile_row_safe(user.id),
         db.select(
             "user_passes",
             select="id,package_id,exp,packages(id,name,package_items(pkg))",
@@ -117,6 +143,9 @@ async def get_my_profile(user: AuthUser = Depends(require_fresh_user)):
         "username": "",
         "full_name": "",
         "mobile": "",
+        "state": "",
+        "target_exam": "",
+        "onboarding_completed": False,
         "role": user.role,
         "is_paid": False,
         "expires_at": None,
@@ -288,6 +317,32 @@ async def update_my_profile(body: UpdateProfileReq, user: AuthUser = Depends(req
         updates["mobile"] = clean_m or None
         auth_meta["mobile"] = clean_m or ""
 
+    if body.state is not None:
+        clean_state = _clean_short_choice(body.state, "State", 64)
+        updates["state"] = clean_state
+        auth_meta["state"] = clean_state
+
+    if body.target_exam is not None:
+        clean_exam = _clean_short_choice(body.target_exam, "Target exam", 80)
+        updates["target_exam"] = clean_exam
+        auth_meta["target_exam"] = clean_exam
+
+    if body.onboarding_completed is not None:
+        if body.onboarding_completed:
+            existing_rows, _ = await _fetch_profile_row_safe(user.id)
+            cur = existing_rows[0] if existing_rows else {}
+            eff_name = updates.get("full_name") or str(cur.get("full_name") or "").strip()
+            eff_mobile = updates.get("mobile") if "mobile" in updates else str(cur.get("mobile") or "").strip()
+            eff_state = updates.get("state") or str(cur.get("state") or "").strip()
+            eff_exam = updates.get("target_exam") or str(cur.get("target_exam") or "").strip()
+            if not (eff_name and eff_mobile and eff_state and eff_exam):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Full name, 10-digit phone number, state, and target exam are required.",
+                )
+            auth_meta["onboarding_completed"] = True
+        updates["onboarding_completed"] = bool(body.onboarding_completed)
+
     if body.email is not None:
         _ = _clean_email(body.email)
         raise HTTPException(
@@ -302,7 +357,20 @@ async def update_my_profile(body: UpdateProfileReq, user: AuthUser = Depends(req
         await _update_auth_user(user.id, metadata=auth_meta)
 
     updates["updated_at"] = datetime.now(timezone.utc).isoformat()
-    rows = await db.update("profiles", {"id": f"eq.{user.id}"}, updates)
+    try:
+        rows = await db.update("profiles", {"id": f"eq.{user.id}"}, updates)
+    except Exception as exc:
+        err_s = str(exc)
+        if any(col in err_s for col in ("state", "target_exam", "onboarding_completed")):
+            # Fallback if onboarding SQL migration hasn't run yet: auth.users metadata already persisted it.
+            core_updates = {
+                k: v
+                for k, v in updates.items()
+                if k not in ("state", "target_exam", "onboarding_completed")
+            }
+            rows = await db.update("profiles", {"id": f"eq.{user.id}"}, core_updates) if core_updates else []
+        else:
+            raise
     invalidate_user_cache(user.id)
     return {"ok": True, "profile": rows[0] if rows else updates}
 
