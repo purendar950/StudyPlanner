@@ -13,6 +13,7 @@ import {
   Maximize2,
   Minimize2,
   NotebookPen,
+  PanelRightClose,
   Sparkles,
   Video,
 } from "lucide-react";
@@ -356,7 +357,7 @@ function CourseWorkspaceInner() {
           display: grid;
           gap: 16px;
           align-items: start;
-          grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
+          grid-template-columns: minmax(0, 1.65fr) minmax(350px, 1fr);
         }
         .sp-course-split--focus {
           grid-template-columns: 1fr;
@@ -568,15 +569,15 @@ function CourseWorkspaceInner() {
         {/* RIGHT WORKBENCH */}
         {!focusView && (
           <div className="sp-card sp-course-workbench">
-            <div style={{ padding: 8, borderBottom: "1px solid var(--border)", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, flexShrink: 0 }}>
+            <div style={{ padding: 8, borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
               {(
                 [
-                  { id: "content", label: "Content", Icon: ListVideo, accent: "var(--text)" },
-                  { id: "notes", label: "Notes", Icon: NotebookPen, accent: "#60a5fa" },
-                  { id: "ai", label: "AI Tutor", Icon: Sparkles, accent: "#34d399" },
-                  { id: "quiz", label: "Quiz", Icon: HelpCircle, accent: "#c084fc" },
+                  { id: "content", label: "Content", Icon: ListVideo, accent: "var(--text)", tint: false, purple: false },
+                  { id: "notes", label: "Notes", Icon: NotebookPen, accent: "#60a5fa", tint: false, purple: false },
+                  { id: "ai", label: "AI Tutor", Icon: Sparkles, accent: "#34d399", tint: true, purple: false },
+                  { id: "quiz", label: "Quiz", Icon: HelpCircle, accent: "#c084fc", tint: false, purple: true },
                 ] as const
-              ).map(({ id, label, Icon, accent }) => {
+              ).map(({ id, label, Icon, accent, tint, purple }) => {
                 const active = tab === id;
                 return (
                   <button
@@ -584,15 +585,26 @@ function CourseWorkspaceInner() {
                     type="button"
                     onClick={() => setTab(id)}
                     style={{
+                      flex: 1,
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
                       gap: 5,
                       padding: "7px 6px",
                       borderRadius: 9,
-                      border: active ? "1px solid rgba(16,185,129,0.4)" : "1px solid transparent",
-                      background: active ? "var(--surface-2)" : "transparent",
-                      color: active ? accent : "var(--muted)",
+                      border: active
+                        ? `1px solid ${purple ? "rgba(168,85,247,0.55)" : "rgba(16,185,129,0.45)"}`
+                        : purple
+                          ? "1px solid rgba(168,85,247,0.3)"
+                          : "1px solid transparent",
+                      background: active
+                        ? purple
+                          ? "rgba(168,85,247,0.18)"
+                          : "var(--surface-2)"
+                        : purple
+                          ? "rgba(168,85,247,0.08)"
+                          : "transparent",
+                      color: active || tint || purple ? accent : "var(--muted)",
                       fontSize: 12,
                       fontWeight: 700,
                       cursor: "pointer",
@@ -604,6 +616,27 @@ function CourseWorkspaceInner() {
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => setFocusView(true)}
+                title="Collapse sidebar (Focus View)"
+                aria-label="Collapse right panel"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: 30,
+                  height: 30,
+                  borderRadius: 8,
+                  border: "1px solid var(--border)",
+                  background: "transparent",
+                  color: "var(--muted)",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                <PanelRightClose size={14} />
+              </button>
             </div>
 
             <div style={{ flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>

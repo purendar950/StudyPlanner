@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, Check, ChevronDown, ListTree, Loader2, Lock, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, Check, ChevronDown, Clock, ListTree, Loader2, Lock, Sparkles } from "lucide-react";
 import { extractOutlineTopics, formatHms, formatShortDur, type CourseChapter, type CourseVideo } from "@/lib/courses-client";
 
 export function CourseContentTab({
@@ -151,7 +151,7 @@ export function CourseContentTab({
         {videos.map((v, idx) => {
           const isCurrent = v.youtube_video_id === currentVideoId;
           const chapters = chaptersMap[v.youtube_video_id] || v.chapters_json || [];
-          const isOpen = expanded[v.youtube_video_id] ?? isCurrent;
+          const isOpen = expanded[v.youtube_video_id] ?? (isCurrent && chapters.length > 0);
 
           return (
             <div
@@ -320,89 +320,133 @@ export function CourseContentTab({
               </div>
 
               {isOpen && chapters.length > 0 && (
-                <div style={{ padding: "8px 10px 10px", borderTop: "1px solid var(--border)", background: "var(--surface)" }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, marginBottom: 8 }}>
-                    <span style={{ fontWeight: 700, color: "var(--text)" }}>
-                      Curriculum Breakdown · {chapters.length} Topics
+                <div style={{ padding: "10px 10px 12px", borderTop: "1px solid var(--border)", background: "var(--surface)" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, marginBottom: 10 }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700, color: "var(--text)" }}>
+                      <ListTree size={13} style={{ color: "#34d399" }} />
+                      Curriculum Breakdown
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 800,
+                          padding: "2px 7px",
+                          borderRadius: 999,
+                          background: "rgba(16,185,129,0.16)",
+                          color: "#34d399",
+                        }}
+                      >
+                        {chapters.length} Topics
+                      </span>
                     </span>
-                    <span style={{ fontSize: 10, color: "var(--muted)", fontFamily: "monospace" }}>Click topic to jump</span>
+                    <span style={{ fontSize: 10, color: "var(--muted)" }}>Click topic to jump</span>
                   </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 5, maxHeight: 280, overflowY: "auto" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 7, maxHeight: 460, overflowY: "auto", paddingRight: 2 }}>
                     {chapters.map((ch, ci) => {
                       const nxt = chapters[ci + 1];
                       const segDur = nxt ? Math.max(0, nxt.time - ch.time) : 0;
                       const isActiveTopic = isCurrent && currentTimeSec >= ch.time && (!nxt || currentTimeSec < nxt.time);
                       const isPassed = isCurrent && nxt && currentTimeSec >= nxt.time;
                       return (
-                        <button
-                          key={`${ch.time}-${ci}`}
-                          type="button"
-                          onClick={() => onSelectVideo(v.youtube_video_id, ch.time)}
-                          style={{
-                            flexShrink: 0,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 8,
-                            width: "100%",
-                            textAlign: "left",
-                            padding: "7px 9px",
-                            borderRadius: 10,
-                            border: isActiveTopic ? "1px solid rgba(16,185,129,0.5)" : "1px solid var(--border)",
-                            background: isActiveTopic ? "rgba(16,185,129,0.14)" : "var(--surface-2)",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: 1 }}>
+                        <div key={`${ch.time}-${ci}`} style={{ display: "flex", alignItems: "stretch", gap: 8, flexShrink: 0 }}>
+                          {/* SyncStudy-style vertical timeline dot + line */}
+                          <div style={{ width: 14, display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
+                            <div style={{ width: 1, flex: 1, background: ci === 0 ? "transparent" : "var(--border)" }} />
                             <span
                               style={{
-                                fontSize: 10,
-                                fontWeight: 800,
-                                fontFamily: "monospace",
-                                color: isActiveTopic ? "#34d399" : isPassed ? "#10b981" : "var(--muted)",
-                                minWidth: 20,
+                                width: isActiveTopic ? 9 : 6,
+                                height: isActiveTopic ? 9 : 6,
+                                borderRadius: 999,
+                                background: isActiveTopic ? "#34d399" : isPassed ? "#10b981" : "var(--border)",
+                                boxShadow: isActiveTopic ? "0 0 8px rgba(52,211,153,0.8)" : "none",
+                                flexShrink: 0,
                               }}
-                            >
-                              {String(ci + 1).padStart(2, "0")}
-                            </span>
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <div
-                                style={{
-                                  fontSize: 12,
-                                  fontWeight: isActiveTopic ? 700 : 600,
-                                  color: isActiveTopic ? "#34d399" : "var(--text)",
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                  whiteSpace: "nowrap",
-                                }}
-                              >
-                                {ch.title}
-                              </div>
-                              {segDur > 0 && (
-                                <div style={{ fontSize: 10, color: "var(--muted)" }}>{formatShortDur(segDur)}</div>
-                              )}
-                            </div>
+                            />
+                            <div style={{ width: 1, flex: 1, background: ci === chapters.length - 1 ? "transparent" : "var(--border)" }} />
                           </div>
-                          <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
-                            {isActiveTopic && (
+
+                          <button
+                            type="button"
+                            onClick={() => onSelectVideo(v.youtube_video_id, ch.time)}
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 8,
+                              textAlign: "left",
+                              padding: "8px 10px",
+                              borderRadius: 10,
+                              border: isActiveTopic ? "1px solid rgba(16,185,129,0.55)" : "1px solid var(--border)",
+                              background: isActiveTopic ? "rgba(16,185,129,0.14)" : "var(--surface-2)",
+                              cursor: "pointer",
+                            }}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0, flex: 1 }}>
                               <span
                                 style={{
-                                  fontSize: 9,
+                                  fontSize: 10,
                                   fontWeight: 800,
-                                  padding: "2px 6px",
-                                  borderRadius: 999,
-                                  background: "rgba(16,185,129,0.22)",
-                                  color: "#34d399",
+                                  fontFamily: "monospace",
+                                  padding: "3px 6px",
+                                  borderRadius: 6,
+                                  background: isActiveTopic ? "rgba(16,185,129,0.28)" : "rgba(255,255,255,0.05)",
+                                  color: isActiveTopic ? "#34d399" : isPassed ? "#10b981" : "var(--muted)",
+                                  flexShrink: 0,
                                 }}
                               >
-                                PLAYING
+                                {String(ci + 1).padStart(2, "0")}
                               </span>
-                            )}
-                            <span style={{ fontSize: 11, fontFamily: "monospace", color: "var(--muted)" }}>
-                              {ch.timeStr}
-                            </span>
-                          </div>
-                        </button>
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div
+                                  style={{
+                                    fontSize: 12,
+                                    fontWeight: isActiveTopic ? 700 : 600,
+                                    color: isActiveTopic ? "#34d399" : "var(--text)",
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {ch.title}
+                                </div>
+                                {segDur > 0 && (
+                                  <div style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: "var(--muted)", marginTop: 2 }}>
+                                    <Clock size={10} /> {formatShortDur(segDur)}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                              {isActiveTopic && (
+                                <span
+                                  style={{
+                                    fontSize: 9,
+                                    fontWeight: 800,
+                                    padding: "2px 6px",
+                                    borderRadius: 6,
+                                    background: "rgba(16,185,129,0.22)",
+                                    color: "#34d399",
+                                  }}
+                                >
+                                  PLAYING
+                                </span>
+                              )}
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  fontFamily: "monospace",
+                                  padding: "3px 7px",
+                                  borderRadius: 6,
+                                  background: "rgba(255,255,255,0.06)",
+                                  color: isActiveTopic ? "#34d399" : "var(--muted)",
+                                }}
+                              >
+                                {ch.timeStr}
+                              </span>
+                            </div>
+                          </button>
+                        </div>
                       );
                     })}
                   </div>

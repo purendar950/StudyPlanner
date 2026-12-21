@@ -66,6 +66,7 @@ function getInitials(profile: UserProfile | null): string {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const hideShell = pathname?.startsWith("/test");
+  const isCourseWorkspace = Boolean(pathname?.startsWith("/courses/") && pathname !== "/courses");
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [dark, setDark] = useState(false);
@@ -251,7 +252,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const displaySub = profile ? profile.email : "Sign in to sync & unlock ₹99 pass";
 
   return (
-    <div className="sp-app-frame">
+    <div className={`sp-app-frame ${isCourseWorkspace ? "sp-is-workspace" : ""}`}>
       {/* TOP BAR matching router.bynara.id/dashboard */}
       <header className="no-print sp-topbar">
         <div className="sp-topbar-left">
@@ -373,7 +374,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Primary Sidebar Navigation"
         >
           {/* Mobile Drawer Brand Header */}
-          <div className="sp-mobile-drawer-head sp-mobile-only">
+          <div className={`sp-mobile-drawer-head ${isCourseWorkspace ? "" : "sp-mobile-only"}`}>
             <Link href="/" className="sp-brand-link" onClick={() => setMobileOpen(false)}>
               <span className="sp-brand-badge">
                 <span style={{ color: "#ffffff" }}>S</span>

@@ -7311,6 +7311,52 @@ html.dark-mode .mst-badge-ok { color: #34d399; }
   display: none;
 }
 
+.sp-is-workspace .sp-mobile-menu-btn {
+  display: inline-flex;
+}
+
+.sp-is-workspace .sp-sidebar-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.58);
+  z-index: 65;
+}
+
+.sp-is-workspace .sp-sidebar,
+.sp-is-workspace .sp-sidebar.is-collapsed {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 268px;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 14px 12px;
+  align-items: stretch;
+  transform: translateX(-105%);
+  transition: transform 0.2s ease;
+  z-index: 70;
+  overscroll-behavior: contain;
+  box-shadow: 12px 0 36px rgba(2, 6, 23, 0.35);
+}
+
+.sp-is-workspace .sp-sidebar.is-mobile-open {
+  transform: translateX(0);
+}
+
+.sp-is-workspace .sp-mobile-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sp-is-workspace .sp-desktop-only {
+  display: none;
+}
+
 @media (max-width: 899px) {
   .sp-mobile-menu-btn,
   .sp-mobile-only {
