@@ -11,6 +11,7 @@ import {
   listCourses,
   type CourseEnrollment,
 } from "@/lib/courses-client";
+import { scoreTargetExamMatch } from "@/lib/exam-personalization";
 import { getLocalProfile } from "@/lib/supabase";
 
 export default function CoursesPage() {
@@ -23,12 +24,29 @@ export default function CoursesPage() {
   const [syncPlanner, setSyncPlanner] = useState(true);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
+  const [targetExam, setTargetExam] = useState("");
+
+  useEffect(() => {
+    setTargetExam(getLocalProfile()?.target_exam || "");
+    const onProf = () => setTargetExam(getLocalProfile()?.target_exam || "");
+    window.addEventListener("spProfileUpdated", onProf);
+    return () => window.removeEventListener("spProfileUpdated", onProf);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const rows = await listCourses();
-      setCourses(Array.isArray(rows) ? rows : []);
+      const list = Array.isArray(rows) ? rows : [];
+      const curTarget = getLocalProfile()?.target_exam || "";
+      if (curTarget) {
+        list.sort((a, b) => {
+          const sa = scoreTargetExamMatch(`${a.title} ${a.channel_title || ""}`, curTarget);
+          const sb = scoreTargetExamMatch(`${b.title} ${b.channel_title || ""}`, curTarget);
+          return sb - sa;
+        });
+      }
+      setCourses(list);
     } catch {
       setCourses([]);
     } finally {
@@ -205,6 +223,21 @@ export default function CoursesPage() {
                 </span>
               </Link>
               <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
+                {targetExam && scoreTargetExamMatch(`${c.title} ${c.channel_title || ""}`, targetExam) >= 5 && (
+                  <span
+                    style={{
+                      alignSelf: "flex-start",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      padding: "2px 8px",
+                      borderRadius: 999,
+                      background: "var(--emerald-soft)",
+                      color: "var(--emerald)",
+                    }}
+                  >
+                    Matches {targetExam}
+                  </span>
+                )}
                 <Link
                   href={`/courses/${encodeURIComponent(c.id)}`}
                   style={{ fontSize: 14, fontWeight: 800, color: "var(--text)", textDecoration: "none", lineHeight: 1.35 }}

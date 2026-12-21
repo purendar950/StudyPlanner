@@ -10,17 +10,21 @@ import { isExemptFreeExam } from "@/lib/hub-engine";
 import { getLocalProfile, hasPassFor } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
 import { BoardIcon } from "@/components/BoardIcon";
+import { resolveTargetExamProfile, scoreTargetExamMatch } from "@/lib/exam-personalization";
 
 export function ExamsClient({
   initialBoard,
   initialCatalog,
+  explicitBoard = true,
 }: {
   initialBoard: string;
   initialCatalog: ServerBoardCatalog | null;
+  explicitBoard?: boolean;
 }) {
   const router = useRouter();
   const sp = useSearchParams();
-  const board = (sp.get("b") || initialBoard || "ssc").toLowerCase();
+  const urlBoard = sp.get("b");
+  const board = (urlBoard || initialBoard || "ssc").toLowerCase();
 
   const [data, setData] = useState<ServerBoardCatalog | null>(() =>
     board === initialBoard && initialCatalog ? initialCatalog : null
@@ -36,6 +40,25 @@ export function ExamsClient({
     window.addEventListener("spProfileUpdated", onProf);
     return () => window.removeEventListener("spProfileUpdated", onProf);
   }, []);
+
+  useEffect(() => {
+    if (explicitBoard || urlBoard) return;
+    const match = resolveTargetExamProfile(profile?.target_exam);
+    if (!match?.boardId || match.boardId === board) return;
+    let active = true;
+    apiJson<{ boards?: Array<{ id: string; comingSoon?: boolean; hidden?: boolean }> }>("/catalog/v2/boards")
+      .then((res) => {
+        if (!active || !Array.isArray(res?.boards)) return;
+        const ok = res.boards.some((b) => b.id === match.boardId && !b.comingSoon && !b.hidden);
+        if (ok) {
+          router.replace(`/exams?b=${encodeURIComponent(match.boardId)}`);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [explicitBoard, urlBoard, profile?.target_exam, board, router]);
 
   useEffect(() => {
     let active = true;
@@ -67,17 +90,26 @@ export function ExamsClient({
     };
   }, [board]);
 
+  const targetExam = profile?.target_exam || "";
+
   const items = useMemo(() => {
     const list = (data?.items || []).filter((it) => !it.hidden);
     const q = query.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(
-      (it) =>
-        it.title.toLowerCase().includes(q) ||
-        (it.subtitle || "").toLowerCase().includes(q) ||
-        it.id.toLowerCase().includes(q)
-    );
-  }, [data, query]);
+    const filtered = !q
+      ? list
+      : list.filter(
+          (it) =>
+            it.title.toLowerCase().includes(q) ||
+            (it.subtitle || "").toLowerCase().includes(q) ||
+            it.id.toLowerCase().includes(q)
+        );
+    if (!targetExam || q) return filtered;
+    return [...filtered].sort((a, b) => {
+      const sa = scoreTargetExamMatch(`${a.title} ${a.id} ${a.subtitle || ""}`, targetExam);
+      const sb = scoreTargetExamMatch(`${b.title} ${b.id} ${b.subtitle || ""}`, targetExam);
+      return sb - sa;
+    });
+  }, [data, query, targetExam]);
 
   const notifySoon = (title: string) => {
     setToast(`${title} — tests not uploaded yet`);
@@ -137,7 +169,11 @@ export function ExamsClient({
           const pkgKey = board === "railway" ? "rrb" : board;
           const hasBoardPass = hasPassFor([pkgKey, board], profile);
           const showDemoBadge = !isSoon && !isExempt && !hasBoardPass;
-          const badgeTxt = item.badge || (isSoon ? "COMING SOON" : "");
+          const isTargetHit =
+            !isSoon &&
+            Boolean(targetExam) &&
+            scoreTargetExamMatch(`${item.title} ${item.id} ${item.subtitle || ""}`, targetExam) >= 5;
+          const badgeTxt = item.badge || (isSoon ? "COMING SOON" : isTargetHit ? "YOUR TARGET" : "");
           const isSoonBadge = /soon/i.test(badgeTxt) || isSoon;
 
           if (isSoon) {

@@ -295,6 +295,7 @@ async def compute_rank_and_toppers(
     time_taken: int,
     full_marks: float = 0,
     at_no: int = 1,
+    user_id: str | None = None,
 ) -> dict[str, Any]:
     first_only_filter = {"quiz_id": db.eq_(quiz_id), "status": "eq.completed", "at_no": "eq.1"}
     (
@@ -321,7 +322,7 @@ async def compute_rank_and_toppers(
             order="score.desc,time_taken.asc",
             limit=10,
         ),
-        db.select("attempts", select="score,time_taken,correct,wrong", filters=first_only_filter, limit=2000),
+        db.select("attempts", select="user_id,score,time_taken,correct,wrong", filters=first_only_filter, limit=2000),
         db.select(
             "question_stats",
             select="local_id,correct_count,wrong_count,skip_count,opt1_count,opt2_count,opt3_count,opt4_count,total_time_sec,timed_count",
@@ -398,6 +399,48 @@ async def compute_rank_and_toppers(
         reverse=True,
     )
 
+    state_name: str | None = None
+    state_rank: int | None = None
+    state_projected_rank: int | None = None
+    state_total: int | None = None
+    state_percentile: str | None = None
+
+    if user_id and all_rows:
+        try:
+            u_prof, _ = await db.select(
+                "profiles",
+                select="state",
+                filters={"id": db.eq_(user_id)},
+                limit=1,
+            )
+            raw_state = str((u_prof[0].get("state") if u_prof else "") or "").strip()
+            if raw_state:
+                state_name = raw_state
+                st_profiles, _ = await db.select(
+                    "profiles",
+                    select="id",
+                    filters={"state": db.eq_(raw_state)},
+                    limit=5000,
+                )
+                state_uids = {str(p.get("id") or "") for p in st_profiles if p.get("id")}
+                state_uids.add(str(user_id))
+                st_rows = [r for r in all_rows if str(r.get("user_id") or "") in state_uids]
+                if st_rows:
+                    st_tot = len(st_rows)
+                    st_higher = sum(
+                        1
+                        for r in st_rows
+                        if float(r.get("score") or 0) > float(score)
+                        or (float(r.get("score") or 0) == float(score) and int(r.get("time_taken") or 0) < int(time_taken or 0))
+                    )
+                    st_standing = st_higher + 1
+                    state_total = st_tot
+                    state_projected_rank = st_standing
+                    state_rank = st_standing if is_first_attempt else 0
+                    state_percentile = calc_percentile(st_standing, st_tot) if is_first_attempt else "0.00"
+        except Exception as exc:
+            logger.debug("State leaderboard lookup skipped for user=%s: %s", user_id, exc)
+
     return {
         "rank": rank,
         "percentile": percentile,
@@ -405,6 +448,11 @@ async def compute_rank_and_toppers(
         "projectedRank": standing_rank,
         "projectedPercentile": standing_pct,
         "total": total,
+        "stateName": state_name,
+        "stateRank": state_rank,
+        "stateProjectedRank": state_projected_rank,
+        "stateTotal": state_total,
+        "statePercentile": state_percentile,
         "avgScore": avg_score,
         "avgTime": avg_time,
         "avgAcc": avg_acc,

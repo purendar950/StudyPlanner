@@ -11,12 +11,13 @@ export default async function ExamsPage({
 }) {
   const sp = await searchParams;
   const rawB = Array.isArray(sp.b) ? sp.b[0] : sp.b;
+  const explicitBoard = Boolean(rawB);
   const board = (rawB || "ssc").toLowerCase();
   const catalog = readServerBoard(board);
 
   return (
     <Suspense>
-      <ExamsClient initialBoard={board} initialCatalog={catalog} />
+      <ExamsClient initialBoard={board} initialCatalog={catalog} explicitBoard={explicitBoard} />
     </Suspense>
   );
 }

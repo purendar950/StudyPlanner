@@ -72,6 +72,11 @@ export interface RankSummary {
   projectedRank?: number;
   projectedPercentile?: string;
   total: number;
+  stateName?: string | null;
+  stateRank?: number | null;
+  stateProjectedRank?: number | null;
+  stateTotal?: number | null;
+  statePercentile?: string | null;
   avgScore: number | null;
   avgTime?: number | null;
   avgAcc?: number | null;

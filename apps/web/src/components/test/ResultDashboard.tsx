@@ -789,6 +789,14 @@ export function ResultDashboard({
                 <span>Rank {rankData.rank}/{rankData.total}</span>
                 <span>·</span>
                 <span>Percentile {rankData.percentile}%</span>
+                {rankData.stateName && (rankData.stateTotal || 0) > 0 && (
+                  <>
+                    <span>·</span>
+                    <span>
+                      {rankData.stateName} #{rankData.stateRank || 1}/{rankData.stateTotal}
+                    </span>
+                  </>
+                )}
               </>
             )}
             {rankData.avgScore !== null && (
@@ -833,6 +841,28 @@ export function ResultDashboard({
             </>
           )}
         </div>
+        {rankData.stateName && (rankData.stateTotal || 0) > 0 && (
+          <div className="att-stat">
+            {rankData.isFirstAttempt === false ? (
+              <>
+                <b style={{ color: "var(--muted)", fontSize: 15 }}>Unranked</b>
+                <span>
+                  {rankData.stateName} (Practice #{rankData.stateProjectedRank || 1}/{rankData.stateTotal})
+                </span>
+              </>
+            ) : (
+              <>
+                <b style={{ color: "#06b6d4" }}>
+                  #{rankData.stateRank || 1}{" "}
+                  <small style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>
+                    / {rankData.stateTotal}
+                  </small>
+                </b>
+                <span>{rankData.stateName} Rank</span>
+              </>
+            )}
+          </div>
+        )}
         <div className="att-stat">
           {rankData.isFirstAttempt === false ? (
             <>

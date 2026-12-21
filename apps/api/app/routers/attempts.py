@@ -538,6 +538,7 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         scored["timeTaken"],
         float(scored["totalMarks"]),
         at_no=int(row["at_no"] or 1),
+        user_id=user.id,
     )
     return {
         "atNo": row["at_no"],
@@ -605,6 +606,7 @@ async def update_attempt(body: UpdateAttemptReq, user: AuthUser = Depends(requir
         scored["timeTaken"],
         float(scored["totalMarks"]),
         at_no=int(prev["at_no"] or 1),
+        user_id=user.id,
     )
     return {
         "score": scored["score"],
@@ -729,6 +731,7 @@ async def rank_and_toppers(
         server_time_taken,
         server_total_marks,
         at_no=server_at_no,
+        user_id=user.id,
     )
 
 

@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { apiFetch, apiJson } from "@/lib/api";
 import { importCourse } from "@/lib/courses-client";
+import { resolveTargetExamProfile } from "@/lib/exam-personalization";
 import { createPlan, rescheduleOverdue } from "@/lib/planner-client";
+import { getLocalProfile } from "@/lib/supabase";
 import { MockAutoScheduler } from "./MockAutoScheduler";
 
 type View = "day" | "week" | "month" | "year";
@@ -324,9 +326,13 @@ export function PlannerClient() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [planId, setPlanId] = useState("");
   const planIdRef = useRef("");
-  const [planExam, setPlanExam] = useState("General");
-  const [planExamSlug, setPlanExamSlug] = useState("cgl");
-  const [planBoardSlug, setPlanBoardSlug] = useState("ssc");
+  const targetExamMatch = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    return resolveTargetExamProfile(getLocalProfile()?.target_exam);
+  }, []);
+  const [planExam, setPlanExam] = useState(targetExamMatch?.displayLabel || "General");
+  const [planExamSlug, setPlanExamSlug] = useState(targetExamMatch?.examSlug || "cgl");
+  const [planBoardSlug, setPlanBoardSlug] = useState(targetExamMatch?.boardId || "ssc");
   const [loading, setLoading] = useState(true);
   const [authNeeded, setAuthNeeded] = useState(false);
   const [msg, setMsg] = useState("");
@@ -363,8 +369,8 @@ export function PlannerClient() {
       if (plan?.id) {
         planIdRef.current = plan.id;
         setPlanId(plan.id);
-        const exSlug = String(plan.exam || "cgl").trim().toLowerCase();
-        const bdSlug = String(plan.board || "ssc").trim().toLowerCase();
+        const exSlug = String(plan.exam || targetExamMatch?.examSlug || "cgl").trim().toLowerCase();
+        const bdSlug = String(plan.board || targetExamMatch?.boardId || "ssc").trim().toLowerCase();
         setPlanExamSlug(exSlug || "cgl");
         setPlanBoardSlug(bdSlug || "ssc");
         setPlanExam(EXAM_DISPLAY_LABELS[exSlug] || (plan.exam ? plan.exam.toUpperCase() : "General"));
@@ -373,6 +379,12 @@ export function PlannerClient() {
       } else {
         planIdRef.current = "";
         setPlanId("");
+        const profTarget = resolveTargetExamProfile(getLocalProfile()?.target_exam);
+        if (profTarget?.examSlug && profTarget?.boardId) {
+          setPlanExamSlug(profTarget.examSlug);
+          setPlanBoardSlug(profTarget.boardId);
+          setPlanExam(profTarget.displayLabel);
+        }
         setTasks([]);
       }
       setMsg("");
@@ -497,7 +509,12 @@ export function PlannerClient() {
     }
     setMsg("");
     try {
-      const { exam, board } = inferExamBoard(topics.join(" "));
+      const joined = topics.join(" ");
+      const profTarget = resolveTargetExamProfile(getLocalProfile()?.target_exam);
+      const inferred = inferExamBoard(joined);
+      const hasExplicitExamKeyword = /\b(group\s*-?\s*d|ntpc|alp|technician|je|junior engineer|rrb|railway|chsl|mts|steno|stenographer|cgl)\b/i.test(joined);
+      const exam = hasExplicitExamKeyword || !profTarget?.examSlug ? inferred.exam : profTarget.examSlug;
+      const board = hasExplicitExamKeyword || !profTarget?.boardId ? inferred.board : profTarget.boardId;
       const p = await createPlan(exam, board, `AI Plan · ${topics[0].slice(0, 40)}`);
       if (!p?.id) throw new Error("Could not create plan");
       setPlanId(p.id);
@@ -798,7 +815,7 @@ export function PlannerClient() {
         <label className="text-xs font-medium text-muted-foreground block mb-1.5 mt-3">Topics to cover</label>
         <textarea
           rows={3}
-          placeholder="e.g. JEE Physics Chap 6, NEET NCERT Botany..."
+          placeholder={`e.g. ${targetExamMatch?.displayLabel || "SSC CGL"} Quant, Reasoning PYQs, English Vocab...`}
           value={genTopics}
           onChange={(e) => setGenTopics(e.target.value)}
           className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground min-h-[72px] focus:outline-none focus:border-emerald-500/50 transition-colors resize-none"

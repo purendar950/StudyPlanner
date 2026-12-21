@@ -13,6 +13,9 @@ import {
   type RecentVisitEntry,
 } from "@/lib/recent-tracker";
 import { BoardIcon } from "@/components/BoardIcon";
+import { resolveTargetExamProfile, scoreTargetExamMatch } from "@/lib/exam-personalization";
+import { getLocalProfile } from "@/lib/supabase";
+import type { UserProfile } from "@/lib/types";
 
 const DEFAULT_FEATURED: FeaturedCardItem[] = [
   {
@@ -62,6 +65,14 @@ export function HomeClient({
   const [mostList, setMostList] = useState<RecentVisitEntry[]>([]);
   const [recentExpanded, setRecentExpanded] = useState(false);
   const [mostExpanded, setMostExpanded] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    setProfile(getLocalProfile());
+    const onProf = () => setProfile(getLocalProfile());
+    window.addEventListener("spProfileUpdated", onProf);
+    return () => window.removeEventListener("spProfileUpdated", onProf);
+  }, []);
 
   useEffect(() => {
     try {
@@ -180,16 +191,40 @@ export function HomeClient({
     );
   };
 
+  const targetExam = profile?.target_exam || "";
+  const targetMatch = useMemo(() => resolveTargetExamProfile(targetExam), [targetExam]);
+
   const q = query.trim().toLowerCase();
   const filteredBoards = useMemo(() => {
-    if (!q) return visibleBoards;
-    return visibleBoards.filter(
-      (b) =>
-        b.title.toLowerCase().includes(q) ||
-        b.subtitle.toLowerCase().includes(q) ||
-        b.id.toLowerCase().includes(q)
-    );
-  }, [visibleBoards, q]);
+    const base = !q
+      ? visibleBoards
+      : visibleBoards.filter(
+          (b) =>
+            b.title.toLowerCase().includes(q) ||
+            b.subtitle.toLowerCase().includes(q) ||
+            b.id.toLowerCase().includes(q)
+        );
+    if (!targetMatch?.boardId) return base;
+    return [...base].sort((a, b) => {
+      const aHit = a.id === targetMatch.boardId ? 1 : 0;
+      const bHit = b.id === targetMatch.boardId ? 1 : 0;
+      return bHit - aHit;
+    });
+  }, [visibleBoards, q, targetMatch]);
+
+  const recommendedExams = useMemo(() => {
+    if (!targetExam) return [];
+    const scored = allExams
+      .filter((it) => !it.hidden && !it.comingSoon)
+      .map((it) => {
+        const textScore = scoreTargetExamMatch(`${it.title} ${it.id} ${it.subtitle || ""}`, targetExam);
+        const boardBonus = targetMatch?.boardId && it.boardId === targetMatch.boardId ? 1 : 0;
+        return { it, score: textScore + boardBonus };
+      })
+      .filter((x) => x.score >= 5)
+      .sort((a, b) => b.score - a.score);
+    return scored.slice(0, 3).map((x) => x.it);
+  }, [allExams, targetExam, targetMatch]);
 
   const matchingExams = useMemo(() => {
     if (q.length < 2) return [];
@@ -239,11 +274,42 @@ export function HomeClient({
         )}
       </div>
 
+      {!q && recommendedExams.length > 0 && (
+        <section className="mmh-rc-sec" style={{ marginTop: 6, marginBottom: 16 }}>
+          <div className="mmh-rc-hdr">
+            RECOMMENDED FOR YOU · {targetExam.toUpperCase()}
+            {profile?.state ? ` (${profile.state.toUpperCase()})` : ""}
+          </div>
+          <div className="mmh-nav-list">
+            {recommendedExams.map((item, idx) => (
+              <Link
+                key={`rec-${item.boardId}-${item.id}`}
+                href={`/exams/mocks?${encodeURIComponent(item.id)}&b=${encodeURIComponent(item.boardId || "ssc")}`}
+                className="mmh-nav-card"
+              >
+                <BoardIcon id={item.id} icon={item.icon} idx={idx} logo={item.boardId ? boardLogoMap[item.boardId] : undefined} />
+                <span className="mmh-nc-body">
+                  <span className="mmh-nc-title">
+                    <span>{item.title}</span>
+                    <span className="mmh-nc-badge new">YOUR TARGET</span>
+                  </span>
+                  <span className="mmh-nc-meta">{item.subtitle || (item.boardId || "").toUpperCase()}</span>
+                </span>
+                <span className="mmh-nc-chev">
+                  <ChevronRight size={18} />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {!q && <div className="mmh-rc-hdr" style={{ marginTop: 6 }}>EXAM BOARDS</div>}
       <div className="mmh-nav-list">
         {filteredBoards.map((board, idx) => {
           const isSoon = Boolean(board.comingSoon);
-          const badgeTxt = board.badge || (isSoon ? "COMING SOON" : "");
+          const isTargetBoard = Boolean(targetMatch?.boardId && board.id === targetMatch.boardId);
+          const badgeTxt = board.badge || (isSoon ? "COMING SOON" : isTargetBoard ? "YOUR TARGET" : "");
           const isSoonBadge = /soon/i.test(badgeTxt) || isSoon;
 
           if (isSoon) {

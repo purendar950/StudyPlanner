@@ -170,7 +170,13 @@ export default function MyPassesPage() {
         setCatalogPackages(profileData.catalogPackages || []);
         setPayments(profileData.payments || []);
         if (profileData.profile) {
-          saveLocalProfile({ ...cached, ...profileData.profile, passes: mergedPasses });
+          const mergedProf = { ...cached, ...profileData.profile, passes: mergedPasses };
+          saveLocalProfile(mergedProf);
+          setProfile(mergedProf);
+          const mob = String(profileData.profile.mobile || cached.mobile || "").trim();
+          if (mob) {
+            setNoteInput((cur) => cur || `Phone: ${mob}`);
+          }
         }
       }
       if (ordersData?.orders) {
