@@ -200,8 +200,8 @@ export function CourseQuizTab({
   if (submitted) {
     const score = questions.filter((q) => q.userAnswer === q.correctAnswer).length;
     return (
-      <div style={{ display: "flex", flexDirection: "column", height: "100%", overflowY: "auto", padding: 14, gap: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, overflowY: "auto", padding: 14, gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexShrink: 0 }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text)" }}>
               Score: {score} / {questions.length}
@@ -233,6 +233,7 @@ export function CourseQuizTab({
             <div
               key={qi}
               style={{
+                flexShrink: 0,
                 padding: 12,
                 borderRadius: 12,
                 border: `1px solid ${right ? "rgba(16,185,129,0.35)" : "rgba(244,63,94,0.35)"}`,
@@ -265,15 +266,15 @@ export function CourseQuizTab({
 
   const cur = questions[idx];
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: 14, gap: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--muted)", fontWeight: 700 }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, padding: 14, gap: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--muted)", fontWeight: 700, flexShrink: 0 }}>
         <span>
           Question {idx + 1} of {questions.length}
         </span>
         <span>{questions.filter((q) => q.userAnswer !== undefined).length} answered</span>
       </div>
-      <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text)", lineHeight: 1.45 }}>{cur.question}</div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, overflowY: "auto" }}>
+      <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text)", lineHeight: 1.45, flexShrink: 0 }}>{cur.question}</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, minHeight: 0, overflowY: "auto" }}>
         {cur.options.map((opt, oi) => {
           const picked = cur.userAnswer === oi;
           return (
@@ -284,6 +285,7 @@ export function CourseQuizTab({
                 setQuestions((all) => all.map((item, i) => (i === idx ? { ...item, userAnswer: oi } : item)))
               }
               style={{
+                flexShrink: 0,
                 textAlign: "left",
                 padding: "10px 12px",
                 borderRadius: 10,
@@ -300,7 +302,7 @@ export function CourseQuizTab({
           );
         })}
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexShrink: 0 }}>
         <button
           type="button"
           disabled={idx === 0}

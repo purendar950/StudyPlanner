@@ -195,6 +195,7 @@ export function NotesTab({
           padding: "8px 10px",
           borderBottom: "1px solid var(--border)",
           flexWrap: "wrap",
+          flexShrink: 0,
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
@@ -287,7 +288,7 @@ export function NotesTab({
         data-placeholder="Type lecture notes here... Click [Timestamp] to link the current video second."
         style={{
           flex: 1,
-          minHeight: 260,
+          minHeight: 0,
           overflowY: "auto",
           padding: 14,
           fontSize: 13,

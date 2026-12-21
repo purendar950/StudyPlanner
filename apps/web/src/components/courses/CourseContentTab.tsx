@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, Check, ChevronDown, ListTree } from "lucide-react";
 import { formatHms, formatShortDur, type CourseChapter, type CourseVideo } from "@/lib/courses-client";
 
@@ -25,6 +25,19 @@ export function CourseContentTab({
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [reordering, setReordering] = useState(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || !currentVideoId) return;
+    const activeEl = list.querySelector<HTMLElement>("[data-active-video='true']");
+    if (!activeEl) return;
+    const lRect = list.getBoundingClientRect();
+    const aRect = activeEl.getBoundingClientRect();
+    if (aRect.top < lRect.top || aRect.bottom > lRect.bottom) {
+      list.scrollTop += aRect.top - lRect.top - 10;
+    }
+  }, [currentVideoId]);
 
   const completedCount = useMemo(() => videos.filter((v) => v.completed).length, [videos]);
   const pct = videos.length ? Math.round((completedCount / videos.length) * 100) : 0;
@@ -48,7 +61,7 @@ export function CourseContentTab({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div style={{ padding: "12px 14px", borderBottom: "1px solid var(--border)" }}>
+      <div style={{ padding: "12px 14px", borderBottom: "1px solid var(--border)", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <span style={{ fontSize: 14, fontWeight: 800, color: "var(--text)" }}>Course Content</span>
@@ -109,7 +122,19 @@ export function CourseContentTab({
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div
+        ref={listRef}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          WebkitOverflowScrolling: "touch",
+          padding: 10,
+          display: "flex",
+          flexDirection: "column",
+          gap: 8,
+        }}
+      >
         {videos.map((v, idx) => {
           const isCurrent = v.youtube_video_id === currentVideoId;
           const chapters = chaptersMap[v.youtube_video_id] || v.chapters_json || [];
@@ -118,7 +143,9 @@ export function CourseContentTab({
           return (
             <div
               key={v.youtube_video_id}
+              data-active-video={isCurrent ? "true" : undefined}
               style={{
+                flexShrink: 0,
                 borderRadius: 12,
                 border: isCurrent ? "1px solid rgba(16,185,129,0.45)" : "1px solid var(--border)",
                 background: isCurrent ? "rgba(16,185,129,0.08)" : "var(--surface-2)",

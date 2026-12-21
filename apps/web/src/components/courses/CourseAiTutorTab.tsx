@@ -153,6 +153,7 @@ export function CourseAiTutorTab({
           justifyContent: "space-between",
           padding: "10px 14px",
           borderBottom: "1px solid var(--border)",
+          flexShrink: 0,
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
@@ -188,7 +189,7 @@ export function CourseAiTutorTab({
         )}
       </div>
 
-      <div ref={listRef} style={{ flex: 1, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div ref={listRef} style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
         {messages.length === 0 ? (
           <div style={{ margin: "auto 0", textAlign: "center", display: "flex", flexDirection: "column", gap: 10 }}>
             <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>
@@ -221,6 +222,7 @@ export function CourseAiTutorTab({
             <div
               key={idx}
               style={{
+                flexShrink: 0,
                 alignSelf: m.role === "user" ? "flex-end" : "flex-start",
                 maxWidth: "90%",
                 padding: "9px 12px",
@@ -244,7 +246,7 @@ export function CourseAiTutorTab({
           e.preventDefault();
           void send(input);
         }}
-        style={{ display: "flex", gap: 8, padding: 10, borderTop: "1px solid var(--border)" }}
+        style={{ display: "flex", gap: 8, padding: 10, borderTop: "1px solid var(--border)", flexShrink: 0 }}
       >
         <input
           value={input}

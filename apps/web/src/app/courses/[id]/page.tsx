@@ -271,14 +271,40 @@ function CourseWorkspaceInner() {
       </div>
 
       {/* Main Split Workspace */}
-      <div
-        style={{
-          display: "grid",
-          gap: 16,
-          gridTemplateColumns: focusView ? "1fr" : "minmax(0, 1.55fr) minmax(320px, 1fr)",
-          alignItems: "start",
-        }}
-      >
+      <style>{`
+        .sp-course-split {
+          display: grid;
+          gap: 16px;
+          align-items: start;
+          grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
+        }
+        .sp-course-split--focus {
+          grid-template-columns: 1fr;
+        }
+        .sp-course-workbench {
+          position: sticky;
+          top: 72px;
+          display: flex;
+          flex-direction: column;
+          height: calc(100vh - 96px);
+          min-height: 480px;
+          max-height: 780px;
+          padding: 0 !important;
+          overflow: hidden;
+        }
+        @media (max-width: 960px) {
+          .sp-course-split {
+            grid-template-columns: 1fr;
+          }
+          .sp-course-workbench {
+            position: static;
+            height: 560px;
+            min-height: 460px;
+            max-height: none;
+          }
+        }
+      `}</style>
+      <div className={focusView ? "sp-course-split sp-course-split--focus" : "sp-course-split"}>
         {/* LEFT COLUMN */}
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
           {leftMode === "videos" && currentVideo ? (
@@ -457,18 +483,8 @@ function CourseWorkspaceInner() {
 
         {/* RIGHT WORKBENCH */}
         {!focusView && (
-          <div
-            className="sp-card"
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              height: "calc(100vh - 130px)",
-              minHeight: 520,
-              maxHeight: 780,
-              overflow: "hidden",
-            }}
-          >
-            <div style={{ padding: 8, borderBottom: "1px solid var(--border)", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
+          <div className="sp-card sp-course-workbench">
+            <div style={{ padding: 8, borderBottom: "1px solid var(--border)", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, flexShrink: 0 }}>
               {(
                 [
                   { id: "content", label: "Content", Icon: ListVideo, accent: "var(--text)" },
@@ -506,7 +522,7 @@ function CourseWorkspaceInner() {
               })}
             </div>
 
-            <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
+            <div style={{ flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
               {tab === "content" && (
                 <CourseContentTab
                   videos={videos}
