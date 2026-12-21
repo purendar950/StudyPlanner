@@ -349,15 +349,37 @@ export async function findCoursePyqs(body: {
   });
 }
 
+export type CompleteNotesChunkResult = {
+  ok: boolean;
+  contentHtml: string;
+  chunkHtml?: string;
+  chunkIndex?: number;
+  nextChunkIndex?: number | null;
+  totalChunks?: number;
+  coverageLabel?: string;
+  nextSectionNumber?: number;
+  hasTranscript?: boolean;
+  updatedAt: string;
+  provider?: string;
+  model?: string;
+};
+
 export async function generateCompleteVideoNotes(
   enrollmentId: string,
-  videoId: string
-): Promise<{ ok: boolean; contentHtml: string; updatedAt: string; provider?: string; model?: string }> {
+  videoId: string,
+  opts?: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean }
+): Promise<CompleteNotesChunkResult> {
   return apiJson(
     `/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}/generate`,
     {
       method: "POST",
-      body: JSON.stringify({ style: "complete", provider: activeProviderPayload() }),
+      body: JSON.stringify({
+        style: "complete",
+        chunkIndex: opts?.chunkIndex ?? 0,
+        sectionOffset: opts?.sectionOffset ?? 1,
+        finalize: Boolean(opts?.finalize),
+        provider: activeProviderPayload(),
+      }),
     }
   );
 }

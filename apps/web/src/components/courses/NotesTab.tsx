@@ -15,6 +15,7 @@ import {
   NotebookPen,
   Save,
   Sparkles,
+  Square,
   Underline,
 } from "lucide-react";
 import {
@@ -23,6 +24,49 @@ import {
   notifyCourseNoteUpdated,
   saveCourseNote,
 } from "@/lib/courses-client";
+
+const CP1252_EXTRA: Record<string, number> = {
+  "\u20ac": 0x80, "\u201a": 0x82, "\u0192": 0x83, "\u201e": 0x84, "\u2026": 0x85,
+  "\u2020": 0x86, "\u2021": 0x87, "\u02c6": 0x88, "\u2030": 0x89, "\u0160": 0x8a,
+  "\u2039": 0x8b, "\u0152": 0x8c, "\u017d": 0x8e, "\u2018": 0x91, "\u2019": 0x92,
+  "\u201c": 0x93, "\u201d": 0x94, "\u2022": 0x95, "\u2013": 0x96, "\u2014": 0x97,
+  "\u02dc": 0x98, "\u2122": 0x99, "\u0161": 0x9a, "\u203a": 0x9b, "\u0153": 0x9c,
+  "\u017e": 0x9e, "\u0178": 0x9f,
+};
+const MOJIBAKE_RE = /[\u00c2\u00c3\u00e2\u00e0\u00f0][\u0080-\u00ff\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2013-\u203a\u20ac\u2122]+/g;
+
+function fixMojibake(text: string): string {
+  if (!text || !/[\u00c2\u00c3\u00e2\u00e0\u00f0]/.test(text)) return text;
+  const decoder = typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8", { fatal: true }) : null;
+  if (!decoder) return text;
+  return text.replace(MOJIBAKE_RE, (seg) => {
+    const bytes = new Uint8Array(seg.length);
+    for (let i = 0; i < seg.length; i++) {
+      const ch = seg[i];
+      const code = seg.charCodeAt(i);
+      if (code <= 0xff) {
+        bytes[i] = code;
+      } else if (CP1252_EXTRA[ch] !== undefined) {
+        bytes[i] = CP1252_EXTRA[ch];
+      } else {
+        return seg;
+      }
+    }
+    try {
+      return decoder.decode(bytes) || seg;
+    } catch {
+      return seg;
+    }
+  });
+}
+
+function cleanLoadedNoteHtml(raw: string): string {
+  if (!raw) return "";
+  return fixMojibake(raw)
+    .replace(/>\s*\r?\n\s*</g, "><")
+    .replace(/<p>\s*(?:&nbsp;|<br\s*\/?>)?\s*<\/p>/gi, "")
+    .trim();
+}
 
 function parseTimestampSec(raw: string): number | null {
   const clean = raw.replace(/[\[\]]/g, "").trim();
@@ -80,6 +124,7 @@ export function NotesTab({
   const saveTimerRef = useRef<number | null>(null);
   const dirtyRef = useRef(false);
   const loadedRef = useRef(false);
+  const cancelGenRef = useRef(false);
 
   const [status, setStatus] = useState<"loading" | "idle" | "saving" | "saved" | "error">("loading");
   const [started, setStarted] = useState(false);
@@ -87,6 +132,7 @@ export function NotesTab({
   const [copied, setCopied] = useState(false);
   const [aiNotesBusy, setAiNotesBusy] = useState(false);
   const [aiNotesErr, setAiNotesErr] = useState("");
+  const [aiProgress, setAiProgress] = useState<{ done: number; total: number; label: string } | null>(null);
 
   const persistNow = useCallback(
     async (html: string, eid = enrollmentId, vid = videoId) => {
@@ -109,7 +155,7 @@ export function NotesTab({
     loadedRef.current = false;
     dirtyRef.current = false;
 
-    const cached = readLocalNote(enrollmentId, videoId);
+    const cached = cleanLoadedNoteHtml(readLocalNote(enrollmentId, videoId));
     const hasCachedText = cached.replace(/<[^>]*>/g, "").trim().length > 0;
     if (hasCachedText) {
       setHtmlState(cached);
@@ -124,7 +170,7 @@ export function NotesTab({
     void getCourseNote(enrollmentId, videoId)
       .then((res) => {
         if (!alive) return;
-        const remote = res.contentHtml || "";
+        const remote = cleanLoadedNoteHtml(res.contentHtml || "");
         const hasRemote = remote.replace(/<[^>]*>/g, "").trim().length > 0;
         const finalHtml = dirtyRef.current ? (editorRef.current?.innerHTML || cached) : (hasRemote ? remote : cached);
         const hasFinal = finalHtml.replace(/<[^>]*>/g, "").trim().length > 0;
@@ -167,7 +213,7 @@ export function NotesTab({
     const onExternalUpdate = (ev: Event) => {
       const detail = (ev as CustomEvent<{ enrollmentId: string; videoId: string; contentHtml: string }>).detail;
       if (!detail || detail.enrollmentId !== enrollmentId || detail.videoId !== videoId) return;
-      const next = detail.contentHtml || "";
+      const next = cleanLoadedNoteHtml(detail.contentHtml || "");
       setHtmlState(next);
       setStarted(next.replace(/<[^>]*>/g, "").trim().length > 0);
       dirtyRef.current = false;
@@ -179,22 +225,78 @@ export function NotesTab({
 
   const handleGenerateFullNotes = async () => {
     if (aiNotesBusy) return;
+    cancelGenRef.current = false;
     setAiNotesBusy(true);
     setAiNotesErr("");
+    setAiProgress({ done: 0, total: 1, label: "Fetching lecture transcript..." });
+
     try {
-      const res = await generateCompleteVideoNotes(enrollmentId, videoId);
-      const html = res.contentHtml || "";
-      setHtmlState(html);
-      setStarted(true);
-      dirtyRef.current = false;
-      notifyCourseNoteUpdated(enrollmentId, videoId, html);
-      if (editorRef.current) editorRef.current.innerHTML = html;
+      let chunkIndex: number | null = 0;
+      let sectionOffset = 1;
+      let totalChunks = 0;
+      let hasTranscript = false;
+      let latestHtml = "";
+
+      while (chunkIndex !== null && !cancelGenRef.current) {
+        const stepLabel =
+          totalChunks > 0 ? `Part ${chunkIndex + 1} / ${totalChunks}` : "Part 1...";
+        setAiProgress({
+          done: chunkIndex,
+          total: Math.max(1, totalChunks),
+          label: `Writing ${stepLabel}...`,
+        });
+        const res = await generateCompleteVideoNotes(enrollmentId, videoId, {
+          chunkIndex,
+          sectionOffset,
+        });
+        latestHtml = cleanLoadedNoteHtml(res.contentHtml || "");
+        hasTranscript = Boolean(res.hasTranscript);
+        totalChunks = Number(res.totalChunks || (hasTranscript ? 1 : 1));
+        sectionOffset = Number(res.nextSectionNumber || sectionOffset + 1);
+
+        setHtmlState(latestHtml);
+        setStarted(true);
+        dirtyRef.current = false;
+        notifyCourseNoteUpdated(enrollmentId, videoId, latestHtml);
+        if (editorRef.current) {
+          editorRef.current.innerHTML = latestHtml;
+          editorRef.current.scrollTop = editorRef.current.scrollHeight;
+        }
+
+        const nextIdx = res.nextChunkIndex;
+        setAiProgress({
+          done: nextIdx === null || nextIdx === undefined ? totalChunks : nextIdx,
+          total: totalChunks,
+          label: res.coverageLabel ? `Covered ${res.coverageLabel}` : `Completed ${stepLabel}`,
+        });
+        chunkIndex = typeof nextIdx === "number" ? nextIdx : null;
+      }
+
+      if (hasTranscript && !cancelGenRef.current && latestHtml) {
+        setAiProgress({
+          done: totalChunks,
+          total: totalChunks + 1,
+          label: "Adding Quick Revision & Exam Summary...",
+        });
+        const fin = await generateCompleteVideoNotes(enrollmentId, videoId, {
+          chunkIndex: totalChunks,
+          sectionOffset,
+          finalize: true,
+        });
+        const finalHtml = cleanLoadedNoteHtml(fin.contentHtml || latestHtml);
+        setHtmlState(finalHtml);
+        notifyCourseNoteUpdated(enrollmentId, videoId, finalHtml);
+        if (editorRef.current) editorRef.current.innerHTML = finalHtml;
+      }
+
       setStatus("saved");
-      window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2000);
+      window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2200);
     } catch (err) {
       setAiNotesErr(err instanceof Error ? err.message : "Could not generate AI lecture notes.");
     } finally {
       setAiNotesBusy(false);
+      setAiProgress(null);
+      cancelGenRef.current = false;
     }
   };
 
@@ -368,12 +470,176 @@ export function NotesTab({
           opacity: 0.65;
           pointer-events: none;
         }
-        .sp-notes-editor ul { list-style: disc; padding-left: 20px; margin: 6px 0; }
-        .sp-notes-editor ol { list-style: decimal; padding-left: 20px; margin: 6px 0; }
-        .sp-notes-editor h2, .sp-notes-editor h3, .sp-notes-editor h4 { font-size: 14.5px; font-weight: 800; margin: 12px 0 5px; }
-        .sp-notes-editor blockquote { margin: 8px 0; }
-        .sp-notes-editor [data-timestamp] { cursor: pointer; font-family: monospace; background: rgba(16,185,129,0.14); padding: 1px 6px; border-radius: 6px; }
-        .sp-notes-editor [data-timestamp]:hover { text-decoration: underline; }
+        .sp-notes-editor p { margin: 0 0 6px; }
+        .sp-notes-editor p:last-child { margin-bottom: 0; }
+        .sp-notes-editor ul { list-style: disc; padding-left: 18px; margin: 5px 0 7px; }
+        .sp-notes-editor ol { list-style: decimal; padding-left: 18px; margin: 5px 0 7px; }
+        .sp-notes-editor li { margin: 3px 0; line-height: 1.5; }
+        .sp-notes-editor li strong { color: var(--text); }
+        .sp-notes-editor h2 { font-size: 15px; font-weight: 800; margin: 0 0 6px; line-height: 1.3; color: var(--text); }
+        .sp-notes-editor h3, .sp-notes-editor h4 { font-size: 13.5px; font-weight: 800; margin: 10px 0 5px; line-height: 1.35; }
+        .sp-notes-editor hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+        .sp-notes-editor code {
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 11.5px;
+          background: rgba(148,163,184,0.16);
+          padding: 1px 5px;
+          border-radius: 5px;
+        }
+        .sp-notes-editor sub, .sp-notes-editor sup { font-size: 0.72em; line-height: 0; }
+        .sp-notes-editor blockquote {
+          margin: 7px 0;
+          padding: 8px 11px;
+          border-radius: 9px;
+          border-left: 3px solid #60a5fa;
+          background: rgba(59,130,246,0.08);
+          font-size: 12.5px;
+          line-height: 1.5;
+        }
+        .sp-notes-editor .sp-note-header {
+          background: linear-gradient(135deg, rgba(37,99,235,0.16), rgba(16,185,129,0.10));
+          border: 1px solid rgba(96,165,250,0.28);
+          border-radius: 12px;
+          padding: 11px 13px;
+          margin-bottom: 10px;
+        }
+        .sp-notes-editor .sp-note-meta {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          margin-top: 6px;
+        }
+        .sp-notes-editor .sp-note-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          font-size: 10.5px;
+          font-weight: 700;
+          padding: 2px 8px;
+          border-radius: 999px;
+          background: rgba(148,163,184,0.14);
+          border: 1px solid var(--border);
+          color: var(--muted);
+        }
+        .sp-notes-editor .sp-note-section {
+          border: 1px solid var(--border);
+          border-left: 3px solid #3b82f6;
+          border-radius: 11px;
+          background: rgba(148,163,184,0.04);
+          padding: 10px 12px;
+          margin-bottom: 10px;
+        }
+        .sp-notes-editor .sp-note-section:nth-of-type(4n+2) { border-left-color: #10b981; }
+        .sp-notes-editor .sp-note-section:nth-of-type(4n+3) { border-left-color: #a855f7; }
+        .sp-notes-editor .sp-note-section:nth-of-type(4n+4) { border-left-color: #f59e0b; }
+        .sp-notes-editor .sp-note-sec-head {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-bottom: 6px;
+          padding-bottom: 5px;
+          border-bottom: 1px solid rgba(148,163,184,0.18);
+        }
+        .sp-notes-editor .sp-note-num {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 22px;
+          height: 22px;
+          padding: 0 6px;
+          border-radius: 7px;
+          background: rgba(59,130,246,0.20);
+          color: #60a5fa;
+          font-size: 11px;
+          font-weight: 800;
+          flex-shrink: 0;
+        }
+        .sp-notes-editor .sp-note-sec-title {
+          margin: 0 !important;
+          font-size: 13.5px !important;
+          font-weight: 800;
+          color: var(--text);
+          flex: 1;
+          min-width: 120px;
+        }
+        .sp-notes-editor [data-timestamp],
+        .sp-notes-editor .sp-note-ts {
+          display: inline-flex;
+          align-items: center;
+          cursor: pointer;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 10.5px;
+          font-weight: 700;
+          color: #34d399;
+          background: rgba(16,185,129,0.15);
+          border: 1px solid rgba(16,185,129,0.28);
+          padding: 1px 6px;
+          border-radius: 6px;
+          white-space: nowrap;
+        }
+        .sp-notes-editor [data-timestamp]:hover { background: rgba(16,185,129,0.26); }
+        .sp-notes-editor .sp-note-box {
+          margin: 7px 0 4px;
+          padding: 8px 10px;
+          border-radius: 9px;
+          font-size: 12.2px;
+          line-height: 1.5;
+        }
+        .sp-notes-editor .sp-note-callout-title {
+          font-size: 10.5px;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          margin-bottom: 3px;
+        }
+        .sp-notes-editor .sp-note-formula { border-left: 3px solid #10b981; background: rgba(16,185,129,0.09); }
+        .sp-notes-editor .sp-note-formula .sp-note-callout-title { color: #34d399; }
+        .sp-notes-editor .sp-note-trap { border-left: 3px solid #f59e0b; background: rgba(245,158,11,0.10); }
+        .sp-notes-editor .sp-note-trap .sp-note-callout-title { color: #fbbf24; }
+        .sp-notes-editor .sp-note-exception { border-left: 3px solid #ef4444; background: rgba(239,68,68,0.10); }
+        .sp-notes-editor .sp-note-exception .sp-note-callout-title { color: #f87171; }
+        .sp-notes-editor .sp-note-mnemonic { border-left: 3px solid #a855f7; background: rgba(168,85,247,0.10); }
+        .sp-notes-editor .sp-note-mnemonic .sp-note-callout-title { color: #c084fc; }
+        .sp-notes-editor .sp-note-pyq { border-left: 3px solid #38bdf8; background: rgba(56,189,248,0.09); }
+        .sp-notes-editor .sp-note-pyq .sp-note-callout-title { color: #38bdf8; }
+        .sp-notes-editor .sp-note-summary {
+          border: 1px solid rgba(16,185,129,0.38);
+          border-top: 3px solid #10b981;
+          border-radius: 12px;
+          background: rgba(16,185,129,0.07);
+          padding: 10px 12px;
+          margin: 10px 0 6px;
+        }
+        .sp-notes-editor .sp-note-summary .sp-note-callout-title { color: #34d399; font-size: 11.5px; margin-bottom: 5px; }
+        .sp-notes-editor .sp-note-table-wrap { overflow-x: auto; margin: 7px 0; border-radius: 8px; border: 1px solid var(--border); }
+        .sp-notes-editor table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.4; }
+        .sp-notes-editor th {
+          text-align: left;
+          font-weight: 800;
+          padding: 6px 8px;
+          background: rgba(59,130,246,0.14);
+          color: var(--text);
+          border-bottom: 1px solid var(--border);
+          white-space: nowrap;
+        }
+        .sp-notes-editor td {
+          padding: 5px 8px;
+          border-top: 1px solid rgba(148,163,184,0.16);
+          vertical-align: top;
+        }
+        .sp-notes-editor tr:nth-child(even) td { background: rgba(148,163,184,0.04); }
+        .sp-notes-editor .sp-note-footer {
+          font-size: 11px;
+          font-weight: 700;
+          color: #34d399;
+          text-align: center;
+          padding: 7px 10px;
+          border-radius: 8px;
+          background: rgba(16,185,129,0.08);
+          border: 1px dashed rgba(16,185,129,0.32);
+          margin-top: 8px;
+        }
       `}</style>
 
       <div
@@ -456,12 +722,11 @@ export function NotesTab({
             {status === "saved" && "Saved"}
             {status === "error" && "Saved locally"}
           </span>
-          {isPaid && (
+          {isPaid && !aiNotesBusy && (
             <button
               type="button"
-              disabled={aiNotesBusy}
               onClick={() => void handleGenerateFullNotes()}
-              title="Generate complete sequential color-coded lecture notes"
+              title="Generate complete sequential color-coded lecture notes across full transcript"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -473,11 +738,34 @@ export function NotesTab({
                 color: "#34d399",
                 fontSize: 11,
                 fontWeight: 700,
-                cursor: aiNotesBusy ? "wait" : "pointer",
+                cursor: "pointer",
               }}
             >
-              {aiNotesBusy ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
-              {aiNotesBusy ? "Writing..." : "AI Full Notes"}
+              <Sparkles size={11} /> AI Full Notes
+            </button>
+          )}
+          {aiNotesBusy && (
+            <button
+              type="button"
+              onClick={() => {
+                cancelGenRef.current = true;
+              }}
+              title="Stop generating remaining parts"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                padding: "4px 8px",
+                borderRadius: 8,
+                border: "1px solid rgba(239,68,68,0.4)",
+                background: "rgba(239,68,68,0.14)",
+                color: "#f87171",
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              <Square size={10} fill="currentColor" /> Stop
             </button>
           )}
           <button
@@ -510,6 +798,52 @@ export function NotesTab({
         </div>
       </div>
 
+      {aiProgress && (
+        <div
+          style={{
+            padding: "6px 12px",
+            borderBottom: "1px solid var(--border)",
+            background: "rgba(16,185,129,0.08)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 4,
+            flexShrink: 0,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: "#34d399", fontWeight: 700 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <Loader2 size={12} className="animate-spin" /> {aiProgress.label}
+            </span>
+            <span>{Math.min(100, Math.round((aiProgress.done / Math.max(1, aiProgress.total)) * 100))}%</span>
+          </div>
+          <div style={{ height: 4, borderRadius: 999, background: "rgba(16,185,129,0.18)", overflow: "hidden" }}>
+            <div
+              style={{
+                height: "100%",
+                width: `${Math.max(8, Math.min(100, Math.round((aiProgress.done / Math.max(1, aiProgress.total)) * 100)))}%`,
+                background: "linear-gradient(90deg, #10b981, #38bdf8)",
+                transition: "width 0.3s ease",
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {aiNotesErr && (
+        <div
+          style={{
+            padding: "6px 12px",
+            fontSize: 11.5,
+            color: "#f87171",
+            background: "rgba(239,68,68,0.10)",
+            borderBottom: "1px solid rgba(239,68,68,0.25)",
+            flexShrink: 0,
+          }}
+        >
+          {aiNotesErr}
+        </div>
+      )}
+
       <div
         ref={editorRef}
         className="sp-notes-editor"
@@ -522,12 +856,11 @@ export function NotesTab({
           flex: 1,
           minHeight: 0,
           overflowY: "auto",
-          padding: 14,
-          fontSize: 13.5,
-          lineHeight: 1.65,
+          padding: "12px 13px",
+          fontSize: 13,
+          lineHeight: 1.52,
           color: "var(--text)",
           outline: "none",
-          whiteSpace: "pre-wrap",
         }}
       />
     </div>

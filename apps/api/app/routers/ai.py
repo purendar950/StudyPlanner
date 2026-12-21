@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 import json
+import re
 import socket
 from collections.abc import AsyncIterator
 from typing import Any
@@ -18,6 +19,44 @@ from app.core.supabase_db import db
 from app.services.quiz_assembler import LANG_FIELDS, STR_FIELDS, _fill_lang
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
+
+_CP1252_EXTRA: dict[str, int] = {
+    "\u20ac": 0x80, "\u201a": 0x82, "\u0192": 0x83, "\u201e": 0x84, "\u2026": 0x85,
+    "\u2020": 0x86, "\u2021": 0x87, "\u02c6": 0x88, "\u2030": 0x89, "\u0160": 0x8a,
+    "\u2039": 0x8b, "\u0152": 0x8c, "\u017d": 0x8e, "\u2018": 0x91, "\u2019": 0x92,
+    "\u201c": 0x93, "\u201d": 0x94, "\u2022": 0x95, "\u2013": 0x96, "\u2014": 0x97,
+    "\u02dc": 0x98, "\u2122": 0x99, "\u0161": 0x9a, "\u203a": 0x9b, "\u0153": 0x9c,
+    "\u017e": 0x9e, "\u0178": 0x9f,
+}
+_MOJIBAKE_RE = re.compile(
+    r"[\u00c2\u00c3\u00e2\u00e0\u00f0]"
+    r"[\u0080-\u00ff\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2013-\u203a\u20ac\u2122]+"
+)
+
+
+def fix_mojibake(text: str) -> str:
+    """Repair UTF-8 bytes mis-decoded as Latin-1/Windows-1252 (e.g. 'â‰ˆ' -> '≈', 'âˆ’' -> '−')."""
+    if not text or not any(ch in text for ch in ("\u00c2", "\u00c3", "\u00e2", "\u00e0", "\u00f0")):
+        return text
+
+    def _decode_run(m: re.Match[str]) -> str:
+        s = m.group(0)
+        buf = bytearray()
+        for ch in s:
+            code = ord(ch)
+            if code <= 0xFF:
+                buf.append(code)
+            elif ch in _CP1252_EXTRA:
+                buf.append(_CP1252_EXTRA[ch])
+            else:
+                return s
+        try:
+            fixed = buf.decode("utf-8")
+            return fixed if fixed else s
+        except UnicodeDecodeError:
+            return s
+
+    return _MOJIBAKE_RE.sub(_decode_run, text)
 
 
 class ChatMessage(BaseModel):
@@ -242,8 +281,10 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
             ctype = (res.headers.get("content-type") or "").lower()
             if "application/json" in ctype:
                 raw = await res.aread()
-                data = json.loads(raw.decode("utf-8", errors="ignore"))
-                txt = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or data.get("text") or ""
+                data = json.loads(raw.decode("utf-8", errors="replace"))
+                txt = fix_mojibake(
+                    ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or data.get("text") or ""
+                )
                 if txt:
                     yield f"data: {json.dumps({'delta': txt})}\n\n"
                     yield f"data: {json.dumps({'done': True, 'provider': prov_label, 'model': model})}\n\n"
@@ -260,7 +301,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
                     break
                 try:
                     obj = json.loads(chunk)
-                    delta = ((obj.get("choices") or [{}])[0].get("delta") or {}).get("content") or ""
+                    delta = fix_mojibake(((obj.get("choices") or [{}])[0].get("delta") or {}).get("content") or "")
                     if delta:
                         emitted = True
                         yield f"data: {json.dumps({'delta': delta})}\n\n"
@@ -345,13 +386,14 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
             pass
         raise HTTPException(status_code=502, detail=f"{prov_label} ({res.status_code}): {detail}")
 
-    data = res.json()
+    data = json.loads(res.content.decode("utf-8", errors="replace"))
     reply = ""
     choices = data.get("choices") or []
     if choices:
         reply = (choices[0].get("message") or {}).get("content") or ""
     elif isinstance(data.get("text"), str):
         reply = data["text"]
+    reply = fix_mojibake(reply)
     if not reply:
         raise HTTPException(status_code=502, detail="AI returned an empty response.")
 

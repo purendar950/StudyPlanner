@@ -16,15 +16,34 @@ from app.core.b2 import b2_storage
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
-from app.routers.ai import AiChatRequest, ChatMessage, CustomProviderConfig, ai_chat, stream_ai_chat_events
+from app.routers.ai import (
+    AiChatRequest,
+    ChatMessage,
+    CustomProviderConfig,
+    ai_chat,
+    fix_mojibake,
+    stream_ai_chat_events,
+)
 from app.routers.builder import _expand_topic_terms, _get_catalog_index, _user_has_entry_access
 from app.routers.mistakes import _load_manifest_for_quiz
 from app.services import youtube_course
 
 router = APIRouter(prefix="/api/courses", tags=["courses"])
 
-_ALLOWED_TAGS = {"p", "br", "strong", "b", "em", "i", "u", "ul", "ol", "li", "span", "div", "h2", "h3", "h4", "blockquote", "hr"}
+_ALLOWED_TAGS = {
+    "p", "br", "strong", "b", "em", "i", "u", "ul", "ol", "li", "span", "div",
+    "h2", "h3", "h4", "h5", "blockquote", "hr", "section", "code", "mark",
+    "sub", "sup", "table", "thead", "tbody", "tr", "th", "td",
+}
+_ALLOWED_NOTE_CLASSES = {
+    "sp-note-header", "sp-note-meta", "sp-note-chip", "sp-note-section",
+    "sp-note-sec-head", "sp-note-num", "sp-note-sec-title", "sp-note-ts",
+    "sp-note-box", "sp-note-formula", "sp-note-trap", "sp-note-mnemonic",
+    "sp-note-exception", "sp-note-pyq", "sp-note-summary", "sp-note-table",
+    "sp-note-table-wrap", "sp-note-callout-title", "sp-note-footer",
+}
 _TAG_RE = re.compile(r"<(/?)([a-zA-Z0-9]+)([^>]*)>")
+_CLASS_ATTR_RE = re.compile(r'\bclass\s*=\s*"([^"]*)"', re.I)
 _COLOR_VAL = r"(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0?\.\d+|1|0))?\s*\))"
 _STYLE_PATTERNS = (
     re.compile(rf"(?:^|[;\s\"'])color\s*:\s*({_COLOR_VAL})", re.I),
@@ -36,11 +55,12 @@ _STYLE_PATTERNS = (
 )
 _STYLE_PROP_NAMES = ("color", "background-color", "border-left", "border-radius", "padding", "margin")
 _TS_ATTR_RE = re.compile(r'data-timestamp\s*=\s*"(\[(?:\d{1,2}:)?\d{2}:\d{2}\])"')
+_BARE_TS_RE = re.compile(r"\[((?:\d{1,2}:)?\d{2}:\d{2})\]")
 
 
 def sanitize_note_html(raw: str) -> str:
-    """Keep only safe formatting tags, whitelisted color/layout styles, and data-timestamp attributes."""
-    text = str(raw or "")[:60000]
+    """Keep only safe formatting tags, whitelisted classes/styles, and data-timestamp attributes."""
+    text = fix_mojibake(str(raw or ""))[:200000]
     text = re.sub(r"<(script|style|iframe|object|embed)[^>]*>.*?</\1>", "", text, flags=re.I | re.S)
 
     def _clean_tag(m: re.Match[str]) -> str:
@@ -54,6 +74,11 @@ def sanitize_note_html(raw: str) -> str:
             ts = _TS_ATTR_RE.search(attrs)
             if ts:
                 kept.append(f'data-timestamp="{html.escape(ts.group(1), quote=True)}"')
+        cls_hit = _CLASS_ATTR_RE.search(attrs)
+        if cls_hit:
+            safe_cls = [c for c in cls_hit.group(1).split() if c in _ALLOWED_NOTE_CLASSES]
+            if safe_cls:
+                kept.append(f'class="{" ".join(safe_cls)}"')
         style_parts: list[str] = []
         for prop_name, pat in zip(_STYLE_PROP_NAMES, _STYLE_PATTERNS):
             hit = pat.search(attrs)
@@ -64,7 +89,80 @@ def sanitize_note_html(raw: str) -> str:
         attr_str = (" " + " ".join(kept)) if kept else ""
         return f"<{tag}{attr_str}>"
 
-    return _TAG_RE.sub(_clean_tag, text)
+    cleaned = _TAG_RE.sub(_clean_tag, text)
+    # Remove stray newlines between tags so editors never render giant blank gaps
+    cleaned = re.sub(r">\s*\r?\n\s*<", "><", cleaned)
+    cleaned = re.sub(r"<p>\s*(?:&nbsp;|<br\s*/?>)?\s*</p>", "", cleaned, flags=re.I)
+    cleaned = re.sub(r"(?:<br\s*/?>\s*){3,}", "<br><br>", cleaned, flags=re.I)
+    return cleaned.strip()
+
+
+def _markdown_to_basic_note_html(text: str) -> str:
+    """Convert markdown fallback lines (headings/bullets/bold) into clean compact note HTML."""
+    out: list[str] = []
+    in_ul = False
+    for raw_line in text.splitlines():
+        ln = raw_line.strip()
+        if not ln:
+            if in_ul:
+                out.append("</ul>")
+                in_ul = False
+            continue
+        esc = html.escape(ln)
+        esc = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", esc)
+        esc = re.sub(r"`([^`]+)`", r"<code>\1</code>", esc)
+        if ln.startswith("### ") or ln.startswith("## "):
+            if in_ul:
+                out.append("</ul>")
+                in_ul = False
+            out.append(f'<h3 class="sp-note-sec-title">{esc.lstrip("#").strip()}</h3>')
+        elif ln.startswith(("- ", "* ", "• ")):
+            if not in_ul:
+                out.append("<ul>")
+                in_ul = True
+            out.append(f"<li>{esc[2:].strip()}</li>")
+        else:
+            if in_ul:
+                out.append("</ul>")
+                in_ul = False
+            out.append(f"<p>{esc}</p>")
+    if in_ul:
+        out.append("</ul>")
+    return "".join(out)
+
+
+def _normalize_generated_note_html(raw: str, title: str = "") -> str:
+    """Repair mojibake, strip fences, linkify bare [MM:SS] tags, and sanitize AI note HTML."""
+    text = fix_mojibake(str(raw or "")).strip()
+    fence = re.search(r"```(?:html)?\s*([\s\S]*?)```", text, re.I)
+    if fence:
+        text = fence.group(1).strip()
+    if "<" not in text:
+        body_html = _markdown_to_basic_note_html(text)
+        text = (
+            f'<section class="sp-note-section"><h3 class="sp-note-sec-title">{html.escape(title)}</h3>{body_html}</section>'
+            if title else body_html
+        )
+    else:
+        # Fix accidental inline **bold** inside HTML text nodes
+        text = re.sub(r"\*\*([^*\n<>]{1,120})\*\*", r"<strong>\1</strong>", text)
+    # Convert bare [MM:SS] / [H:MM:SS] inside text nodes (not inside HTML tags/attrs) into clickable pills
+    parts = re.split(r"(<[^>]+>)", text)
+    in_ts_tag = False
+    for i, part in enumerate(parts):
+        if part.startswith("<"):
+            if re.match(r"^<(?:strong|span)\b[^>]*data-timestamp=", part, re.I):
+                in_ts_tag = True
+            elif re.match(r"^</(?:strong|span)>", part, re.I):
+                in_ts_tag = False
+            continue
+        if not in_ts_tag and "[" in part:
+            parts[i] = _BARE_TS_RE.sub(
+                lambda m: f'<strong data-timestamp="[{m.group(1)}]" class="sp-note-ts">[{m.group(1)}]</strong>',
+                part,
+            )
+    normalized = "".join(parts)
+    return sanitize_note_html(normalized)
 
 
 def _format_hms(sec: int) -> str:
@@ -241,6 +339,9 @@ class CoursePyqReq(BaseModel):
 
 class CourseNotesGenReq(BaseModel):
     style: str = "complete"
+    chunkIndex: int = Field(default=0, ge=0, le=200)
+    sectionOffset: int = Field(default=1, ge=1, le=500)
+    finalize: bool = False
     provider: CustomProviderConfig | None = None
 
 
@@ -643,7 +744,7 @@ async def get_course_note(
     )
     if not rows:
         return {"contentHtml": "", "updatedAt": None}
-    return {"contentHtml": rows[0].get("content_html") or "", "updatedAt": rows[0].get("updated_at")}
+    return {"contentHtml": fix_mojibake(rows[0].get("content_html") or ""), "updatedAt": rows[0].get("updated_at")}
 
 
 @router.put("/{enrollment_id}/notes/{video_id}")
@@ -894,16 +995,18 @@ async def generate_complete_video_notes(
     body: CourseNotesGenReq,
     user: AuthUser = Depends(require_user),
 ) -> dict[str, Any]:
-    """Generate complete, strictly sequential, color-coded HTML study notes saved directly into course_notes."""
+    """Generate complete, strictly sequential, color-coded HTML notes chunk-by-chunk across the full lecture."""
     _require_paid_pass(user, "AI Complete Lecture Notes")
     await _ensure_course_owner(enrollment_id, user.id)
-    await enforce_rate_limit(
-        "course_notes_gen",
-        f"{user.id}:{video_id}",
-        limit=2,
-        window_sec=180.0,
-        detail="Please wait 3 minutes before regenerating complete notes for this lecture.",
-    )
+    if body.chunkIndex == 0 and not body.finalize:
+        await enforce_rate_limit(
+            "course_notes_gen",
+            f"{user.id}:{video_id}",
+            limit=3,
+            window_sec=120.0,
+            detail="Please wait a moment before restarting complete notes generation for this lecture.",
+        )
+    await enforce_rate_limit("course_notes_chunk", user.id, limit=60, window_sec=600.0)
 
     db_rows, _ = await db.select(
         "course_videos",
@@ -916,58 +1019,182 @@ async def generate_complete_video_notes(
     meta = await youtube_course.fetch_video_metadata(video_id, include_transcript=True)
     title = str(meta.get("title") or db_row.get("title") or "Lecture Notes").strip()
     desc = str(meta.get("description") or db_row.get("description") or "").strip()
+    dur_sec = int(meta.get("durationSec") or db_row.get("duration_sec") or 0)
     chapters = meta.get("chapters") or db_row.get("chapters_json") or []
-    full_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "")
-    sampled = youtube_course.sample_transcript_for_chapters(full_tx, max_chars=13000)
+    full_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "").strip()
+    chap_lines = "\n".join(f"[{c.get('timeStr')}] {c.get('title')}" for c in chapters[:60] if isinstance(c, dict))
 
-    chap_lines = "\n".join(f"[{c.get('timeStr')}] {c.get('title')}" for c in chapters[:45] if isinstance(c, dict))
-
-    prompt = (
-        "Create COMPLETE, strictly SEQUENTIAL, systemic, colorful HTML study notes for this entire lecture.\n"
-        f"Lecture Title: {title}\n"
-        + (f"Chapter Breakdown:\n{chap_lines}\n" if chap_lines else "")
-        + (f"Description / Topics Covered:\n{desc[:2400]}\n" if desc else "")
-        + (f"Timestamped Transcript Coverage:\n{sampled}\n" if sampled else "")
-        + "\nSTRICT FORMATTING RULES:\n"
-        "1. Return clean HTML ONLY (no markdown fences ```, no <html>/<body> wrappers).\n"
-        "2. Cover EVERY topic strictly sequentially from start to end of the lecture.\n"
-        "3. Use ONLY these safe HTML tags: <h2>, <h3>, <p>, <strong>, <em>, <ul>, <ol>, <li>, <blockquote>, <div>, <span>, <hr>.\n"
-        "4. Include clickable timestamp tags in headings/bullets using exact format: "
-        '<strong data-timestamp="[MM:SS]" style="color:#34d399">[MM:SS]</strong>.\n'
-        "5. Use systematic, readable multi-color accents on inline styles so notes look crisp and organized:\n"
-        "   - Section Headings (<h3>): style=\"color:#60a5fa\"\n"
-        "   - Core Definitions / Key Facts highlight: <span style=\"color:#93c5fd\"> or <strong>\n"
-        "   - Formulas / Rules / Dates / Articles box (<blockquote style=\"border-left:3px solid #34d399;background-color:rgba(16,185,129,0.08);padding:10px 12px;border-radius:10px\">)\n"
-        "   - Exam Traps / Common Mistakes box (<blockquote style=\"border-left:3px solid #fbbf24;background-color:rgba(251,191,36,0.09);padding:10px 12px;border-radius:10px\">)\n"
-        "   - Memory Tricks / Mnemonics (<span style=\"color:#c084fc\">) & Critical Exceptions (<span style=\"color:#f87171\">)\n"
-        "6. End with a High-Yield Quick Revision Checklist (<ul><li>...</li></ul>)."
+    windows = (
+        youtube_course.split_transcript_into_windows(full_tx, window_sec=900, max_window_chars=9000)
+        if full_tx
+        else []
     )
+    total_chunks = len(windows)
+    has_transcript = total_chunks > 0
+
+    existing_html = ""
+    if body.chunkIndex > 0 or body.finalize:
+        note_rows, _ = await db.select(
+            "course_notes",
+            select="content_html",
+            filters={
+                "user_id": f"eq.{user.id}",
+                "enrollment_id": f"eq.{enrollment_id}",
+                "video_id": f"eq.{video_id}",
+            },
+            limit=1,
+        )
+        if note_rows:
+            existing_html = str(note_rows[0].get("content_html") or "")
+
+    coverage_label = ""
+    next_chunk_index: int | None = None
+    header_html = ""
+
+    if body.finalize:
+        # Build quick-revision summary strictly at the very end using chapter outline + existing section titles
+        sec_titles = [
+            re.sub(r"<[^>]+>", "", m).strip()
+            for m in re.findall(r'<h3[^>]*class="sp-note-sec-title"[^>]*>([\s\S]*?)</h3>', existing_html, re.I)
+        ]
+        outline_hint = "\n".join(f"- {t}" for t in sec_titles[:50] if t) or chap_lines
+        prompt = (
+            "Write ONLY the END-OF-LECTURE QUICK REVISION SUMMARY section in clean HTML for these completed notes.\n"
+            f"Lecture Title: {title}\n"
+            f"Duration: {_format_hms(dur_sec) if dur_sec else 'Full lecture'}\n"
+            + (f"Sections Covered (in order):\n{outline_hint}\n" if outline_hint else "")
+            + (f"Description:\n{desc[:1500]}\n" if desc else "")
+            + "\nHTML RULES (strict, no markdown fences ```, no <html>/<body>):\n"
+            '<section class="sp-note-summary">'
+            '<div class="sp-note-callout-title">⚡ Quick Revision &amp; Exam Summary</div>'
+            "<ul><li>One crisp high-yield fact/formula/takeaway per bullet (8–14 items).</li></ul>"
+            '<div class="sp-note-table-wrap"><table class="sp-note-table"><thead><tr><th>Concept / Term</th><th>Key Fact / Formula</th></tr></thead>'
+            "<tbody><tr><td>...</td><td>...</td></tr></tbody></table></div>"
+            "</section>\n"
+            "Use real Unicode math/science symbols (≈, −, →, ×, °, ≤, ≥, ±) and <sub>/<sup> for formulas."
+        )
+        max_toks = 1800
+    elif has_transcript:
+        if body.chunkIndex >= total_chunks:
+            return {
+                "ok": True,
+                "contentHtml": existing_html,
+                "chunkHtml": "",
+                "chunkIndex": body.chunkIndex,
+                "nextChunkIndex": None,
+                "totalChunks": total_chunks,
+                "coverageLabel": "",
+                "nextSectionNumber": body.sectionOffset,
+                "hasTranscript": True,
+                "updatedAt": datetime.now(timezone.utc).isoformat(),
+            }
+        win = windows[body.chunkIndex]
+        coverage_label = str(win["label"])
+        next_chunk_index = body.chunkIndex + 1 if (body.chunkIndex + 1) < total_chunks else None
+        if body.chunkIndex == 0:
+            dur_chip = f'<span class="sp-note-chip">⏱ {_format_hms(dur_sec)}</span>' if dur_sec else ""
+            parts_chip = f'<span class="sp-note-chip">📚 {total_chunks} Parts • Full Transcript</span>'
+            header_html = (
+                f'<div class="sp-note-header">'
+                f'<h2>{html.escape(title)}</h2>'
+                f'<div class="sp-note-meta">{dur_chip}{parts_chip}<span class="sp-note-chip">🧭 Chronological Exam Notes</span></div>'
+                f'</div>'
+            )
+        prompt = (
+            f"Write COMPLETE, strictly SEQUENTIAL, exam-ready HTML study notes for PART {body.chunkIndex + 1} of {total_chunks} "
+            f"({coverage_label}) of this lecture.\n"
+            f"Lecture Title: {title}\n"
+            f"Start section numbering strictly at: {body.sectionOffset}\n"
+            f"Timestamped Transcript Segment ({coverage_label}):\n{win['text']}\n\n"
+            "STRICT CONTENT RULES:\n"
+            "- Cover EVERY single concept, definition, fact, formula, chemical equation, law, date, article, exception, shortcut, "
+            "comparison, and teacher-solved question/PYQ taught in THIS segment. DO NOT skip anything or add textbook filler not taught.\n"
+            "- Keep STRICT lecture-order chronology (exact order taught by the teacher).\n"
+            "- ONE crisp, scannable fact per <li> bullet (short, bold key term at start).\n"
+            "- DO NOT write a summary/conclusion section yet (only at the very end of the lecture).\n"
+            "- Use REAL Unicode symbols (≈, −, →, ×, ÷, °, ≤, ≥, ±) and <sub>/<sup> for formulas (e.g. H<sub>2</sub>O, SO<sub>4</sub><sup>2−</sup>).\n\n"
+            "STRICT COMPACT HTML TEMPLATE (return HTML ONLY, no markdown fences ```, no blank lines between tags, no <html>/<body>):\n"
+            '<section class="sp-note-section">'
+            '<div class="sp-note-sec-head">'
+            f'<span class="sp-note-num">{body.sectionOffset}</span>'
+            '<h3 class="sp-note-sec-title">Exact Topic Name</h3>'
+            '<strong data-timestamp="[MM:SS]" class="sp-note-ts">[MM:SS]</strong>'
+            '</div>'
+            '<ul><li><strong>Key Term:</strong> concise fact.</li></ul>'
+            '<!-- Use tables for comparisons/properties (e.g. particles, laws, lists): -->'
+            '<div class="sp-note-table-wrap"><table class="sp-note-table"><thead><tr><th>Item</th><th>Value</th><th>Detail</th></tr></thead><tbody><tr><td>...</td><td>...</td><td>...</td></tr></tbody></table></div>'
+            '<!-- Use compact callout boxes ONLY when genuinely taught: -->'
+            '<blockquote class="sp-note-box sp-note-formula"><div class="sp-note-callout-title">📐 Formula / Rule</div>...</blockquote>'
+            '<blockquote class="sp-note-box sp-note-trap"><div class="sp-note-callout-title">⚠ Exam Alert / Trap</div>...</blockquote>'
+            '<blockquote class="sp-note-box sp-note-exception"><div class="sp-note-callout-title">❗ Exception</div>...</blockquote>'
+            '<blockquote class="sp-note-box sp-note-mnemonic"><div class="sp-note-callout-title">🧠 Memory Trick</div>...</blockquote>'
+            '<blockquote class="sp-note-box sp-note-pyq"><div class="sp-note-callout-title">❓ Solved Question / PYQ</div><strong data-timestamp="[MM:SS]" class="sp-note-ts">[MM:SS]</strong> Question → Key step → <strong>Answer</strong></blockquote>'
+            "</section>\n"
+            "Include 1–4 numbered <section class=\"sp-note-section\"> blocks covering this entire time window."
+        )
+        max_toks = 3600
+    else:
+        coverage_label = f"00:00 - {_format_hms(dur_sec)}" if dur_sec else "Chapters & Description"
+        dur_chip = f'<span class="sp-note-chip">⏱ {_format_hms(dur_sec)}</span>' if dur_sec else ""
+        header_html = (
+            f'<div class="sp-note-header">'
+            f'<h2>{html.escape(title)}</h2>'
+            f'<div class="sp-note-meta">{dur_chip}<span class="sp-note-chip">⚠ Generated from Chapters &amp; Description (no transcript available)</span></div>'
+            f'</div>'
+        )
+        prompt = (
+            "Write strictly SEQUENTIAL, exam-ready HTML study notes for this lecture based on its chapters and description.\n"
+            f"Lecture Title: {title}\n"
+            + (f"Chapter Breakdown:\n{chap_lines}\n" if chap_lines else "")
+            + (f"Description:\n{desc[:3500]}\n" if desc else "")
+            + "\nHTML RULES (HTML ONLY, no markdown fences ```, no <html>/<body>):\n"
+            "- Number sections sequentially using <section class=\"sp-note-section\"> with <div class=\"sp-note-sec-head\"><span class=\"sp-note-num\">1</span><h3 class=\"sp-note-sec-title\">Title</h3><strong data-timestamp=\"[MM:SS]\" class=\"sp-note-ts\">[MM:SS]</strong></div>.\n"
+            "- One crisp fact per <li> bullet. Use <table class=\"sp-note-table\"> for structured facts.\n"
+            "- Use callout boxes: sp-note-formula, sp-note-trap, sp-note-exception, sp-note-mnemonic.\n"
+            "- End with <section class=\"sp-note-summary\"> Quick Revision Checklist.\n"
+            "- Use REAL Unicode symbols (≈, −, →, ×, °, ≤, ≥, ±) and <sub>/<sup>."
+        )
+        max_toks = 3400
 
     ai_res = await ai_chat(
         AiChatRequest(
             messages=[
                 ChatMessage(
                     role="system",
-                    content="You write strictly sequential, exam-ready, color-coded structured HTML lecture notes.",
+                    content=(
+                        "You are an expert exam-notes author. Return ONLY compact, valid, strictly sequential HTML using "
+                        "the requested sp-note-* classes and real UTF-8 symbols (≈, −, →, ×, °, <sub>, <sup>). Never drop details."
+                    ),
                 ),
                 ChatMessage(role="user", content=prompt),
             ],
             provider=body.provider,
-            temperature=0.3,
-            max_tokens=3600,
+            temperature=0.2,
+            max_tokens=max_toks,
         ),
         user=user,
     )
-    raw_html = str(ai_res.get("reply") or "").strip()
-    fence = re.search(r"```(?:html)?\s*([\s\S]*?)```", raw_html, re.I)
-    if fence:
-        raw_html = fence.group(1).strip()
-    if "<" not in raw_html:
-        raw_html = f'<h2 style="color:#60a5fa">{html.escape(title)}</h2><p>{html.escape(raw_html)}</p>'
-
-    clean_html = sanitize_note_html(raw_html)
-    if not clean_html.replace(" ", ""):
+    chunk_html = _normalize_generated_note_html(str(ai_res.get("reply") or ""), title=title if body.chunkIndex == 0 else "")
+    if not chunk_html.replace(" ", ""):
         raise HTTPException(status_code=502, detail="Could not generate structured notes — please retry.")
+
+    sec_added = len(re.findall(r'class="sp-note-section"', chunk_html))
+    if sec_added == 0 and not body.finalize:
+        sec_added = len(re.findall(r"<h3\b", chunk_html)) or 1
+    next_section_number = body.sectionOffset + sec_added
+
+    if body.finalize:
+        footer_html = (
+            f'<div class="sp-note-footer">✓ Full lecture covered'
+            + (f" ({_format_hms(dur_sec)})" if dur_sec else "")
+            + (f" • {total_chunks}/{total_chunks} transcript parts" if total_chunks else "")
+            + "</div>"
+        )
+        merged_html = sanitize_note_html(f"{existing_html}{chunk_html}{footer_html}")
+    elif body.chunkIndex == 0:
+        merged_html = sanitize_note_html(f"{header_html}{chunk_html}")
+    else:
+        merged_html = sanitize_note_html(f"{existing_html}{chunk_html}")
 
     now_iso = datetime.now(timezone.utc).isoformat()
     client = await db.get_client()
@@ -979,14 +1206,21 @@ async def generate_complete_video_notes(
             "user_id": user.id,
             "enrollment_id": enrollment_id,
             "video_id": video_id,
-            "content_html": clean_html,
+            "content_html": merged_html,
             "updated_at": now_iso,
         },
     )
     res.raise_for_status()
     return {
         "ok": True,
-        "contentHtml": clean_html,
+        "contentHtml": merged_html,
+        "chunkHtml": f"{header_html}{chunk_html}" if body.chunkIndex == 0 else chunk_html,
+        "chunkIndex": body.chunkIndex,
+        "nextChunkIndex": next_chunk_index,
+        "totalChunks": total_chunks,
+        "coverageLabel": coverage_label,
+        "nextSectionNumber": next_section_number,
+        "hasTranscript": has_transcript,
         "updatedAt": now_iso,
         "provider": ai_res.get("provider"),
         "model": ai_res.get("model"),

@@ -430,14 +430,39 @@ export function CourseAiTutorTab({
     }
     setNotesBusy(true);
     try {
-      const res = await generateCompleteVideoNotes(enrollmentId, videoId);
-      notifyCourseNoteUpdated(enrollmentId, videoId, res.contentHtml);
+      let chunkIndex: number | null = 0;
+      let sectionOffset = 1;
+      let totalChunks = 0;
+      let hasTranscript = false;
+      let lastRes: Awaited<ReturnType<typeof generateCompleteVideoNotes>> | null = null;
+      while (chunkIndex !== null) {
+        const res = await generateCompleteVideoNotes(enrollmentId, videoId, {
+          chunkIndex,
+          sectionOffset,
+        });
+        lastRes = res;
+        hasTranscript = Boolean(res.hasTranscript);
+        totalChunks = Number(res.totalChunks || 1);
+        sectionOffset = Number(res.nextSectionNumber || sectionOffset + 1);
+        notifyCourseNoteUpdated(enrollmentId, videoId, res.contentHtml);
+        chunkIndex = typeof res.nextChunkIndex === "number" ? res.nextChunkIndex : null;
+      }
+      if (hasTranscript) {
+        const fin = await generateCompleteVideoNotes(enrollmentId, videoId, {
+          chunkIndex: totalChunks,
+          sectionOffset,
+          finalize: true,
+        });
+        lastRes = fin;
+        notifyCourseNoteUpdated(enrollmentId, videoId, fin.contentHtml);
+      }
+      const partTxt = hasTranscript ? ` across all **${totalChunks}/${totalChunks} transcript segments**` : "";
       setMessages((cur) => [
         ...cur,
         {
           role: "assistant",
-          content: `Generated **complete, color-coded sequential notes** with clickable timestamps for **${videoTitle || "this lecture"}** and saved them to your **Notes** tab.`,
-          providerLabel: res.model || res.provider || "",
+          content: `Generated **complete, strictly sequential, structured notes**${partTxt} with clickable timestamps and revision summary for **${videoTitle || "this lecture"}** and saved them to your **Notes** tab.`,
+          providerLabel: lastRes?.model || lastRes?.provider || "",
         },
       ]);
     } catch (err) {

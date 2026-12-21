@@ -55,20 +55,44 @@ class YouTubeCourseParserTests(unittest.TestCase):
 
     def test_sanitize_note_html_keeps_timestamp_and_colors(self):
         dirty = (
-            '<h3 style="color:#60a5fa">Topic 1</h3>'
-            '<blockquote style="border-left:3px solid #34d399;background-color:rgba(16,185,129,0.08);padding:10px 12px;border-radius:10px">'
+            '<h3 style="color:#60a5fa">Topic 1</h3>\n'
+            '<blockquote class="sp-note-box sp-note-formula evil-cls" '
+            'style="border-left:3px solid #34d399;background-color:rgba(16,185,129,0.08);padding:10px 12px;border-radius:10px">'
             '<p><strong data-timestamp="[12:34]" onclick="alert(1)">[12:34]</strong> '
             '<span style="color:#34d399;position:fixed">Key</span><script>bad()</script></p>'
-            '</blockquote>'
+            '</blockquote>\n'
+            '<table class="sp-note-table"><thead><tr><th>Particle</th><th>Charge</th></tr></thead>'
+            '<tbody><tr><td>Electron</td><td>−1</td></tr></tbody></table>'
         )
         clean = courses_router.sanitize_note_html(dirty)
         self.assertIn('data-timestamp="[12:34]"', clean)
         self.assertIn("color:#34d399", clean)
         self.assertIn("color:#60a5fa", clean)
         self.assertIn("border-left:3px solid #34d399", clean)
+        self.assertIn('class="sp-note-box sp-note-formula"', clean)
+        self.assertNotIn("evil-cls", clean)
+        self.assertIn("<table class=\"sp-note-table\">", clean)
+        self.assertIn("<td>Electron</td><td>−1</td>", clean)
+        self.assertNotIn("</h3>\n<blockquote", clean)
         self.assertNotIn("onclick", clean)
         self.assertNotIn("position:fixed", clean)
         self.assertNotIn("<script", clean)
+
+    def test_fix_mojibake_and_normalize_note_html(self):
+        from app.routers.ai import fix_mojibake
+
+        # cp1252 mojibake and raw latin-1 C1 control byte mojibake
+        self.assertEqual(fix_mojibake("mass â‰ˆ 1 amu"), "mass ≈ 1 amu")
+        self.assertEqual(fix_mojibake("mass â\x89\x88 1 amu"), "mass ≈ 1 amu")
+        self.assertEqual(fix_mojibake("âˆ’1 charge"), "−1 charge")
+        self.assertEqual(fix_mojibake("â\x88\x921 charge"), "−1 charge")
+        self.assertEqual(fix_mojibake("परमाणु संरचना ≈ 1 amu"), "परमाणु संरचना ≈ 1 amu")
+
+        raw = "```html\n<section class=\"sp-note-section\"><h3>Atoms</h3><p>See [12:45] mass â‰ˆ 1 amu</p></section>\n```"
+        norm = courses_router._normalize_generated_note_html(raw)
+        self.assertIn('data-timestamp="[12:45]"', norm)
+        self.assertIn("mass ≈ 1 amu", norm)
+        self.assertNotIn("```", norm)
 
     def test_extract_json_array_and_paid_gate(self):
         raw = '```json\n[{"timeStr":"04:15","question":"Q1?","options":["A","B","C","D"],"correctAnswer":2,"explanation":"Because"}]\n```'
