@@ -8871,7 +8871,14 @@ html.dark-mode .mmh-sync-hero-ico { background: rgba(16, 185, 129, .12); }
   font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
   color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--border);
 }
-.mmh-sync-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+.mmh-sync-table { table-layout: fixed; }
+.mmh-sync-table th:nth-child(1), .mmh-sync-table td:nth-child(1) { width: 34px; }
+.mmh-sync-table th:nth-child(3), .mmh-sync-table td:nth-child(3) { width: 88px; }
+.mmh-sync-table th:nth-child(4), .mmh-sync-table td:nth-child(4) { width: 48px; }
+.mmh-sync-table th:nth-child(5), .mmh-sync-table td:nth-child(5) { width: 104px; }
+.mmh-sync-table th:nth-child(6), .mmh-sync-table td:nth-child(6) { width: 108px; }
+.mmh-sync-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+.mmh-sync-t-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mmh-sync-table tr:hover td { background: var(--surface-2); }
 .mmh-sync-t-id { font-size: 11px; color: var(--muted); }
 .mmh-sync-empty { padding: 36px 18px; text-align: center; color: var(--muted); }
