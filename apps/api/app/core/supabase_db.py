@@ -117,9 +117,17 @@ class SupabaseClient:
                     total = int(tail)
         return res.json(), total
 
-    async def insert(self, table: str, payload: dict[str, Any] | list[dict[str, Any]], upsert: bool = False) -> list[dict[str, Any]]:
+    async def insert(
+        self,
+        table: str,
+        payload: dict[str, Any] | list[dict[str, Any]],
+        upsert: bool = False,
+        ignore_duplicates: bool = False,
+    ) -> list[dict[str, Any]]:
         prefer = "return=representation"
-        if upsert:
+        if ignore_duplicates:
+            prefer = "resolution=ignore-duplicates,return=representation"
+        elif upsert:
             prefer = "resolution=merge-duplicates,return=representation"
         client = await self.get_client()
         res = await client.post(self._rest_url(table), headers=self._headers(prefer), json=payload)

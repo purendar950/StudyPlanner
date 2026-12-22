@@ -15,7 +15,7 @@ from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.core.security import AuthUser, require_admin
 from app.routers.admin import _log_audit
-from app.services import mmh_catalog, mmh_session
+from app.services import mmh_catalog, mmh_session, mmh_user_migrate
 from app.services import telegram_bot as tg
 
 mmh_router = APIRouter(prefix="/api/admin/mmh", tags=["mmh-sync"])
@@ -415,3 +415,38 @@ async def mmh_cron_check(
 @mmh_router.get("/feed")
 async def mmh_feed(user: AuthUser = Depends(require_admin)) -> dict:
     return await load_feed()
+
+
+class MigrateUserReq(BaseModel):
+    target_email: str
+    mmh_email: str = ""
+    mmh_password: str = ""
+    migrate_attempts: bool = True
+    migrate_saved: bool = True
+
+
+@mmh_router.post("/migrate-user")
+async def mmh_migrate_user(body: MigrateUserReq, user: AuthUser = Depends(require_admin)) -> dict:
+    """Admin-only one-click migration of a user's MMH attempts + saved questions."""
+    out = await mmh_user_migrate.migrate_mmh_user_data(
+        target_email=body.target_email,
+        mmh_email=body.mmh_email,
+        mmh_password=body.mmh_password,
+        migrate_attempts=body.migrate_attempts,
+        migrate_saved=body.migrate_saved,
+    )
+    await _log_audit(
+        user,
+        "mmh.migrate_user",
+        "user",
+        str(out.get("targetUserId") or ""),
+        {
+            "targetEmail": out.get("targetEmail"),
+            "mmhUsername": out.get("mmhUsername"),
+            "attemptsInserted": (out.get("attempts") or {}).get("inserted", 0),
+            "attemptsSkipped": (out.get("attempts") or {}).get("skipped", 0),
+            "savedInserted": (out.get("saved") or {}).get("inserted", 0),
+            "savedSkipped": (out.get("saved") or {}).get("skipped", 0),
+        },
+    )
+    return out

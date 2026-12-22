@@ -42,6 +42,27 @@ type Status = {
   last_whats_new_at?: string;
   remaining_pending?: number;
 };
+type MigrateResult = {
+  targetEmail?: string;
+  targetUsername?: string;
+  mmhUsername?: string;
+  attempts?: {
+    quizzesFound: number;
+    rowsFound: number;
+    inserted: number;
+    skipped: number;
+    failed: number;
+    errors?: string[];
+  };
+  saved?: {
+    total: number;
+    foldersCreated: number;
+    inserted: number;
+    skipped: number;
+    failed: number;
+  };
+};
+
 type Feed = { last_check_at?: string; items: FeedItem[] };
 
 const keyOf = (i: FeedItem) => `${i.id}|${i.section || ""}`;
@@ -64,9 +85,17 @@ export function AdminMmhTab() {
   const [syncMode, setSyncMode] = useState<"all" | "whats_new">("all");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"load" | "login" | "check" | "import" | "logout" | "whats_new" | "">("load");
+  const [busy, setBusy] = useState<"load" | "login" | "check" | "import" | "logout" | "whats_new" | "migrate" | "">("load");
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState(false);
+  const [migTargetEmail, setMigTargetEmail] = useState("");
+  const [migMmhEmail, setMigMmhEmail] = useState("");
+  const [migMmhPassword, setMigMmhPassword] = useState("");
+  const [migAttempts, setMigAttempts] = useState(true);
+  const [migSaved, setMigSaved] = useState(true);
+  const [migMsg, setMigMsg] = useState("");
+  const [migOk, setMigOk] = useState(false);
+  const [migResult, setMigResult] = useState<MigrateResult | null>(null);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [flt, setFlt] = useState<string>("all");
   const [importType, setImportType] = useState<"" | "free" | "paid">("");
@@ -126,6 +155,52 @@ export function AdminMmhTab() {
       setOk(false);
       setMsg(e instanceof Error ? e.message : "Check failed");
     } finally { setBusy(""); }
+  };
+
+  const migrateUser = async () => {
+    const cleanTarget = migTargetEmail.trim();
+    if (!cleanTarget) {
+      setMigOk(false);
+      setMigMsg("Enter the StudyPlanner user's email or username.");
+      return;
+    }
+    if (!migAttempts && !migSaved) {
+      setMigOk(false);
+      setMigMsg("Select at least Attempts or Saved Questions to migrate.");
+      return;
+    }
+    setBusy("migrate");
+    setMigMsg("");
+    setMigResult(null);
+    try {
+      const r = await apiJson<MigrateResult>("/admin/mmh/migrate-user", {
+        method: "POST",
+        body: JSON.stringify({
+          target_email: cleanTarget,
+          mmh_email: migMmhEmail.trim(),
+          mmh_password: migMmhPassword,
+          migrate_attempts: migAttempts,
+          migrate_saved: migSaved,
+        }),
+      });
+      setMigMmhPassword("");
+      setMigResult(r);
+      const a = r.attempts;
+      const s = r.saved;
+      const hasFail = Boolean((a && a.failed > 0) || (s && s.failed > 0));
+      setMigOk(!hasFail);
+      setMigMsg(
+        `Migrated ${r.mmhUsername || "MMH"} → ${r.targetUsername || r.targetEmail}: ` +
+        `${a ? `${a.inserted} attempts imported (${a.skipped} skipped)` : ""}` +
+        `${a && s ? " · " : ""}` +
+        `${s ? `${s.inserted} saved imported (${s.skipped} skipped)` : ""}`
+      );
+    } catch (e) {
+      setMigOk(false);
+      setMigMsg(e instanceof Error ? e.message : "User migration failed");
+    } finally {
+      setBusy("");
+    }
   };
 
   const syncWhatsNew = async () => {
@@ -454,6 +529,86 @@ export function AdminMmhTab() {
               </tbody>
             </table>
             <div className="mmh-sync-more">Showing {shown.length} of {feed.items.length} · select rows and press Import</div>
+          </div>
+        )}
+      </div>
+
+      <div className="mmh-sync-card">
+        <div className="mmh-sync-card-h">
+          <CloudDownload size={15} />
+          <h3>Migrate User Attempts &amp; Saved Questions (MMH → StudyPlanner)</h3>
+        </div>
+        <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 12px" }}>
+          Import a user&apos;s historical MMH mock attempts and saved bookmarks directly into their StudyPlanner account (skips duplicates safely).
+        </p>
+        <div className="mmh-sync-form">
+          <label>
+            <span className="mmh-sync-label">StudyPlanner User Email / Username</span>
+            <input
+              className="mmh-sync-input"
+              placeholder="user@example.com"
+              value={migTargetEmail}
+              onChange={(e) => setMigTargetEmail(e.target.value)}
+            />
+          </label>
+          <label>
+            <span className="mmh-sync-label">MMH Email (optional if connected above)</span>
+            <input
+              className="mmh-sync-input"
+              placeholder={status?.connected ? `Using connected MMH (${status.username || "active"})` : "mmh-user@example.com"}
+              value={migMmhEmail}
+              onChange={(e) => setMigMmhEmail(e.target.value)}
+            />
+          </label>
+          <label>
+            <span className="mmh-sync-label">MMH Password (never stored)</span>
+            <input
+              className="mmh-sync-input"
+              type="password"
+              placeholder={status?.connected && !migMmhEmail ? "Optional when using connected session" : "••••••••"}
+              value={migMmhPassword}
+              onChange={(e) => setMigMmhPassword(e.target.value)}
+            />
+          </label>
+        </div>
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600 }}>
+            <input type="checkbox" checked={migAttempts} onChange={(e) => setMigAttempts(e.target.checked)} />
+            <span>Migrate Attempts (all exam groups)</span>
+          </label>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600 }}>
+            <input type="checkbox" checked={migSaved} onChange={(e) => setMigSaved(e.target.checked)} />
+            <span>Migrate Saved Questions &amp; Folders</span>
+          </label>
+          <button
+            className="mmh-sync-btn is-primary"
+            disabled={busy !== "" || !migTargetEmail.trim() || (!migAttempts && !migSaved)}
+            onClick={() => void migrateUser()}
+          >
+            {busy === "migrate" ? <RefreshCw size={14} className="animate-spin" /> : <CloudDownload size={14} />}
+            Migrate User Data → StudyPlanner
+          </button>
+        </div>
+        {migMsg && (
+          <p className={`mmh-sync-msg${migOk ? " is-ok" : ""}`} style={{ marginTop: 12 }}>
+            {migOk ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />} {migMsg}
+          </p>
+        )}
+        {migResult && (
+          <div style={{ marginTop: 10, fontSize: 12, color: "var(--muted)", display: "flex", gap: 14, flexWrap: "wrap" }}>
+            {migResult.attempts && (
+              <span>
+                <b>Attempts:</b> {migResult.attempts.quizzesFound} quizzes ({migResult.attempts.rowsFound} rows) ·{" "}
+                <b>{migResult.attempts.inserted}</b> inserted · {migResult.attempts.skipped} skipped
+                {migResult.attempts.failed ? ` · ${migResult.attempts.failed} failed` : ""}
+              </span>
+            )}
+            {migResult.saved && (
+              <span>
+                <b>Saved:</b> {migResult.saved.total} items · {migResult.saved.foldersCreated} folders created ·{" "}
+                <b>{migResult.saved.inserted}</b> inserted · {migResult.saved.skipped} skipped
+              </span>
+            )}
           </div>
         )}
       </div>

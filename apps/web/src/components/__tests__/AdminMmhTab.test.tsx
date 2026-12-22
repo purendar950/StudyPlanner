@@ -13,8 +13,9 @@ vi.mock("@/lib/api", () => ({
 
 beforeEach(() => vi.clearAllMocks());
 
-test("shows the MMH login form when disconnected", async () => {
+test("shows the MMH login form and user migration card when disconnected", async () => {
   render(<AdminMmhTab />);
   expect(await screen.findByRole("button", { name: /Sign in to MockMatrixHub/i })).toBeTruthy();
   expect(await screen.findByText(/Not connected/i)).toBeTruthy();
+  expect(await screen.findByRole("button", { name: /Migrate User Data → StudyPlanner/i })).toBeTruthy();
 });
