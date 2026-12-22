@@ -550,7 +550,7 @@ class AddMocksEndpointTests(unittest.TestCase):
             kind="full", count=1, startDate="2020-01-01",
         )
         result = asyncio.run(self._call(fake_db, body))
-        self.assertEqual(result["items"][0]["date"], date.today().isoformat())
+        self.assertEqual(result["items"][0]["date"], planner_router.planner_schedule.today_ist().isoformat())
 
     def test_add_mocks_duplicate_conflict_is_skipped(self):
         future = (date.today() + timedelta(days=4)).isoformat()

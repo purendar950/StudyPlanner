@@ -1,10 +1,16 @@
 """Pure mock scheduling helpers mirrored from apps/web/src/lib/mock-scheduler.ts."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode, urlparse, parse_qsl
 
 KINDS = ("full", "sectional", "chapter", "topic")
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def today_ist() -> date:
+    """Students are in India; the server clock is not necessarily."""
+    return datetime.now(IST).date()
 
 
 def validate_generate_request(start: str, target: str, days: list[int], mix: dict) -> None:

@@ -384,7 +384,7 @@ async def _schedule_videos_in_planner(
     per_day: int,
     target_date: date | None = None,
 ) -> int:
-    plans, _ = await db.select("planner_plans", filters={"user_id": f"eq.{user_id}"}, limit=1)
+    plans, _ = await db.select("planner_plans", filters={"user_id": f"eq.{user_id}"}, order="created_at.desc", limit=1)
     if plans:
         plan_id = str(plans[0]["id"])
     else:
@@ -403,15 +403,17 @@ async def _schedule_videos_in_planner(
             return 0
         plan_id = str(created[0]["id"])
 
+    enroll_id = str(enrollment["id"])
     existing_rows, _ = await db.select(
         "planner_items",
-        select="quiz_id,scheduled_date",
-        filters={"user_id": f"eq.{user_id}", "plan_id": f"eq.{plan_id}"},
+        select="id,quiz_id,status,scheduled_date",
+        filters={"user_id": f"eq.{user_id}", "quiz_id": f"like.yt:{enroll_id[:8]}:*"},
         limit=5000,
     )
-    seen_qids = {str(r.get("quiz_id") or "") for r in existing_rows}
+    rows_by_qid: dict[str, list[dict[str, Any]]] = {}
+    for r in existing_rows:
+        rows_by_qid.setdefault(str(r.get("quiz_id") or ""), []).append(r)
 
-    enroll_id = str(enrollment["id"])
     course_title = str(enrollment.get("title") or "Course")[:24]
     pending_videos: list[tuple[dict[str, Any], str, str]] = []
     for v in videos:
@@ -419,7 +421,8 @@ async def _schedule_videos_in_planner(
             continue
         vid = str(v.get("youtube_video_id") or "")
         qid = f"yt:{enroll_id[:8]}:{vid}"
-        if qid in seen_qids:
+        # Started or finished lectures stay where they are
+        if any(str(r.get("status") or "todo") != "todo" for r in rows_by_qid.get(qid, [])):
             continue
         pending_videos.append((v, vid, qid))
     if not pending_videos:
@@ -432,7 +435,13 @@ async def _schedule_videos_in_planner(
         videos_per_day=per_day,
     )
     to_insert: list[dict[str, Any]] = []
+    moves: list[tuple[str, str]] = []
     for (v, vid, qid), (_, sched_day) in zip(pending_videos, assigned):
+        if qid in rows_by_qid:
+            row = rows_by_qid[qid][0]
+            if str(row.get("scheduled_date") or "")[:10] != sched_day:
+                moves.append((str(row["id"]), sched_day))
+            continue
         dur_min = max(5, min(480, round(int(v.get("duration_sec") or 0) / 60) or 45))
         to_insert.append({
             "plan_id": plan_id,
@@ -448,10 +457,16 @@ async def _schedule_videos_in_planner(
             "source": "course",
             "mock_kind": "course",
         })
-    if not to_insert:
-        return 0
-    await db.insert("planner_items", to_insert)
-    return len(to_insert)
+    sem = asyncio.Semaphore(8)
+
+    async def _move(item_id: str, day: str) -> None:
+        async with sem:
+            await db.update("planner_items", {"id": f"eq.{item_id}", "user_id": f"eq.{user_id}"}, {"scheduled_date": day})
+
+    await asyncio.gather(*(_move(i, d) for i, d in moves))
+    if to_insert:
+        await db.insert("planner_items", to_insert)
+    return len(to_insert) + len(moves)
 
 
 @router.get("")
@@ -515,8 +530,8 @@ async def import_course(body: ImportCourseReq, user: AuthUser = Depends(require_
         "videos_per_day": body.videosPerDay,
         "updated_at": now_iso,
     }
-    if body.targetDate:
-        enroll_payload["target_date"] = body.targetDate[:10]
+    if body.targetDate or body.scheduleInPlanner:
+        enroll_payload["target_date"] = body.targetDate[:10] if body.targetDate else None
 
     existing, _ = await db.select(
         "course_enrollments",
@@ -592,7 +607,7 @@ async def import_course(body: ImportCourseReq, user: AuthUser = Depends(require_
             except ValueError:
                 parsed_target = None
         scheduled = await _schedule_videos_in_planner(
-            user.id, enrollment, saved_vids, date.today(), body.videosPerDay, target_date=parsed_target
+            user.id, enrollment, saved_vids, planner_schedule.today_ist(), body.videosPerDay, target_date=parsed_target
         )
     return {"enrollment": enrollment, "videos": saved_vids, "scheduledInPlanner": scheduled}
 
@@ -644,6 +659,10 @@ async def get_course(enrollment_id: str, user: AuthUser = Depends(require_user))
 @router.delete("/{enrollment_id}")
 async def delete_course(enrollment_id: str, user: AuthUser = Depends(require_user)) -> dict[str, str]:
     await _ensure_course_owner(enrollment_id, user.id)
+    # Drop unfinished lectures from the planner; completed ones stay as history
+    await db.delete("planner_items", {
+        "user_id": f"eq.{user.id}", "quiz_id": f"like.yt:{enrollment_id[:8]}:*", "status": "neq.done",
+    })
     await db.delete("course_enrollments", {"id": f"eq.{enrollment_id}", "user_id": f"eq.{user.id}"})
     return {"deleted": enrollment_id}
 
@@ -730,8 +749,8 @@ async def schedule_course(
         "videos_per_day": body.videosPerDay,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    if body.targetDate:
-        patch["target_date"] = body.targetDate[:10]
+    if body.targetDate or body.syncToPlanner:
+        patch["target_date"] = body.targetDate[:10] if body.targetDate else None
     await db.update("course_enrollments", {"id": f"eq.{enrollment_id}"}, patch)
     scheduled = 0
     if body.syncToPlanner:
@@ -742,14 +761,14 @@ async def schedule_course(
             limit=500,
         )
         parsed_target: date | None = None
-        raw_td = str(body.targetDate or enrollment.get("target_date") or "")[:10]
+        raw_td = str(body.targetDate or "")[:10]
         if raw_td:
             try:
                 parsed_target = date.fromisoformat(raw_td)
             except ValueError:
                 parsed_target = None
         scheduled = await _schedule_videos_in_planner(
-            user.id, enrollment, videos, date.today(), body.videosPerDay, target_date=parsed_target
+            user.id, enrollment, videos, planner_schedule.today_ist(), body.videosPerDay, target_date=parsed_target
         )
     return {"ok": True, "scheduled": scheduled}
 

@@ -320,6 +320,7 @@ export function PlannerClient() {
   const [showCourseSchedule, setShowCourseSchedule] = useState(false);
   const [courseUrl, setCourseUrl] = useState("");
   const [courseTargetDate, setCourseTargetDate] = useState("");
+  const [coursePerDay, setCoursePerDay] = useState(1);
   const [courseMsg, setCourseMsg] = useState("");
   const [courseBusy, setCourseBusy] = useState(false);
   const [courseCreatedId, setCourseCreatedId] = useState("");
@@ -375,7 +376,7 @@ export function PlannerClient() {
         setPlanExamSlug(exSlug || "cgl");
         setPlanBoardSlug(bdSlug || "ssc");
         setPlanExam(EXAM_DISPLAY_LABELS[exSlug] || (plan.exam ? plan.exam.toUpperCase() : "General"));
-        const rows = await apiJson<ApiItem[]>(`/planner/items?planId=${encodeURIComponent(plan.id)}`);
+        const rows = await apiJson<ApiItem[]>("/planner/items");
         setTasks((Array.isArray(rows) ? rows : []).map(toTask));
       } else {
         planIdRef.current = "";
@@ -545,7 +546,7 @@ export function PlannerClient() {
     setReschedBusy(true);
     setReschedMsg("");
     try {
-      const res = await rescheduleOverdue({ planId, startDate: todayYmd, perDay: 3 });
+      const res = await rescheduleOverdue({ startDate: todayYmd, perDay: 3 });
       setReschedMsg(`✓ Moved ${res.moved} overdue task${res.moved === 1 ? "" : "s"} forward from today.`);
       await load(planId);
       window.setTimeout(() => setReschedMsg(""), 4000);
@@ -692,6 +693,15 @@ export function PlannerClient() {
             placeholder="https://youtube.com/playlist?list=..."
             className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-emerald-500/50"
           />
+          <label className="text-[11px] text-muted-foreground block">Lectures per day (used when no finish date is set)</label>
+          <input
+            type="number"
+            min={1}
+            max={20}
+            value={coursePerDay}
+            onChange={(e) => setCoursePerDay(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
+            className="w-full bg-muted border border-border rounded-xl px-3 py-1.5 text-xs text-foreground focus:outline-none focus:border-emerald-500/50"
+          />
           <label className="text-[11px] text-muted-foreground block">Target finish date (optional — balances lecture length)</label>
           <input
             type="date"
@@ -715,7 +725,7 @@ export function PlannerClient() {
                   url: raw,
                   targetDate: courseTargetDate || undefined,
                   scheduleInPlanner: true,
-                  videosPerDay: 1,
+                  videosPerDay: coursePerDay,
                 });
                 setCourseCreatedId(res.enrollment?.id || "");
                 setCourseMsg(`✓ Synced ${res.videos?.length || 0} lectures (${res.scheduledInPlanner || 0} scheduled).`);
