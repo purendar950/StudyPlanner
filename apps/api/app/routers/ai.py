@@ -525,7 +525,13 @@ async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(re
             task = item.get("task")
             if isinstance(task, dict) and task.get("name") and "text generation" not in str(task.get("name")).lower():
                 continue
-            mid = item.get("id") or item.get("name")
+            raw_id = str(item.get("id") or "").strip()
+            raw_name = str(item.get("name") or "").strip()
+            is_uuid = bool(re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", raw_id, re.I))
+            if raw_name and (raw_name.startswith("@") or is_uuid or m_cf):
+                mid = raw_name
+            else:
+                mid = raw_id or raw_name
         else:
             mid = str(item)
         if mid and not any(skip in str(mid).lower() for skip in skip_words):

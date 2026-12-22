@@ -595,7 +595,12 @@ function rankAndFilterChatModels(rawList: unknown[], preferredModel = ""): strin
       pricing?: { prompt?: string };
     };
     if (obj?.task?.name && !/text generation/i.test(String(obj.task.name))) continue;
-    const id = String(typeof m === "string" ? m : obj?.id || obj?.name || "").trim();
+    const rawId = String(obj?.id || "").trim();
+    const rawName = String(obj?.name || "").trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId);
+    const id = typeof m === "string"
+      ? m.trim()
+      : (rawName && (rawName.startsWith("@") || isUuid) ? rawName : rawId || rawName);
     if (!id || seen.has(id) || BAD_RE.test(id)) continue;
     seen.add(id);
     const isFree = /:free$/i.test(id) || obj?.cost?.text?.input?.price === 0 || String(obj?.pricing?.prompt) === "0";
@@ -789,8 +794,8 @@ export async function probeWorkingModels(
           await singleCustomChatCall(
             { id: "probe", name: "Probe", baseUrl: prov.baseUrl, apiKey: k, apiKeys: [k], model: modelId, appendChat: prov.appendChat },
             modelId,
-            [{ role: "user", content: "OK" }],
-            { max_tokens: 16, temperature: 0, signal: ac.signal, overrideKey: k }
+            [{ role: "user", content: "Reply with just OK" }],
+            { max_tokens: 64, temperature: 0, signal: ac.signal, overrideKey: k }
           );
           ok = true;
           break;
