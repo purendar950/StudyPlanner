@@ -37,6 +37,7 @@ import type {
   TopperEntry,
 } from "@/lib/types";
 import { MathText, pickImg, pickLang, pickQuestionHtml } from "@/components/MathText";
+import { QuizLoader } from "@/components/test/QuizLoader";
 import { WelcomeInstructions } from "@/components/test/WelcomeInstructions";
 import { AttemptListEntry, ResultDashboard } from "@/components/test/ResultDashboard";
 import { QuestionPalette, type QuizPalFilter, type SolPalFilter } from "@/components/test/QuestionPalette";
@@ -97,6 +98,8 @@ function TestEngineInner() {
   const [bootNonce, setBootNonce] = useState(0);
   const [waitingBegin, setWaitingBegin] = useState(false);
   const waitingBeginRef = useRef(false);
+  const [loaderPct, setLoaderPct] = useState(18);
+  const [loaderStatus, setLoaderStatus] = useState("Checking your account...");
   const [previewMeta, setPreviewMeta] = useState<{
     title?: string;
     qs?: number;
@@ -279,16 +282,22 @@ function TestEngineInner() {
       }
 
       try {
+        setLoaderPct(22);
+        setLoaderStatus("Checking your account...");
         let loaded: AssembledQuiz;
         let xAttempt: string | null = null;
         let xStatus = "";
         let hasServerMeta = false;
         if (quizId === "saved-custom") {
+          setLoaderPct(45);
+          setLoaderStatus("Fetching your questions...");
           await spStore.ready;
           const rawCustom = sessionStorage.getItem("sp_saved_custom_quiz");
           if (!rawCustom) throw new Error("Custom saved test session expired. Please launch from Saved Questions.");
           loaded = JSON.parse(rawCustom) as AssembledQuiz;
         } else {
+          setLoaderPct(42);
+          setLoaderStatus("Fetching your questions...");
           const quizFetchPromise =
             consumePrefetchedQuiz(quizId, sectionParam) || fetchQuizPayload(quizId, sectionParam);
           const [result] = await Promise.all([quizFetchPromise, spStore.ready]);
@@ -314,6 +323,8 @@ function TestEngineInner() {
         }
         if (!active) return;
 
+        setLoaderPct(74);
+        setLoaderStatus("Preparing your test...");
         let { names, map } = normalizeSections(loaded);
         const groups = parseOptionalGroups(loaded.meta, names);
         let initOptSel = getDefaultOptionalSelection(groups);
@@ -684,6 +695,7 @@ function TestEngineInner() {
         if (active) setError(e instanceof Error ? e.message : "Failed to load quiz");
       } finally {
         if (active) {
+          setLoaderPct(100);
           setLoading(false);
           waitingBeginRef.current = false;
           setWaitingBegin(false);
@@ -1398,6 +1410,62 @@ function TestEngineInner() {
 
   const totalDurSec = customMins > 0 ? customMins * 60 : Number(quiz?.meta.duration_seconds || 900);
 
+  const fallbackLoaderTitle =
+    previewMeta?.title ||
+    quiz?.meta.title ||
+    (quizId
+      ? `${quizId.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase()}${sectionParam ? ` ${sectionParam.toUpperCase()}` : ""}`
+      : "");
+  const loaderTotalQs = quiz
+    ? Object.values(sections).reduce((acc, arr) => acc + arr.length, 0)
+    : Number(previewMeta?.qs || 0);
+  const loaderMins = quiz
+    ? Math.max(1, Math.round(Number(quiz.meta.duration_seconds || 0) / 60))
+    : customMins > 0
+    ? customMins
+    : Number(previewMeta?.mins || 0);
+  const loaderMarks = quiz
+    ? Object.values(sections).reduce(
+        (acc, arr) => acc + arr.reduce((s, q) => s + Number(q.correct_score ?? quiz.meta.correct_score ?? 2), 0),
+        0
+      )
+    : Number(previewMeta?.marks || 0);
+  const loaderBackFn = () =>
+    quizId === "saved-custom"
+      ? router.push("/saved")
+      : quizId.startsWith("CUSTOM-") || (quiz?.meta.attemptsKey || akParam) === "ai-builder"
+      ? router.push("/builder")
+      : router.push(
+          plannerBackLink(
+            `/exams/mocks?exam=${encodeURIComponent(quiz?.meta.attemptsKey || akParam || "cgl")}&b=${encodeURIComponent(
+              quiz ? resolveExamBoard(quiz.meta, boardParam) : boardParam || "ssc"
+            )}`,
+            plannerItemId
+          )
+        );
+
+  if (loading || error) {
+    return (
+      <QuizLoader
+        title={fallbackLoaderTitle}
+        qs={loaderTotalQs}
+        mins={loaderMins}
+        marks={loaderMarks}
+        progress={loaderPct}
+        status={loaderStatus}
+        error={error}
+        onRetry={() => {
+          setError("");
+          setLoaderPct(18);
+          setLoaderStatus("Checking your account...");
+          setLoading(true);
+          setBootNonce((n) => n + 1);
+        }}
+        onBack={loaderBackFn}
+      />
+    );
+  }
+
   if (viewMode === "welcome") {
     const fallbackTitle =
       previewMeta?.title ||
@@ -1438,13 +1506,7 @@ function TestEngineInner() {
           setLoading(true);
           setBootNonce((n) => n + 1);
         }}
-        onBack={() =>
-          quizId === "saved-custom"
-            ? router.push("/saved")
-            : quizId.startsWith("CUSTOM-") || (quiz?.meta.attemptsKey || akParam) === "ai-builder"
-            ? router.push("/builder")
-            : router.push(plannerBackLink(`/exams/mocks?exam=${encodeURIComponent(quiz?.meta.attemptsKey || akParam || "cgl")}&b=${encodeURIComponent(quiz ? resolveExamBoard(quiz.meta, boardParam) : boardParam || "ssc")}`, plannerItemId))
-        }
+        onBack={loaderBackFn}
         onBegin={() => {
           if (!quiz) {
             waitingBeginRef.current = true;
@@ -1458,8 +1520,6 @@ function TestEngineInner() {
     );
   }
 
-  if (loading) return <div className="sp-container">Loading test engine...</div>;
-  if (error) return <div className="sp-container"><div className="sp-card" style={{ color: "var(--rose)" }}>{error}</div></div>;
   if (!quiz) return null;
 
   if (viewMode === "result" && resultRecord) {
@@ -2345,7 +2405,7 @@ function TestEngineInner() {
 
 export default function TestPage() {
   return (
-    <Suspense fallback={<div className="sp-container">Initializing CBT Engine...</div>}>
+    <Suspense fallback={<QuizLoader title="" progress={10} status="Getting your test ready..." />}>
       <TestEngineInner />
     </Suspense>
   );

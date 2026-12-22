@@ -15,6 +15,7 @@ import {
 } from "@/lib/recent-tracker";
 import { BoardIcon } from "@/components/BoardIcon";
 import { resolveTargetExamProfile, scoreTargetExamMatch } from "@/lib/exam-personalization";
+import { prefetchQuiz } from "@/lib/quiz-prefetch";
 import { getLocalProfile } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
 
@@ -25,6 +26,7 @@ type PublicWhatsNewItem = {
   exam?: string;
   type?: string;
   qs?: number;
+  marks?: number;
   time?: string;
   created_at?: string;
 };
@@ -355,7 +357,29 @@ export function HomeClient({
                 dateTxt,
               ].filter(Boolean);
               return (
-                <Link key={`wn-${wn.id}`} href={href} className="mmh-nav-card">
+                <Link
+                  key={`wn-${wn.id}`}
+                  href={href}
+                  className="mmh-nav-card"
+                  onClick={() => {
+                    if (!wn.exam) {
+                      prefetchQuiz(wn.id, "");
+                      try {
+                        sessionStorage.setItem(
+                          "sp_test_preview",
+                          JSON.stringify({
+                            id: wn.id,
+                            section: "",
+                            title: wn.title,
+                            qs: wn.qs || 0,
+                            marks: wn.marks || 0,
+                            mins: parseInt(String(wn.time || ""), 10) || 0,
+                          })
+                        );
+                      } catch {}
+                    }
+                  }}
+                >
                   <BoardIcon id={wn.exam || wn.board || "ssc"} icon="sparkles" idx={idx} logo={wn.board ? boardLogoMap[wn.board] : undefined} />
                   <span className="mmh-nc-body">
                     <span className="mmh-nc-title">
