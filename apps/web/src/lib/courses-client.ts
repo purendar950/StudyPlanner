@@ -387,6 +387,54 @@ export async function generateCompleteVideoNotes(
   );
 }
 
+/** Same endpoint as generateCompleteVideoNotes but streams the note as it is written. */
+export async function generateCompleteVideoNotesStream(
+  enrollmentId: string,
+  videoId: string,
+  opts: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean },
+  handlers: { onDelta: (text: string) => void; onDone: (res: CompleteNotesChunkResult) => void }
+): Promise<void> {
+  const res = await apiFetch(
+    `/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}/generate`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        style: "complete",
+        stream: true,
+        chunkIndex: opts.chunkIndex ?? 0,
+        sectionOffset: opts.sectionOffset ?? 1,
+        finalize: Boolean(opts.finalize),
+        provider: activeProviderPayload(),
+      }),
+    }
+  );
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error((data && (data.detail || data.error)) || `HTTP ${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.indexOf("\n\n")) >= 0) {
+      const raw = buf.slice(0, idx);
+      buf = buf.slice(idx + 2);
+      for (const line of raw.split("\n")) {
+        if (!line.startsWith("data: ")) continue;
+        let ev: Record<string, unknown>;
+        try { ev = JSON.parse(line.slice(6)); } catch { continue; }
+        if (ev.delta) handlers.onDelta(String(ev.delta));
+        else if (ev.error) throw new Error(String(ev.error));
+        else if (ev.done) handlers.onDone(ev as unknown as CompleteNotesChunkResult);
+      }
+    }
+  }
+}
+
 export function notifyCourseNoteUpdated(enrollmentId: string, videoId: string, contentHtml: string): void {
   try {
     if (typeof window !== "undefined") {

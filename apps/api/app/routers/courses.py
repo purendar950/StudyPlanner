@@ -342,6 +342,7 @@ class CoursePyqReq(BaseModel):
 
 class CourseNotesGenReq(BaseModel):
     style: str = "complete"
+    stream: bool = False
     chunkIndex: int = Field(default=0, ge=0, le=200)
     sectionOffset: int = Field(default=1, ge=1, le=500)
     finalize: bool = False
@@ -1183,8 +1184,7 @@ async def generate_complete_video_notes(
         )
         max_toks = 3400
 
-    ai_res = await ai_chat(
-        AiChatRequest(
+    ai_req = AiChatRequest(
             messages=[
                 ChatMessage(
                     role="system",
@@ -1198,60 +1198,93 @@ async def generate_complete_video_notes(
             provider=body.provider,
             temperature=0.2,
             max_tokens=max_toks,
-        ),
-        user=user,
-    )
-    chunk_html = _normalize_generated_note_html(str(ai_res.get("reply") or ""), title=title if body.chunkIndex == 0 else "")
-    if not chunk_html.replace(" ", ""):
-        raise HTTPException(status_code=502, detail="Could not generate structured notes — please retry.")
-
-    sec_added = len(re.findall(r'class="sp-note-section"', chunk_html))
-    if sec_added == 0 and not body.finalize:
-        sec_added = len(re.findall(r"<h3\b", chunk_html)) or 1
-    next_section_number = body.sectionOffset + sec_added
-
-    if body.finalize:
-        footer_html = (
-            '<div class="sp-note-footer">✓ Full lecture covered'
-            + (f" ({_format_hms(dur_sec)})" if dur_sec else "")
-            + (f" • {total_chunks}/{total_chunks} transcript parts" if total_chunks else "")
-            + "</div>"
         )
-        merged_html = sanitize_note_html(f"{existing_html}{chunk_html}{footer_html}")
-    elif body.chunkIndex == 0:
-        merged_html = sanitize_note_html(f"{header_html}{chunk_html}")
-    else:
-        merged_html = sanitize_note_html(f"{existing_html}{chunk_html}")
 
-    now_iso = datetime.now(timezone.utc).isoformat()
-    client = await db.get_client()
-    res = await client.post(
-        db._rest_url("course_notes"),
-        headers=db._headers("resolution=merge-duplicates,return=representation"),
-        params={"on_conflict": "user_id,enrollment_id,video_id"},
-        json={
-            "user_id": user.id,
-            "enrollment_id": enrollment_id,
-            "video_id": video_id,
-            "content_html": merged_html,
-            "updated_at": now_iso,
-        },
-    )
-    res.raise_for_status()
-    return {
-        "ok": True,
-        "contentHtml": merged_html,
-        "chunkHtml": f"{header_html}{chunk_html}" if body.chunkIndex == 0 else chunk_html,
-        "chunkIndex": body.chunkIndex,
-        "nextChunkIndex": next_chunk_index,
-        "totalChunks": total_chunks,
-        "coverageLabel": coverage_label,
-        "nextSectionNumber": next_section_number,
-        "hasTranscript": has_transcript,
-        "updatedAt": now_iso,
-        "provider": ai_res.get("provider"),
-        "model": ai_res.get("model"),
-    }
+    async def _finish(reply: str, provider: str | None = None, model: str | None = None) -> dict[str, Any]:
+        chunk_html = _normalize_generated_note_html(str(reply or ""), title=title if body.chunkIndex == 0 else "")
+        if not chunk_html.replace(" ", ""):
+            raise HTTPException(status_code=502, detail="Could not generate structured notes — please retry.")
+
+        sec_added = len(re.findall(r'class="sp-note-section"', chunk_html))
+        if sec_added == 0 and not body.finalize:
+            sec_added = len(re.findall(r"<h3\b", chunk_html)) or 1
+        next_section_number = body.sectionOffset + sec_added
+
+        if body.finalize:
+            footer_html = (
+                '<div class="sp-note-footer">✓ Full lecture covered'
+                + (f" ({_format_hms(dur_sec)})" if dur_sec else "")
+                + (f" • {total_chunks}/{total_chunks} transcript parts" if total_chunks else "")
+                + "</div>"
+            )
+            merged_html = sanitize_note_html(f"{existing_html}{chunk_html}{footer_html}")
+        elif body.chunkIndex == 0:
+            merged_html = sanitize_note_html(f"{header_html}{chunk_html}")
+        else:
+            merged_html = sanitize_note_html(f"{existing_html}{chunk_html}")
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        client = await db.get_client()
+        res = await client.post(
+            db._rest_url("course_notes"),
+            headers=db._headers("resolution=merge-duplicates,return=representation"),
+            params={"on_conflict": "user_id,enrollment_id,video_id"},
+            json={
+                "user_id": user.id,
+                "enrollment_id": enrollment_id,
+                "video_id": video_id,
+                "content_html": merged_html,
+                "updated_at": now_iso,
+            },
+        )
+        res.raise_for_status()
+        return {
+            "ok": True,
+            "contentHtml": merged_html,
+            "chunkHtml": f"{header_html}{chunk_html}" if body.chunkIndex == 0 else chunk_html,
+            "chunkIndex": body.chunkIndex,
+            "nextChunkIndex": next_chunk_index,
+            "totalChunks": total_chunks,
+            "coverageLabel": coverage_label,
+            "nextSectionNumber": next_section_number,
+            "hasTranscript": has_transcript,
+            "updatedAt": now_iso,
+            "provider": provider,
+            "model": model,
+        }
+
+    if body.stream:
+        async def _events():
+            acc: list[str] = []
+            async for line in stream_ai_chat_events(ai_req, user=user):
+                if not line.startswith("data: "):
+                    continue
+                try:
+                    ev = json.loads(line[6:].strip())
+                except ValueError:
+                    continue
+                delta = ev.get("delta")
+                if delta:
+                    acc.append(str(delta))
+                    yield f"data: {json.dumps({'delta': str(delta)})}\n\n"
+                elif ev.get("error"):
+                    yield f"data: {json.dumps({'error': str(ev['error'])})}\n\n"
+                    return
+            try:
+                final = await _finish("".join(acc))
+            except HTTPException as exc:
+                yield f"data: {json.dumps({'error': str(exc.detail)})}\n\n"
+                return
+            yield f"data: {json.dumps({'done': True, **final})}\n\n"
+
+        return StreamingResponse(
+            _events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    ai_res = await ai_chat(ai_req, user=user)
+    return await _finish(str(ai_res.get("reply") or ""), ai_res.get("provider"), ai_res.get("model"))
 
 
 async def _extract_window_solved_questions(

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import {
   generateCompleteVideoNotes,
+  generateCompleteVideoNotesStream,
   getCourseNote,
   notifyCourseNoteUpdated,
   saveCourseNote,
@@ -251,9 +252,28 @@ export function NotesTab({
           total: Math.max(1, totalChunks),
           label: `Writing ${stepLabel}...`,
         });
-        const res = await generateCompleteVideoNotes(enrollmentId, videoId, {
-          chunkIndex,
-          sectionOffset,
+        let live = latestHtml;
+        let painted = 0;
+        const res = await new Promise<Awaited<ReturnType<typeof generateCompleteVideoNotes>>>((resolve, reject) => {
+          generateCompleteVideoNotesStream(
+            enrollmentId,
+            videoId,
+            { chunkIndex, sectionOffset },
+            {
+              onDelta: (d) => {
+                live += d;
+                painted += d.length;
+                if (painted < 24) return;   // batch tiny repaints
+                painted = 0;
+                setHtmlState(live);
+                if (editorRef.current) {
+                  editorRef.current.innerHTML = live;
+                  editorRef.current.scrollTop = editorRef.current.scrollHeight;
+                }
+              },
+              onDone: (final) => resolve(final),
+            }
+          ).catch(reject);
         });
         latestHtml = cleanLoadedNoteHtml(res.contentHtml || "");
         hasTranscript = Boolean(res.hasTranscript);
