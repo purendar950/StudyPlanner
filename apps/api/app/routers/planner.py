@@ -33,6 +33,10 @@ class RescheduleOverdueReq(BaseModel):
     perDay: int = Field(default=3, ge=1, le=15)
 
 
+class PullForwardReq(BaseModel):
+    dryRun: bool = False
+
+
 class GenerateMocksReq(BaseModel):
     planId: str
     startDate: str
@@ -399,6 +403,40 @@ async def patch_item(item_id: str, body: dict, user: AuthUser = Depends(require_
     if "status" in allowed:
         await _sync_course_video_completion(user.id, rows[0], allowed["status"] == "done")
     return _item_out(updated[0]) if updated else _item_out({**rows[0], **allowed})
+
+
+@router.post("/items/{item_id}/pull-forward")
+async def pull_forward(item_id: str, body: PullForwardReq, user: AuthUser = Depends(require_user)) -> dict:
+    """After an early finish, slide the rest of that series into the freed slot."""
+    own = {"user_id": f"eq.{user.id}"}
+    rows, _ = await db.select("planner_items", filters={"id": f"eq.{item_id}", **own}, limit=1)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Item not found")
+    item = rows[0]
+    today = planner_schedule.today_ist().isoformat()
+    planned = str(item.get("scheduled_date") or "")[:10]
+    if item.get("status") != "done" or planned <= today:
+        return {"moves": []}
+    siblings, _ = await db.select(
+        "planner_items", filters={"plan_id": f"eq.{item.get('plan_id')}", **own}, limit=5000
+    )
+    position: dict[str, int] = {}
+    course = re.search(r"/courses/([^/?#]+)", str(item.get("test_url") or ""))
+    if course:
+        videos, _ = await db.select(
+            "course_videos", select="youtube_video_id,position",
+            filters={"enrollment_id": f"eq.{course.group(1)}", **own}, limit=500,
+        )
+        position = {str(v["youtube_video_id"]): int(v.get("position") or 0) for v in videos}
+    moves = planner_schedule.plan_pull_forward(item, siblings, position)
+    if body.dryRun or not moves:
+        return {"moves": moves}
+    await enforce_rate_limit("planner_reschedule", user.id, limit=15, window_sec=60.0)
+    # The finished item takes today's date, so a repeat call cannot shift the series twice
+    moves = moves + [{"id": item_id, "from": planned, "to": today}]
+    for m in moves:
+        await db.update("planner_items", {"id": f"eq.{m['id']}", **own}, {"scheduled_date": m["to"]})
+    return {"moves": moves}
 
 
 @router.post("/reschedule-overdue")

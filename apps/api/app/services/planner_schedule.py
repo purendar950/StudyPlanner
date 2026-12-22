@@ -223,3 +223,40 @@ def assign_selected_dates(
     while len(out) < count:
         out.append(start_date.isoformat())
     return out
+
+
+def series_key(row: dict) -> str:
+    """Items sharing a key form one course or mock series. Own tasks have none."""
+    qid = str(row.get("quiz_id") or "")
+    if qid.startswith("yt:"):
+        return qid.rsplit(":", 1)[0]
+    if not qid or qid.startswith("custom:"):
+        return ""
+    ak = dict(parse_qsl(urlparse(str(row.get("test_url") or "")).query)).get("ak", "")
+    return f"{ak}|{row.get('mock_kind')}|{str(row.get('section') or '').lower()}|{row.get('catalog_path') or ''}"
+
+
+def plan_pull_forward(done: dict, rows: list[dict], position: dict[str, int]) -> list[dict]:
+    """Each later unstarted item takes the date slot of the one before it."""
+    key = series_key(done)
+    if not key:
+        return []
+
+    def rank(r: dict) -> tuple:
+        video = str(r.get("quiz_id") or "").rsplit(":", 1)[-1]
+        return (str(r.get("scheduled_date"))[:10], position.get(video, 0),
+                str(r.get("created_at") or ""), str(r.get("title") or ""))
+
+    later = sorted(
+        (r for r in rows if r["id"] != done["id"] and series_key(r) == key
+         and str(r.get("status") or "todo") == "todo" and rank(r) > rank(done)),
+        key=rank,
+    )
+    slot = str(done["scheduled_date"])[:10]
+    moves = []
+    for r in later:
+        day = str(r["scheduled_date"])[:10]
+        if day != slot:
+            moves.append({"id": str(r["id"]), "from": day, "to": slot})
+        slot = day
+    return moves
