@@ -258,7 +258,7 @@ export function NotesTab({
           generateCompleteVideoNotesStream(
             enrollmentId,
             videoId,
-            { chunkIndex, sectionOffset },
+            { chunkIndex: chunkIndex ?? 0, sectionOffset },
             {
               onDelta: (d) => {
                 live += d;
