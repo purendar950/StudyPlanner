@@ -99,8 +99,8 @@ FIXTURES = {
 }
 
 
-async def _get_json(scope: str, key: str, ttl=None):
-    full = key if key in FIXTURES else f"{scope}/{key}"
+async def _get_public_json(key: str, ttl=None):
+    full = key if key in FIXTURES else f"public/{key}"
     if full not in FIXTURES:
         raise FileNotFoundError(key)
     return FIXTURES[full]
@@ -109,7 +109,7 @@ async def _get_json(scope: str, key: str, ttl=None):
 class MockOptionsTests(unittest.TestCase):
     def test_groups_all_four_kinds(self):
         async def run():
-            with patch.object(planner_catalog.b2_storage, "get_json", side_effect=_get_json):
+            with patch.object(planner_catalog, "get_public_json", side_effect=_get_public_json):
                 result = await get_mock_options(exam="cgl", board="ssc", user=_user())
             self.assertIn("full", result)
             self.assertIn("sectional", result)
@@ -121,7 +121,7 @@ class MockOptionsTests(unittest.TestCase):
 
     def test_marks_paid_locked_not_hidden(self):
         async def run():
-            with patch.object(planner_catalog.b2_storage, "get_json", side_effect=_get_json), \
+            with patch.object(planner_catalog, "get_public_json", side_effect=_get_public_json), \
                  patch.object(planner_catalog, "entry_allowed", side_effect=lambda e, u=None: e.get("section") != "GK"):
                 result = await get_mock_options(exam="cgl", board="ssc", user=_user())
             gk = [e for e in result["sectional"] if e["section"] == "GK"]
@@ -131,7 +131,7 @@ class MockOptionsTests(unittest.TestCase):
 
     def test_chapter_topic_keep_catalog_path(self):
         async def run():
-            with patch.object(planner_catalog.b2_storage, "get_json", side_effect=_get_json):
+            with patch.object(planner_catalog, "get_public_json", side_effect=_get_public_json):
                 result = await get_mock_options(exam="cgl", board="ssc", user=_user())
             topic = result["topic"][0]
             self.assertEqual(topic["catalogPath"], "subjects/math/age-problems")

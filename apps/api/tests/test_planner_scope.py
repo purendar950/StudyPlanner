@@ -152,8 +152,8 @@ FIXTURES = {
 
 
 def _fake_get_json():
-    async def run(scope: str, key: str, ttl=None):
-        full = key if key in FIXTURES else f"{scope}/{key}"
+    async def run(key: str, ttl=None):
+        full = key if key in FIXTURES else f"public/{key}"
         if full not in FIXTURES:
             raise FileNotFoundError(key)
         return FIXTURES[full]
@@ -161,7 +161,7 @@ def _fake_get_json():
 
 
 def _patched_b2():
-    return patch.object(planner_catalog.b2_storage, "get_json", side_effect=_fake_get_json())
+    return patch.object(planner_catalog, "get_public_json", side_effect=_fake_get_json())
 
 
 def _http_409() -> httpx.HTTPStatusError:

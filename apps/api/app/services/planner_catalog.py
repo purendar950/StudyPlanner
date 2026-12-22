@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from typing import Any
 from urllib.parse import urlencode
 
+from app.core.b2 import b2_storage  # noqa: F401  (shared singleton; kept as a patch target)
 from app.core.static_catalog import get_public_json
 
 
