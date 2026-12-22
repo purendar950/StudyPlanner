@@ -289,6 +289,21 @@ async def update_my_profile(body: UpdateProfileReq, user: AuthUser = Depends(req
     updates: dict[str, Any] = {}
     auth_meta: dict[str, Any] = {}
 
+    # Validate onboarding completeness BEFORE duplicate checks so incomplete
+    # input always gets a 400 (not a 409 from a lookup).
+    if body.onboarding_completed:
+        existing_rows, _ = await _fetch_profile_row_safe(user.id)
+        cur = existing_rows[0] if existing_rows else {}
+        eff_name = (body.full_name or "").strip() or str(cur.get("full_name") or "").strip()
+        eff_mobile = _clean_mobile(body.mobile) if body.mobile is not None else str(cur.get("mobile") or "").strip()
+        eff_state = (body.state or "").strip() or str(cur.get("state") or "").strip()
+        eff_exam = (body.target_exam or "").strip() or str(cur.get("target_exam") or "").strip()
+        if not (eff_name and eff_mobile and eff_state and eff_exam):
+            raise HTTPException(
+                status_code=400,
+                detail="Full name, 10-digit phone number, state, and target exam are required.",
+            )
+
     if body.username is not None:
         clean_u = _clean_username(body.username)
         dup_u, _ = await db.select(
