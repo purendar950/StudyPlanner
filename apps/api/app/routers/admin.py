@@ -533,11 +533,18 @@ async def admin_grant_pass(body: GrantPassReq, user: AuthUser = Depends(require_
         return {"ok": True}
 
     exp_iso = (datetime.now(timezone.utc) + timedelta(days=max(1, body.days))).isoformat()
-    # Ensure package exists
+    # Ensure package exists (and keep all-access coverage rows complete)
     pkg_rows, _ = await db.select("packages", select="id", filters={"id": f"eq.{body.package_id}"}, limit=1)
     if not pkg_rows:
         await db.insert("packages", {"id": body.package_id, "name": body.package_id.replace("-", " ").title()})
-        for p in ("ssc", "railway", "cop", "ib", "dsssb"):
+    if body.package_id.strip().lower() in ("all", "all-access", "all-exams", "complete"):
+        for p in ("all", "ssc", "railway", "rrb", "cop", "ib", "dsssb"):
+            try:
+                await db.insert("package_items", {"package_id": body.package_id, "pkg": p}, upsert=True)
+            except Exception:
+                pass
+    elif not pkg_rows:
+        for p in ("ssc", "railway", "rrb", "cop", "ib", "dsssb"):
             try:
                 await db.insert("package_items", {"package_id": body.package_id, "pkg": p}, upsert=True)
             except Exception:

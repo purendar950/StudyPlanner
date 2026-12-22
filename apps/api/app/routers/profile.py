@@ -169,14 +169,18 @@ async def get_my_profile(user: AuthUser = Depends(require_fresh_user)):
                 exp_ts = int(datetime.fromisoformat(str(exp_iso).replace("Z", "+00:00")).timestamp())
             except Exception:
                 exp_ts = 0
+        pkg_id_str = str(up.get("package_id") or "")
+        norm_items = sorted(set(items))
+        if pkg_id_str.strip().lower() in {"all", "all-access", "all-exams", "complete", "complete-all-exams", "pro-all"} and "all" not in {x.lower() for x in norm_items}:
+            norm_items = sorted(set(norm_items) | {"all"})
         passes.append(
             {
-                "id": str(up.get("package_id") or ""),
-                "name": str(pkg_info.get("name") or up.get("package_id") or "Pass"),
+                "id": pkg_id_str,
+                "name": str(pkg_info.get("name") or pkg_id_str or "Pass"),
                 "exp": exp_ts,
                 "expIso": exp_iso,
                 "active": exp_ts > now_s,
-                "includes": sorted(set(items)),
+                "includes": norm_items,
             }
         )
 

@@ -361,8 +361,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const nowS = Math.floor(Date.now() / 1000);
-  const activePass = (profile?.passes || []).find((p) => p.exp > nowS);
+  const activePasses = (profile?.passes || []).filter((p) => (p.exp > 1e12 ? Math.floor(p.exp / 1000) : p.exp) > nowS);
+  const activePass = activePasses[0];
   const isPaid = Boolean(profile?.is_paid || activePass);
+  const hasAllExamsPass =
+    activePasses.some((p) => {
+      const pid = String(p.id || "").toLowerCase();
+      const inc = (p.includes || []).map((x) => x.toLowerCase());
+      return pid === "all-access" || pid === "all" || pid === "all-exams" || inc.includes("all") || inc.includes("all-access");
+    }) || (Boolean(profile?.is_paid) && activePasses.length === 0);
+  const passScopeLabel = hasAllExamsPass ? "ALL EXAMS" : (activePass?.name || activePass?.id || "PRO").toUpperCase();
   const initials = getInitials(profile);
   const displayName = profile ? profile.full_name || profile.username || profile.email.split("@")[0] : "Guest Student";
   const displaySub = profile ? profile.email : "Sign in to sync & unlock ₹99 pass";
@@ -682,12 +690,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Crown size={14} />
                     <span>{isPaid ? "Pro Pass Active" : "Free Plan"}</span>
                   </span>
-                  <span className="sp-tier-right">{isPaid ? "ALL EXAMS" : "₹99 Offer"}</span>
+                  <span className="sp-tier-right">{isPaid ? passScopeLabel : "₹99 Offer"}</span>
                 </div>
                 <div className="sp-tier-sub">
                   {isPaid ? (
                     <>
-                      <span>All Mocks Unlocked</span>
+                      <span>{hasAllExamsPass ? "All Mocks Unlocked" : "Scoped Pass Active"}</span>
                       <span style={{ color: "var(--emerald)", fontWeight: 700 }}>Active</span>
                     </>
                   ) : (

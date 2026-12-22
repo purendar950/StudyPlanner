@@ -95,15 +95,19 @@ async def load_user_with_passes(user_id: str, *, use_cache: bool = True) -> Auth
     passes: list[dict] = []
     active_pkgs: set[str] = set()
 
+    all_access_ids = {"all", "all-access", "all-exams", "complete", "complete-all-exams", "pro-all"}
     for up in row.get("user_passes") or []:
         exp_s = _parse_ts(up.get("exp"))
+        pkg_id = str(up.get("package_id") or "")
         pkg_meta = up.get("packages") or {}
         includes = sorted(
             [item["pkg"] for item in (pkg_meta.get("package_items") or []) if item.get("pkg")]
         )
+        if pkg_id.strip().lower() in all_access_ids and "all" not in {x.lower() for x in includes}:
+            includes = sorted(set(includes) | {"all"})
         passes.append({
-            "id": str(up.get("package_id")),
-            "name": pkg_meta.get("name") or str(up.get("package_id")),
+            "id": pkg_id,
+            "name": pkg_meta.get("name") or pkg_id,
             "exp": exp_s,
             "includes": includes,
         })

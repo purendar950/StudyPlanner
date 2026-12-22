@@ -58,6 +58,15 @@ export function clearLocalProfile(): void {
   } catch {}
 }
 
+const ALL_ACCESS_IDS = new Set([
+  "all",
+  "all-access",
+  "all-exams",
+  "complete",
+  "complete-all-exams",
+  "pro-all",
+]);
+
 export function hasPassFor(pkgs: string | string[] | undefined, profile?: UserProfile | null): boolean {
   const p = profile ?? getLocalProfile();
   if (!p) return false;
@@ -68,12 +77,25 @@ export function hasPassFor(pkgs: string | string[] | undefined, profile?: UserPr
 
   if (Array.isArray(p.passes) && p.passes.length > 0) {
     return p.passes.some((pass) => {
-      if (!pass || pass.exp <= nowS) return false;
-      const inc = new Set((pass.includes || []).map((s) => String(s || "").trim().toLowerCase()));
-      if (inc.has("rrb")) inc.add("railway");
-      if (inc.has("railway")) inc.add("rrb");
-      if (inc.has("all") || req.length === 0) return true;
-      return req.some((r) => inc.has(r));
+      if (!pass) return false;
+      const expS = pass.exp > 1e12 ? Math.floor(pass.exp / 1000) : pass.exp;
+      if (expS <= nowS) return false;
+      const pid = String(pass.id || "").trim().toLowerCase();
+      const inc = new Set(
+        (pass.includes || []).map((s) => String(s || "").trim().toLowerCase()).filter(Boolean)
+      );
+      if (inc.has("rrb") || pid === "rrb") inc.add("railway");
+      if (inc.has("railway") || pid === "railway") inc.add("rrb");
+      if (
+        ALL_ACCESS_IDS.has(pid) ||
+        inc.has("all") ||
+        inc.has("all-access") ||
+        inc.has("all-exams") ||
+        req.length === 0
+      ) {
+        return true;
+      }
+      return req.some((r) => inc.has(r) || pid === r);
     });
   }
   return Boolean(p.is_paid);
@@ -124,24 +146,50 @@ export async function fetchAndCacheProfile(force = false): Promise<UserProfile |
   if (!row) return cached;
 
   const prevPasses = new Map((cached?.passes || []).map((p) => [p.id, p]));
-  const passes: UserPass[] = Array.isArray(row.user_passes)
+  let passes: UserPass[] = Array.isArray(row.user_passes)
     ? (row.user_passes as Array<Record<string, unknown>>).map((up) => {
         const pk = (up.packages as Record<string, unknown>) || {};
         const items = Array.isArray(pk.package_items)
           ? (pk.package_items as Array<{ pkg?: string }>).map((x) => x.pkg || "").filter(Boolean)
           : [];
         const expMs = up.exp ? Date.parse(String(up.exp)) : 0;
-        const prev = prevPasses.get(String(up.package_id));
+        const pid = String(up.package_id);
+        const prev = prevPasses.get(pid);
+        const mergedInc = items.length ? items : prev?.includes || [];
         return {
-          id: String(up.package_id),
-          name: String(pk.name || prev?.name || up.package_id),
+          id: pid,
+          name: String(pk.name || prev?.name || pid),
           exp: Math.floor(expMs / 1000),
           // An empty join result means the catalog rows were unreadable, not
-          // that the pass covers nothing: keep the last known coverage.
-          includes: (items.length ? items : prev?.includes || []).sort(),
+          // that the pass covers nothing: keep the last known coverage and
+          // normalize known all-access packages immediately.
+          includes: (mergedInc.length ? mergedInc : ALL_ACCESS_IDS.has(pid.toLowerCase()) ? ["all"] : []).sort(),
         };
       })
     : [];
+
+  // Fallback to service-role /api/profile/me if any active pass returned empty includes (e.g. RLS blocked join)
+  const nowS = Math.floor(Date.now() / 1000);
+  const accessToken = sessionData.session?.access_token;
+  if (accessToken && passes.some((p) => p.exp > nowS && p.includes.length === 0)) {
+    try {
+      const apiBase = (process.env.NEXT_PUBLIC_API_BASE || "/api").replace(/\/+$/, "");
+      const res = await fetch(`${apiBase}/profile/me`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (res.ok) {
+        const body = (await res.json()) as { passes?: UserPass[] };
+        if (Array.isArray(body?.passes) && body.passes.length > 0) {
+          passes = body.passes.map((bp) => ({
+            id: String(bp.id),
+            name: String(bp.name || bp.id),
+            exp: Number(bp.exp || 0),
+            includes: Array.isArray(bp.includes) ? [...bp.includes].sort() : [],
+          }));
+        }
+      }
+    } catch {}
+  }
 
   const meta = (user.user_metadata || {}) as Record<string, unknown>;
   const emailVal = String(row.email || user.email || "");

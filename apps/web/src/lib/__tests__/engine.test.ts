@@ -219,6 +219,14 @@ describe("spStore.enforceMaxAttempts", () => {
         passes: [{ id: "p1", exp: future, name: "RRB Pass", includes: ["rrb"] }],
       })
     ).toBe(false);
+
+    // all-access pass unlocks everything even if package_items join returned empty
+    expect(
+      hasPassFor(["railway"], {
+        ...baseProf,
+        passes: [{ id: "all-access", exp: future, name: "Complete All-Exams Pass", includes: [] }],
+      })
+    ).toBe(true);
   });
 
   it("resolves board back links, releaseDate locks, and recommended mock order", () => {
