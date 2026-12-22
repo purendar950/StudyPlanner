@@ -313,11 +313,17 @@ export function AdminMmhTab() {
             {ok ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />} {msg}
           </p>
         )}
-        <div className="mmh-sync-sub" style={{ marginTop: 8 }}>
-          {whatsNew.last_sync_at ? `Last auto-sync: ${whatsNew.last_sync_at}` : "Cron auto-sync active"}
-          {whatsNew.remaining_pending ? ` · ${whatsNew.remaining_pending} queued for next batch` : ""}
-          {" · Student Home \"What's New?\" automatically displays newly added mocks."}
-        </div>
+      </div>
+
+      <div className="mmh-sync-status-strip">
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+          <span className="mmh-sync-dot" style={{ color: status?.connected ? "var(--emerald)" : "var(--amber)" }} />
+          <span>
+            <b>Auto-Sync:</b> {whatsNew.last_sync_at ? `last run ${whatsNew.last_sync_at}` : "Cron active (daily + 6h workflow)"}
+            {whatsNew.remaining_pending ? ` · ${whatsNew.remaining_pending} queued` : ""}
+          </span>
+        </span>
+        <span>Student Home &ldquo;What&apos;s New?&rdquo; shows newly imported mocks automatically.</span>
       </div>
 
       <div className="mmh-sync-card">

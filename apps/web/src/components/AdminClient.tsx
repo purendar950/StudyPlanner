@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
+  ArrowUpRight,
   Check,
   Database,
   Edit3,
@@ -20,6 +21,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import { apiJson } from "@/lib/api";
@@ -164,6 +166,27 @@ export function AdminClient({
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<AdminTab>("overview");
   const [toast, setToast] = useState("");
+  const [purging, setPurging] = useState(false);
+
+  // Sync active tab with URL query (?tab=...) so reloads stay on the same section
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const t = sp.get("tab") as AdminTab | null;
+      const valid: AdminTab[] = ["overview", "cards", "catalog", "questions", "mmh", "reports", "users", "payments", "flags"];
+      if (t && valid.includes(t)) setTab(t);
+    } catch {}
+  }, []);
+
+  const switchTab = useCallback((next: AdminTab) => {
+    setTab(next);
+    try {
+      const url = new URL(window.location.href);
+      if (next === "overview") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", next);
+      window.history.replaceState(window.history.state, "", url.toString());
+    } catch {}
+  }, []);
 
   // Overview
   const [overview, setOverview] = useState<OverviewData | null>(null);
@@ -359,6 +382,10 @@ export function AdminClient({
     else if (tab === "flags") loadFlagsAndAudit();
   }, [tab, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (role && tab === "reports") loadReports();
+  }, [repStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const populateEditor = (quid: string, packKey: string, d: Record<string, unknown>) => {
     setEditQuid(quid);
     setEditPackKey(packKey);
@@ -523,131 +550,329 @@ export function AdminClient({
     );
   }
 
+  const navGroups = useMemo(() => {
+    const groups: Array<{
+      title: string;
+      items: Array<{
+        id: AdminTab;
+        label: string;
+        desc: string;
+        icon: React.ReactNode;
+        badge?: string | number;
+        badgeTone?: "warn" | "danger";
+      }>;
+    }> = [
+      {
+        title: "Workspace",
+        items: [
+          { id: "overview", label: "Overview", desc: "Platform KPIs, alerts & quick jump actions", icon: <Activity size={16} /> },
+        ],
+      },
+      {
+        title: "Content & Sync",
+        items: [
+          { id: "cards", label: "Cards Manager", desc: "Home boards, exam cards & featured tools", icon: <LayoutGrid size={16} />, badge: cardsData.boards.length || undefined },
+          { id: "catalog", label: "Exams & Tests DB", desc: "Browse, toggle Free/Paid, link or publish quizzes", icon: <Database size={16} />, badge: catalogTests.length ? catalogTests.length.toLocaleString() : undefined },
+          { id: "questions", label: "Question Editor", desc: "Fix live questions & manage sync-safe overrides", icon: <Edit3 size={16} />, badge: overview?.kpis.overrides_count || undefined },
+          { id: "mmh", label: "MMH Sync", desc: "Auto-sync new tests from MockMatrixHub into B2", icon: <Sparkles size={16} /> },
+        ],
+      },
+      {
+        title: "Operations",
+        items: [
+          { id: "reports", label: "Reports Inbox", desc: "Review student question reports & reply", icon: <Flag size={16} />, badge: overview?.kpis.open_reports || undefined, badgeTone: "danger" },
+          { id: "users", label: "Users & Passes", desc: "Search accounts, grant Pro & manage roles", icon: <Users size={16} />, badge: overview?.kpis.total_users || undefined },
+          { id: "payments", label: "Payments & Coupons", desc: "Verify UPI screenshots, plans & promo codes", icon: <IndianRupee size={16} />, badge: overview?.kpis.pending_payments || undefined, badgeTone: "warn" },
+        ],
+      },
+      {
+        title: "System",
+        items: [
+          { id: "flags", label: "Flags & Audit", desc: "AI switch, maintenance bar & audit trail", icon: <Megaphone size={16} /> },
+        ],
+      },
+    ];
+    return groups;
+  }, [cardsData.boards.length, catalogTests.length, overview]);
+
+  const activeNavMeta = useMemo(() => {
+    for (const g of navGroups) {
+      const hit = g.items.find((i) => i.id === tab);
+      if (hit) return hit;
+    }
+    return navGroups[0].items[0];
+  }, [navGroups, tab]);
+
   return (
     <div className="sp-container adm-wrap">
-      <div className="adm-hdr">
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span className="ai-pop-logo"><ShieldCheck size={16} /></span>
+      {/* Hero Banner */}
+      <header className="adm-hero">
+        <div className="adm-hero-brand">
+          <span className="adm-hero-ico"><ShieldCheck size={22} /></span>
           <div>
-            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>
+            <h1 className="adm-hero-title">
               <span className="sp-brand-study">Study</span>
               <span className="sp-brand-planner">Planner</span> Admin Console
             </h1>
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>
-              Signed in as <b>{role.toUpperCase()}</b> · {catalogTests.length.toLocaleString()} Tests Indexed
+            <div className="adm-hero-meta">
+              <span className="adm-role-pill">{role.toUpperCase()}</span>
+              <span>{catalogTests.length.toLocaleString()} Tests Indexed</span>
+              {overview?.kpis.pending_payments ? (
+                <span style={{ color: "var(--amber)", fontWeight: 700 }}>
+                  · {overview.kpis.pending_payments} Pending UPI
+                </span>
+              ) : null}
+              {overview?.kpis.open_reports ? (
+                <span style={{ color: "var(--rose)", fontWeight: 700 }}>
+                  · {overview.kpis.open_reports} Open Reports
+                </span>
+              ) : null}
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          className="sp-btn"
-          onClick={async () => {
-            const res = await apiJson<{ cleared: number }>("/admin/cache/purge", { method: "POST" });
-            showToast(`Purged ${res.cleared} B2 cache entries`);
-          }}
-        >
-          <RefreshCw size={14} /> Purge B2 Cache
-        </button>
-      </div>
+        <div className="adm-hero-actions">
+          <button
+            type="button"
+            className="sp-btn"
+            disabled={purging}
+            onClick={async () => {
+              setPurging(true);
+              try {
+                const res = await apiJson<{ cleared: number }>("/admin/cache/purge", { method: "POST" });
+                showToast(`Purged ${res.cleared} B2 cache entries`);
+              } catch (e: unknown) {
+                showToast(e instanceof Error ? e.message : "Cache purge failed");
+              } finally {
+                setPurging(false);
+              }
+            }}
+          >
+            <RefreshCw size={14} className={purging ? "animate-spin" : undefined} /> Purge B2 Cache
+          </button>
+          <Link href="/" className="sp-btn">
+            Live Site <ArrowUpRight size={14} />
+          </Link>
+        </div>
+      </header>
 
-      {/* Tabs */}
-      <div className="att-chips-row">
-        <button type="button" className={`att-chip ${tab === "overview" ? "is-on" : ""}`} onClick={() => setTab("overview")}><Activity size={13} /> Overview</button>
-        <button type="button" className={`att-chip ${tab === "cards" ? "is-on" : ""}`} onClick={() => setTab("cards")}>
-          <LayoutGrid size={13} /> Cards <span>{cardsData.boards.length}</span>
-        </button>
-        <button type="button" className={`att-chip ${tab === "catalog" ? "is-on" : ""}`} onClick={() => setTab("catalog")}>
-          <Database size={13} /> Exams & Tests DB <span>{catalogTests.length.toLocaleString()}</span>
-        </button>
-        <button type="button" className={`att-chip ${tab === "reports" ? "is-on" : ""}`} onClick={() => setTab("reports")}>
-          <Flag size={13} /> Reports Inbox {overview?.kpis.open_reports ? <span>{overview.kpis.open_reports}</span> : null}
-        </button>
-        <button type="button" className={`att-chip ${tab === "questions" ? "is-on" : ""}`} onClick={() => setTab("questions")}><Edit3 size={13} /> Question Editor</button>
-        <button type="button" className={`att-chip ${tab === "users" ? "is-on" : ""}`} onClick={() => setTab("users")}><Users size={13} /> Users & Passes</button>
-        <button type="button" className={`att-chip ${tab === "payments" ? "is-on" : ""}`} onClick={() => setTab("payments")}>
-          <IndianRupee size={13} /> Payments &amp; Coupons{" "}
-          {overview?.kpis.pending_payments ? (
-            <span style={{ background: "#f59e0b", color: "#000" }}>{overview.kpis.pending_payments}</span>
-          ) : null}
-        </button>
-        <button type="button" className={`att-chip ${tab === "mmh" ? "is-on" : ""}`} onClick={() => setTab("mmh")}><Database size={13} /> MMH Sync</button>
-        <button type="button" className={`att-chip ${tab === "flags" ? "is-on" : ""}`} onClick={() => setTab("flags")}><Megaphone size={13} /> Flags & Audit</button>
-      </div>
+      {/* Mobile / Narrow Tablet Wrapping Tabs */}
+      <nav className="adm-mobile-nav" aria-label="Admin sections">
+        {navGroups.flatMap((g) => g.items).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`att-chip ${tab === item.id ? "is-on" : ""}`}
+            onClick={() => switchTab(item.id)}
+          >
+            {item.icon} {item.label}
+            {item.badge !== undefined && item.badge !== 0 ? (
+              <span
+                style={
+                  item.badgeTone === "warn"
+                    ? { background: "#f59e0b", color: "#0b1020" }
+                    : item.badgeTone === "danger"
+                    ? { background: "var(--rose)", color: "#fff" }
+                    : undefined
+                }
+              >
+                {item.badge}
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </nav>
 
-      {/* CARDS MANAGER & CREATOR */}
-      {tab === "cards" && (
-        <AdminCardsTab
-          cardsData={cardsData}
-          loadingCards={loadingCards}
-          onReload={loadCardsData}
-          onToast={showToast}
-        />
-      )}
-
-      {/* PAYMENTS, UPI VERIFICATION & COUPONS */}
-      {tab === "payments" && (
-        <AdminBillingTab
-          onToast={showToast}
-          onVerified={() => {
-            loadOverview();
-            loadUsers(userSearch);
-          }}
-        />
-      )}
-
-      {/* OVERVIEW */}
-      {tab === "overview" && overview && (
-        <div style={{ display: "grid", gap: 14 }}>
-          <div className="att-stats-grid">
-            <div className="att-stat"><b>{overview.kpis.total_users}</b><span>Total Users</span></div>
-            <div className="att-stat"><b style={{ color: "var(--emerald)" }}>{overview.kpis.paid_users}</b><span>Pro Users</span></div>
-            <div className="att-stat"><b>{overview.kpis.total_attempts}</b><span>Total Attempts</span></div>
-            <div className="att-stat"><b style={{ color: "var(--primary)" }}>{overview.kpis.attempts_24h}</b><span>Attempts (24h)</span></div>
-            <div className="att-stat"><b style={{ color: "var(--rose)" }}>{overview.kpis.open_reports}</b><span>Open Reports</span></div>
-            <button
-              type="button"
-              className="att-stat"
-              style={{ textAlign: "left", cursor: "pointer", border: overview.kpis.pending_payments ? "1px solid rgba(245,158,11,0.45)" : undefined }}
-              onClick={() => setTab("payments")}
-            >
-              <b style={{ color: "#f59e0b" }}>{overview.kpis.pending_payments ?? 0}</b>
-              <span>Pending UPI</span>
-            </button>
-            <div className="att-stat"><b>{catalogTests.length.toLocaleString()}</b><span>Catalog Tests</span></div>
-          </div>
-
-          <section className="sp-card" style={{ display: "grid", gap: 10 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 800, fontSize: 15 }}>
-              <AlertTriangle size={16} style={{ color: "var(--amber)" }} /> Suspected Wrong Answer Keys (Wrong &gt; 2× Correct)
-            </div>
-            {overview.suspect_wrong_keys.length === 0 ? (
-              <div style={{ fontSize: 13, color: "var(--muted)" }}>No suspicious wrong-key patterns detected yet.</div>
-            ) : (
-              <div style={{ display: "grid", gap: 7 }}>
-                {overview.suspect_wrong_keys.map((s) => (
-                  <div key={`${s.quiz_id}-${s.local_id}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 12px", borderRadius: 10, background: "var(--surface-2)", fontSize: 13, flexWrap: "wrap", gap: 8 }}>
-                    <span><b>{s.quiz_id}</b> · {s.local_id}</span>
-                    <span>
-                      <b style={{ color: "var(--rose)" }}>{s.wrong_count} wrong</b> vs <b style={{ color: "var(--emerald)" }}>{s.correct_count} right</b>
-                      <button
-                        type="button"
-                        className="sp-btn"
-                        style={{ marginLeft: 10, padding: "4px 10px", fontSize: 11.5 }}
-                        onClick={() => {
-                          setTab("questions");
-                          lookupQuiz(s.quiz_id);
-                        }}
-                      >
-                        Inspect Quiz
-                      </button>
+      {/* Two-Column Console Shell */}
+      <div className="adm-shell">
+        <aside className="adm-sidebar" aria-label="Admin navigation">
+          {navGroups.map((g) => (
+            <div key={g.title} className="adm-nav-group">
+              <div className="adm-nav-group-lbl">{g.title}</div>
+              {g.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`adm-nav-item ${tab === item.id ? "is-on" : ""}`}
+                  onClick={() => switchTab(item.id)}
+                >
+                  <span className="adm-nav-ico">{item.icon}</span>
+                  <span className="adm-nav-label">{item.label}</span>
+                  {item.badge !== undefined && item.badge !== 0 ? (
+                    <span className={`adm-nav-badge ${item.badgeTone === "warn" ? "is-warn" : item.badgeTone === "danger" ? "is-danger" : ""}`}>
+                      {item.badge}
                     </span>
-                  </div>
-                ))}
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ))}
+        </aside>
+
+        <main className="adm-stage">
+          {/* Active Section Header */}
+          <div className="adm-stage-hdr">
+            <div className="adm-stage-title">
+              <span className="adm-stage-ico">{activeNavMeta.icon}</span>
+              <div>
+                <h2>{activeNavMeta.label}</h2>
+                <p>{activeNavMeta.desc}</p>
               </div>
+            </div>
+            {tab === "overview" && (
+              <button
+                type="button"
+                className="sp-btn"
+                style={{ padding: "6px 11px", fontSize: 12 }}
+                onClick={() => {
+                  loadOverview().then(() => showToast("Overview refreshed")).catch((e: unknown) => showToast(e instanceof Error ? e.message : "Refresh failed"));
+                }}
+              >
+                <RefreshCw size={13} /> Refresh Stats
+              </button>
             )}
-          </section>
-        </div>
-      )}
+          </div>
+
+          {/* CARDS MANAGER & CREATOR */}
+          {tab === "cards" && (
+            <AdminCardsTab
+              cardsData={cardsData}
+              loadingCards={loadingCards}
+              onReload={loadCardsData}
+              onToast={showToast}
+            />
+          )}
+
+          {/* PAYMENTS, UPI VERIFICATION & COUPONS */}
+          {tab === "payments" && (
+            <AdminBillingTab
+              onToast={showToast}
+              onVerified={() => {
+                loadOverview();
+                loadUsers(userSearch);
+              }}
+            />
+          )}
+
+          {/* OVERVIEW */}
+          {tab === "overview" && (
+            <div style={{ display: "grid", gap: 14 }}>
+              {!overview ? (
+                <div className="adm-panel" style={{ textAlign: "center", color: "var(--muted)", padding: 28 }}>
+                  Loading live dashboard metrics...
+                </div>
+              ) : (
+                <>
+                  <div className="adm-kpi-grid">
+                    <button type="button" className="adm-kpi" onClick={() => switchTab("users")}>
+                      <div className="adm-kpi-top">
+                        <span className="adm-kpi-lbl">Total Users</span>
+                        <span className="adm-kpi-ico"><Users size={14} /></span>
+                      </div>
+                      <div className="adm-kpi-val">{overview.kpis.total_users.toLocaleString()}</div>
+                    </button>
+                    <button type="button" className="adm-kpi" onClick={() => switchTab("users")}>
+                      <div className="adm-kpi-top">
+                        <span className="adm-kpi-lbl">Pro Users</span>
+                        <span className="adm-kpi-ico is-emerald"><ShieldCheck size={14} /></span>
+                      </div>
+                      <div className="adm-kpi-val" style={{ color: "var(--emerald)" }}>{overview.kpis.paid_users.toLocaleString()}</div>
+                    </button>
+                    <div className="adm-kpi">
+                      <div className="adm-kpi-top">
+                        <span className="adm-kpi-lbl">Total Attempts</span>
+                        <span className="adm-kpi-ico"><TrendingUp size={14} /></span>
+                      </div>
+                      <div className="adm-kpi-val">{overview.kpis.total_attempts.toLocaleString()}</div>
+                    </div>
+                    <div className="adm-kpi">
+                      <div className="adm-kpi-top">
+                        <span className="adm-kpi-lbl">Attempts (24h)</span>
+                        <span className="adm-kpi-ico is-primary"><Activity size={14} /></span>
+                      </div>
+                      <div className="adm-kpi-val" style={{ color: "var(--primary)" }}>{overview.kpis.attempts_24h.toLocaleString()}</div>
+                    </div>
+                    <button type="button" className={`adm-kpi ${overview.kpis.open_reports ? "is-alert" : ""}`} onClick={() => switchTab("reports")}>
+                      <div className="adm-kpi-top">
+                        <span className="adm-kpi-lbl">Open Reports</span>
+                        <span className="adm-kpi-ico is-rose"><Flag size={14} /></span>
+                      </div>
+                      <div className="adm-kpi-val" style={{ color: "var(--rose)" }}>{overview.kpis.open_reports}</div>
+                    </button>
+                    <button type="button" className={`adm-kpi ${overview.kpis.pending_payments ? "is-alert" : ""}`} onClick={() => switchTab("payments")}>
+                      <div className="adm-kpi-top">
+                        <span className="adm-kpi-lbl">Pending UPI</span>
+                        <span className="adm-kpi-ico is-amber"><IndianRupee size={14} /></span>
+                      </div>
+                      <div className="adm-kpi-val" style={{ color: "#f59e0b" }}>{overview.kpis.pending_payments ?? 0}</div>
+                    </button>
+                    <button type="button" className="adm-kpi" onClick={() => switchTab("catalog")}>
+                      <div className="adm-kpi-top">
+                        <span className="adm-kpi-lbl">Catalog Tests</span>
+                        <span className="adm-kpi-ico is-primary"><Database size={14} /></span>
+                      </div>
+                      <div className="adm-kpi-val">{catalogTests.length.toLocaleString()}</div>
+                    </button>
+                  </div>
+
+                  {/* Quick Actions */}
+                  <div className="adm-quick-grid">
+                    <button type="button" className="adm-quick-btn" onClick={() => switchTab("mmh")}>
+                      <span className="adm-kpi-ico is-emerald"><Sparkles size={15} /></span>
+                      <span><b>Sync MMH Mocks</b><span>Auto-import new tests to Backblaze</span></span>
+                    </button>
+                    <button type="button" className="adm-quick-btn" onClick={() => switchTab("payments")}>
+                      <span className="adm-kpi-ico is-amber"><IndianRupee size={15} /></span>
+                      <span><b>Verify UPI Orders</b><span>Approve pending passes &amp; coupons</span></span>
+                    </button>
+                    <button type="button" className="adm-quick-btn" onClick={() => switchTab("reports")}>
+                      <span className="adm-kpi-ico is-rose"><Flag size={15} /></span>
+                      <span><b>Review Reports</b><span>Fix wrong keys &amp; reply to students</span></span>
+                    </button>
+                    <button type="button" className="adm-quick-btn" onClick={() => switchTab("flags")}>
+                      <span className="adm-kpi-ico is-primary"><Megaphone size={15} /></span>
+                      <span><b>Flags &amp; Banner</b><span>Toggle AI, maintenance &amp; notices</span></span>
+                    </button>
+                  </div>
+
+                  <section className="adm-panel">
+                    <div className="adm-panel-hdr">
+                      <h3>
+                        <AlertTriangle size={16} style={{ color: "var(--amber)" }} /> Suspected Wrong Answer Keys
+                      </h3>
+                      <span style={{ fontSize: 11.5, color: "var(--muted)" }}>Flagged where Wrong &gt; 2× Correct</span>
+                    </div>
+                    {overview.suspect_wrong_keys.length === 0 ? (
+                      <div className="adm-empty">No suspicious wrong-key patterns detected yet.</div>
+                    ) : (
+                      <div style={{ display: "grid", gap: 8 }}>
+                        {overview.suspect_wrong_keys.map((s) => (
+                          <div key={`${s.quiz_id}-${s.local_id}`} className="adm-row-card">
+                            <span style={{ fontSize: 13 }}><b>{s.quiz_id}</b> · <span style={{ color: "var(--muted)" }}>{s.local_id}</span></span>
+                            <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12.5 }}>
+                              <b style={{ color: "var(--rose)" }}>{s.wrong_count} wrong</b>
+                              <span style={{ color: "var(--muted)" }}>vs</span>
+                              <b style={{ color: "var(--emerald)" }}>{s.correct_count} right</b>
+                              <button
+                                type="button"
+                                className="sp-btn sp-btn-primary"
+                                style={{ padding: "5px 10px", fontSize: 11.5 }}
+                                onClick={() => {
+                                  switchTab("questions");
+                                  lookupQuiz(s.quiz_id);
+                                }}
+                              >
+                                Inspect Quiz
+                              </button>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
+            </div>
+          )}
 
       {/* EXAMS & TESTS DATABASE EXPLORER + CUSTOM IMPORT */}
       {tab === "catalog" && (
@@ -799,7 +1024,7 @@ export function AdminClient({
                         className="sp-btn sp-btn-primary"
                         style={{ padding: "5px 10px", fontSize: 12 }}
                         onClick={() => {
-                          setTab("questions");
+                          switchTab("questions");
                           lookupQuiz(row.id);
                         }}
                       >
@@ -1077,7 +1302,7 @@ export function AdminClient({
                     className="sp-btn sp-btn-primary"
                     style={{ padding: "5px 11px", fontSize: 12 }}
                     onClick={() => {
-                      setTab("questions");
+                      switchTab("questions");
                       lookupSingleQuestion(r.quid);
                     }}
                   >
@@ -1099,8 +1324,12 @@ export function AdminClient({
                               className="sp-btn"
                               style={{ padding: "4px 9px", fontSize: 11.5 }}
                               onClick={async () => {
-                                const res = await apiJson<{ url: string }>(`/admin/reports/proof?key=${encodeURIComponent(m.proof_key!)}`);
-                                setProofUrls((p) => ({ ...p, [m.proof_key!]: res.url }));
+                                try {
+                                  const res = await apiJson<{ url: string }>(`/admin/reports/proof?key=${encodeURIComponent(m.proof_key!)}`);
+                                  setProofUrls((p) => ({ ...p, [m.proof_key!]: res.url }));
+                                } catch (e: unknown) {
+                                  showToast(e instanceof Error ? e.message : "Could not load proof");
+                                }
                               }}
                             >
                               View Screenshot Proof
@@ -1125,10 +1354,14 @@ export function AdminClient({
                     type="button"
                     className="sp-btn"
                     onClick={async () => {
-                      await apiJson("/admin/reports/reply", { method: "POST", body: JSON.stringify({ report_id: r.id, text: replyDrafts[r.id] || "We reviewed this report.", status: "replied" }) });
-                      setReplyDrafts((d) => ({ ...d, [r.id]: "" }));
-                      showToast("Reply sent");
-                      loadReports();
+                      try {
+                        await apiJson("/admin/reports/reply", { method: "POST", body: JSON.stringify({ report_id: r.id, text: replyDrafts[r.id] || "We reviewed this report.", status: "replied" }) });
+                        setReplyDrafts((d) => ({ ...d, [r.id]: "" }));
+                        showToast("Reply sent");
+                        loadReports();
+                      } catch (e: unknown) {
+                        showToast(e instanceof Error ? e.message : "Failed to send reply");
+                      }
                     }}
                   >
                     Reply
@@ -1137,10 +1370,14 @@ export function AdminClient({
                     type="button"
                     className="sp-btn sp-btn-primary"
                     onClick={async () => {
-                      await apiJson("/admin/reports/reply", { method: "POST", body: JSON.stringify({ report_id: r.id, text: replyDrafts[r.id] || "Fixed and updated live.", status: "fixed" }) });
-                      setReplyDrafts((d) => ({ ...d, [r.id]: "" }));
-                      showToast("Marked Fixed");
-                      loadReports();
+                      try {
+                        await apiJson("/admin/reports/reply", { method: "POST", body: JSON.stringify({ report_id: r.id, text: replyDrafts[r.id] || "Fixed and updated live.", status: "fixed" }) });
+                        setReplyDrafts((d) => ({ ...d, [r.id]: "" }));
+                        showToast("Marked Fixed");
+                        loadReports();
+                      } catch (e: unknown) {
+                        showToast(e instanceof Error ? e.message : "Failed to mark fixed");
+                      }
                     }}
                   >
                     <Check size={14} /> Mark Fixed
@@ -1266,9 +1503,13 @@ export function AdminClient({
                       className="sp-btn"
                       style={{ padding: "4px 9px", fontSize: 11.5, color: "var(--rose)" }}
                       onClick={async () => {
-                        await apiJson(`/admin/overrides/${encodeURIComponent(ov.quid)}`, { method: "DELETE" });
-                        showToast("Removed override");
-                        loadOverrides();
+                        try {
+                          await apiJson(`/admin/overrides/${encodeURIComponent(ov.quid)}`, { method: "DELETE" });
+                          showToast("Removed override");
+                          loadOverrides();
+                        } catch (e: unknown) {
+                          showToast(e instanceof Error ? e.message : "Failed to remove override");
+                        }
                       }}
                     >
                       <Trash2 size={12} /> Revert
@@ -1320,9 +1561,13 @@ export function AdminClient({
                   className="sp-btn"
                   style={{ padding: "5px 10px", fontSize: 12 }}
                   onClick={async () => {
-                    await apiJson("/admin/users/grant-pass", { method: "POST", body: JSON.stringify({ user_id: u.id, days: 30 }) });
-                    showToast("Granted 30d Pro Pass");
-                    loadUsers(userSearch);
+                    try {
+                      await apiJson("/admin/users/grant-pass", { method: "POST", body: JSON.stringify({ user_id: u.id, days: 30 }) });
+                      showToast("Granted 30d Pro Pass");
+                      loadUsers(userSearch);
+                    } catch (e: unknown) {
+                      showToast(e instanceof Error ? e.message : "Grant failed");
+                    }
                   }}
                 >
                   +30d Pro
@@ -1332,9 +1577,13 @@ export function AdminClient({
                   className="sp-btn"
                   style={{ padding: "5px 10px", fontSize: 12 }}
                   onClick={async () => {
-                    await apiJson("/admin/users/grant-pass", { method: "POST", body: JSON.stringify({ user_id: u.id, days: 365 }) });
-                    showToast("Granted 365d Pro Pass");
-                    loadUsers(userSearch);
+                    try {
+                      await apiJson("/admin/users/grant-pass", { method: "POST", body: JSON.stringify({ user_id: u.id, days: 365 }) });
+                      showToast("Granted 365d Pro Pass");
+                      loadUsers(userSearch);
+                    } catch (e: unknown) {
+                      showToast(e instanceof Error ? e.message : "Grant failed");
+                    }
                   }}
                 >
                   +1yr Pro
@@ -1345,9 +1594,13 @@ export function AdminClient({
                     className="sp-btn"
                     style={{ padding: "5px 10px", fontSize: 12, color: "var(--rose)" }}
                     onClick={async () => {
-                      await apiJson("/admin/users/grant-pass", { method: "POST", body: JSON.stringify({ user_id: u.id, revoke: true }) });
-                      showToast("Revoked Pro");
-                      loadUsers(userSearch);
+                      try {
+                        await apiJson("/admin/users/grant-pass", { method: "POST", body: JSON.stringify({ user_id: u.id, revoke: true }) });
+                        showToast("Revoked Pro");
+                        loadUsers(userSearch);
+                      } catch (e: unknown) {
+                        showToast(e instanceof Error ? e.message : "Revoke failed");
+                      }
                     }}
                   >
                     Revoke
@@ -1358,9 +1611,13 @@ export function AdminClient({
                     className="att-sort-sel"
                     value={u.role}
                     onChange={async (e) => {
-                      await apiJson("/admin/users/role", { method: "POST", body: JSON.stringify({ user_id: u.id, role: e.target.value }) });
-                      showToast(`Role set to ${e.target.value}`);
-                      loadUsers(userSearch);
+                      try {
+                        await apiJson("/admin/users/role", { method: "POST", body: JSON.stringify({ user_id: u.id, role: e.target.value }) });
+                        showToast(`Role set to ${e.target.value}`);
+                        loadUsers(userSearch);
+                      } catch (err: unknown) {
+                        showToast(err instanceof Error ? err.message : "Role update failed");
+                      }
                     }}
                   >
                     <option value="user">user</option>
@@ -1384,8 +1641,12 @@ export function AdminClient({
             style={{ display: "grid", gap: 12 }}
             onSubmit={async (e) => {
               e.preventDefault();
-              await apiJson("/admin/flags", { method: "POST", body: JSON.stringify(flags) });
-              showToast("Published global flags & announcement");
+              try {
+                await apiJson("/admin/flags", { method: "POST", body: JSON.stringify(flags) });
+                showToast("Published global flags & announcement");
+              } catch (err: unknown) {
+                showToast(err instanceof Error ? err.message : "Failed to publish flags");
+              }
             }}
           >
             <b>Global Feature Flags, AI Switch & Announcements</b>
@@ -1435,23 +1696,28 @@ export function AdminClient({
             </div>
           </form>
 
-          <div className="sp-card" style={{ display: "grid", gap: 8 }}>
-            <b>Audit Log (Immutable Trail · Latest {auditLogs.length})</b>
-            {auditLogs.map((a) => (
-              <div key={a.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 10px", borderRadius: 8, background: "var(--surface-2)", fontSize: 12.5, flexWrap: "wrap" }}>
-                <span><b>{a.actor_username}</b> · <code>{a.action}</code> · {a.target_type} <b>{a.target_id}</b></span>
-                <span style={{ color: "var(--muted)" }}>{new Date(a.created_at).toLocaleString()}</span>
-              </div>
-            ))}
+          <div className="adm-panel">
+            <div className="adm-panel-hdr">
+              <h3>Audit Log</h3>
+              <span style={{ fontSize: 11.5, color: "var(--muted)" }}>Immutable Trail · Latest {auditLogs.length}</span>
+            </div>
+            {auditLogs.length === 0 ? (
+              <div className="adm-empty">No audit events recorded yet.</div>
+            ) : (
+              auditLogs.map((a) => (
+                <div key={a.id} className="adm-row-card" style={{ fontSize: 12.5 }}>
+                  <span><b>{a.actor_username}</b> · <code>{a.action}</code> · {a.target_type} <b>{a.target_id}</b></span>
+                  <span style={{ color: "var(--muted)" }}>{new Date(a.created_at).toLocaleString()}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
+        </main>
+      </div>
 
-      {toast && (
-        <div style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", background: "#0f172a", color: "#fff", padding: "10px 18px", borderRadius: 999, fontWeight: 600, fontSize: 13, zIndex: 160 }}>
-          {toast}
-        </div>
-      )}
+      {toast && <div className="adm-toast">{toast}</div>}
     </div>
   );
 }
