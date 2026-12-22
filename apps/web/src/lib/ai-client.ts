@@ -582,15 +582,22 @@ function buildDirectHeaders(endpoint: string, apiKey: string): Record<string, st
 }
 
 function rankAndFilterChatModels(rawList: unknown[], preferredModel = ""): string[] {
-  const BAD_RE = /(whisper|tts|dall-e|embedding|moderation|realtime|audio|transcribe|rerank|guard|vision-preview|image)/i;
-  const FAST_RE = /(free|flash|mini|turbo|instant|70b|8b|scout|deepseek|qwen|gemma|llama)/i;
+  const BAD_RE = /(whisper|tts|dall-e|embedding|moderation|realtime|audio|transcribe|rerank|guard|vision-preview|image|stable-diffusion|flux-|sdxl|bge-|resnet|m2m100|melotts|aura-|nova-2)/i;
+  const FAST_RE = /(free|flash|mini|turbo|instant|70b|8b|scout|deepseek|qwen|gemma|llama|kimi|glm|gpt-oss|mistral)/i;
   const scored: Array<{ id: string; score: number }> = [];
   const seen = new Set<string>();
   for (const m of rawList) {
-    const id = String(typeof m === "string" ? m : (m as { id?: string; name?: string })?.id || (m as { name?: string })?.name || "").trim();
+    const obj = (typeof m === "object" && m ? m : {}) as {
+      id?: string;
+      name?: string;
+      task?: { name?: string };
+      cost?: { text?: { input?: { price?: number } } };
+      pricing?: { prompt?: string };
+    };
+    if (obj?.task?.name && !/text generation/i.test(String(obj.task.name))) continue;
+    const id = String(typeof m === "string" ? m : obj?.id || obj?.name || "").trim();
     if (!id || seen.has(id) || BAD_RE.test(id)) continue;
     seen.add(id);
-    const obj = (typeof m === "object" && m ? m : {}) as { cost?: { text?: { input?: { price?: number } } }; pricing?: { prompt?: string } };
     const isFree = /:free$/i.test(id) || obj?.cost?.text?.input?.price === 0 || String(obj?.pricing?.prompt) === "0";
     let score = 0;
     if (preferredModel && id === preferredModel) score += 2000;
@@ -610,8 +617,11 @@ export async function fetchProviderModelCandidates(
 ): Promise<string[]> {
   const root = aiRootBase(baseUrl);
   if (!/^https?:\/\//i.test(root)) throw new Error("Invalid Base URL");
-  const tryUrls = [`${root}/models`];
-  if (!/\/v\d+$/i.test(root)) tryUrls.push(`${root}/v1/models`);
+  const mCf = root.match(/^(https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/[a-f0-9]+\/ai)(?:\/.*)?$/i);
+  const tryUrls = mCf
+    ? [`${mCf[1]}/models/search?task=Text+Generation&per_page=100`, `${mCf[1]}/v1/models`]
+    : [`${root}/models`];
+  if (!mCf && !/\/v\d+$/i.test(root)) tryUrls.push(`${root}/v1/models`);
   if (/:11434|ollama/i.test(root)) tryUrls.push(`${root.replace(/\/v1$/i, "")}/api/tags`);
 
   const keys = normalizeApiKeys(apiKey, apiKeys);
@@ -626,8 +636,16 @@ export async function fetchProviderModelCandidates(
           continue;
         }
         if (!resp.ok) continue;
-        const j = (await resp.json()) as { data?: unknown[]; models?: unknown[] } | unknown[];
-        const list = Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : [];
+        const j = (await resp.json()) as { data?: unknown[]; models?: unknown[]; result?: unknown[] } | unknown[];
+        const list = Array.isArray(j)
+          ? j
+          : Array.isArray(j?.data)
+            ? j.data
+            : Array.isArray(j?.models)
+              ? j.models
+              : Array.isArray(j?.result)
+                ? j.result
+                : [];
         if (list.length) return rankAndFilterChatModels(list, preferredModel);
       } catch {}
     }
@@ -697,8 +715,12 @@ async function singleCustomChatCall(
       err.status = resp.status;
       throw err;
     }
-    const data = JSON.parse(raw) as { choices?: Array<{ message?: { content?: string } }>; text?: string };
-    const reply = (data.choices?.[0]?.message?.content || data.text || "").trim();
+    const data = JSON.parse(raw) as {
+      choices?: Array<{ message?: { content?: string } }>;
+      text?: string;
+      result?: { response?: string };
+    };
+    const reply = (data.choices?.[0]?.message?.content || data.text || data.result?.response || "").trim();
     if (!reply) throw new Error("Empty response from AI provider.");
     return { reply, provider: prov.name || aiHostOf(prov.baseUrl), model: modelId };
   } catch (err) {

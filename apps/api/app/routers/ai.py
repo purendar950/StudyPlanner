@@ -471,11 +471,12 @@ async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(re
         detail="Too many model lookup requests. Please wait a moment.",
     )
     base_url = _validate_public_https(req.baseUrl)
-    m_cf = re.match(r"^(https://api\.cloudflare\.com/client/v4/accounts/[a-f0-9]+/ai)/run/.*$", base_url, re.I)
+    m_cf = re.match(r"^(https://api\.cloudflare\.com/client/v4/accounts/[a-f0-9]+/ai)(?:/.*)?$", base_url, re.I)
     if m_cf:
-        endpoint = f"{m_cf.group(1)}/v1/models"
+        endpoints = [f"{m_cf.group(1)}/models/search?task=Text+Generation&per_page=100", f"{m_cf.group(1)}/v1/models"]
     else:
-        endpoint = f"{base_url}/models"
+        endpoints = [f"{base_url}/models"]
+
     client = await db.get_client()
     last_status = 502
     last_err = "Failed to contact provider"
@@ -484,27 +485,52 @@ async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(re
         headers = {"Accept": "application/json"}
         if key:
             headers["Authorization"] = f"Bearer {key}"
-        try:
-            res = await client.get(endpoint, headers=headers, timeout=15.0, follow_redirects=False)
-        except Exception as exc:
-            last_err = f"Failed to contact provider: {exc}"
-            continue
-        if res.status_code < 400:
-            data = res.json()
+        for endpoint in endpoints:
+            try:
+                res = await client.get(endpoint, headers=headers, timeout=15.0, follow_redirects=False)
+            except Exception as exc:
+                last_err = f"Failed to contact provider: {exc}"
+                continue
+            if res.status_code < 400:
+                data = res.json()
+                break
+            last_status = res.status_code
+            last_err = f"Provider error {res.status_code}"
+        if data is not None:
             break
-        last_status = res.status_code
-        last_err = f"Provider error {res.status_code}"
 
     if data is None:
         raise HTTPException(status_code=last_status, detail=last_err)
 
-    raw_list = data.get("data") or data.get("models") or []
+    raw_list = data.get("data") or data.get("models") or data.get("result") or []
     ids = []
+    skip_words = (
+        "whisper",
+        "tts",
+        "dall-e",
+        "embedding",
+        "moderation",
+        "stable-diffusion",
+        "flux-",
+        "sdxl",
+        "bge-",
+        "resnet",
+        "m2m100",
+        "melotts",
+        "aura-",
+        "nova-2",
+    )
     for item in raw_list:
-        mid = item.get("id") if isinstance(item, dict) else str(item)
-        if mid and not any(skip in mid.lower() for skip in ("whisper", "tts", "dall-e", "embedding", "moderation")):
-            ids.append(mid)
-    return {"models": sorted(set(ids))[:80]}
+        if isinstance(item, dict):
+            task = item.get("task")
+            if isinstance(task, dict) and task.get("name") and "text generation" not in str(task.get("name")).lower():
+                continue
+            mid = item.get("id") or item.get("name")
+        else:
+            mid = str(item)
+        if mid and not any(skip in str(mid).lower() for skip in skip_words):
+            ids.append(str(mid))
+    return {"models": sorted(set(ids))[:120]}
 
 
 @router.get("/config")
