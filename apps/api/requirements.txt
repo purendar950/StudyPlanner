@@ -6,3 +6,4 @@ boto3>=1.35.0
 PyJWT>=2.9.0
 python-multipart>=0.0.12
 python-dotenv>=1.0.1
+yt-dlp>=2025.1.0
