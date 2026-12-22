@@ -944,7 +944,13 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
 
     now = time.monotonic()
     hit = _META_CACHE.get(vid)
-    if hit and (now - hit[0]) < _META_CACHE_TTL and (not include_transcript or "transcriptFull" in hit[1]):
+    # Never serve a cached EMPTY transcript: one transient fetch failure must not
+    # keep the notes on "no transcript available" for the whole TTL.
+    if (
+        hit
+        and (now - hit[0]) < _META_CACHE_TTL
+        and (not include_transcript or str(hit[1].get("transcriptFull") or "").strip())
+    ):
         return hit[1]
 
     settings = get_settings()
