@@ -7,7 +7,7 @@ import {
   getEffectiveSections,
   parseOptionalGroups,
 } from "../test-helpers";
-import { hasPassFor } from "../supabase";
+import { getActivePassSummary, hasPassFor } from "../supabase";
 import { buildNode, isExemptFreeExam } from "../hub-engine";
 import {
   ALL_SPEED_TOPICS,
@@ -227,6 +227,20 @@ describe("spStore.enforceMaxAttempts", () => {
         passes: [{ id: "all-access", exp: future, name: "Complete All-Exams Pass", includes: [] }],
       })
     ).toBe(true);
+
+    // getActivePassSummary uses the same pass-derived scope as cards
+    expect(
+      getActivePassSummary({
+        ...baseProf,
+        passes: [{ id: "p1", exp: future, name: "SSC Pass", includes: ["ssc"] }],
+      }).scopeLabel
+    ).toBe("SSC PASS");
+    expect(
+      getActivePassSummary({
+        ...baseProf,
+        passes: [{ id: "all-access", exp: future, name: "Complete All-Exams Pass", includes: [] }],
+      }).scopeLabel
+    ).toBe("ALL EXAMS");
   });
 
   it("resolves board back links, releaseDate locks, and recommended mock order", () => {

@@ -49,7 +49,7 @@ import {
 } from "@/lib/hub-engine";
 import { spStore } from "@/lib/sp-store";
 import { recordRecentVisit } from "@/lib/recent-tracker";
-import { getLocalProfile, hasPassFor } from "@/lib/supabase";
+import { fetchAndCacheProfile, getLocalProfile, hasPassFor } from "@/lib/supabase";
 import { parseReleaseLock, pickRecommendedIndex } from "@/lib/test-session";
 import type { TestInterfaceMode, TestRunMode, UserProfile } from "@/lib/types";
 import { BoardIcon } from "@/components/BoardIcon";
@@ -237,6 +237,7 @@ export function MocksHubClient({
   } | null>(null);
   const [toast, setToast] = useState("");
   const [paidBarDismissed, setPaidBarDismissed] = useState(false);
+  const [checkingUnlockId, setCheckingUnlockId] = useState("");
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -877,19 +878,38 @@ export function MocksHubClient({
               Available {lock.date}
             </span>
           ) : accessDenied ? (
-            <Link
-              href={unlockHref}
+            <button
+              type="button"
               className="mmh-start-btn"
+              disabled={checkingUnlockId === m.id}
               style={{
                 background: "linear-gradient(135deg, #f59e0b, #d97706)",
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 5,
-                textDecoration: "none",
+                cursor: checkingUnlockId === m.id ? "wait" : "pointer",
+              }}
+              onClick={async () => {
+                if (checkingUnlockId) return;
+                setCheckingUnlockId(m.id);
+                try {
+                  const fresh = await fetchAndCacheProfile(true);
+                  const eff = fresh || getLocalProfile();
+                  if (eff) setProfile(eff);
+                  if (hasPassFor(pkgArr, eff)) {
+                    notify("Pass verified — opening test!");
+                    openInterfacePicker(m);
+                    return;
+                  }
+                } catch {}
+                finally {
+                  setCheckingUnlockId("");
+                }
+                router.push(unlockHref);
               }}
             >
-              <Lock size={12} /> UNLOCK TEST
-            </Link>
+              <Lock size={12} /> {checkingUnlockId === m.id ? "CHECKING..." : "UNLOCK TEST"}
+            </button>
           ) : isPaused ? (
             <div className="mmh-mc-acts">
               {typeof att?.completedScore === "number" && (

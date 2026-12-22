@@ -31,7 +31,7 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
+import { clearLocalProfile, fetchAndCacheProfile, getActivePassSummary, getLocalProfile, getSupabase } from "@/lib/supabase";
 import { clearLocalAiConfig, syncAiConfigFromAccount } from "@/lib/ai-client";
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
@@ -360,17 +360,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const nowS = Math.floor(Date.now() / 1000);
-  const activePasses = (profile?.passes || []).filter((p) => (p.exp > 1e12 ? Math.floor(p.exp / 1000) : p.exp) > nowS);
-  const activePass = activePasses[0];
-  const isPaid = Boolean(profile?.is_paid || activePass);
-  const hasAllExamsPass =
-    activePasses.some((p) => {
-      const pid = String(p.id || "").toLowerCase();
-      const inc = (p.includes || []).map((x) => x.toLowerCase());
-      return pid === "all-access" || pid === "all" || pid === "all-exams" || inc.includes("all") || inc.includes("all-access");
-    }) || (Boolean(profile?.is_paid) && activePasses.length === 0);
-  const passScopeLabel = hasAllExamsPass ? "ALL EXAMS" : (activePass?.name || activePass?.id || "PRO").toUpperCase();
+  const passSummary = getActivePassSummary(profile);
+  const isPaid = passSummary.isPaid;
+  const hasAllExamsPass = passSummary.hasAllExams;
+  const passScopeLabel = passSummary.scopeLabel;
   const initials = getInitials(profile);
   const displayName = profile ? profile.full_name || profile.username || profile.email.split("@")[0] : "Guest Student";
   const displaySub = profile ? profile.email : "Sign in to sync & unlock ₹99 pass";

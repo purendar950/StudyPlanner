@@ -7,8 +7,47 @@ const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const VAULT_KEY = "sp_vault";
 const VAULT_SALT = "sp_vault_key_99";
+const STALE_PASS_KEY = "sp_pass_stale_ts";
+const STALE_PASS_THROTTLE_MS = 600_000;
 
 let _client: SupabaseClient | null = null;
+let _storageBound = false;
+
+function ensureCrossTabSync(): void {
+  if (typeof window === "undefined" || _storageBound) return;
+  _storageBound = true;
+  window.addEventListener("storage", (e) => {
+    if (e.key === VAULT_KEY) {
+      try {
+        window.dispatchEvent(new Event("spProfileUpdated"));
+      } catch {}
+    }
+  });
+}
+
+function normExpSec(exp: unknown): number {
+  if (exp == null || exp === "") return 0;
+  if (typeof exp === "number") return exp > 1e12 ? Math.floor(exp / 1000) : Math.floor(exp);
+  const ms = Date.parse(String(exp));
+  return Number.isNaN(ms) ? 0 : Math.floor(ms / 1000);
+}
+
+function maybeHealStalePasses(p: UserProfile | null): void {
+  if (typeof window === "undefined" || !p?.id || !p.is_paid) return;
+  const nowS = Math.floor(Date.now() / 1000);
+  const expS = normExpSec(p.expires_at);
+  const hasActive = (p.passes || []).some((x) => x && normExpSec(x.exp) > nowS);
+  if (hasActive) return;
+  if (expS > 0 && expS <= nowS) return;
+  try {
+    const last = Number(sessionStorage.getItem(STALE_PASS_KEY) || 0);
+    if (Date.now() - last < STALE_PASS_THROTTLE_MS) return;
+    sessionStorage.setItem(STALE_PASS_KEY, String(Date.now()));
+    setTimeout(() => {
+      void fetchAndCacheProfile(true);
+    }, 0);
+  } catch {}
+}
 
 export function getSupabase(): SupabaseClient | null {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
@@ -20,6 +59,7 @@ export function getSupabase(): SupabaseClient | null {
 
 export function getLocalProfile(): UserProfile | null {
   if (typeof window === "undefined") return null;
+  ensureCrossTabSync();
   try {
     const raw = localStorage.getItem(VAULT_KEY);
     if (!raw) return null;
@@ -67,9 +107,50 @@ const ALL_ACCESS_IDS = new Set([
   "pro-all",
 ]);
 
+export interface ActivePassSummary {
+  isPaid: boolean;
+  hasAllExams: boolean;
+  activePass: UserPass | null;
+  activePasses: UserPass[];
+  scopeLabel: string;
+}
+
+export function getActivePassSummary(profile?: UserProfile | null): ActivePassSummary {
+  const p = profile ?? getLocalProfile();
+  if (!p) {
+    return { isPaid: false, hasAllExams: false, activePass: null, activePasses: [], scopeLabel: "₹99 Offer" };
+  }
+  maybeHealStalePasses(p);
+  const nowS = Math.floor(Date.now() / 1000);
+  const activePasses = (p.passes || [])
+    .filter((pass) => pass && normExpSec(pass.exp) > nowS)
+    .sort((a, b) => normExpSec(b.exp) - normExpSec(a.exp));
+  const activePass = activePasses[0] || null;
+  const legacyValid = Boolean(p.is_paid) && (normExpSec(p.expires_at) === 0 || normExpSec(p.expires_at) > nowS);
+  const isPaid = Boolean(activePass || legacyValid);
+  const hasAllExams =
+    activePasses.some((pass) => {
+      const pid = String(pass.id || "").trim().toLowerCase();
+      const inc = (pass.includes || []).map((x) => String(x || "").trim().toLowerCase());
+      return (
+        ALL_ACCESS_IDS.has(pid) ||
+        inc.includes("all") ||
+        inc.includes("all-access") ||
+        inc.includes("all-exams")
+      );
+    }) || (legacyValid && activePasses.length === 0);
+  const scopeLabel = !isPaid
+    ? "₹99 Offer"
+    : hasAllExams
+    ? "ALL EXAMS"
+    : String(activePass?.name || activePass?.id || "PRO").toUpperCase();
+  return { isPaid, hasAllExams, activePass, activePasses, scopeLabel };
+}
+
 export function hasPassFor(pkgs: string | string[] | undefined, profile?: UserProfile | null): boolean {
   const p = profile ?? getLocalProfile();
   if (!p) return false;
+  maybeHealStalePasses(p);
   const nowS = Math.floor(Date.now() / 1000);
   const req = (Array.isArray(pkgs) ? pkgs : pkgs ? [pkgs] : [])
     .map((x) => String(x || "").trim().toLowerCase())
@@ -78,7 +159,7 @@ export function hasPassFor(pkgs: string | string[] | undefined, profile?: UserPr
   if (Array.isArray(p.passes) && p.passes.length > 0) {
     return p.passes.some((pass) => {
       if (!pass) return false;
-      const expS = pass.exp > 1e12 ? Math.floor(pass.exp / 1000) : pass.exp;
+      const expS = normExpSec(pass.exp);
       if (expS <= nowS) return false;
       const pid = String(pass.id || "").trim().toLowerCase();
       const inc = new Set(
@@ -98,16 +179,32 @@ export function hasPassFor(pkgs: string | string[] | undefined, profile?: UserPr
       return req.some((r) => inc.has(r) || pid === r);
     });
   }
-  return Boolean(p.is_paid);
+  return Boolean(p.is_paid) && (normExpSec(p.expires_at) === 0 || normExpSec(p.expires_at) > nowS);
 }
 
 export function updatePassesFromHeader(rawHeader: string | null): void {
   if (!rawHeader) return;
   try {
-    const passes = JSON.parse(rawHeader) as UserPass[];
+    const incoming = JSON.parse(rawHeader) as UserPass[];
     const p = getLocalProfile();
-    if (!p || !Array.isArray(passes)) return;
-    saveLocalProfile({ ...p, passes, is_paid: passes.some((x) => x.exp > Math.floor(Date.now() / 1000)) });
+    if (!p || !Array.isArray(incoming)) return;
+    const prevById = new Map((p.passes || []).map((x) => [String(x.id), x]));
+    const next: UserPass[] = incoming
+      .map((x) => {
+        const id = String(x.id);
+        const old = prevById.get(id);
+        const inc = Array.isArray(x.includes) ? x.includes.slice().sort() : [];
+        return {
+          id,
+          name: old?.name || x.name || id,
+          exp: normExpSec(x.exp),
+          includes: inc.length ? inc : ALL_ACCESS_IDS.has(id.toLowerCase()) ? ["all"] : old?.includes || [],
+        };
+      })
+      .sort((a, b) => b.exp - a.exp);
+    if (JSON.stringify(next) === JSON.stringify(p.passes || [])) return;
+    const nowS = Math.floor(Date.now() / 1000);
+    saveLocalProfile({ ...p, passes: next, is_paid: next.some((x) => x.exp > nowS) });
   } catch {}
 }
 
