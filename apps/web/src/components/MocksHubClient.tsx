@@ -452,6 +452,25 @@ export function MocksHubClient({
         let rawRoot = rawRootLoaded;
         const rtItems = runtimeRes?.items || [];
         if (rtItems.length > 0) {
+          const existingIds = new Set<string>();
+          const scanIds = (node: unknown) => {
+            if (!node || typeof node !== "object") return;
+            const n = node as Record<string, unknown>;
+            if (Array.isArray(n.items)) {
+              for (const x of n.items) if (x && typeof x === "object" && (x as Record<string, unknown>).id) existingIds.add(String((x as Record<string, unknown>).id).toLowerCase());
+            } else if (n.items && typeof n.items === "object") {
+              const ni = n.items as Record<string, unknown>;
+              if (ni.id) existingIds.add(String(ni.id).toLowerCase());
+              else for (const x of Object.values(ni)) if (x && typeof x === "object" && (x as Record<string, unknown>).id) existingIds.add(String((x as Record<string, unknown>).id).toLowerCase());
+            }
+            if (n.lists && typeof n.lists === "object") {
+              for (const lv of Object.values(n.lists as Record<string, unknown>)) scanIds(lv);
+            }
+            if (Array.isArray(n.children)) for (const c of n.children) scanIds(c);
+            else if (n.children && typeof n.children === "object") for (const c of Object.values(n.children as Record<string, unknown>)) scanIds(c);
+          };
+          scanIds(rawRootLoaded);
+
           const cloned: RawHubNode = { ...rawRootLoaded };
           const listsCopy: Record<string, { label?: string; kind?: string; items: Array<Record<string, unknown>> }> = {};
           const rawLists = cloned.lists && !Array.isArray(cloned.lists) ? cloned.lists : {};
@@ -464,6 +483,8 @@ export function MocksHubClient({
           }
           for (const rt of rtItems) {
             if (!rt?.entry || !rt.id) continue;
+            const rtIdLow = String(rt.id).toLowerCase();
+            if (existingIds.has(rtIdLow)) continue;
             const lk = rt.list_key || (rt.kind === "subject" ? "chapter_sets" : "full_mocks");
             if (!listsCopy[lk]) {
               listsCopy[lk] = {
@@ -472,8 +493,9 @@ export function MocksHubClient({
                 items: [],
               };
             }
-            const exists = listsCopy[lk].items.some((x) => String(x.id || "") === String(rt.id));
+            const exists = listsCopy[lk].items.some((x) => String(x.id || "").toLowerCase() === rtIdLow);
             if (!exists) {
+              existingIds.add(rtIdLow);
               listsCopy[lk].items.unshift({
                 ...rt.entry,
                 type: rt.quiz_type || rt.entry.type || "free",

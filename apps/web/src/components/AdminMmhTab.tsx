@@ -135,6 +135,7 @@ export function AdminMmhTab() {
         ok: boolean;
         reason?: string;
         imported: number;
+        skipped?: number;
         failed: number;
         discovered_new: number;
         remaining_pending: number;
@@ -146,6 +147,7 @@ export function AdminMmhTab() {
         setOk(r.failed === 0);
         setMsg(
           `Auto-sync: imported ${r.imported} into Backblaze` +
+          (r.skipped ? ` · skipped ${r.skipped} already added` : "") +
           (r.remaining_pending ? ` · ${r.remaining_pending} remaining in queue` : "") +
           (r.failed ? ` · ${r.failed} failed` : "")
         );
@@ -162,7 +164,7 @@ export function AdminMmhTab() {
     if (!items.length) { setMsg("Select at least one mock first."); setOk(false); return; }
     setBusy("import"); setMsg("");
     try {
-      const r = await apiJson<{ imported: number; failed: number }>("/admin/mmh/import", {
+      const r = await apiJson<{ imported: number; skipped?: number; failed: number }>("/admin/mmh/import", {
         method: "POST",
         body: JSON.stringify({
           items: items.map((i) => ({
@@ -178,7 +180,12 @@ export function AdminMmhTab() {
         }),
       });
       setOk(r.failed === 0);
-      setMsg(`Imported ${r.imported} mock${r.imported === 1 ? "" : "s"}${r.failed ? ` · ${r.failed} failed` : ""}.`);
+      setMsg(
+        `Imported ${r.imported} mock${r.imported === 1 ? "" : "s"}` +
+        (r.skipped ? ` · skipped ${r.skipped} already added` : "") +
+        (r.failed ? ` · ${r.failed} failed` : "") +
+        "."
+      );
       setPicked({});
       await load();
     } catch (e) {

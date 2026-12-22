@@ -118,3 +118,10 @@ def test_check_whats_new_resolves_subpath_and_filters_known(monkeypatch):
     assert it["whats_new"] is True
     assert it["kind"] == "subject"
     assert it["src_file"] == "ssc-sub-cpo-2026.json"
+
+
+def test_covered_normalizes_case_and_section_spacing():
+    known = {"cgl-mock-1-part1", "ssc-cpo-2026-math"}
+    assert mmh_catalog._covered({"id": "CGL-MOCK-1", "section": "PART 1"}, known) is True
+    assert mmh_catalog._covered({"id": "SSC-CPO-2026-MATH", "section": ""}, known) is True
+    assert mmh_catalog._covered({"id": "CGL-MOCK-99", "section": ""}, known) is False

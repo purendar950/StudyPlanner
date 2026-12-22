@@ -206,3 +206,55 @@ class CheckTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(out["sync_mode"], "all")
         self.assertEqual(out["imported"], 1)
         self.assertEqual(imported_ids, ["RRB-NTPC-NEW-1"])
+
+    async def test_auto_sync_skips_feed_items_already_in_b2(self):
+        store: dict[str, bytes] = {
+            mmh_sync.FEED_KEY: json.dumps({
+                "last_check_at": "",
+                "items": [
+                    {"id": "ALREADY-ADDED", "section": "PART 1", "status": "new"},
+                ],
+            }).encode("utf-8")
+        }
+        import_called = {"n": 0}
+
+        async def up(bucket, key, raw, ctype):
+            store[key] = raw
+
+        async def get(bucket, key, ttl=0):
+            if key not in store:
+                raise FileNotFoundError(key)
+            return json.loads(store[key])
+
+        def purge(prefix=None):
+            return 0
+
+        async def listk(scope, prefix="", ttl=None):
+            return ["tests/ALREADY-ADDED-part1.json"]
+
+        async def fake_wn(known):
+            return {"entries": [], "items": [], "errors": []}
+
+        async def fake_full(known):
+            return {"items": [], "errors": []}
+
+        async def fake_import(items, **kwargs):
+            import_called["n"] += 1
+            return {"ok": True, "imported": 0, "skipped": 0, "failed": 0, "results": []}
+
+        with patch.object(mmh_sync.b2_storage, "upload_bytes", up), \
+             patch.object(mmh_sync.b2_storage, "get_json", get), \
+             patch.object(mmh_sync.b2_storage, "purge_cache", purge), \
+             patch.object(mmh_sync.b2_storage, "list_keys", listk), \
+             patch.object(mmh_sync.mmh_catalog, "check_whats_new", fake_wn), \
+             patch.object(mmh_sync.mmh_catalog, "check_for_new", fake_full), \
+             patch("app.routers.mmh_import.import_mmh_items", fake_import), \
+             patch.object(mmh_sync.tg, "is_configured", return_value=False):
+            out = await mmh_sync.run_auto_sync(batch_limit=10, notify_telegram=False, sync_mode="all")
+
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["imported"], 0)
+        self.assertEqual(out["remaining_pending"], 0)
+        self.assertEqual(import_called["n"], 0)
+        saved_feed = json.loads(store[mmh_sync.FEED_KEY])
+        self.assertEqual(saved_feed["items"][0]["status"], "imported")

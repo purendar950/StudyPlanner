@@ -191,6 +191,12 @@ async def run_auto_sync(
     now_ts = int(time.time())
     discovered_new = 0
 
+    # Sync any already-existing feed rows that were added to B2 outside this loop
+    for row in feed.get("items") or []:
+        if row.get("status") != "imported" and mmh_catalog._covered(row, known):
+            row["status"] = "imported"
+            row["error"] = ""
+
     for it in discovered_items:
         key = (it.get("id"), it.get("section"))
         existing = have.get(key)
@@ -220,6 +226,8 @@ async def run_auto_sync(
 
     def _is_pending(row: dict) -> bool:
         if row.get("status") != "new":
+            return False
+        if mmh_catalog._covered(row, known):
             return False
         if sync_mode == "whats_new":
             return bool(row.get("whats_new"))
@@ -326,6 +334,7 @@ async def run_auto_sync(
         "sync_mode": sync_mode,
         "discovered_new": discovered_new,
         "imported": imported_cnt,
+        "skipped": int(imp_res.get("skipped") or 0),
         "failed": failed_cnt,
         "remaining_pending": remaining_after,
         "stopped_early": bool(imp_res.get("stopped_early")),

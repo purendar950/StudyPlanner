@@ -169,14 +169,23 @@ def _src_refs_with_exam(node: dict, board: str, parent_exam: str = "") -> list[t
 
 
 def _covered(item: dict, known: set[str]) -> bool:
-    """A test counts as known if any manifest alias for it exists."""
-    tid = str(item.get("id") or "")
-    sec = str(item.get("section") or "")
+    """A test counts as known if any manifest alias (case/whitespace-normalized) exists."""
+    tid = str(item.get("id") or "").strip()
+    sec = str(item.get("section") or "").strip()
+    if not tid:
+        return False
     cands = {tid, f"{tid}|{sec}"}
     if sec:
         sl = sec.lower()
-        cands |= {f"{tid}-{sl}", f"{tid}-{sl.replace(' ', '-')}"}
-    return bool(cands & known)
+        cands |= {
+            f"{tid}-{sl}",
+            f"{tid}-{sl.replace(' ', '-')}",
+            f"{tid}-{''.join(sl.split())}",
+        }
+    if cands & known:
+        return True
+    known_low = {k.lower() for k in known}
+    return any(c.lower() in known_low for c in cands)
 
 
 async def _resolve_child_doc(

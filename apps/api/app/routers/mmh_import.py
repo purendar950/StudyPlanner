@@ -117,8 +117,15 @@ async def import_mmh_items(
     feed = await load_feed()
     feed_map = {(i.get("id"), i.get("section")): i for i in feed.get("items") or []}
     results = []
-    imported = failed = 0
+    imported = failed = skipped = 0
     stopped_early = False
+
+    # Load all existing B2 test manifests once so already-added mocks are never duplicated
+    try:
+        existing_keys = await b2_storage.list_keys("private", "tests/", ttl=0)
+        existing_ids = {k.split("/")[-1][:-5].lower() for k in existing_keys if k.endswith(".json")}
+    except Exception:
+        existing_ids = set()
 
     pack_key, pack = await _free_pack_key()
     pack_dirty = False
@@ -128,6 +135,23 @@ async def import_mmh_items(
             stopped_early = True
             break
         try:
+            pre_sec_slug = re.sub(r"\s+", "", it.section.strip().lower()) if it.section else ""
+            pre_stored_id = f"{it.id}-{pre_sec_slug}" if pre_sec_slug else it.id
+            if pre_stored_id.lower() in existing_ids:
+                item = feed_map.get((it.id, it.section))
+                if item is not None:
+                    item["status"] = "imported"
+                    item["error"] = ""
+                skipped += 1
+                results.append({
+                    "id": it.id,
+                    "section": it.section,
+                    "ok": True,
+                    "skipped": True,
+                    "test_id": pre_stored_id,
+                })
+                continue
+
             from urllib.parse import quote
             url = f"{MMH_API}?id={quote(it.id, safe='')}"
             if it.section:
@@ -146,6 +170,22 @@ async def import_mmh_items(
             payload = r.json()
             meta = payload.get("meta") or {}
             tid = str(meta.get("id") or it.id)
+            sec_slug = re.sub(r"\s+", "", it.section.strip().lower()) if it.section else ""
+            stored_id = f"{tid}-{sec_slug}" if sec_slug else tid
+            if stored_id.lower() in existing_ids:
+                item = feed_map.get((it.id, it.section))
+                if item is not None:
+                    item["status"] = "imported"
+                    item["error"] = ""
+                skipped += 1
+                results.append({
+                    "id": it.id,
+                    "section": it.section,
+                    "ok": True,
+                    "skipped": True,
+                    "test_id": stored_id,
+                })
+                continue
             sections = payload.get("sections") or {}
             questions = payload.get("questions") or {}
             if not sections or not questions:
@@ -212,9 +252,6 @@ async def import_mmh_items(
             c_score = float(meta.get("correct_score") or 2)
             n_score = float(meta.get("negative_score") or 0.5)
 
-            sec_slug = re.sub(r"\s+", "", it.section.strip().lower()) if it.section else ""
-            stored_id = f"{tid}-{sec_slug}" if sec_slug else tid
-
             manifest = {
                 "meta": {
                     "id": stored_id,
@@ -236,6 +273,7 @@ async def import_mmh_items(
             test_key = f"tests/{stored_id}.json"
             await b2_storage.upload_bytes("private", test_key, raw, "application/json")
             b2_storage.purge_cache(test_key)
+            existing_ids.add(stored_id.lower())
 
             attached = {}
             if eff_exam or eff_src:
@@ -299,6 +337,7 @@ async def import_mmh_items(
     return {
         "ok": True,
         "imported": imported,
+        "skipped": skipped,
         "failed": failed,
         "results": results,
         "stopped_early": stopped_early,
