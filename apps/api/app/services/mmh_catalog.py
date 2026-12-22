@@ -16,7 +16,7 @@ SITE_BASE = "https://mockmatrixhub.in/data/exams/v2/"
 DATA_BASE = "https://data.mockmatrixhub.in/data/"
 WHATS_NEW_URL = "https://mockmatrixhub.in/whats-new.json"
 HEADERS = {"User-Agent": "Mozilla/5.0", "Referer": "https://mockmatrixhub.in/"}
-MAX_DOCS = 400
+MAX_DOCS = 2000
 
 
 async def _http_get(url: str, headers: dict | None = None, timeout: float = 30.0) -> httpx.Response:
@@ -124,6 +124,13 @@ def collect_tests(
                     section = kv.split("=", 1)[1]
             key = f"{tid}|{section}"
             eff_exam = exam_id or _infer_exam_from_id(tid, board)
+            is_subj = (
+                "sub" in eff_exam.lower()
+                or "sub" in str(src_file or "").lower()
+                or "top" in str(src_file or "").lower()
+                or "top" in tid.lower()
+                or bool(section)
+            )
             out.setdefault(key, {
                 "id": tid,
                 "section": section,
@@ -134,6 +141,8 @@ def collect_tests(
                 "path": "/".join(path),
                 "qs": int(x.get("qs") or x.get("totalQs") or 0),
                 "type": str(x.get("type") or "").lower(),
+                "list_key": "chapter_sets" if is_subj else "full_mocks",
+                "kind": "subject" if is_subj else "full",
             })
     for c in node.get("children") or []:
         if isinstance(c, dict):

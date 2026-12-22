@@ -84,6 +84,43 @@ async def get_runtime_catalog_items(
         return {"items": []}
 
 
+@router.get("/whats-new")
+async def get_public_whats_new(
+    response: Response,
+    limit: int = Query(default=12, ge=1, le=30),
+):
+    """Public display feed showing only newly added mocks (no internal/backend metadata)."""
+    response.headers["Cache-Control"] = "public, max-age=30, s-maxage=60, stale-while-revalidate=300"
+    try:
+        rows, _ = await db.select(
+            "catalog_runtime_items",
+            select="id,board,exam,quiz_type,entry,created_at",
+            order="created_at.desc",
+            limit=limit,
+        )
+        items = []
+        for row in rows:
+            entry = row.get("entry") if isinstance(row.get("entry"), dict) else {}
+            tid = str(row.get("id") or "").strip()
+            title = str(entry.get("title") or tid).strip()
+            if not tid or not title:
+                continue
+            items.append({
+                "id": tid,
+                "title": title,
+                "board": str(row.get("board") or "ssc").lower(),
+                "exam": str(row.get("exam") or "").lower(),
+                "type": "paid" if str(row.get("quiz_type") or "").lower() == "paid" else "free",
+                "qs": int(entry.get("qs") or 0),
+                "marks": entry.get("marks") or 0,
+                "time": str(entry.get("time") or ""),
+                "created_at": str(row.get("created_at") or ""),
+            })
+        return {"items": items}
+    except Exception:
+        return {"items": []}
+
+
 @router.get("/home")
 async def get_home_config(response: Response):
     response.headers["Cache-Control"] = CDN_LONG

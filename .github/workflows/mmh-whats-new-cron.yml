@@ -28,7 +28,7 @@ jobs:
           BASE="${API_BASE_URL%/}"
           for i in $(seq 1 15); do
             echo "=== Batch $i ==="
-            RESP=$(curl -sfS -X POST "${BASE}/api/admin/mmh/cron-check?batch=${BATCH_SIZE}&notify=1&include_full_check=0" \
+            RESP=$(curl -sfS -X POST "${BASE}/api/admin/mmh/cron-check?batch=${BATCH_SIZE}&notify=1&mode=all" \
               -H "Authorization: Bearer ${CRON_SECRET}" \
               -H "Content-Type: application/json")
             echo "$RESP"

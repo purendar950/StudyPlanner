@@ -136,3 +136,73 @@ class CheckTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(sent_tg), 1)
         self.assertEqual(sent_tg[0][0], "702252555")
         self.assertIn("CPO 2026 Test 1", sent_tg[0][1])
+
+    async def test_auto_sync_all_pulls_full_catalog_beyond_whats_new(self):
+        store: dict[str, bytes] = {}
+        imported_ids: list[str] = []
+
+        async def up(bucket, key, raw, ctype):
+            store[key] = raw
+
+        async def get(bucket, key, ttl=0):
+            if key not in store:
+                raise FileNotFoundError(key)
+            return json.loads(store[key])
+
+        def purge(prefix=None):
+            return 0
+
+        async def listk(scope, prefix="", ttl=None):
+            return []
+
+        async def fake_wn(known):
+            return {"entries": [], "items": [], "errors": []}
+
+        async def fake_full(known):
+            return {
+                "items": [
+                    {
+                        "id": "RRB-NTPC-NEW-1",
+                        "section": "",
+                        "title": "RRB NTPC New Shift 1",
+                        "board": "railway",
+                        "exam": "ntpcg",
+                        "src_file": "ntpcg-data.json",
+                        "list_key": "full_mocks",
+                        "kind": "full",
+                    }
+                ],
+                "errors": [],
+            }
+
+        async def fake_import(items, **kwargs):
+            for it in items:
+                imported_ids.append(it.id)
+            feed = json.loads(store[mmh_sync.FEED_KEY])
+            for row in feed["items"]:
+                if row["id"] in imported_ids:
+                    row["status"] = "imported"
+            store[mmh_sync.FEED_KEY] = json.dumps(feed).encode("utf-8")
+            return {
+                "ok": True,
+                "imported": len(items),
+                "failed": 0,
+                "results": [{"id": "RRB-NTPC-NEW-1", "ok": True, "title": "RRB NTPC New Shift 1"}],
+                "stopped_early": False,
+            }
+
+        with patch.object(mmh_sync.b2_storage, "upload_bytes", up), \
+             patch.object(mmh_sync.b2_storage, "get_json", get), \
+             patch.object(mmh_sync.b2_storage, "purge_cache", purge), \
+             patch.object(mmh_sync.b2_storage, "list_keys", listk), \
+             patch.object(mmh_sync.mmh_catalog, "check_whats_new", fake_wn), \
+             patch.object(mmh_sync.mmh_catalog, "check_for_new", fake_full), \
+             patch.object(mmh_sync.mmh_session, "ensure_valid_session", return_value={"access_token": "tok", "username": "Admin"}), \
+             patch("app.routers.mmh_import.import_mmh_items", fake_import), \
+             patch.object(mmh_sync.tg, "is_configured", return_value=False):
+            out = await mmh_sync.run_auto_sync(batch_limit=10, notify_telegram=False, sync_mode="all")
+
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["sync_mode"], "all")
+        self.assertEqual(out["imported"], 1)
+        self.assertEqual(imported_ids, ["RRB-NTPC-NEW-1"])

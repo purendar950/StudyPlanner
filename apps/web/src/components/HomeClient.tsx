@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, ChevronUp, Layers, Search, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, Layers, Search, Sparkles, X } from "lucide-react";
 import { apiJson } from "@/lib/api";
 import { loadHomeBundle } from "@/lib/catalog-bundles";
 import type { FeaturedCardItem, ServerBoardExamItem, ServerBoardSummary } from "@/lib/catalog-server";
@@ -17,6 +17,17 @@ import { BoardIcon } from "@/components/BoardIcon";
 import { resolveTargetExamProfile, scoreTargetExamMatch } from "@/lib/exam-personalization";
 import { getLocalProfile } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
+
+type PublicWhatsNewItem = {
+  id: string;
+  title: string;
+  board: string;
+  exam?: string;
+  type?: string;
+  qs?: number;
+  time?: string;
+  created_at?: string;
+};
 
 const DEFAULT_FEATURED: FeaturedCardItem[] = [
   {
@@ -66,6 +77,8 @@ export function HomeClient({
   const [mostList, setMostList] = useState<RecentVisitEntry[]>([]);
   const [recentExpanded, setRecentExpanded] = useState(false);
   const [mostExpanded, setMostExpanded] = useState(false);
+  const [whatsNewList, setWhatsNewList] = useState<PublicWhatsNewItem[]>([]);
+  const [wnExpanded, setWnExpanded] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
   useEffect(() => {
@@ -88,6 +101,11 @@ export function HomeClient({
         if (Array.isArray(parsedF?.cards) && parsedF.cards.length) {
           setFeaturedCards(mergeFeaturedCards(parsedF.cards));
         }
+      }
+      const cachedWn = localStorage.getItem("sp_v2_whats_new");
+      if (cachedWn) {
+        const parsedWn = JSON.parse(cachedWn);
+        if (Array.isArray(parsedWn)) setWhatsNewList(parsedWn);
       }
     } catch {}
   }, []);
@@ -169,6 +187,22 @@ export function HomeClient({
         })
         .catch(() => {});
     });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiJson<{ items?: PublicWhatsNewItem[] }>("/catalog/whats-new?limit=12")
+      .then((res) => {
+        if (!active || !Array.isArray(res?.items)) return;
+        setWhatsNewList(res.items);
+        try {
+          localStorage.setItem("sp_v2_whats_new", JSON.stringify(res.items));
+        } catch {}
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -296,6 +330,62 @@ export function HomeClient({
           </button>
         )}
       </div>
+
+      {!q && whatsNewList.length > 0 && (
+        <section className="mmh-rc-sec" style={{ marginTop: 6, marginBottom: 16 }}>
+          <div className="mmh-rc-hdr" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <Sparkles size={13} />
+            <span>WHAT&apos;S NEW? · RECENTLY ADDED MOCKS</span>
+          </div>
+          <div className={whatsNewList.length === 1 ? "mmh-nav-list is-single" : "mmh-nav-list"}>
+            {(wnExpanded ? whatsNewList : whatsNewList.slice(0, 4)).map((wn, idx) => {
+              const href = wn.exam
+                ? `/exams/mocks?${encodeURIComponent(wn.exam)}&b=${encodeURIComponent(wn.board || "ssc")}`
+                : `/test?id=${encodeURIComponent(wn.id)}&run=cbt`;
+              let dateTxt = "";
+              if (wn.created_at) {
+                try {
+                  dateTxt = new Date(wn.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+                } catch {}
+              }
+              const metaParts = [
+                (wn.exam || wn.board || "SSC").toUpperCase(),
+                wn.qs ? `${wn.qs} Qs` : "",
+                wn.time || "",
+                dateTxt,
+              ].filter(Boolean);
+              return (
+                <Link key={`wn-${wn.id}`} href={href} className="mmh-nav-card">
+                  <BoardIcon id={wn.exam || wn.board || "ssc"} icon="sparkles" idx={idx} logo={wn.board ? boardLogoMap[wn.board] : undefined} />
+                  <span className="mmh-nc-body">
+                    <span className="mmh-nc-title">
+                      <span>{wn.title}</span>
+                      <span className="mmh-nc-badge new">{wn.type === "paid" ? "PRO" : "NEW"}</span>
+                    </span>
+                    <span className="mmh-nc-meta">{metaParts.join(" · ")}</span>
+                  </span>
+                  <span className="mmh-nc-chev">
+                    <ChevronRight size={18} />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+          {whatsNewList.length > 4 && (
+            <button
+              type="button"
+              className="mmh-rc-more"
+              onClick={() => setWnExpanded((v) => !v)}
+            >
+              {wnExpanded ? (
+                <>SHOW LESS <ChevronUp size={13} /></>
+              ) : (
+                <>SHOW MORE ({whatsNewList.length - 4}) <ChevronDown size={13} /></>
+              )}
+            </button>
+          )}
+        </section>
+      )}
 
       {!q && recommendedExams.length > 0 && (
         <section className="mmh-rc-sec" style={{ marginTop: 6, marginBottom: 16 }}>

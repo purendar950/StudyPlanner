@@ -160,45 +160,57 @@ async def run_check() -> dict:
     return {"items": feed["items"], "errors": res.get("errors") or [], "total_new": added}
 
 
-async def run_whats_new_sync(
+async def run_auto_sync(
     batch_limit: int = 12,
     notify_telegram: bool = True,
     max_seconds: float = 35.0,
+    sync_mode: str = "all",
     actor: AuthUser | None = None,
 ) -> dict:
-    """Check mockmatrixhub.in/whats-new.json and auto-import uncovered tests into Backblaze B2."""
+    """Discover new mocks from MMH (full catalog and/or whats-new.json) and auto-import into Backblaze B2."""
     import html as html_lib
     from app.routers.mmh_import import ImportItem, import_mmh_items
 
     known = await _known_test_keys()
     wn_res = await mmh_catalog.check_whats_new(known)
+    wn_items = list(wn_res.get("items") or [])
+    wn_keys = {(i.get("id"), i.get("section")) for i in wn_items}
+    errors = list(wn_res.get("errors") or [])
+
+    discovered_items: list[dict] = list(wn_items)
+    if sync_mode != "whats_new":
+        full_res = await mmh_catalog.check_for_new(known)
+        errors.extend(full_res.get("errors") or [])
+        for it in full_res.get("items") or []:
+            k = (it.get("id"), it.get("section"))
+            if k not in wn_keys:
+                discovered_items.append(it)
+
     feed = await load_feed()
     have = {(i.get("id"), i.get("section")): i for i in feed.get("items") or []}
     now_ts = int(time.time())
     discovered_new = 0
 
-    for it in wn_res.get("items") or []:
+    for it in discovered_items:
         key = (it.get("id"), it.get("section"))
         existing = have.get(key)
         if existing is None:
             it["status"] = "new"
             it["checked_at"] = now_ts
-            feed["items"].insert(0, it)
+            if it.get("whats_new"):
+                feed["items"].insert(0, it)
+            else:
+                feed["items"].append(it)
             have[key] = it
             discovered_new += 1
         else:
-            existing["whats_new"] = True
-            existing["whats_new_title"] = it.get("whats_new_title") or existing.get("whats_new_title") or ""
-            existing["whats_new_date"] = it.get("whats_new_date") or existing.get("whats_new_date") or ""
-            if it.get("exam") and not existing.get("exam"):
-                existing["exam"] = it["exam"]
-            if it.get("src_file") and not existing.get("src_file"):
-                existing["src_file"] = it["src_file"]
-            if it.get("list_key"):
-                existing["list_key"] = it["list_key"]
-            if it.get("kind"):
-                existing["kind"] = it["kind"]
-            # Mark un-imported if previously imported manifest is missing in B2, or retry auth failures
+            if it.get("whats_new"):
+                existing["whats_new"] = True
+                existing["whats_new_title"] = it.get("whats_new_title") or existing.get("whats_new_title") or ""
+                existing["whats_new_date"] = it.get("whats_new_date") or existing.get("whats_new_date") or ""
+            for fld in ("exam", "src_file", "list_key", "kind"):
+                if it.get(fld) and not existing.get(fld):
+                    existing[fld] = it[fld]
             if existing.get("status") == "failed" and "401" in str(existing.get("error") or ""):
                 existing["status"] = "new"
                 existing["error"] = ""
@@ -206,26 +218,32 @@ async def run_whats_new_sync(
     feed["last_check_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     await save_feed(feed)
 
-    pending_rows = [
-        i for i in feed.get("items") or []
-        if i.get("whats_new") and i.get("status") == "new"
-    ]
+    def _is_pending(row: dict) -> bool:
+        if row.get("status") != "new":
+            return False
+        if sync_mode == "whats_new":
+            return bool(row.get("whats_new"))
+        return True
+
+    # Import prioritized What's New items first, then remaining new mocks from the full catalog
+    pending_rows = [i for i in feed.get("items") or [] if _is_pending(i)]
+    pending_rows.sort(key=lambda r: (0 if r.get("whats_new") else 1, -(int(r.get("checked_at") or 0))))
     total_pending = len(pending_rows)
     state = await load_whats_new_state()
-    state["entries"] = wn_res.get("entries") or []
     state["last_sync_at"] = feed["last_check_at"]
+    state["sync_mode"] = sync_mode
 
     if not pending_rows:
         state["remaining_pending"] = 0
         await save_whats_new_state(state)
         return {
             "ok": True,
-            "entries": wn_res.get("entries") or [],
+            "sync_mode": sync_mode,
             "discovered_new": discovered_new,
             "imported": 0,
             "failed": 0,
             "remaining_pending": 0,
-            "errors": wn_res.get("errors") or [],
+            "errors": errors,
         }
 
     sess = await mmh_session.ensure_valid_session()
@@ -233,14 +251,10 @@ async def run_whats_new_sync(
         state["remaining_pending"] = total_pending
         last_alert = int(state.get("last_auth_alert_at") or 0)
         if notify_telegram and (now_ts - last_alert) >= 43200:
-            titles = ", ".join(
-                html_lib.escape(str(e.get("title") or ""))
-                for e in (wn_res.get("entries") or [])[:3]
-            )
             await _notify_admins_telegram(
-                "⚠️ <b>MMH What's New Sync Paused</b>\n\n"
-                f"Found <b>{total_pending}</b> pending test(s) from MockMatrixHub <i>What's New</i> "
-                f"({titles or 'latest updates'}), but the MMH session token expired.\n"
+                "⚠️ <b>MMH Auto-Sync Paused</b>\n\n"
+                f"Found <b>{total_pending}</b> new mock(s) waiting to import to Backblaze, "
+                "but the MMH session token expired.\n"
                 "Sign in once in <b>Admin → MMH Sync</b> so auto-import can resume."
             )
             state["last_auth_alert_at"] = now_ts
@@ -248,12 +262,12 @@ async def run_whats_new_sync(
         return {
             "ok": False,
             "reason": "MMH_SESSION_EXPIRED",
-            "entries": wn_res.get("entries") or [],
+            "sync_mode": sync_mode,
             "discovered_new": discovered_new,
             "imported": 0,
             "failed": 0,
             "remaining_pending": total_pending,
-            "errors": wn_res.get("errors") or [],
+            "errors": errors,
         }
 
     slice_rows = pending_rows[:max(1, batch_limit)]
@@ -279,10 +293,7 @@ async def run_whats_new_sync(
     )
 
     updated_feed = await load_feed()
-    remaining_after = sum(
-        1 for i in updated_feed.get("items") or []
-        if i.get("whats_new") and i.get("status") == "new"
-    )
+    remaining_after = sum(1 for i in updated_feed.get("items") or [] if _is_pending(i))
     state["remaining_pending"] = remaining_after
     state["last_imported"] = imp_res.get("imported", 0)
     state["last_failed"] = imp_res.get("failed", 0)
@@ -300,7 +311,7 @@ async def run_whats_new_sync(
         if len(ok_names) > 6:
             sample_lines += f"\n• …and {len(ok_names) - 6} more"
         msg_lines = [
-            "🆕 <b>MMH What's New → Backblaze Auto-Sync</b>",
+            "🆕 <b>MMH → Backblaze Auto-Sync</b>",
             f"✅ Imported: <b>{imported_cnt}</b> test(s)"
             + (f" · ❌ Failed: <b>{failed_cnt}</b>" if failed_cnt else "")
             + (f" · ⏳ Remaining: <b>{remaining_after}</b>" if remaining_after else ""),
@@ -312,23 +323,38 @@ async def run_whats_new_sync(
 
     return {
         "ok": True,
-        "entries": wn_res.get("entries") or [],
+        "sync_mode": sync_mode,
         "discovered_new": discovered_new,
         "imported": imported_cnt,
         "failed": failed_cnt,
         "remaining_pending": remaining_after,
         "stopped_early": bool(imp_res.get("stopped_early")),
-        "errors": wn_res.get("errors") or [],
+        "errors": errors,
     }
+
+
+async def run_whats_new_sync(
+    batch_limit: int = 12,
+    notify_telegram: bool = True,
+    max_seconds: float = 35.0,
+    actor: AuthUser | None = None,
+) -> dict:
+    """Backward-compatible wrapper focusing on What's New items."""
+    return await run_auto_sync(
+        batch_limit=batch_limit,
+        notify_telegram=notify_telegram,
+        max_seconds=max_seconds,
+        sync_mode="whats_new",
+        actor=actor,
+    )
 
 
 @mmh_router.get("/whats-new")
 async def mmh_whats_new(user: AuthUser = Depends(require_admin)) -> dict:
-    entries = await mmh_catalog.fetch_whats_new()
     state = await load_whats_new_state()
     return {
-        "entries": entries,
         "last_sync_at": state.get("last_sync_at") or "",
+        "sync_mode": state.get("sync_mode") or "all",
         "remaining_pending": int(state.get("remaining_pending") or 0),
         "last_imported": int(state.get("last_imported") or 0),
     }
@@ -338,14 +364,16 @@ async def mmh_whats_new(user: AuthUser = Depends(require_admin)) -> dict:
 async def mmh_sync_whats_new(
     batch: int = Query(default=15, ge=1, le=50),
     notify: bool = Query(default=True),
+    mode: str = Query(default="all"),
     user: AuthUser = Depends(require_admin),
 ) -> dict:
-    out = await run_whats_new_sync(batch_limit=batch, notify_telegram=notify, actor=user)
+    eff_mode = "whats_new" if mode == "whats_new" else "all"
+    out = await run_auto_sync(batch_limit=batch, notify_telegram=notify, sync_mode=eff_mode, actor=user)
     await _log_audit(
         user,
-        "mmh.whats_new_sync",
+        "mmh.auto_sync",
         "mmh",
-        "",
+        eff_mode,
         {"imported": out.get("imported", 0), "failed": out.get("failed", 0), "remaining": out.get("remaining_pending", 0)},
     )
     return out
@@ -362,18 +390,16 @@ async def mmh_check(user: AuthUser = Depends(require_admin)) -> dict:
 async def mmh_cron_check(
     batch: int = Query(default=12, ge=1, le=50),
     notify: bool = Query(default=True),
-    include_full_check: bool = Query(default=True),
+    mode: str = Query(default="all"),
     _: None = Depends(require_cron_secret),
 ) -> dict:
-    wn_out = await run_whats_new_sync(batch_limit=batch, notify_telegram=notify)
-    check_out = None
-    if include_full_check and wn_out.get("remaining_pending", 0) == 0:
-        check_out = await run_check()
+    eff_mode = "whats_new" if mode == "whats_new" else "all"
+    sync_out = await run_auto_sync(batch_limit=batch, notify_telegram=notify, sync_mode=eff_mode)
     return {
-        "ok": True,
-        "whats_new": wn_out,
-        "remaining_pending": wn_out.get("remaining_pending", 0),
-        "check_total_new": (check_out or {}).get("total_new", 0),
+        "ok": sync_out.get("ok", True),
+        "sync": sync_out,
+        "whats_new": sync_out,
+        "remaining_pending": sync_out.get("remaining_pending", 0),
     }
 
 
