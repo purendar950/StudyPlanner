@@ -32,9 +32,16 @@ def _jwt_exp(token: str) -> int:
         return 0
 
 
-async def save_session(token: str, expires_at: int, username: str) -> None:
-    raw = json.dumps({"access_token": token, "expires_at": int(expires_at), "username": username},
-                     ensure_ascii=False).encode("utf-8")
+async def save_session(
+    token: str,
+    expires_at: int,
+    username: str,
+    refresh_token: str = "",
+) -> None:
+    payload: dict = {"access_token": token, "expires_at": int(expires_at), "username": username}
+    if refresh_token:
+        payload["refresh_token"] = refresh_token
+    raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     await b2_storage.upload_bytes("private", SESSION_KEY, raw, "application/json")
     b2_storage.purge_cache(SESSION_KEY)
 
@@ -72,6 +79,58 @@ async def mmh_password_login(email: str, password: str) -> dict:
     if not token:
         raise ValueError("MMH login returned no access token")
     expires_at = int(j.get("expires_at") or 0) or _jwt_exp(token) or int(time.time()) + 3600
+    refresh_token = str(j.get("refresh_token") or "")
     meta = ((j.get("user") or {}).get("user_metadata") or {})
     username = str(meta.get("username") or meta.get("full_name") or email.split("@")[0])
-    return {"access_token": token, "expires_at": expires_at, "username": username}
+    out = {"access_token": token, "expires_at": expires_at, "username": username}
+    if refresh_token:
+        out["refresh_token"] = refresh_token
+    return out
+
+
+async def refresh_session(refresh_token: str, username: str = "") -> dict:
+    """Exchange a Supabase refresh_token for a fresh access_token and persist rotation."""
+    s = get_settings()
+    if not refresh_token:
+        raise ValueError("Missing MMH refresh token")
+    url = f"{s.mmh_auth_url.rstrip('/')}/auth/v1/token?grant_type=refresh_token"
+    headers = {
+        "apikey": s.mmh_anon_key,
+        "Authorization": f"Bearer {s.mmh_anon_key}",
+        "Content-Type": "application/json",
+    }
+    r = await _http_post(url, headers, {"refresh_token": refresh_token})
+    if r.status_code != 200:
+        raise ValueError(f"MMH refresh failed (HTTP {r.status_code})")
+    j = r.json()
+    token = str(j.get("access_token") or "")
+    if not token:
+        raise ValueError("MMH refresh returned no access token")
+    expires_at = int(j.get("expires_at") or 0) or _jwt_exp(token) or int(time.time()) + 3600
+    new_refresh = str(j.get("refresh_token") or refresh_token)
+    meta = ((j.get("user") or {}).get("user_metadata") or {})
+    eff_user = str(meta.get("username") or meta.get("full_name") or username or "admin")
+    await save_session(token, expires_at, eff_user, refresh_token=new_refresh)
+    return {
+        "access_token": token,
+        "expires_at": expires_at,
+        "username": eff_user,
+        "refresh_token": new_refresh,
+    }
+
+
+async def ensure_valid_session(min_ttl_seconds: int = 90) -> dict | None:
+    """Return an active MMH session, transparently refreshing expired tokens if refresh_token exists."""
+    sess = await load_session()
+    if not sess:
+        return None
+    now = int(time.time())
+    if int(sess.get("expires_at") or 0) > now + min_ttl_seconds:
+        return sess
+    rt = str(sess.get("refresh_token") or "")
+    if not rt:
+        return None
+    try:
+        return await refresh_session(rt, str(sess.get("username") or ""))
+    except Exception:
+        return None

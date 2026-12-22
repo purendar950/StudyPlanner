@@ -57,3 +57,82 @@ class CheckTest(unittest.IsolatedAsyncioTestCase):
             gs.return_value.cron_secret = ""
             with self.assertRaises(HTTPException):
                 mmh_sync.require_cron_secret("Bearer ")
+
+    async def test_whats_new_sync_imports_and_notifies_admin_only(self):
+        store: dict[str, bytes] = {}
+        sent_tg: list[tuple[str, str]] = []
+
+        async def up(bucket, key, raw, ctype):
+            store[key] = raw
+
+        async def get(bucket, key, ttl=0):
+            if key not in store:
+                raise FileNotFoundError(key)
+            return json.loads(store[key])
+
+        def purge(prefix=None):
+            return 0
+
+        async def listk(scope, prefix="", ttl=None):
+            return []
+
+        async def fake_wn(known):
+            return {
+                "entries": [{"title": "CPO 2026", "date": "2026-12-15", "link": "/exams/mocks.html?exam-ssc-sub&b=ssc&p=2026/cpo"}],
+                "items": [
+                    {
+                        "id": "CPO-1",
+                        "section": "",
+                        "title": "CPO 2026 Test 1",
+                        "board": "ssc",
+                        "exam": "exam-ssc-sub",
+                        "src_file": "ssc-sub-cpo-2026.json",
+                        "list_key": "chapter_sets",
+                        "kind": "subject",
+                        "whats_new": True,
+                        "whats_new_title": "CPO 2026",
+                        "whats_new_date": "2026-12-15",
+                    }
+                ],
+                "errors": [],
+            }
+
+        async def fake_import(items, **kwargs):
+            feed = json.loads(store[mmh_sync.FEED_KEY])
+            for row in feed["items"]:
+                if row["id"] == items[0].id:
+                    row["status"] = "imported"
+            store[mmh_sync.FEED_KEY] = json.dumps(feed).encode("utf-8")
+            return {
+                "ok": True,
+                "imported": 1,
+                "failed": 0,
+                "results": [{"id": "CPO-1", "ok": True, "title": "CPO 2026 Test 1", "test_id": "CPO-1"}],
+                "stopped_early": False,
+            }
+
+        async def fake_admin_ids():
+            return {"702252555"}
+
+        async def fake_send(cid, txt, **kwargs):
+            sent_tg.append((cid, txt))
+            return True
+
+        with patch.object(mmh_sync.b2_storage, "upload_bytes", up), \
+             patch.object(mmh_sync.b2_storage, "get_json", get), \
+             patch.object(mmh_sync.b2_storage, "purge_cache", purge), \
+             patch.object(mmh_sync.b2_storage, "list_keys", listk), \
+             patch.object(mmh_sync.mmh_catalog, "check_whats_new", fake_wn), \
+             patch.object(mmh_sync.mmh_session, "ensure_valid_session", return_value={"access_token": "tok", "username": "Admin"}), \
+             patch("app.routers.mmh_import.import_mmh_items", fake_import), \
+             patch.object(mmh_sync.tg, "is_configured", return_value=True), \
+             patch.object(mmh_sync.tg, "get_all_admin_chat_ids", fake_admin_ids), \
+             patch.object(mmh_sync.tg, "send_message", fake_send):
+            out = await mmh_sync.run_whats_new_sync(batch_limit=10, notify_telegram=True)
+
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["imported"], 1)
+        self.assertEqual(out["remaining_pending"], 0)
+        self.assertEqual(len(sent_tg), 1)
+        self.assertEqual(sent_tg[0][0], "702252555")
+        self.assertIn("CPO 2026 Test 1", sent_tg[0][1])

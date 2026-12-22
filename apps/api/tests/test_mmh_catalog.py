@@ -39,3 +39,82 @@ def test_collect_tests_reads_lists():
     out = {}
     mmh_catalog.collect_tests(node, "ssc", ["ssc"], out)
     assert "X-1|" in out and out["X-1|"]["qs"] == 100
+
+
+def test_collect_tests_reads_single_dict_item():
+    node = {
+        "children": [
+            {
+                "id": "math",
+                "children": [
+                    {
+                        "id": "num-sys",
+                        "items": {
+                            "id": "SSC-SUB-26-CPO-MATH-NUMBER-SYSTEM",
+                            "title": "CPO 2026 Number System",
+                            "totalQs": 17,
+                            "type": "free",
+                        },
+                    }
+                ],
+            }
+        ]
+    }
+    out = {}
+    mmh_catalog.collect_tests(node, "ssc", ["ssc", "exam-ssc-sub"], out, exam_id="exam-ssc-sub", src_file="ssc-sub-cpo-2026.json")
+    rec = out.get("SSC-SUB-26-CPO-MATH-NUMBER-SYSTEM|")
+    assert rec is not None
+    assert rec["qs"] == 17
+    assert rec["type"] == "free"
+    assert rec["exam"] == "exam-ssc-sub"
+
+
+def test_check_whats_new_resolves_subpath_and_filters_known(monkeypatch):
+    async def fake_wn():
+        return [
+            {
+                "title": "SSC CPO 2026 CHAPTER WISE PYQ MOCK",
+                "link": "/exams/mocks.html?exam-ssc-sub&b=ssc&p=2026/cpo",
+                "date": "2026-12-15",
+                "badge": "NEW",
+            }
+        ]
+
+    async def fake_fetch(name):
+        if name.endswith("/ssc.json"):
+            return {"items": [{"id": "exam-ssc-sub", "src": "v2/exam-ssc-sub-data.json"}]}
+        if name.endswith("exam-ssc-sub-data.json"):
+            return {
+                "children": [
+                    {
+                        "id": "2026",
+                        "children": [
+                            {"id": "cpo", "src": "ssc-sub-cpo-2026.json"},
+                        ],
+                    }
+                ]
+            }
+        if name.endswith("ssc-sub-cpo-2026.json"):
+            return {
+                "children": [
+                    {
+                        "id": "math",
+                        "items": [
+                            {"id": "CPO-NEW-1", "title": "New CPO", "totalQs": 17, "type": "paid"},
+                            {"id": "CPO-OLD-1", "title": "Old CPO", "totalQs": 10, "type": "free"},
+                        ],
+                    }
+                ]
+            }
+        return None
+
+    monkeypatch.setattr(mmh_catalog, "fetch_whats_new", fake_wn)
+    monkeypatch.setattr(mmh_catalog, "fetch_mmh_doc", fake_fetch)
+
+    res = asyncio.run(mmh_catalog.check_whats_new({"CPO-OLD-1"}))
+    assert len(res["items"]) == 1
+    it = res["items"][0]
+    assert it["id"] == "CPO-NEW-1"
+    assert it["whats_new"] is True
+    assert it["kind"] == "subject"
+    assert it["src_file"] == "ssc-sub-cpo-2026.json"

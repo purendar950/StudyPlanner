@@ -102,25 +102,31 @@ async def _free_pack_key() -> tuple[str, dict]:
     return f"{PACK_PREFIX}{nxt:03d}.json", {}
 
 
-@mmh_import_router.post("/import")
-async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -> dict:
-    if not body.items:
-        raise HTTPException(status_code=400, detail="No mocks selected")
-    sess = await mmh_session.load_session()
-    now = int(time.time())
-    if not sess or int(sess.get("expires_at") or 0) <= now:
-        raise HTTPException(status_code=401, detail="MMH_SESSION_EXPIRED")
-    token = str(sess["access_token"])
-    username = str(sess.get("username") or "")
+async def import_mmh_items(
+    items: list[ImportItem],
+    *,
+    token: str,
+    username: str,
+    user: AuthUser | None = None,
+    max_seconds: float = 0.0,
+) -> dict:
+    """Fetch, convert, upload to B2 private, attach to catalog, and update MMH feed."""
+    if not items:
+        return {"ok": True, "imported": 0, "failed": 0, "results": [], "stopped_early": False}
+    started = time.monotonic()
     feed = await load_feed()
     feed_map = {(i.get("id"), i.get("section")): i for i in feed.get("items") or []}
     results = []
     imported = failed = 0
+    stopped_early = False
 
     pack_key, pack = await _free_pack_key()
     pack_dirty = False
 
-    for it in body.items:
+    for idx, it in enumerate(items):
+        if max_seconds > 0 and idx > 0 and (time.monotonic() - started) >= max_seconds:
+            stopped_early = True
+            break
         try:
             from urllib.parse import quote
             url = f"{MMH_API}?id={quote(it.id, safe='')}"
@@ -265,10 +271,13 @@ async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -
                 "section": it.section,
                 "ok": True,
                 "test_id": stored_id,
+                "title": manifest["meta"]["title"],
+                "type": eff_type,
                 "questions": total,
                 "attached": attached,
             })
-            await _log_audit(user, "mmh.import", "mmh", stored_id, {"questions": total, "board": eff_board, "exam": eff_exam})
+            if user is not None:
+                await _log_audit(user, "mmh.import", "mmh", stored_id, {"questions": total, "board": eff_board, "exam": eff_exam})
         except Exception as exc:  # one bad mock must not stop the rest
             failed += 1
             item = feed_map.get((it.id, it.section))
@@ -287,4 +296,25 @@ async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -
         b2_storage.purge_cache(pack_key)
 
     await save_feed(feed)
-    return {"ok": True, "imported": imported, "failed": failed, "results": results}
+    return {
+        "ok": True,
+        "imported": imported,
+        "failed": failed,
+        "results": results,
+        "stopped_early": stopped_early,
+    }
+
+
+@mmh_import_router.post("/import")
+async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -> dict:
+    if not body.items:
+        raise HTTPException(status_code=400, detail="No mocks selected")
+    sess = await mmh_session.ensure_valid_session()
+    if not sess:
+        raise HTTPException(status_code=401, detail="MMH_SESSION_EXPIRED")
+    return await import_mmh_items(
+        body.items,
+        token=str(sess["access_token"]),
+        username=str(sess.get("username") or ""),
+        user=user,
+    )

@@ -77,7 +77,7 @@ async def get_runtime_catalog_items(
             select="id,board,exam,src_file,list_key,kind,quiz_type,pkg,entry,created_at",
             filters=filters or None,
             order="created_at.desc",
-            limit=100,
+            limit=500,
         )
         return {"items": rows}
     except Exception:

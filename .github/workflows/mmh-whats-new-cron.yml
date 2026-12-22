@@ -1,0 +1,41 @@
+name: MMH What's New Auto-Sync Cron
+
+on:
+  schedule:
+    # Check mockmatrixhub.in/whats-new.json every 6 hours and import missing tests into Backblaze B2
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: "Tests to import per API request"
+        required: false
+        default: "12"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync MMH What's New to Backblaze B2
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BATCH_SIZE: ${{ github.event.inputs.batch_size || '12' }}
+        run: |
+          if [ -z "$API_BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set API_BASE_URL and CRON_SECRET repository secrets to enable automated 6h MMH What's New sync."
+            exit 0
+          fi
+          BASE="${API_BASE_URL%/}"
+          for i in $(seq 1 15); do
+            echo "=== Batch $i ==="
+            RESP=$(curl -sfS -X POST "${BASE}/api/admin/mmh/cron-check?batch=${BATCH_SIZE}&notify=1&include_full_check=0" \
+              -H "Authorization: Bearer ${CRON_SECRET}" \
+              -H "Content-Type: application/json")
+            echo "$RESP"
+            REMAINING=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(int(d.get("remaining_pending") or 0))' "$RESP")
+            REASON=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get("whats_new",{}).get("reason",""))' "$RESP")
+            if [ "$REMAINING" -le 0 ] || [ "$REASON" = "MMH_SESSION_EXPIRED" ]; then
+              break
+            fi
+            sleep 2
+          done

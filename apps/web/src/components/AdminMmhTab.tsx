@@ -17,13 +17,32 @@ type FeedItem = {
   path?: string;
   qs?: number;
   type?: string;
+  whats_new?: boolean;
+  whats_new_title?: string;
+  whats_new_date?: string;
   status?: "new" | "imported" | "failed";
   checked_at?: number;
   imported_at?: number;
   error?: string;
 };
 
-type Status = { connected: boolean; expired?: boolean; username?: string; expires_at?: number };
+type WhatsNewEntry = { title?: string; link?: string; date?: string; badge?: string };
+type WhatsNewStatus = {
+  entries: WhatsNewEntry[];
+  last_sync_at?: string;
+  remaining_pending?: number;
+  last_imported?: number;
+};
+
+type Status = {
+  connected: boolean;
+  expired?: boolean;
+  can_refresh?: boolean;
+  username?: string;
+  expires_at?: number;
+  last_whats_new_at?: string;
+  remaining_pending?: number;
+};
 type Feed = { last_check_at?: string; items: FeedItem[] };
 
 const keyOf = (i: FeedItem) => `${i.id}|${i.section || ""}`;
@@ -42,9 +61,10 @@ const fmtTs = (sec?: number) => {
 export function AdminMmhTab() {
   const [status, setStatus] = useState<Status | null>(null);
   const [feed, setFeed] = useState<Feed>({ items: [] });
+  const [whatsNew, setWhatsNew] = useState<WhatsNewStatus>({ entries: [] });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"load" | "login" | "check" | "import" | "logout" | "">("load");
+  const [busy, setBusy] = useState<"load" | "login" | "check" | "import" | "logout" | "whats_new" | "">("load");
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState(false);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
@@ -55,12 +75,14 @@ export function AdminMmhTab() {
 
   const load = useCallback(async () => {
     try {
-      const [st, fd] = await Promise.all([
+      const [st, fd, wn] = await Promise.all([
         apiJson<Status>("/admin/mmh/status"),
         apiJson<Feed>("/admin/mmh/feed"),
+        apiJson<WhatsNewStatus>("/admin/mmh/whats-new").catch(() => ({ entries: [] })),
       ]);
       setStatus(st);
       setFeed(fd);
+      setWhatsNew(wn);
     } catch (e) {
       setOk(false);
       setMsg(e instanceof Error ? e.message : "Could not load MMH status");
@@ -103,6 +125,35 @@ export function AdminMmhTab() {
     } catch (e) {
       setOk(false);
       setMsg(e instanceof Error ? e.message : "Check failed");
+    } finally { setBusy(""); }
+  };
+
+  const syncWhatsNew = async () => {
+    setBusy("whats_new"); setMsg("");
+    try {
+      const r = await apiJson<{
+        ok: boolean;
+        reason?: string;
+        imported: number;
+        failed: number;
+        discovered_new: number;
+        remaining_pending: number;
+      }>("/admin/mmh/sync-whats-new", { method: "POST" });
+      if (!r.ok && r.reason === "MMH_SESSION_EXPIRED") {
+        setOk(false);
+        setMsg(`MMH session expired (${r.remaining_pending} What's New mock${r.remaining_pending === 1 ? "" : "s"} queued). Sign in above to resume auto-import.`);
+      } else {
+        setOk(r.failed === 0);
+        setMsg(
+          `What's New sync: imported ${r.imported} into Backblaze` +
+          (r.remaining_pending ? ` · ${r.remaining_pending} remaining in queue (run again or let cron finish)` : "") +
+          (r.failed ? ` · ${r.failed} failed` : "")
+        );
+      }
+      await load();
+    } catch (e) {
+      setOk(false);
+      setMsg(e instanceof Error ? e.message : "What's New sync failed");
     } finally { setBusy(""); }
   };
 
@@ -155,8 +206,15 @@ export function AdminMmhTab() {
     return [...b.entries()].sort((a, b) => b[1] - a[1]);
   }, [feed.items]);
   const topCount = feed.items.filter((i) => /-TOP\b|TOP-/.test(i.id)).length;
+  const wnCount = feed.items.filter((i) => i.whats_new).length;
   const shown = feed.items.filter((i) =>
-    flt === "all" ? true : flt === "top" ? /-TOP\b|TOP-/.test(i.id) : String(i.board || "").toLowerCase() === flt
+    flt === "all"
+      ? true
+      : flt === "whats_new"
+      ? Boolean(i.whats_new)
+      : flt === "top"
+      ? /-TOP\b|TOP-/.test(i.id)
+      : String(i.board || "").toLowerCase() === flt
   );
   const eligible = shown.filter((i) => i.status !== "imported");
   const pickedCount = eligible.filter((i) => picked[keyOf(i)]).length;
@@ -213,11 +271,18 @@ export function AdminMmhTab() {
           <>
             <div className="mmh-sync-card-h">
               <h3>Session</h3>
-              <span className="mmh-sync-sub">expires {fmtTs(status.expires_at)}</span>
+              <span className="mmh-sync-sub">
+                expires {fmtTs(status.expires_at)}
+                {status.can_refresh ? " · auto-refresh ready" : ""}
+              </span>
               <div className="mmh-sync-actions">
-                <button className="mmh-sync-btn is-primary" disabled={busy !== ""} onClick={() => void check()}>
+                <button className="mmh-sync-btn is-primary" disabled={busy !== ""} onClick={() => void syncWhatsNew()}>
+                  {busy === "whats_new" ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                  Sync What&apos;s New → B2
+                </button>
+                <button className="mmh-sync-btn" disabled={busy !== ""} onClick={() => void check()}>
                   {busy === "check" ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-                  Check for new mocks
+                  Check full catalog
                 </button>
                 <button className="mmh-sync-btn" disabled={busy !== ""} onClick={() => void logout()}>
                   <LogOut size={14} /> Sign out of MMH
@@ -232,6 +297,29 @@ export function AdminMmhTab() {
           </p>
         )}
       </div>
+
+      {whatsNew.entries.length > 0 && (
+        <div className="mmh-sync-card">
+          <div className="mmh-sync-card-h">
+            <Sparkles size={15} />
+            <h3>MockMatrixHub &ldquo;What&apos;s New?&rdquo; Auto-Sync</h3>
+            <span className="mmh-sync-sub">
+              {whatsNew.last_sync_at ? `last sync ${whatsNew.last_sync_at}` : "cron enabled"}
+              {whatsNew.remaining_pending ? ` · ${whatsNew.remaining_pending} queued` : ""}
+            </span>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+            {whatsNew.entries.map((e, idx) => (
+              <span key={idx} className="mmh-sync-badge is-new" style={{ textTransform: "none" }}>
+                {e.date ? `${e.date} · ` : ""}{e.title}
+              </span>
+            ))}
+          </div>
+          <span className="mmh-sync-hint">
+            New What&apos;s New releases are auto-fetched in batches into Backblaze B2 (Auto Free/Paid) with Telegram admin summaries.
+          </span>
+        </div>
+      )}
 
       <div className="mmh-sync-card">
         <div className="mmh-sync-card-h">
@@ -292,6 +380,9 @@ export function AdminMmhTab() {
             </div>
             <div className="mmh-sync-filter">
               <button className={`mmh-sync-chip${flt === "all" ? " is-on" : ""}`} onClick={() => setFlt("all")}>All · {feed.items.length}</button>
+              {wnCount > 0 && (
+                <button className={`mmh-sync-chip${flt === "whats_new" ? " is-on" : ""}`} onClick={() => setFlt("whats_new")}>🆕 What&apos;s New · {wnCount}</button>
+              )}
               {topCount > 0 && (
                 <button className={`mmh-sync-chip${flt === "top" ? " is-on" : ""}`} onClick={() => setFlt("top")}>⚡ TOP questions · {topCount}</button>
               )}
