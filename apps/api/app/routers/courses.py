@@ -706,7 +706,7 @@ async def update_video_progress(
             await db.update(
                 "planner_items",
                 {"user_id": f"eq.{user.id}", "quiz_id": f"eq.{qid}"},
-                {"status": "done" if body.completed else "todo"},
+                {"status": "done" if body.completed else "todo", "completed_at": now_iso if body.completed else None},
             )
         except Exception:
             pass

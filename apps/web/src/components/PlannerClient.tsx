@@ -33,6 +33,8 @@ interface Task {
   attemptAtNo: number | null;
   latestScore: number | null;
   completionSource: string;
+  completedAt: string;
+  plannedDate: string;
 }
 
 interface ApiItem {
@@ -57,6 +59,7 @@ interface ApiItem {
   attempt_at_no?: number | null;
   latest_attempt_score?: number | string | null;
   completion_source?: string | null;
+  completed_at?: string | null;
 }
 
 interface PlanRow {
@@ -152,7 +155,17 @@ const toTask = (r: ApiItem): Task => ({
   attemptAtNo: r.attempt_at_no ? Number(r.attempt_at_no) : null,
   latestScore: parseOptScore(r.latest_attempt_score),
   completionSource: r.completion_source || "",
+  completedAt: r.completed_at || "",
+  plannedDate: (r.date || r.scheduled_date || "").slice(0, 10),
 });
+
+/** A task finished early is shown, and counted, on the day it was done. */
+const onDoneDay = (t: Task): Task => {
+  const done = t.status === "done" && t.completedAt ? toYMD(new Date(t.completedAt)) : "";
+  return { ...t, date: done && done < t.plannedDate ? done : t.plannedDate };
+};
+
+type Move = { id: string; from: string; to: string };
 
 /** Compute real consecutive daily study streak ending today (or yesterday if today isn't done yet). */
 function computeDailyStreak(tasks: Task[], today: Date): number {
@@ -377,7 +390,7 @@ export function PlannerClient() {
         setPlanBoardSlug(bdSlug || "ssc");
         setPlanExam(EXAM_DISPLAY_LABELS[exSlug] || (plan.exam ? plan.exam.toUpperCase() : "General"));
         const rows = await apiJson<ApiItem[]>("/planner/items");
-        setTasks((Array.isArray(rows) ? rows : []).map(toTask));
+        setTasks((Array.isArray(rows) ? rows : []).map(toTask).map(onDoneDay));
       } else {
         planIdRef.current = "";
         setPlanId("");
@@ -417,9 +430,94 @@ export function PlannerClient() {
     };
   }, [load]);
 
+  /* ===== Early finish: ask before sliding the series ===== */
+  const [syncTick, setSyncTick] = useState(0);
+  const [offer, setOffer] = useState<{ id: string; title: string; count: number } | null>(null);
+  const [undo, setUndo] = useState<Move[]>([]);
+  const [slideBusy, setSlideBusy] = useState(false);
+
+  const pullForward = (id: string, dryRun: boolean) =>
+    apiJson<{ moves: Move[] }>(`/planner/items/${encodeURIComponent(id)}/pull-forward`, {
+      method: "POST",
+      body: JSON.stringify({ dryRun }),
+    });
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const now = toYMD(new Date());
+      for (const t of tasks) {
+        if (t.status !== "done" || t.date !== now || t.plannedDate <= now) continue;
+        try {
+          if (localStorage.getItem(`sp_keep_${t.id}`)) continue;
+          const { moves } = await pullForward(t.id, true);
+          if (moves.length) {
+            if (live) setOffer({ id: t.id, title: t.title, count: moves.length });
+            return;
+          }
+        } catch {}
+      }
+      if (live) setOffer(null);
+    })();
+    return () => { live = false; };
+  }, [tasks, syncTick]);
+
+  const answerOffer = async (slide: boolean) => {
+    if (!offer || slideBusy) return;
+    setSlideBusy(true);
+    try {
+      if (slide) setUndo((await pullForward(offer.id, false)).moves);
+      else localStorage.setItem(`sp_keep_${offer.id}`, "1");
+      setOffer(null);
+      await load();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Could not move the schedule");
+    } finally {
+      setSlideBusy(false);
+    }
+  };
+
+  const undoSlide = async () => {
+    try {
+      for (const m of undo) {
+        // Don't ask again about the item we are restoring
+        localStorage.setItem(`sp_keep_${m.id}`, "1");
+        await apiFetch(`/planner/items/${encodeURIComponent(m.id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ scheduled_date: m.from }),
+        });
+      }
+      setUndo([]);
+    } finally {
+      await load();
+    }
+  };
+
+  const slideBanner = () => {
+    if (!offer && !undo.length) return null;
+    const btn = "rounded-xl px-3 py-1.5 text-xs font-bold border border-border";
+    return (
+      <div role="status" className="bg-card border border-emerald-500/40 rounded-2xl p-3 flex flex-wrap items-center gap-2 text-sm">
+        {offer ? (
+          <>
+            <span className="flex-1 min-w-[200px]">Done early: {offer.title}. Slide {offer.count} later item{offer.count === 1 ? "" : "s"} forward?</span>
+            <button disabled={slideBusy} onClick={() => void answerOffer(true)} className={`${btn} bg-emerald-500 text-white`}>Slide forward</button>
+            <button disabled={slideBusy} onClick={() => void answerOffer(false)} className={btn}>Keep that day free</button>
+          </>
+        ) : (
+          <>
+            <span className="flex-1">Schedule moved.</span>
+            <button onClick={() => void undoSlide()} className={btn}>Undo</button>
+            <button onClick={() => setUndo([])} className={btn}>OK</button>
+          </>
+        )}
+      </div>
+    );
+  };
+
   /* ===== Task helpers ===== */
   const tasksFor = (d: Date) =>
-    tasks.filter((t) => {
+    [...tasks].sort((a, b) => Number(a.status === "done") - Number(b.status === "done")).filter((t) => {
       const dt = parseYMD(t.date);
       return dt ? sameDay(dt, d) : sameDay(new Date(), d);
     });
@@ -436,6 +534,7 @@ export function PlannerClient() {
         method: "PATCH",
         body: JSON.stringify({ status: API_STATUS[next] }),
       });
+      setSyncTick((n) => n + 1);
     } catch {
       void load();
     }
@@ -445,7 +544,9 @@ export function PlannerClient() {
     const t = tasks.find((x) => x.id === id);
     if (!t) return;
     const next: Status = t.status === "todo" ? "progress" : t.status === "progress" ? "done" : "todo";
-    setTasks((cur) => cur.map((x) => (x.id === id ? { ...x, status: next } : x)));
+    setTasks((cur) => cur.map((x) => (x.id === id
+      ? onDoneDay({ ...x, status: next, completedAt: next === "done" ? new Date().toISOString() : "" })
+      : x)));
     void patchStatus(id, next);
   };
 
@@ -839,6 +940,9 @@ export function PlannerClient() {
         <span className={SB[t.status]}><StatusDot s={t.status} />{STATUS_LABEL[t.status]}</span>
         <span className={PB[t.priority]}>{t.priority}</span>
         <span className={EX[t.exam] || EXAM_NEUTRAL}>{t.exam}</span>
+        {t.date !== t.plannedDate && (
+          <span className="text-[10px] text-muted-foreground">planned for {t.plannedDate}</span>
+        )}
         {displayScore !== null && (
           <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-400 border-emerald-500/30">
             {scoreLabel}: {fmtScore(displayScore)}
@@ -1339,6 +1443,7 @@ export function PlannerClient() {
           {courseHTML()}
         </aside>
         <section className="space-y-4 order-1 lg:order-2 min-w-0">
+          {slideBanner()}
           <div className="bg-card border border-border rounded-2xl p-2.5 shadow-xl flex flex-wrap items-center gap-2">
             <div className="flex bg-muted rounded-xl p-1">
               {(["day", "week", "month", "year"] as View[]).map((v) => (
