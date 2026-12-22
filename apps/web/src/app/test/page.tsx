@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, CheckCircle2, Flag, Globe, Info, Maximize2, Moon, Pause, Play, Sparkles, Sun, User } from "lucide-react";
+import { Bookmark, CheckCircle2, ChevronDown, Flag, Globe, Info, Maximize2, Moon, Pause, Play, Sparkles, Sun, User } from "lucide-react";
 import { apiFetch, apiJson } from "@/lib/api";
 import { plannerBackLink, readPlannerItemId, shouldSync } from "@/lib/planner-sync";
 import { consumePrefetchedQuiz, fetchQuizPayload } from "@/lib/quiz-prefetch";
@@ -44,6 +44,7 @@ import { QuestionPalette, type QuizPalFilter, type SolPalFilter } from "@/compon
 import { SolutionVideo } from "@/components/test/SolutionVideo";
 import { TestModals } from "@/components/test/TestModals";
 import { AiTutorModal } from "@/components/ai/AiTutorModal";
+import { VerifyWithAiBar } from "@/components/test/VerifyWithAiBar";
 import { useAiShortLabel } from "@/components/ai/FreeAiProviderStrip";
 import { SaveQuestionModal } from "@/components/SaveQuestionModal";
 
@@ -149,6 +150,7 @@ function TestEngineInner() {
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [reportError, setReportError] = useState("");
   const [aiOpen, setAiOpen] = useState(false);
+  const [solExpanded, setSolExpanded] = useState(true);
   const aiShortLabel = useAiShortLabel();
   const [saveTarget, setSaveTarget] = useState<QuizQuestion | null>(null);
   const [toast, setToast] = useState("");
@@ -2166,6 +2168,19 @@ function TestEngineInner() {
                 const solHtmlText = pickLang(currentQ.solution_text, lang);
                 const solFallback = `The correct answer is option ${currentQ.answer} i.e. <strong>${pickLang(rightOptData, lang)}</strong>.`;
                 const solImg = pickImg(currentQ.solution_image, lang);
+                const topicLabel =
+                  currentQ.subject && currentQ.topic
+                    ? currentQ.topic.toLowerCase().includes(currentQ.subject.toLowerCase())
+                      ? currentQ.topic
+                      : `${currentQ.subject}: ${currentQ.topic}`
+                    : currentQ.topic || currentQ.subject || "";
+                const optList = (["1", "2", "3", "4", "5"] as const)
+                  .map((num) => {
+                    const od = currentQ[`option_${num}` as keyof QuizQuestion] as { en: string; hi: string } | string | undefined;
+                    return { num, text: pickLang(od, lang) };
+                  })
+                  .filter((o) => o.text && o.text.trim());
+                const qTextForVerify = pickQuestionHtml(currentQ.question, lang).html;
 
                 return (
                   <div className="sol-box">
@@ -2179,19 +2194,50 @@ function TestEngineInner() {
                       </span>
                     </div>
                     <div className="sol-exp-head">
-                      <span className="sol-exp-title">💡 Explanation:</span>
-                      {currentQ.topic && <span className="sol-tp-pill">{currentQ.topic}</span>}
+                      <button
+                        type="button"
+                        className="sol-toggle-btn"
+                        aria-expanded={solExpanded}
+                        onClick={() => setSolExpanded((v) => !v)}
+                      >
+                        <span className={`sol-chev ${solExpanded ? "" : "is-closed"}`}>
+                          <ChevronDown size={14} />
+                        </span>
+                        <span>Solution 💡</span>
+                      </button>
+                      {topicLabel && <span className="sol-tp-pill">{topicLabel}</span>}
                       <button type="button" className="btn-sol-ai-mini" onClick={() => setAiOpen(true)}>
                         <Sparkles size={12} /> AI Explain
                       </button>
                     </div>
-                    <div className="sol-exp-body">
-                      <MathText html={solHtmlText || (!solImg ? solFallback : "")} />
-                    </div>
-                    {solImg && (
-                      <img src={solImg} alt="Solution diagram" className="sol-img" loading="lazy" />
+                    {solExpanded && (
+                      <>
+                        <div className="sol-exp-body">
+                          <MathText html={solHtmlText || (!solImg ? solFallback : "")} />
+                        </div>
+                        {solImg && (
+                          <img src={solImg} alt="Solution diagram" className="sol-img" loading="lazy" />
+                        )}
+                        <SolutionVideo url={currentQ.solution_video} />
+                        {currentQ.answer && rightOptData && (
+                          <div className="sol-hence">
+                            Hence, the correct answer is option ({currentQ.answer}):{" "}
+                            <MathText html={pickLang(rightOptData, lang)} />
+                          </div>
+                        )}
+                      </>
                     )}
-                    <SolutionVideo url={currentQ.solution_video} />
+                    <VerifyWithAiBar
+                      input={{
+                        questionText: qTextForVerify,
+                        options: optList,
+                        selectedOpt: myAns ?? null,
+                        correctOpt: String(currentQ.answer || ""),
+                        explanationText: solHtmlText,
+                        topicLabel,
+                      }}
+                      onToast={showToast}
+                    />
                   </div>
                 );
               })()}

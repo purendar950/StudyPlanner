@@ -1319,6 +1319,94 @@ html.dark-mode .sol-tp-pill {
   line-height: 1.72;
 }
 
+.sol-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--border));
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+html.dark-mode .sol-toggle-btn {
+  background: rgba(59, 91, 253, 0.16);
+  border-color: rgba(99, 130, 255, 0.42);
+  color: #f1f5f9;
+}
+.sol-toggle-btn:hover {
+  border-color: var(--primary);
+}
+.sol-chev {
+  display: inline-flex;
+  transition: transform 0.18s ease;
+  opacity: 0.9;
+}
+.sol-chev.is-closed {
+  transform: rotate(-90deg);
+}
+.sol-hence {
+  margin-top: 14px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+html.dark-mode .sol-hence {
+  color: #f8fafc;
+}
+.sol-verify-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.sol-verify-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+}
+html.dark-mode .sol-verify-btn {
+  background: #1b2439;
+  border-color: #2f3e5f;
+  color: #e8edf7;
+}
+.sol-verify-btn:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface-2));
+}
+.sol-verify-btn.is-claude:hover {
+  border-color: rgba(217, 119, 87, 0.65);
+}
+.sol-verify-btn.is-gemini:hover {
+  border-color: rgba(155, 114, 203, 0.65);
+}
+.sol-verify-btn.is-chatgpt:hover {
+  border-color: rgba(16, 163, 127, 0.65);
+}
+.sol-verify-btn.is-copy {
+  color: var(--muted);
+}
+
 html.dark-mode .cbt-shell:not(.ui-tcs) .sol-box {
   background: #10203a;
   border-top-color: #1e3a5f;
