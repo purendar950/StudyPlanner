@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, patch
 from fastapi import HTTPException
 
 from app.core.security import AuthUser
-from app.services import billing_store
+from app.services import answer_access, billing_store
 
 
 def _make_user(

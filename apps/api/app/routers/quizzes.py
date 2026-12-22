@@ -53,7 +53,7 @@ async def _load_manifest_checked(
             if m_part:
                 cand_base, part_num = m_part.group(1), m_part.group(2)
                 if inferred_section and inferred_section.replace(" ", "").lower() != f"part-{part_num}":
-                    raise HTTPException(status_code=400, detail="Conflicting part and section parameters.")
+                    raise HTTPException(status_code=400, detail="Conflicting part and section parameters.") from None
                 try:
                     manifest = await b2_storage.get_json("private", f"tests/{cand_base}.json", ttl=QUIZ_STATIC_CACHE_TTL_SEC)
                     if isinstance(manifest, dict):
