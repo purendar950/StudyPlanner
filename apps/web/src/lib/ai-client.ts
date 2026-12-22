@@ -134,10 +134,16 @@ export const AI_PRESETS: Record<string, { name: string; baseUrl: string; default
   },
 };
 
+export function extractCloudflareAccountId(baseUrl: string): string {
+  const m = String(baseUrl || "").match(/api\.cloudflare\.com\/client\/v4\/accounts\/([^/\s?#]*)/i);
+  if (!m || m[1] === "<ACCOUNT_ID>") return "";
+  return m[1];
+}
+
 export function parseCloudflareAiInput(raw: string): { accountId: string; model?: string; baseUrl: string } | null {
   const s = String(raw || "").trim();
-  const m = s.match(/https?:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/([a-f0-9]{16,64})\/ai(?:\/(run\/([^\s"'\\?#]+)|v1))?/i);
-  if (m) {
+  const m = s.match(/https?:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/([a-z0-9_-]{8,64})\/ai(?:\/(run\/([^\s"'\\?#]+)|v1))?/i);
+  if (m && m[1] !== "<ACCOUNT_ID>") {
     const accountId = m[1];
     const model = m[3] ? m[3].replace(/\/+$/, "") : undefined;
     return {

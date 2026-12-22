@@ -10,6 +10,7 @@ import {
   FREE_BUILTIN_PROVIDERS,
   aiHostOf,
   callAiChat,
+  extractCloudflareAccountId,
   loadAiConfig,
   normalizeApiKeys,
   parseCloudflareAiInput,
@@ -647,10 +648,10 @@ export function AiSettingsModal({
                 <label style={{ display: "grid", gap: 4, fontSize: 11.5, fontWeight: 700, marginTop: 2 }}>
                   Cloudflare Account ID (auto-fills Base URL)
                   <input
-                    value={parseCloudflareAiInput(editing.baseUrl)?.accountId || ""}
+                    value={extractCloudflareAccountId(editing.baseUrl)}
                     placeholder="e.g. 184bb7170d711deb55e91a96412d87c4"
                     onChange={(e) => {
-                      const raw = e.target.value.trim();
+                      const raw = e.target.value;
                       const cf = parseCloudflareAiInput(raw);
                       if (cf) {
                         setEditing({
@@ -660,7 +661,7 @@ export function AiSettingsModal({
                           appendChat: true,
                         });
                       } else {
-                        const cleanId = raw.replace(/[^a-zA-Z0-9_-]/g, "");
+                        const cleanId = raw.trim().replace(/[^a-zA-Z0-9_-]/g, "");
                         setEditing({
                           ...editing,
                           baseUrl: `https://api.cloudflare.com/client/v4/accounts/${cleanId || "<ACCOUNT_ID>"}/ai/v1`,
