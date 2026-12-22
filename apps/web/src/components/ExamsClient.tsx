@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { apiJson } from "@/lib/api";
+import { loadHomeBundle } from "@/lib/catalog-bundles";
 import type { ServerBoardCatalog } from "@/lib/catalog-server";
 import { isExemptFreeExam } from "@/lib/hub-engine";
 import { getLocalProfile, hasPassFor } from "@/lib/supabase";
@@ -46,7 +47,12 @@ export function ExamsClient({
     const match = resolveTargetExamProfile(profile?.target_exam);
     if (!match?.boardId || match.boardId === board) return;
     let active = true;
-    apiJson<{ boards?: Array<{ id: string; comingSoon?: boolean; hidden?: boolean }> }>("/catalog/v2/boards")
+    loadHomeBundle()
+      .then((bundle) =>
+        bundle?.boards
+          ? { boards: bundle.boards }
+          : apiJson<{ boards?: Array<{ id: string; comingSoon?: boolean; hidden?: boolean }> }>("/catalog/v2/boards")
+      )
       .then((res) => {
         if (!active || !Array.isArray(res?.boards)) return;
         const ok = res.boards.some((b) => b.id === match.boardId && !b.comingSoon && !b.hidden);
@@ -69,7 +75,12 @@ export function ExamsClient({
         if (cached) setData(JSON.parse(cached));
       } catch {}
     }
-    apiJson<ServerBoardCatalog>(`/catalog/v2/board/${encodeURIComponent(board)}`)
+    loadHomeBundle()
+      .then(async (bundle) => {
+        const fromBundle = bundle?.boardCatalogs?.[board];
+        if (fromBundle) return fromBundle;
+        return apiJson<ServerBoardCatalog>(`/catalog/v2/board/${encodeURIComponent(board)}`);
+      })
       .then((res) => {
         if (!active) return;
         setData(res);

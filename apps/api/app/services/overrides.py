@@ -10,7 +10,7 @@ from app.core.b2 import b2_storage
 from app.core.supabase_db import db
 
 OVERRIDES_KEY = "overrides/question-overrides.json"
-OVERRIDES_CACHE_TTL_SEC = 60.0
+OVERRIDES_CACHE_TTL_SEC = 600.0
 _overrides_lock = asyncio.Lock()
 _overrides_cache: tuple[float, dict[str, dict[str, Any]]] | None = None
 
@@ -32,7 +32,7 @@ def _is_missing_table_error(exc: httpx.HTTPStatusError) -> bool:
 
 async def _load_b2_overrides(fresh: bool = False) -> dict[str, dict[str, Any]]:
     try:
-        doc = await b2_storage.get_json("private", OVERRIDES_KEY, ttl=(0 if fresh else 60))
+        doc = await b2_storage.get_json("private", OVERRIDES_KEY, ttl=(0 if fresh else 600))
     except FileNotFoundError:
         return {}
     except Exception as exc:

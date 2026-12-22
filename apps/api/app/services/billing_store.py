@@ -101,7 +101,7 @@ def _merge_config_defaults(raw: dict[str, Any] | None) -> dict[str, Any]:
 async def load_billing_config(fresh: bool = False) -> dict[str, Any]:
     global _last_good_config
     try:
-        doc = await b2_storage.get_json("private", BILLING_CONFIG_KEY, ttl=(0 if fresh else 15))
+        doc = await b2_storage.get_json("private", BILLING_CONFIG_KEY, ttl=(0 if fresh else 300))
         merged = _merge_config_defaults(doc if isinstance(doc, dict) else None)
         _last_good_config = deepcopy(merged)
         return merged
@@ -176,7 +176,7 @@ def is_pg_unique_violation(exc: BaseException) -> bool:
 async def _load_b2_orders_index(fresh: bool = True) -> dict[str, dict[str, Any]]:
     """Legacy B2 mirror of the order index (may be missing or stale)."""
     try:
-        doc = await b2_storage.get_json("private", ORDERS_INDEX_KEY, ttl=(0 if fresh else 10))
+        doc = await b2_storage.get_json("private", ORDERS_INDEX_KEY, ttl=(0 if fresh else 180))
     except FileNotFoundError:
         return {}
     if not isinstance(doc, dict):

@@ -181,10 +181,12 @@ async def get_my_profile(user: AuthUser = Depends(require_fresh_user)):
         )
 
     billing_cfg = await load_billing_config(fresh=False)
-    try:
-        all_orders = await load_orders_index(fresh=False)
-    except Exception:
-        all_orders = {}
+    all_orders: dict[str, dict[str, Any]] = {}
+    if pay_rows:
+        try:
+            all_orders = await load_orders_index(fresh=False)
+        except Exception:
+            all_orders = {}
     billing_plans_by_id = {str(p.get("id")): p for p in (billing_cfg.get("plans") or []) if p.get("id")}
 
     catalog_packages: list[dict[str, Any]] = []

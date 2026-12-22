@@ -1,6 +1,13 @@
-const CACHE_NAME = "studyplanner-static-v2";
-const MAX_CACHE_ENTRIES = 80;
-const PRECACHE = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon.svg"];
+const CACHE_NAME = "studyplanner-static-v3";
+const CATALOG_CACHE_NAME = "studyplanner-catalog-v3";
+const MAX_CACHE_ENTRIES = 100;
+const PRECACHE = [
+  "/manifest.webmanifest",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon.svg",
+  "/catalog-bundles/manifest.json",
+];
 const BYPASS_PREFIXES = ["/api/", "/_next/", "/admin", "/reset-password", "/profile"];
 
 async function trimCache(cache) {
@@ -10,20 +17,58 @@ async function trimCache(cache) {
   await Promise.all(keys.slice(0, excess).map((k) => cache.delete(k)));
 }
 
+async function precacheCatalogManifest() {
+  try {
+    const cache = await caches.open(CATALOG_CACHE_NAME);
+    const res = await fetch("/catalog-bundles/manifest.json", { cache: "no-store" });
+    if (!res.ok) return;
+    await cache.put("/catalog-bundles/manifest.json", res.clone());
+    const man = await res.json();
+    if (man && typeof man.homeUrl === "string" && man.homeUrl) {
+      const homeRes = await fetch(man.homeUrl);
+      if (homeRes.ok) {
+        await cache.put(man.homeUrl, homeRes);
+      }
+    }
+  } catch {
+    // Non-fatal during install if offline
+  }
+}
+
+async function pruneStaleCatalogEntries(activeVersion) {
+  if (!activeVersion) return;
+  try {
+    const cache = await caches.open(CATALOG_CACHE_NAME);
+    const reqs = await cache.keys();
+    const keepPrefix = `/catalog-bundles/${activeVersion}/`;
+    await Promise.all(
+      reqs.map((r) => {
+        const p = new URL(r.url).pathname;
+        if (p.startsWith("/catalog-bundles/") && p !== "/catalog-bundles/manifest.json" && !p.startsWith(keepPrefix)) {
+          return cache.delete(r);
+        }
+        return Promise.resolve();
+      })
+    );
+  } catch {}
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE).catch(() => {}))
+    Promise.all([
+      caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE).catch(() => {})),
+      precacheCatalogManifest(),
+    ])
   );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
+  const keep = new Set([CACHE_NAME, CATALOG_CACHE_NAME]);
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-      )
+      .then((keys) => Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -39,6 +84,68 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Stale-while-revalidate for public app flags so maintenance/announcement updates smoothly
+  if (url.pathname === "/api/catalog/flags") {
+    event.respondWith(
+      caches.open(CATALOG_CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          const net = fetch(req)
+            .then((res) => {
+              if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+              return res;
+            })
+            .catch(() => cached);
+          return cached || net;
+        })
+      )
+    );
+    return;
+  }
+
+  // Versioned immutable catalog bundles: cache-first, zero origin/B2 reads on repeat visits
+  if (url.pathname.startsWith("/catalog-bundles/") && url.pathname !== "/catalog-bundles/manifest.json") {
+    event.respondWith(
+      caches.open(CATALOG_CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.ok) {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+            return res;
+          });
+        })
+      )
+    );
+    return;
+  }
+
+  // Manifest: stale-while-revalidate and prune previous versions whenever a new version appears
+  if (url.pathname === "/catalog-bundles/manifest.json") {
+    event.respondWith(
+      caches.open(CATALOG_CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          const net = fetch(req)
+            .then((res) => {
+              if (res && res.ok) {
+                const clone = res.clone();
+                cache.put(req, res.clone()).catch(() => {});
+                clone
+                  .json()
+                  .then((m) => pruneStaleCatalogEntries(m && m.version))
+                  .catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => cached);
+          return cached || net;
+        })
+      )
+    );
+    return;
+  }
+
   if (BYPASS_PREFIXES.some((p) => url.pathname.startsWith(p))) return;
 
   // Network-first for HTML navigations without storing dynamic SSR routes in static cache

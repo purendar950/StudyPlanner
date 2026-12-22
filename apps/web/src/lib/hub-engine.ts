@@ -1,6 +1,7 @@
 "use client";
 
 import { apiJson } from "./api";
+import { loadBoardNodesBundle } from "./catalog-bundles";
 import { spStore } from "./sp-store";
 
 export interface HubSectionDef {
@@ -518,7 +519,21 @@ export function ensureNodeLoadedSync(node: HubNode): boolean {
   return true;
 }
 
-export async function fetchV2NodeJson(srcPath: string): Promise<RawHubNode> {
+const _loadedBoardBundles = new Set<string>();
+
+export async function ensureBoardBundleLoaded(boardHint?: string): Promise<void> {
+  const b = String(boardHint || "").trim().toLowerCase();
+  if (!b || _loadedBoardBundles.has(b)) return;
+  try {
+    const bundle = await loadBoardNodesBundle(b);
+    if (bundle?.nodes && typeof bundle.nodes === "object") {
+      seedV2NodesCache(bundle.nodes);
+      _loadedBoardBundles.add(b);
+    }
+  } catch {}
+}
+
+export async function fetchV2NodeJson(srcPath: string, boardHint?: string): Promise<RawHubNode> {
   const clean = srcPath.replace(/^\/+/, "").replace(/^v2\//, "");
   const mem = nodeMemoryCache.get(clean);
   if (mem) return mem;
@@ -541,13 +556,13 @@ export async function fetchV2NodeJson(srcPath: string): Promise<RawHubNode> {
 
   if (cached && Date.now() - (cached.t || 0) <= NODE_TTL_MS && cached.d) {
     nodeMemoryCache.set(clean, cached.d);
-    apiJson<RawHubNode>(`/catalog/v2/node/${clean}`)
-      .then((fresh) => {
-        nodeMemoryCache.set(clean, fresh);
-        spStore.set(cacheKey, JSON.stringify({ t: Date.now(), d: fresh }));
-      })
-      .catch(() => {});
     return cached.d;
+  }
+
+  if (boardHint) {
+    await ensureBoardBundleLoaded(boardHint);
+    const bundledHit = nodeMemoryCache.get(clean);
+    if (bundledHit) return bundledHit;
   }
 
   try {
@@ -561,9 +576,9 @@ export async function fetchV2NodeJson(srcPath: string): Promise<RawHubNode> {
   }
 }
 
-export async function ensureNodeLoaded(node: HubNode): Promise<HubNode> {
+export async function ensureNodeLoaded(node: HubNode, boardHint?: string): Promise<HubNode> {
   if (ensureNodeLoadedSync(node)) return node;
-  const raw = await fetchV2NodeJson(node.src!);
+  const raw = await fetchV2NodeJson(node.src!, boardHint);
   mergeRawIntoNode(node, raw);
   return node;
 }

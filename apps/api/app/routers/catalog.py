@@ -1,9 +1,13 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
 from app.core.b2 import b2_storage
+from app.core.static_catalog import get_public_json
 from app.services.catalog_policy import apply_paid_series_policy
 
 router = APIRouter(prefix="/api/catalog", tags=["catalog"])
+
+CDN_LONG = "public, max-age=60, s-maxage=1800, stale-while-revalidate=86400"
+CDN_FLAGS = "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
 
 
 DEFAULT_APP_FLAGS = {
@@ -42,9 +46,10 @@ DEFAULT_FEATURED_CARDS = {
 
 
 @router.get("/flags")
-async def get_app_flags():
+async def get_app_flags(response: Response):
+    response.headers["Cache-Control"] = CDN_FLAGS
     try:
-        data = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=30)
+        data = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=600)
         if isinstance(data, dict):
             return {**DEFAULT_APP_FLAGS, **data}
     except Exception:
@@ -53,17 +58,19 @@ async def get_app_flags():
 
 
 @router.get("/home")
-async def get_home_config():
+async def get_home_config(response: Response):
+    response.headers["Cache-Control"] = CDN_LONG
     try:
-        return await b2_storage.get_json("public", "catalog/home-config.json", ttl=30)
+        return await get_public_json("catalog/home-config.json", ttl=1800)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="home-config.json not found") from exc
 
 
 @router.get("/v2/featured")
-async def get_v2_featured():
+async def get_v2_featured(response: Response):
+    response.headers["Cache-Control"] = CDN_LONG
     try:
-        data = await b2_storage.get_json("public", "catalog/v2/featured-cards.json", ttl=15)
+        data = await get_public_json("catalog/v2/featured-cards.json", ttl=1800)
         if isinstance(data, dict) and isinstance(data.get("cards"), list):
             cards = list(data["cards"])
             seen_ids = {str(c.get("id") or "") for c in cards if isinstance(c, dict)}
@@ -77,24 +84,27 @@ async def get_v2_featured():
 
 
 @router.get("/v2/boards")
-async def get_v2_boards():
+async def get_v2_boards(response: Response):
+    response.headers["Cache-Control"] = CDN_LONG
     try:
-        return await b2_storage.get_json("public", "catalog/v2/boards.json", ttl=15)
+        return await get_public_json("catalog/v2/boards.json", ttl=1800)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="boards.json not found") from exc
 
 
 @router.get("/v2/board/{board}")
-async def get_v2_board(board: str):
+async def get_v2_board(board: str, response: Response):
+    response.headers["Cache-Control"] = CDN_LONG
     clean = "".join(c for c in board.lower() if c.isalnum() or c in ("-", "_"))
     try:
-        return await b2_storage.get_json("public", f"catalog/v2/{clean}.json", ttl=15)
+        return await get_public_json(f"catalog/v2/{clean}.json", ttl=1800)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=f"Board '{clean}' not found") from exc
 
 
 @router.get("/v2/node/{node_path:path}")
-async def get_v2_node(node_path: str):
+async def get_v2_node(node_path: str, response: Response):
+    response.headers["Cache-Control"] = CDN_LONG
     cleaned_parts = []
     for seg in node_path.split("/"):
         safe = "".join(c for c in seg if c.isalnum() or c in ("-", "_", "."))
@@ -109,35 +119,37 @@ async def get_v2_node(node_path: str):
     if not rel.endswith(".json"):
         rel = f"{rel}.json"
     try:
-        doc = await b2_storage.get_json("public", f"catalog/v2/{rel}", ttl=15)
+        doc = await get_public_json(f"catalog/v2/{rel}", ttl=1800)
         return apply_paid_series_policy(doc, rel)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=f"Catalog node '{rel}' not found") from exc
 
 
 @router.get("/board/{board}")
-async def get_board_catalog(board: str):
+async def get_board_catalog(board: str, response: Response):
+    response.headers["Cache-Control"] = CDN_LONG
     clean = "".join(c for c in board.lower() if c.isalnum() or c in ("-", "_"))
     try:
-        return await b2_storage.get_json("public", f"catalog/v2/{clean}.json")
+        return await get_public_json(f"catalog/v2/{clean}.json", ttl=1800)
     except FileNotFoundError:
         try:
-            return await b2_storage.get_json("public", f"catalog/boards/{clean}.json")
+            return await get_public_json(f"catalog/boards/{clean}.json", ttl=1800)
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=f"Board '{clean}' not found") from exc
 
 
 @router.get("/exam/{exam_file}")
-async def get_exam_catalog(exam_file: str):
+async def get_exam_catalog(exam_file: str, response: Response):
+    response.headers["Cache-Control"] = CDN_LONG
     clean = "".join(c for c in exam_file if c.isalnum() or c in ("-", "_", "."))
     if not clean.endswith(".json"):
         clean = f"{clean}-data.json"
     try:
-        doc = await b2_storage.get_json("public", f"catalog/v2/{clean}")
+        doc = await get_public_json(f"catalog/v2/{clean}", ttl=1800)
         return apply_paid_series_policy(doc, clean)
     except FileNotFoundError:
         try:
-            doc = await b2_storage.get_json("public", f"catalog/exams/{clean}")
+            doc = await get_public_json(f"catalog/exams/{clean}", ttl=1800)
             return apply_paid_series_policy(doc, clean)
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=f"Exam catalog '{clean}' not found") from exc

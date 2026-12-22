@@ -1,8 +1,11 @@
+from collections import OrderedDict
 import json
 import time
 from pathlib import Path
 from threading import Lock
 from typing import Any
+import urllib.error
+import urllib.request
 
 import boto3
 from botocore.config import Config
@@ -14,12 +17,65 @@ from app.core.seed_fallback import SEED_JSON_FILES
 
 
 class BackblazeStorage:
-    """S3-compatible Backblaze B2 client with in-memory TTL cache and local seed fallback."""
+    """S3-compatible Backblaze B2 client with bounded LRU cache, optional Upstash Redis cache, and local seed fallback."""
+
+    _MAX_MEM_ENTRIES = 600
 
     def __init__(self) -> None:
-        self._cache: dict[str, tuple[float, Any]] = {}
+        self._cache: OrderedDict[str, tuple[float, Any]] = OrderedDict()
         self._lock = Lock()
         self._client = None
+
+    def _put_mem(self, cache_key: str, now: float, val: Any) -> None:
+        with self._lock:
+            self._cache[cache_key] = (now, val)
+            self._cache.move_to_end(cache_key)
+            while len(self._cache) > self._MAX_MEM_ENTRIES:
+                self._cache.popitem(last=False)
+
+    def _redis_get_json(self, rkey: str) -> Any | None:
+        settings = get_settings()
+        base = (settings.upstash_redis_rest_url or "").strip().rstrip("/")
+        tok = (settings.upstash_redis_rest_token or "").strip()
+        if not base or not tok:
+            return None
+        try:
+            req = urllib.request.Request(
+                f"{base}/get/{urllib.request.quote(rkey, safe='')}",
+                headers={"Authorization": f"Bearer {tok}"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=2.5) as res:
+                if res.status != 200:
+                    return None
+                raw = json.loads(res.read().decode("utf-8"))
+                val = raw.get("result")
+                if isinstance(val, str) and val:
+                    return json.loads(val)
+        except Exception:
+            return None
+        return None
+
+    def _redis_set_json(self, rkey: str, data: Any, ttl_sec: int) -> None:
+        settings = get_settings()
+        base = (settings.upstash_redis_rest_url or "").strip().rstrip("/")
+        tok = (settings.upstash_redis_rest_token or "").strip()
+        if not base or not tok or ttl_sec < 60:
+            return
+        try:
+            encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 900_000:
+                return
+            req = urllib.request.Request(
+                f"{base}/set/{urllib.request.quote(rkey, safe='')}?EX={int(ttl_sec)}",
+                data=encoded.encode("utf-8"),
+                headers={"Authorization": f"Bearer {tok}", "Content-Type": "text/plain"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=2.5):
+                pass
+        except Exception:
+            pass
 
     def _get_client(self):
         settings = get_settings()
@@ -53,7 +109,14 @@ class BackblazeStorage:
         with self._lock:
             entry = self._cache.get(cache_key)
             if entry and (now - entry[0]) < max_age:
+                self._cache.move_to_end(cache_key)
                 return entry[1]
+
+        if max_age >= 60:
+            r_hit = self._redis_get_json(f"b2j:{cache_key}")
+            if r_hit is not None:
+                self._put_mem(cache_key, now, r_hit)
+                return r_hit
 
         client = self._get_client()
         data: Any = None
@@ -72,8 +135,9 @@ class BackblazeStorage:
             if data is None:
                 raise FileNotFoundError(f"Local B2 fallback key not found: {scope}/{key}")
 
-        with self._lock:
-            self._cache[cache_key] = (now, data)
+        self._put_mem(cache_key, now, data)
+        if max_age >= 60 and client is not None:
+            self._redis_set_json(f"b2j:{cache_key}", data, int(max_age))
         return data
 
     async def get_json(self, scope: str, key: str, ttl: int | None = None) -> Any:

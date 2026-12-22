@@ -8,9 +8,9 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.core.security import AuthUser
+from app.core.static_catalog import get_public_json, purge_public_catalog_cache
 
 FREE_DEMO_PER_SERIES = 2
 EXEMPT_SLUGS = {
@@ -252,6 +252,7 @@ def _walk_extract_access(
 def invalidate_catalog_access_cache() -> None:
     global _INDEX_CACHE
     _INDEX_CACHE = None
+    purge_public_catalog_cache()
 
 
 async def _load_catalog_json(rel: str) -> dict[str, Any] | None:
@@ -260,8 +261,31 @@ async def _load_catalog_json(rel: str) -> dict[str, Any] | None:
         clean = clean[3:]
     key = f"catalog/v2/{clean}"
     try:
-        data = await b2_storage.get_json("public", key, ttl=120)
+        data = await get_public_json(key, ttl=3600)
         return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _load_prebuilt_access_index() -> dict[str, tuple[str, list[str]]] | None:
+    """Load precomputed static access index bundled with apps/api (0 B2 transactions)."""
+    idx_path = Path(__file__).resolve().parents[1] / "data" / "catalog_access_index.json"
+    if not idx_path.is_file():
+        return None
+    try:
+        import json as _json
+
+        raw = _json.loads(idx_path.read_text(encoding="utf-8"))
+        entries = raw.get("entries") if isinstance(raw, dict) else None
+        if not isinstance(entries, dict) or not entries:
+            return None
+        out: dict[str, tuple[str, list[str]]] = {}
+        for k, val in entries.items():
+            if isinstance(val, (list, tuple)) and len(val) >= 2:
+                p_type = "free" if str(val[0]).lower() == "free" else "paid"
+                pkgs = [str(p).lower() for p in (val[1] or []) if str(p).strip()]
+                out[str(k).lower()] = (p_type, pkgs)
+        return out
     except Exception:
         return None
 
@@ -276,6 +300,11 @@ async def get_catalog_access_index() -> dict[str, tuple[str, list[str]]]:
         now = time.time()
         if _INDEX_CACHE and (now - _INDEX_CACHE[0]) < _INDEX_TTL_SEC:
             return _INDEX_CACHE[1]
+
+        prebuilt = _load_prebuilt_access_index()
+        if prebuilt is not None:
+            _INDEX_CACHE = (time.time(), prebuilt)
+            return prebuilt
 
         out: dict[str, tuple[str, list[str]]] = {}
         seen_files: set[str] = set()

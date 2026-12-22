@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, ChevronUp, Layers, Search, X } from "lucide-react";
 import { apiJson } from "@/lib/api";
+import { loadHomeBundle } from "@/lib/catalog-bundles";
 import type { FeaturedCardItem, ServerBoardExamItem, ServerBoardSummary } from "@/lib/catalog-server";
 import {
   formatVisitAgo,
@@ -112,40 +113,62 @@ export function HomeClient({
 
   useEffect(() => {
     let active = true;
-    // Background refresh against Backblaze B2 without ever blanking already-rendered SSR cards
-    apiJson<{ cards?: FeaturedCardItem[] }>("/catalog/v2/featured")
-      .then((res) => {
-        if (!active || !Array.isArray(res?.cards)) return;
-        const merged = mergeFeaturedCards(res.cards);
-        setFeaturedCards(merged);
-        try {
-          localStorage.setItem("sp_v2_featured", JSON.stringify({ cards: merged }));
-        } catch {}
-      })
-      .catch(() => {});
-
-    apiJson<{ boards: ServerBoardSummary[] }>("/catalog/v2/boards")
-      .then(async (res) => {
-        if (!active || !res?.boards?.length) return;
-        setBoards(res.boards);
-        try {
-          localStorage.setItem("sp_v2_boards", JSON.stringify(res));
-        } catch {}
-
-        const examLists = await Promise.all(
-          res.boards
-            .filter((b) => !b.comingSoon && !b.hidden)
-            .map((b) =>
-              apiJson<{ items?: ServerBoardExamItem[] }>(`/catalog/v2/board/${encodeURIComponent(b.id)}`)
-                .then((d) => (d.items || []).map((it) => ({ ...it, boardId: b.id })))
-                .catch(() => [] as ServerBoardExamItem[])
-            )
-        );
-        if (active && examLists.some((l) => l.length > 0)) {
-          setAllExams(examLists.flat());
+    // Load static immutable catalog bundle (0 B2 transactions, Service Worker cached);
+    // fall back to /catalog/v2/* only if static bundle is unavailable.
+    loadHomeBundle().then(async (bundle) => {
+      if (!active) return;
+      if (bundle?.boards?.length) {
+        if (Array.isArray(bundle.featured) && bundle.featured.length) {
+          const mergedF = mergeFeaturedCards(bundle.featured);
+          setFeaturedCards(mergedF);
+          try {
+            localStorage.setItem("sp_v2_featured", JSON.stringify({ cards: mergedF }));
+          } catch {}
         }
-      })
-      .catch(() => {});
+        setBoards(bundle.boards);
+        try {
+          localStorage.setItem("sp_v2_boards", JSON.stringify({ boards: bundle.boards }));
+        } catch {}
+        if (Array.isArray(bundle.allExams) && bundle.allExams.length) {
+          setAllExams(bundle.allExams);
+        }
+        return;
+      }
+
+      apiJson<{ cards?: FeaturedCardItem[] }>("/catalog/v2/featured")
+        .then((res) => {
+          if (!active || !Array.isArray(res?.cards)) return;
+          const merged = mergeFeaturedCards(res.cards);
+          setFeaturedCards(merged);
+          try {
+            localStorage.setItem("sp_v2_featured", JSON.stringify({ cards: merged }));
+          } catch {}
+        })
+        .catch(() => {});
+
+      apiJson<{ boards: ServerBoardSummary[] }>("/catalog/v2/boards")
+        .then(async (res) => {
+          if (!active || !res?.boards?.length) return;
+          setBoards(res.boards);
+          try {
+            localStorage.setItem("sp_v2_boards", JSON.stringify(res));
+          } catch {}
+
+          const examLists = await Promise.all(
+            res.boards
+              .filter((b) => !b.comingSoon && !b.hidden)
+              .map((b) =>
+                apiJson<{ items?: ServerBoardExamItem[] }>(`/catalog/v2/board/${encodeURIComponent(b.id)}`)
+                  .then((d) => (d.items || []).map((it) => ({ ...it, boardId: b.id })))
+                  .catch(() => [] as ServerBoardExamItem[])
+              )
+          );
+          if (active && examLists.some((l) => l.length > 0)) {
+            setAllExams(examLists.flat());
+          }
+        })
+        .catch(() => {});
+    });
     return () => {
       active = false;
     };

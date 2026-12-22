@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from typing import Any
 from urllib.parse import urlencode
 
-from app.core.b2 import b2_storage
+from app.core.static_catalog import get_public_json
 
 
 def entry_allowed(entry: dict[str, Any], user: Any = None) -> bool:
@@ -201,7 +201,7 @@ async def fetch_doc(name: str) -> dict[str, Any] | None:
     if not clean:
         return None
     try:
-        data = await b2_storage.get_json("public", f"catalog/v2/{clean}", ttl=120)
+        data = await get_public_json(f"catalog/v2/{clean}", ttl=3600)
     except (FileNotFoundError, KeyError):
         return None
     return data if isinstance(data, dict) else None

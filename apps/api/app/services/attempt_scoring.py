@@ -117,7 +117,7 @@ async def load_question_bank_for_manifest(man: dict[str, Any], allow_missing: bo
     question_bank: dict[str, dict[str, Any]] = {}
     if pack_keys:
         packs = await asyncio.gather(
-            *[b2_storage.get_json("private", pk) for pk in pack_keys],
+            *[b2_storage.get_json("private", pk, ttl=21600) for pk in pack_keys],
             return_exceptions=allow_missing,
         )
         for pack_data in packs:

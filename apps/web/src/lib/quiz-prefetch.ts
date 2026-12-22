@@ -20,8 +20,8 @@ interface CacheEntry {
   promise: Promise<PrefetchedQuizPayload | null>;
 }
 
-const PREFETCH_TTL_MS = 60_000;
-const DEDUPE_MS = 45_000;
+const PREFETCH_TTL_MS = 600_000;
+const DEDUPE_MS = 600_000;
 const _cache = new Map<string, CacheEntry>();
 
 function makeKey(quizId: string, section = ""): string {

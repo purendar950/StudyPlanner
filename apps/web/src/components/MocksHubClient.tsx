@@ -23,6 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import { apiJson } from "@/lib/api";
+import { loadHomeBundle } from "@/lib/catalog-bundles";
 import { prefetchQuiz } from "@/lib/quiz-prefetch";
 import type { ServerBoardExamItem } from "@/lib/catalog-server";
 import {
@@ -33,6 +34,7 @@ import {
   countNodeMocks,
   countSeriesAccess,
   ensureNodeLoaded,
+  ensureBoardBundleLoaded,
   ensureNodeLoadedSync,
   fetchV2NodeJson,
   getV2NodeSync,
@@ -411,12 +413,14 @@ export function MocksHubClient({
           if (initialItemMeta.src) srcFile = initialItemMeta.src;
         } else {
           try {
-            const cachedBrd = localStorage.getItem(`sp_v2_board:${board}`);
-            const parsedCached = cachedBrd ? JSON.parse(cachedBrd) : null;
+            const bundle = await loadHomeBundle();
+            const bundledBrd = bundle?.boardCatalogs?.[board];
+            const cachedBrd = !bundledBrd ? localStorage.getItem(`sp_v2_board:${board}`) : null;
+            const parsedCached = bundledBrd || (cachedBrd ? JSON.parse(cachedBrd) : null);
             let found = (parsedCached?.items || []).find(
               (it: ServerBoardExamItem) => it.id.toLowerCase() === exam.toLowerCase()
             );
-            if (!found) {
+            if (!found && !bundledBrd) {
               const brd = await apiJson<{ items?: ServerBoardExamItem[] }>(`/catalog/v2/board/${encodeURIComponent(board)}`);
               try {
                 localStorage.setItem(`sp_v2_board:${board}`, JSON.stringify(brd));
@@ -430,7 +434,8 @@ export function MocksHubClient({
           } catch {}
         }
 
-        const rawRoot = await fetchV2NodeJson(srcFile);
+        await ensureBoardBundleLoaded(board);
+        const rawRoot = await fetchV2NodeJson(srcFile, board);
         const rootNode = buildNode({
           ...rawRoot,
           id: exam,
@@ -439,7 +444,7 @@ export function MocksHubClient({
           icon: itemMeta.icon || rawRoot.icon,
           badge: itemMeta.badge || rawRoot.badge,
         });
-        await ensureNodeLoaded(rootNode);
+        await ensureNodeLoaded(rootNode, board);
 
         if (!active) return;
         setRoot(rootNode);

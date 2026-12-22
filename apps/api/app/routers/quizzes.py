@@ -22,7 +22,7 @@ class CheckQuestionReq(BaseModel):
     runMode: str = Field(..., min_length=1, max_length=24)
 
 
-QUIZ_STATIC_CACHE_TTL_SEC = 1800
+QUIZ_STATIC_CACHE_TTL_SEC = 21600
 
 
 async def _load_manifest_checked(
