@@ -483,7 +483,6 @@ export function MocksHubClient({
             }
           }
           cloned.lists = listsCopy as unknown as RawHubNode["lists"];
-          if (!cloned.view) cloned.view = "tabs";
           rawRoot = cloned;
         }
 
