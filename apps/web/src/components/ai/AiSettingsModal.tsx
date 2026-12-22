@@ -12,6 +12,7 @@ import {
   callAiChat,
   loadAiConfig,
   normalizeApiKeys,
+  parseCloudflareAiInput,
   probeWorkingModels,
   providerApiKeys,
   resolveAiEndpoint,
@@ -121,9 +122,13 @@ export function AiSettingsModal({
   };
 
   const runFetchWorkingForEditor = async (target: AiProviderEntry) => {
-    if (!/^https?:\/\/[^/]+/i.test(target.baseUrl.trim())) {
+    if (!/^https?:\/\/[^/]+/i.test(target.baseUrl.trim()) || target.baseUrl.includes("<ACCOUNT_ID>")) {
       setStatusOk(false);
-      setStatusMsg("Enter a valid http:// or https:// Base URL first.");
+      setStatusMsg(
+        target.baseUrl.includes("<ACCOUNT_ID>")
+          ? "Replace <ACCOUNT_ID> with your Cloudflare Account ID first."
+          : "Enter a valid http:// or https:// Base URL first."
+      );
       return;
     }
     stopProbe();
@@ -216,9 +221,13 @@ export function AiSettingsModal({
   };
 
   const testEditorConnection = async () => {
-    if (!editing || !/^https?:\/\//i.test(editing.baseUrl.trim())) {
+    if (!editing || !/^https?:\/\//i.test(editing.baseUrl.trim()) || editing.baseUrl.includes("<ACCOUNT_ID>")) {
       setStatusOk(false);
-      setStatusMsg("Enter a valid Base URL before testing.");
+      setStatusMsg(
+        editing?.baseUrl.includes("<ACCOUNT_ID>")
+          ? "Replace <ACCOUNT_ID> with your Cloudflare Account ID before testing."
+          : "Enter a valid Base URL before testing."
+      );
       return;
     }
     setTesting(true);
@@ -270,9 +279,13 @@ export function AiSettingsModal({
   };
 
   const saveEditorProvider = () => {
-    if (!editing || !/^https?:\/\//i.test(editing.baseUrl.trim())) {
+    if (!editing || !/^https?:\/\//i.test(editing.baseUrl.trim()) || editing.baseUrl.includes("<ACCOUNT_ID>")) {
       setStatusOk(false);
-      setStatusMsg("Enter a valid http:// or https:// Base URL before saving.");
+      setStatusMsg(
+        editing?.baseUrl.includes("<ACCOUNT_ID>")
+          ? "Replace <ACCOUNT_ID> with your Cloudflare Account ID (or paste your /ai/run/... URL)."
+          : "Enter a valid http:// or https:// Base URL before saving."
+      );
       return;
     }
     stopProbe();
@@ -610,10 +623,54 @@ export function AiSettingsModal({
               <label style={{ fontSize: 12, fontWeight: 700 }}>Base URL</label>
               <input
                 value={editing.baseUrl}
-                onChange={(e) => setEditing({ ...editing, baseUrl: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const cf = parseCloudflareAiInput(val);
+                  if (cf && /\/ai\/run\//i.test(val)) {
+                    setEditing({
+                      ...editing,
+                      name: editing.name.trim() ? editing.name : "Cloudflare AI",
+                      baseUrl: cf.baseUrl,
+                      model: cf.model || editing.model,
+                      appendChat: true,
+                    });
+                    setStatusOk(true);
+                    setStatusMsg("Converted Cloudflare /ai/run URL → OpenAI-compatible /ai/v1 endpoint ✓");
+                  } else {
+                    setEditing({ ...editing, baseUrl: val });
+                  }
+                }}
                 placeholder="https://api.groq.com/openai/v1"
                 style={{ padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
               />
+              {editing.baseUrl.includes("api.cloudflare.com") && (
+                <label style={{ display: "grid", gap: 4, fontSize: 11.5, fontWeight: 700, marginTop: 2 }}>
+                  Cloudflare Account ID (auto-fills Base URL)
+                  <input
+                    value={parseCloudflareAiInput(editing.baseUrl)?.accountId || ""}
+                    placeholder="e.g. 184bb7170d711deb55e91a96412d87c4"
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      const cf = parseCloudflareAiInput(raw);
+                      if (cf) {
+                        setEditing({
+                          ...editing,
+                          baseUrl: cf.baseUrl,
+                          model: cf.model || editing.model,
+                          appendChat: true,
+                        });
+                      } else {
+                        const cleanId = raw.replace(/[^a-zA-Z0-9_-]/g, "");
+                        setEditing({
+                          ...editing,
+                          baseUrl: `https://api.cloudflare.com/client/v4/accounts/${cleanId || "<ACCOUNT_ID>"}/ai/v1`,
+                        });
+                      }
+                    }}
+                    style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)", fontFamily: "monospace", fontSize: 12 }}
+                  />
+                </label>
+              )}
               <div style={{ fontSize: 11, color: "var(--muted)" }}>
                 {epPreview ? `Endpoint: ${epPreview}` : "Enter an OpenAI-compatible Base URL or Worker URL"}
               </div>

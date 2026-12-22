@@ -149,9 +149,34 @@ def _validate_public_https(raw_url: str) -> str:
 
 def _chat_endpoint(base_url: str, append_chat: bool = True) -> str:
     clean = base_url.rstrip("/")
-    if not append_chat or clean.endswith(("/chat/completions", "/responses", "/messages")) or clean == "https://text.pollinations.ai/openai":
+    if (
+        not append_chat
+        or "/ai/run/" in clean.lower()
+        or clean.endswith(("/chat/completions", "/responses", "/messages"))
+        or clean == "https://text.pollinations.ai/openai"
+    ):
         return clean
     return f"{clean}/chat/completions"
+
+
+def _extract_reply_text(data: dict[str, Any]) -> str:
+    choices = data.get("choices") or []
+    if choices:
+        msg = (choices[0].get("message") or {}).get("content") or ""
+        if msg:
+            return str(msg)
+    if isinstance(data.get("text"), str) and data["text"]:
+        return str(data["text"])
+    result = data.get("result")
+    if isinstance(result, dict):
+        if isinstance(result.get("response"), str) and result["response"]:
+            return str(result["response"])
+        r_choices = result.get("choices") or []
+        if r_choices:
+            r_msg = (r_choices[0].get("message") or {}).get("content") or ""
+            if r_msg:
+                return str(r_msg)
+    return ""
 
 
 def _msg_text_only(content: str | list[dict[str, Any]]) -> str:
@@ -313,9 +338,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
                 if "application/json" in ctype:
                     raw = await res.aread()
                     data = json.loads(raw.decode("utf-8", errors="replace"))
-                    txt = fix_mojibake(
-                        ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or data.get("text") or ""
-                    )
+                    txt = fix_mojibake(_extract_reply_text(data))
                     if txt:
                         yield f"data: {json.dumps({'delta': txt})}\n\n"
                         yield f"data: {json.dumps({'done': True, 'provider': prov_label, 'model': model})}\n\n"
@@ -423,13 +446,7 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
             continue
 
         data = json.loads(res.content.decode("utf-8", errors="replace"))
-        reply = ""
-        choices = data.get("choices") or []
-        if choices:
-            reply = (choices[0].get("message") or {}).get("content") or ""
-        elif isinstance(data.get("text"), str):
-            reply = data["text"]
-        reply = fix_mojibake(reply)
+        reply = fix_mojibake(_extract_reply_text(data))
         if not reply:
             last_exc = HTTPException(status_code=502, detail="AI returned an empty response.")
             continue
@@ -454,7 +471,11 @@ async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(re
         detail="Too many model lookup requests. Please wait a moment.",
     )
     base_url = _validate_public_https(req.baseUrl)
-    endpoint = f"{base_url}/models"
+    m_cf = re.match(r"^(https://api\.cloudflare\.com/client/v4/accounts/[a-f0-9]+/ai)/run/.*$", base_url, re.I)
+    if m_cf:
+        endpoint = f"{m_cf.group(1)}/v1/models"
+    else:
+        endpoint = f"{base_url}/models"
     client = await db.get_client()
     last_status = 502
     last_err = "Failed to contact provider"

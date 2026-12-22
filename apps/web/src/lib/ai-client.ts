@@ -120,6 +120,12 @@ export const AI_PRESETS: Record<string, { name: string; baseUrl: string; default
     defaultModel: "big-pickle",
     hint: "OpenCode Zen OpenAI-compatible endpoint",
   },
+  cloudflare: {
+    name: "Cloudflare AI",
+    baseUrl: "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1",
+    defaultModel: "@cf/moonshotai/kimi-k2.7-code",
+    hint: "Enter your Cloudflare Account ID (or paste your /ai/run/... URL) + Workers AI API token",
+  },
   ollama: {
     name: "Ollama Local",
     baseUrl: "http://127.0.0.1:11434/v1",
@@ -127,6 +133,29 @@ export const AI_PRESETS: Record<string, { name: string; baseUrl: string; default
     hint: "Local Ollama / LM Studio server on device",
   },
 };
+
+export function parseCloudflareAiInput(raw: string): { accountId: string; model?: string; baseUrl: string } | null {
+  const s = String(raw || "").trim();
+  const m = s.match(/https?:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/([a-f0-9]{16,64})\/ai(?:\/(run\/([^\s"'\\?#]+)|v1))?/i);
+  if (m) {
+    const accountId = m[1];
+    const model = m[3] ? m[3].replace(/\/+$/, "") : undefined;
+    return {
+      accountId,
+      model,
+      baseUrl: `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1`,
+    };
+  }
+  const accOnly = s.match(/^[a-f0-9]{32}$/i);
+  if (accOnly) {
+    const accountId = accOnly[0];
+    return {
+      accountId,
+      baseUrl: `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1`,
+    };
+  }
+  return null;
+}
 
 export function aiHostOf(u: string): string {
   try {
@@ -139,7 +168,7 @@ export function aiHostOf(u: string): string {
 export function resolveAiEndpoint(baseUrl: string, appendChat = true): string {
   const clean = String(baseUrl || "").trim().replace(/\/+$/, "");
   if (!clean) return "";
-  if (!appendChat || /\/(chat\/completions|responses|messages)$/i.test(clean)) return clean;
+  if (!appendChat || /\/ai\/run\//i.test(clean) || /\/(chat\/completions|responses|messages)$/i.test(clean)) return clean;
   return `${clean}/chat/completions`;
 }
 
