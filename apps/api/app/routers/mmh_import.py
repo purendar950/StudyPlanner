@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 
 import httpx
@@ -28,6 +29,7 @@ class ImportItem(BaseModel):
     src_file: str = ""
     list_key: str = "full_mocks"
     kind: str = "full"
+    type: str = ""  # "", "free", "paid"
 
 
 class ImportReq(BaseModel):
@@ -45,30 +47,59 @@ def _txt(x) -> dict:
     return {"en": str(x or ""), "hi": ""}
 
 
+def _img(val) -> str | dict:
+    if isinstance(val, dict):
+        return {"en": str(val.get("en") or ""), "hi": str(val.get("hi") or "")}
+    return str(val or "")
+
+
 def convert_question(q: dict) -> dict:
     opts = [_txt(q.get(f"option_{i}")) for i in range(1, 5)]
-    return {
+    out = {
         "subject": str(q.get("subject") or "General"),
         "topic": str(q.get("topic") or ""),
         "question": _txt(q.get("question")),
-        "option_1": opts[0], "option_2": opts[1], "option_3": opts[2], "option_4": opts[3],
-        "option_5": {"en": "", "hi": ""},
+        "option_1": opts[0],
+        "option_2": opts[1],
+        "option_3": opts[2],
+        "option_4": opts[3],
+        "option_5": _txt(q.get("option_5")),
         "answer": str(q.get("answer") or ""),
         "solution_text": _txt(q.get("solution_text")),
-        "solution_video": "",
+        "solution_video": str(q.get("solution_video") or ""),
     }
+    if q.get("question_image"):
+        out["question_image"] = _img(q.get("question_image"))
+    for i in range(1, 6):
+        k = f"option_image_{i}"
+        if q.get(k):
+            out[k] = str(q.get(k) or "")
+    if q.get("solution_image"):
+        out["solution_image"] = _img(q.get("solution_image"))
+    return out
 
 
-async def _free_pack_key() -> str:
-    for i in range(1, 200):
-        key = f"{PACK_PREFIX}{i:03d}.json"
-        try:
-            pack = await b2_storage.get_json("private", key, ttl=0)
-        except (FileNotFoundError, KeyError):
-            return key
-        if isinstance(pack, dict) and len(pack) < 500:
-            return key
-    return f"{PACK_PREFIX}199.json"
+async def _free_pack_key() -> tuple[str, dict]:
+    """Find the latest non-full MMH question pack in 1 list_keys + 1 get_json call."""
+    existing = await b2_storage.list_keys("private", PACK_PREFIX, ttl=30)
+    numbered: list[tuple[int, str]] = []
+    for k in existing:
+        m = re.search(r"ssc-mmh-qb-(\d+)\.json$", k)
+        if m:
+            numbered.append((int(m.group(1)), k))
+    if not numbered:
+        return f"{PACK_PREFIX}001.json", {}
+
+    numbered.sort()
+    last_num, last_key = numbered[-1]
+    try:
+        pack = dict(await b2_storage.get_json("private", last_key, ttl=0))
+        if len(pack) < 500:
+            return last_key, pack
+    except (FileNotFoundError, KeyError):
+        return last_key, {}
+    nxt = min(999, last_num + 1)
+    return f"{PACK_PREFIX}{nxt:03d}.json", {}
 
 
 @mmh_import_router.post("/import")
@@ -85,6 +116,10 @@ async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -
     feed_map = {(i.get("id"), i.get("section")): i for i in feed.get("items") or []}
     results = []
     imported = failed = 0
+
+    pack_key, pack = await _free_pack_key()
+    pack_dirty = False
+
     for it in body.items:
         try:
             from urllib.parse import quote
@@ -92,8 +127,14 @@ async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -
             if it.section:
                 url += f"&section={quote(it.section, safe='')}"
             url += f"&ek={quote(username, safe='')}"
-            r = await _http_get(url, {"Authorization": f"Bearer {token}", "User-Agent": "Mozilla/5.0",
-                                      "Referer": "https://mockmatrixhub.in/"})
+            r = await _http_get(
+                url,
+                {
+                    "Authorization": f"Bearer {token}",
+                    "User-Agent": "Mozilla/5.0",
+                    "Referer": "https://mockmatrixhub.in/",
+                },
+            )
             if r.status_code != 200:
                 raise ValueError(f"MMH HTTP {r.status_code}")
             payload = r.json()
@@ -103,16 +144,25 @@ async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -
             questions = payload.get("questions") or {}
             if not sections or not questions:
                 raise ValueError("MMH returned no questions")
-            pack_key = await _free_pack_key()
-            try:
-                pack = dict(await b2_storage.get_json("private", pack_key, ttl=0))
-            except (FileNotFoundError, KeyError):
+
+            if len(pack) >= 500:
+                if pack_dirty:
+                    await b2_storage.upload_bytes(
+                        "private",
+                        pack_key,
+                        json.dumps(pack, ensure_ascii=False).encode("utf-8"),
+                        "application/json",
+                    )
+                    b2_storage.purge_cache(pack_key)
+                    pack_dirty = False
+                m_cur = re.search(r"ssc-mmh-qb-(\d+)\.json$", pack_key)
+                nxt_num = min(999, (int(m_cur.group(1)) if m_cur else 1) + 1)
+                pack_key = f"{PACK_PREFIX}{nxt_num:03d}.json"
                 pack = {}
+
             for qid, q in questions.items():
                 pack[str(qid)] = convert_question(q)
-            await b2_storage.upload_bytes("private", pack_key,
-                                         json.dumps(pack, ensure_ascii=False).encode("utf-8"), "application/json")
-            b2_storage.purge_cache(pack_key)
+            pack_dirty = True
 
             secs = {}
             ordered = []
@@ -127,22 +177,49 @@ async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -
                 if not qlist:
                     continue
                 ordered.append(sname)
-                tm = int(meta.get("timer_seconds") or 900) if isinstance(sec, list) else int(sec.get("time_seconds") or meta.get("timer_seconds") or 900)
-                secs[sname] = {"time_seconds": tm,
-                               "questions": [[f"{sname}-{i+1}", q] for i, q in enumerate(qlist)]}
+                tm = (
+                    int(meta.get("timer_seconds") or 900)
+                    if isinstance(sec, list)
+                    else int(sec.get("time_seconds") or meta.get("timer_seconds") or 900)
+                )
+                secs[sname] = {
+                    "time_seconds": tm,
+                    "questions": [[f"{sname}-{i+1}", q] for i, q in enumerate(qlist)],
+                }
                 total += len(qlist)
             if not ordered:
                 raise ValueError("No matching questions")
+
+            feed_rec = feed_map.get((it.id, it.section)) or {}
+            eff_board = (it.board or str(feed_rec.get("board") or "ssc")).strip().lower()
+            eff_exam = (it.exam or str(feed_rec.get("exam") or "")).strip().lower()
+            if "/" in eff_exam:
+                eff_exam = eff_exam.rsplit("/", 1)[-1]
+            eff_src = (it.src_file or str(feed_rec.get("src_file") or "")).strip()
+            eff_type = it.type.strip().lower()
+            if eff_type not in ("free", "paid"):
+                raw_meta_type = str(meta.get("type") or feed_rec.get("type") or "").strip().lower()
+                eff_type = raw_meta_type if raw_meta_type in ("free", "paid") else ("paid" if it.kind != "full" else "free")
+            pkg_key = "rrb" if eff_board == "railway" else (eff_board or "ssc")
+
+            dur_sec = int(meta.get("timer_seconds") or sum(s.get("time_seconds", 0) for s in secs.values()) or 900)
+            c_score = float(meta.get("correct_score") or 2)
+            n_score = float(meta.get("negative_score") or 0.5)
+
+            sec_slug = re.sub(r"\s+", "", it.section.strip().lower()) if it.section else ""
+            stored_id = f"{tid}-{sec_slug}" if sec_slug else tid
+
             manifest = {
                 "meta": {
-                    "id": tid,
-                    "title": str(meta.get("title") or tid),
-                    "attemptsKey": it.board or "ssc-sub",
-                    "type": "paid" if it.kind != "full" else "free",
-                    "duration_seconds": int(meta.get("timer_seconds") or 900),
+                    "id": stored_id,
+                    "title": str(meta.get("title") or feed_rec.get("title") or stored_id),
+                    "attemptsKey": eff_exam or eff_board or "ssc-sub",
+                    "type": eff_type,
+                    "pkg": pkg_key,
+                    "duration_seconds": dur_sec,
                     "total_questions": total,
-                    "correct_score": float(meta.get("correct_score") or 1),
-                    "negative_score": float(meta.get("negative_score") or 0.33),
+                    "correct_score": c_score,
+                    "negative_score": n_score,
                     "section_order": ordered,
                     "qualifying_sections": meta.get("qualifying_sections") or [],
                 },
@@ -150,22 +227,48 @@ async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -
                 "sections": secs,
             }
             raw = json.dumps(manifest, ensure_ascii=False).encode("utf-8")
-            await b2_storage.upload_bytes("private", f"tests/{tid}.json", raw, "application/json")
-            if it.section:
-                await b2_storage.upload_bytes("private", f"tests/{tid}-{it.section.lower()}.json", raw, "application/json")
+            test_key = f"tests/{stored_id}.json"
+            await b2_storage.upload_bytes("private", test_key, raw, "application/json")
+            b2_storage.purge_cache(test_key)
+
             attached = {}
-            if it.exam:
+            if eff_exam or eff_src:
+                mins = max(1, round(dur_sec / 60))
+                quiz_entry = {
+                    "id": stored_id,
+                    "title": manifest["meta"]["title"],
+                    "type": eff_type,
+                    "pkg": pkg_key,
+                    "manualType": True,
+                    "qs": total,
+                    "time": f"{mins} Min",
+                    "marks": round(total * c_score, 1),
+                    "releaseDate": "New",
+                }
                 attached = await _attach_quiz_to_exam_hub(
-                    {"id": tid, "title": manifest["meta"]["title"], "parts": [total], "type": manifest["meta"]["type"]},
-                    it.board or "ssc", it.exam, it.src_file, it.list_key, it.kind)
+                    quiz_entry,
+                    eff_board or "ssc",
+                    eff_exam,
+                    eff_src,
+                    it.list_key,
+                    it.kind,
+                )
+
             item = feed_map.get((it.id, it.section))
             if item is not None:
                 item["status"] = "imported"
                 item["imported_at"] = int(time.time())
+                item["error"] = ""
             imported += 1
-            results.append({"id": it.id, "section": it.section, "ok": True, "test_id": tid,
-                            "questions": total, "attached": attached})
-            await _log_audit(user, "mmh.import", "mmh", tid, {"questions": total, "board": it.board, "exam": it.exam})
+            results.append({
+                "id": it.id,
+                "section": it.section,
+                "ok": True,
+                "test_id": stored_id,
+                "questions": total,
+                "attached": attached,
+            })
+            await _log_audit(user, "mmh.import", "mmh", stored_id, {"questions": total, "board": eff_board, "exam": eff_exam})
         except Exception as exc:  # one bad mock must not stop the rest
             failed += 1
             item = feed_map.get((it.id, it.section))
@@ -173,5 +276,15 @@ async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -
                 item["status"] = "failed"
                 item["error"] = str(exc)[:300]
             results.append({"id": it.id, "section": it.section, "ok": False, "error": str(exc)[:300]})
+
+    if pack_dirty:
+        await b2_storage.upload_bytes(
+            "private",
+            pack_key,
+            json.dumps(pack, ensure_ascii=False).encode("utf-8"),
+            "application/json",
+        )
+        b2_storage.purge_cache(pack_key)
+
     await save_feed(feed)
     return {"ok": True, "imported": imported, "failed": failed, "results": results}

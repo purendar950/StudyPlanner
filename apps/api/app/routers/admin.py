@@ -691,7 +691,17 @@ async def admin_toggle_quiz_paid(body: CatalogToggleReq, user: AuthUser = Depend
         except Exception:
             pass
 
-    # Persist type override map so Admin table reflects latest state immediately
+    # Persist type override map + Supabase runtime row so Admin & live catalog reflect latest state immediately
+    try:
+        client = await db.get_client()
+        await client.patch(
+            db._rest_url("catalog_runtime_items"),
+            headers=db._headers("return=minimal"),
+            params={"id": f"eq.{clean_id}"},
+            json={"quiz_type": body.make_type, "pkg": body.pkg or meta.get("pkg") or "ssc"},
+        )
+    except Exception:
+        pass
     try:
         ov_key = "overrides/catalog-type-overrides.json"
         try:
@@ -919,6 +929,32 @@ async def _attach_quiz_to_exam_hub(
         _upsert_in_lists(hub)
 
     await _upload_public_json(pub_key, hub)
+
+    # Also store runtime mock in Supabase so static-bundled frontend & catalog_policy see it immediately (0 B2 reads)
+    try:
+        pkg_val = str(quiz_entry.get("pkg") or ("rrb" if clean_b == "railway" else clean_b or "ssc")).lower()
+        qtype_val = "paid" if str(quiz_entry.get("type") or "").lower() == "paid" else "free"
+        client = await db.get_client()
+        await client.post(
+            db._rest_url("catalog_runtime_items"),
+            headers=db._headers("resolution=merge-duplicates,return=minimal"),
+            params={"on_conflict": "id"},
+            json={
+                "id": str(quiz_entry.get("id") or ""),
+                "board": clean_b or "ssc",
+                "exam": clean_e,
+                "src_file": resolved_src,
+                "list_key": clean_lk,
+                "kind": kind,
+                "quiz_type": qtype_val,
+                "pkg": pkg_val,
+                "entry": quiz_entry,
+            },
+        )
+        invalidate_catalog_access_cache()
+    except Exception:
+        pass
+
     return {"board": clean_b, "exam": clean_e, "src": resolved_src, "list_key": clean_lk}
 
 

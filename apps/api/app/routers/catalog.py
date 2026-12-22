@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.core.b2 import b2_storage
 from app.core.static_catalog import get_public_json
+from app.core.supabase_db import db
 from app.services.catalog_policy import apply_paid_series_policy
 
 router = APIRouter(prefix="/api/catalog", tags=["catalog"])
@@ -55,6 +56,32 @@ async def get_app_flags(response: Response):
     except Exception:
         pass
     return DEFAULT_APP_FLAGS
+
+
+@router.get("/runtime")
+async def get_runtime_catalog_items(
+    response: Response,
+    board: str = Query(default=""),
+    exam: str = Query(default=""),
+):
+    """Return newly imported/admin-added mocks from Supabase so static bundles stay fresh."""
+    response.headers["Cache-Control"] = "public, max-age=30, s-maxage=60, stale-while-revalidate=300"
+    filters: dict[str, str] = {}
+    if board.strip():
+        filters["board"] = f"eq.{board.strip().lower()}"
+    if exam.strip():
+        filters["exam"] = f"eq.{exam.strip().lower()}"
+    try:
+        rows, _ = await db.select(
+            "catalog_runtime_items",
+            select="id,board,exam,src_file,list_key,kind,quiz_type,pkg,entry,created_at",
+            filters=filters or None,
+            order="created_at.desc",
+            limit=100,
+        )
+        return {"items": rows}
+    except Exception:
+        return {"items": []}
 
 
 @router.get("/home")

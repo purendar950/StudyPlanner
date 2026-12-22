@@ -12,8 +12,11 @@ type FeedItem = {
   section?: string;
   title?: string;
   board?: string;
+  exam?: string;
+  src_file?: string;
   path?: string;
   qs?: number;
+  type?: string;
   status?: "new" | "imported" | "failed";
   checked_at?: number;
   imported_at?: number;
@@ -46,6 +49,9 @@ export function AdminMmhTab() {
   const [ok, setOk] = useState(false);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [flt, setFlt] = useState<string>("all");
+  const [importType, setImportType] = useState<"" | "free" | "paid">("");
+  const [importListKey, setImportListKey] = useState<"full_mocks" | "chapter_sets">("full_mocks");
+  const [examOverride, setExamOverride] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -109,7 +115,14 @@ export function AdminMmhTab() {
         method: "POST",
         body: JSON.stringify({
           items: items.map((i) => ({
-            id: i.id, section: i.section || "", board: i.board || "", exam: i.path || "",
+            id: i.id,
+            section: i.section || "",
+            board: i.board || "",
+            exam: examOverride.trim() || i.exam || (i.path ? i.path.split("/").pop() : "") || "",
+            src_file: examOverride.trim() ? "" : i.src_file || "",
+            list_key: importListKey,
+            kind: importListKey === "chapter_sets" ? "subject" : "full",
+            type: importType,
           })),
         }),
       });
@@ -239,15 +252,54 @@ export function AdminMmhTab() {
         </div>
 
         {feed.items.length > 0 && (
-          <div className="mmh-sync-filter">
-            <button className={`mmh-sync-chip${flt === "all" ? " is-on" : ""}`} onClick={() => setFlt("all")}>All · {feed.items.length}</button>
-            {topCount > 0 && (
-              <button className={`mmh-sync-chip${flt === "top" ? " is-on" : ""}`} onClick={() => setFlt("top")}>⚡ TOP questions · {topCount}</button>
-            )}
-            {boards.map(([b, n]) => (
-              <button key={b} className={`mmh-sync-chip${flt === b ? " is-on" : ""}`} onClick={() => setFlt(b)}>{b.toUpperCase()} · {n}</button>
-            ))}
-          </div>
+          <>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                <span style={{ color: "var(--muted)", fontWeight: 700 }}>Access:</span>
+                <select
+                  className="mmh-sync-input"
+                  style={{ padding: "5px 8px", width: "auto" }}
+                  value={importType}
+                  onChange={(e) => setImportType(e.target.value as "" | "free" | "paid")}
+                >
+                  <option value="">Auto (from MMH)</option>
+                  <option value="free">Free</option>
+                  <option value="paid">Paid</option>
+                </select>
+              </label>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                <span style={{ color: "var(--muted)", fontWeight: 700 }}>Bucket:</span>
+                <select
+                  className="mmh-sync-input"
+                  style={{ padding: "5px 8px", width: "auto" }}
+                  value={importListKey}
+                  onChange={(e) => setImportListKey(e.target.value as "full_mocks" | "chapter_sets")}
+                >
+                  <option value="full_mocks">Full Mocks</option>
+                  <option value="chapter_sets">Practice / Chapter Sets</option>
+                </select>
+              </label>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                <span style={{ color: "var(--muted)", fontWeight: 700 }}>Exam ID:</span>
+                <input
+                  className="mmh-sync-input"
+                  style={{ padding: "5px 8px", width: 130 }}
+                  placeholder="Auto (e.g. cgl)"
+                  value={examOverride}
+                  onChange={(e) => setExamOverride(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
+                />
+              </label>
+            </div>
+            <div className="mmh-sync-filter">
+              <button className={`mmh-sync-chip${flt === "all" ? " is-on" : ""}`} onClick={() => setFlt("all")}>All · {feed.items.length}</button>
+              {topCount > 0 && (
+                <button className={`mmh-sync-chip${flt === "top" ? " is-on" : ""}`} onClick={() => setFlt("top")}>⚡ TOP questions · {topCount}</button>
+              )}
+              {boards.map(([b, n]) => (
+                <button key={b} className={`mmh-sync-chip${flt === b ? " is-on" : ""}`} onClick={() => setFlt(b)}>{b.toUpperCase()} · {n}</button>
+              ))}
+            </div>
+          </>
         )}
         {!feed.items.length ? (
           <div className="mmh-sync-empty">
@@ -288,7 +340,10 @@ export function AdminMmhTab() {
                         <div className="mmh-sync-t-title" title={i.title || i.id}>{i.title || i.id}</div>
                         <div className="mmh-sync-t-id">{i.id}{i.section ? ` · ${i.section}` : ""}</div>
                       </td>
-                      <td style={{ textTransform: "uppercase" }}>{i.board || "—"}</td>
+                      <td style={{ textTransform: "uppercase" }}>
+                        {i.board || "—"}
+                        {i.exam ? <div style={{ fontSize: 10.5, color: "var(--muted)", textTransform: "none" }}>{i.exam}</div> : null}
+                      </td>
                       <td>{i.qs || "—"}</td>
                       <td>
                         <span className={`mmh-sync-badge ${i.status === "imported" ? "is-ok" : i.status === "failed" ? "is-err" : "is-new"}`}>

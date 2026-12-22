@@ -21,11 +21,24 @@ class ImportTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(cm.exception.detail, "MMH_SESSION_EXPIRED")
 
     async def test_convert_question(self):
-        q = {"question": {"en": "Q?", "hi": "प्र?"}, "option_1": {"en": "a"}, "option_2": {"en": "b"},
-             "option_3": {"en": "c"}, "option_4": {"en": "d"}, "answer": "2",
-             "solution_text": {"en": "sol"}, "topic": "Physics: Motion"}
+        q = {
+            "question": {"en": "Q?", "hi": "प्र?"},
+            "question_image": "https://cdn.example.com/q1.png",
+            "option_1": {"en": "a"},
+            "option_2": {"en": "b"},
+            "option_3": {"en": "c"},
+            "option_4": {"en": "d"},
+            "option_image_2": "https://cdn.example.com/opt2.png",
+            "answer": "2",
+            "solution_text": {"en": "sol"},
+            "solution_image": "https://cdn.example.com/sol.png",
+            "topic": "Physics: Motion",
+        }
         out = mmh_import.convert_question(q)
         self.assertEqual(out["answer"], "2")
         self.assertEqual(out["question"]["en"], "Q?")
+        self.assertEqual(out["question_image"], "https://cdn.example.com/q1.png")
         self.assertEqual(out["option_2"]["en"], "b")
+        self.assertEqual(out["option_image_2"], "https://cdn.example.com/opt2.png")
         self.assertEqual(out["solution_text"]["en"], "sol")
+        self.assertEqual(out["solution_image"], "https://cdn.example.com/sol.png")

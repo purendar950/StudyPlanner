@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from app.core.config import get_settings
 from app.core.security import AuthUser
 from app.core.static_catalog import get_public_json, purge_public_catalog_cache
+from app.core.supabase_db import db
 
 FREE_DEMO_PER_SERIES = 2
 EXEMPT_SLUGS = {
@@ -303,6 +304,20 @@ async def get_catalog_access_index() -> dict[str, tuple[str, list[str]]]:
 
         prebuilt = _load_prebuilt_access_index()
         if prebuilt is not None:
+            try:
+                rt_rows, _ = await db.select(
+                    "catalog_runtime_items",
+                    select="id,quiz_type,pkg",
+                    limit=500,
+                )
+                for rr in rt_rows or []:
+                    rid = str(rr.get("id") or "").strip().lower()
+                    if rid:
+                        rtype = "paid" if str(rr.get("quiz_type") or "").lower() == "paid" else "free"
+                        rpkg = str(rr.get("pkg") or "ssc").strip().lower()
+                        prebuilt[rid] = (rtype, [rpkg] if rpkg else [])
+            except Exception:
+                pass
             _INDEX_CACHE = (time.time(), prebuilt)
             return prebuilt
 

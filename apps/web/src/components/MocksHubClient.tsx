@@ -435,7 +435,58 @@ export function MocksHubClient({
         }
 
         await ensureBoardBundleLoaded(board);
-        const rawRoot = await fetchV2NodeJson(srcFile, board);
+        const [rawRootLoaded, runtimeRes] = await Promise.all([
+          fetchV2NodeJson(srcFile, board),
+          apiJson<{
+            items?: Array<{
+              id: string;
+              list_key?: string;
+              kind?: string;
+              quiz_type?: string;
+              pkg?: string;
+              entry?: Record<string, unknown>;
+            }>;
+          }>(`/catalog/runtime?board=${encodeURIComponent(board)}&exam=${encodeURIComponent(exam)}`).catch(() => null),
+        ]);
+
+        let rawRoot = rawRootLoaded;
+        const rtItems = runtimeRes?.items || [];
+        if (rtItems.length > 0) {
+          const cloned: RawHubNode = { ...rawRootLoaded };
+          const listsCopy: Record<string, { label?: string; kind?: string; items: Array<Record<string, unknown>> }> = {};
+          const rawLists = cloned.lists && !Array.isArray(cloned.lists) ? cloned.lists : {};
+          for (const [lk, lv] of Object.entries(rawLists)) {
+            const arr = Array.isArray(lv) ? lv : Array.isArray((lv as { items?: unknown[] })?.items) ? (lv as { items: unknown[] }).items : [];
+            listsCopy[lk] = {
+              ...(typeof lv === "object" && lv && !Array.isArray(lv) ? lv : {}),
+              items: [...(arr as Array<Record<string, unknown>>)],
+            };
+          }
+          for (const rt of rtItems) {
+            if (!rt?.entry || !rt.id) continue;
+            const lk = rt.list_key || (rt.kind === "subject" ? "chapter_sets" : "full_mocks");
+            if (!listsCopy[lk]) {
+              listsCopy[lk] = {
+                label: rt.kind === "subject" ? "Newly Added Sets" : "Newly Added Mocks",
+                kind: rt.kind || "full",
+                items: [],
+              };
+            }
+            const exists = listsCopy[lk].items.some((x) => String(x.id || "") === String(rt.id));
+            if (!exists) {
+              listsCopy[lk].items.unshift({
+                ...rt.entry,
+                type: rt.quiz_type || rt.entry.type || "free",
+                pkg: rt.pkg || rt.entry.pkg || board,
+                manualType: true,
+              });
+            }
+          }
+          cloned.lists = listsCopy as unknown as RawHubNode["lists"];
+          if (!cloned.view) cloned.view = "tabs";
+          rawRoot = cloned;
+        }
+
         const rootNode = buildNode({
           ...rawRoot,
           id: exam,
