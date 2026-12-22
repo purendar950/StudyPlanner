@@ -980,6 +980,78 @@ def split_transcript_into_windows(
     return windows
 
 
+def _parse_vtt_transcript(raw: str, max_chars: int = 450000) -> str:
+    """Parse WebVTT captions into grouped timestamped transcript lines."""
+    segs: list[tuple[int, str]] = []
+    ts_re = re.compile(r"(\d{2}):(\d{2}):(\d{2})[.,]\d{3}\s*-->")
+    cur: int | None = None
+    buf: list[str] = []
+
+    def flush() -> None:
+        nonlocal cur, buf
+        if cur is not None and buf:
+            txt = html.unescape(re.sub(r"<[^>]+>", " ", " ".join(buf)))
+            txt = re.sub(r"\s+", " ", txt).strip()
+            if txt:
+                segs.append((cur, txt))
+        buf = []
+
+    for line in raw.splitlines():
+        m = ts_re.match(line.strip())
+        if m:
+            flush()
+            cur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+            continue
+        if not line.strip():
+            flush()
+            cur = None
+            continue
+        if line.startswith(("WEBVTT", "NOTE", "Kind:", "Language:")):
+            continue
+        if cur is not None:
+            buf.append(line)
+    flush()
+    return format_transcript_segments(segs, max_chars=max_chars)
+
+
+def _ytdlp_subs_sync(vid: str) -> str:
+    """Extract subtitles with yt-dlp (it tracks YouTube's client changes)."""
+    import glob as _glob
+    import tempfile
+
+    import yt_dlp
+
+    with tempfile.TemporaryDirectory() as tmp:
+        opts = {
+            "skip_download": True,
+            "quiet": True,
+            "no_warnings": True,
+            "writesubtitles": True,
+            "writeautomaticsub": True,
+            "subtitleslangs": ["hi", "en"],
+            "subtitlesformat": "vtt",
+            "outtmpl": f"{tmp}/%(id)s.%(ext)s",
+        }
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                ydl.download([f"https://www.youtube.com/watch?v={vid}"])
+        except Exception:
+            pass
+        for lang in ("hi", "en"):
+            files = _glob.glob(f"{tmp}/*.{lang}.vtt")
+            if files:
+                with open(files[0], encoding="utf-8", errors="ignore") as fh:
+                    return _parse_vtt_transcript(fh.read())
+    return ""
+
+
+async def _fetch_transcript_via_ytdlp(vid: str) -> str:
+    try:
+        return await asyncio.to_thread(_ytdlp_subs_sync, vid)
+    except Exception:
+        return ""
+
+
 async def fetch_video_metadata(video_id: str, include_transcript: bool = False) -> dict[str, Any]:
     """Fetch full video description, parsed chapters, and optional transcript (M4/Web/M1 cascade)."""
     vid = str(video_id or "").strip()
@@ -1097,6 +1169,10 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
             transcript_full = await _fetch_transcript_via_innertube_panel(
                 client, vid, params=nxt["transcript_params"], visitor_data=nxt["visitor_data"]
             )
+
+    # Fallback 4: yt-dlp subtitle extraction (keeps up with YouTube client changes)
+    if include_transcript and not transcript_full:
+        transcript_full = await _fetch_transcript_via_ytdlp(vid)
 
     if not title:
         try:
