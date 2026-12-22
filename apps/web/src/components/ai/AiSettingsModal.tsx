@@ -443,17 +443,28 @@ export function AiSettingsModal({
 
   return (
     <div className="sp-auth-ov" onClick={(e) => e.target === e.currentTarget && handleClose()}>
-      <div className="sp-card" style={{ width: "100%", maxWidth: 520, maxHeight: "90vh", overflowY: "auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
+      <div
+        className="sp-card"
+        style={{
+          width: "100%",
+          maxWidth: 520,
+          maxHeight: "90vh",
+          overflowY: "auto",
+          overflowX: "hidden",
+          minWidth: 0,
+          boxSizing: "border-box",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, marginBottom: 12 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, overflowWrap: "anywhere" }}>
               {editing
                 ? editing.baseUrl
                   ? `✎ Edit: ${editing.name || aiHostOf(editing.baseUrl)}`
                   : "➕ Add Custom Provider"
                 : `🤖 AI Providers (${cfg.providers.length} Custom + 3 Free)`}
             </h3>
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>
+            <div style={{ fontSize: 12, color: "var(--muted)", overflowWrap: "break-word" }}>
               {editing
                 ? "Add 1 or multiple API keys per provider — auto-failover switches keys if one hits a limit"
                 : "Pollinations is Free Default · Custom providers & multi-key pools sync to your account"}
@@ -464,13 +475,13 @@ export function AiSettingsModal({
               </div>
             )}
           </div>
-          <button type="button" className="sp-btn" style={{ padding: "6px 8px" }} onClick={handleClose}>
+          <button type="button" className="sp-btn" style={{ padding: "6px 8px", flexShrink: 0 }} onClick={handleClose}>
             <X size={16} />
           </button>
         </div>
 
         {!editing ? (
-          <div style={{ display: "grid", gap: 9 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 9, minWidth: 0 }}>
             {FREE_BUILTIN_PROVIDERS.map((fp) => {
               const isSelected = cfg.activeId === fp.id;
               const resTxt = freeTestResult[fp.id];
@@ -640,8 +651,8 @@ export function AiSettingsModal({
             </label>
           </div>
         ) : (
-          <div style={{ display: "grid", gap: 10 }}>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10, minWidth: 0 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
               {Object.entries(AI_PRESETS).map(([k, p]) => (
                 <button key={k} type="button" className="sp-btn" style={{ padding: "5px 10px", fontSize: 11.5 }} onClick={() => applyPreset(k)}>
                   {p.name}
@@ -649,17 +660,17 @@ export function AiSettingsModal({
               ))}
             </div>
 
-            <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 700 }}>
+            <label style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, fontSize: 12, fontWeight: 700, minWidth: 0 }}>
               Provider Name
               <input
                 value={editing.name}
                 placeholder="e.g. Groq Free / OpenRouter / My Worker"
                 onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                style={{ padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
+                style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
               />
             </label>
 
-            <div style={{ display: "grid", gap: 4 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, minWidth: 0 }}>
               <label style={{ fontSize: 12, fontWeight: 700 }}>Base URL</label>
               <input
                 value={editing.baseUrl}
@@ -687,43 +698,9 @@ export function AiSettingsModal({
                   }
                 }}
                 placeholder="https://api.groq.com/openai/v1"
-                style={{ padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
+                style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
               />
-              {editing.baseUrl.includes("api.cloudflare.com") && (
-                <label style={{ display: "grid", gap: 4, fontSize: 11.5, fontWeight: 700, marginTop: 2 }}>
-                  Cloudflare Account ID (auto-fills Base URL)
-                  <input
-                    value={extractCloudflareAccountId(editing.baseUrl)}
-                    placeholder="e.g. 184bb7170d711deb55e91a96412d87c4"
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      const cf = parseCloudflareAiInput(raw);
-                      if (cf) {
-                        const accts = editorAccountsList(editorKeysList().length);
-                        accts[0] = cf.accountId;
-                        setEditing({
-                          ...editing,
-                          baseUrl: cf.baseUrl,
-                          accountIds: accts,
-                          model: cf.model || editing.model,
-                          appendChat: true,
-                        });
-                      } else {
-                        const cleanId = raw.trim().replace(/[^a-zA-Z0-9_-]/g, "");
-                        const accts = editorAccountsList(editorKeysList().length);
-                        accts[0] = cleanId;
-                        setEditing({
-                          ...editing,
-                          baseUrl: `https://api.cloudflare.com/client/v4/accounts/${cleanId || "<ACCOUNT_ID>"}/ai/v1`,
-                          accountIds: accts,
-                        });
-                      }
-                    }}
-                    style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)", fontFamily: "monospace", fontSize: 12 }}
-                  />
-                </label>
-              )}
-              <div style={{ fontSize: 11, color: "var(--muted)" }}>
+              <div style={{ fontSize: 11, color: "var(--muted)", overflowWrap: "anywhere", wordBreak: "break-word", lineHeight: 1.35 }}>
                 {epPreview ? `Endpoint: ${epPreview}` : "Enter an OpenAI-compatible Base URL or Worker URL"}
               </div>
               <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "var(--muted)", cursor: "pointer" }}>
@@ -736,15 +713,15 @@ export function AiSettingsModal({
               </label>
             </div>
 
-            <div style={{ display: "grid", gap: 6 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 12, fontWeight: 700 }}>
                   API Keys <span style={{ fontWeight: 400, color: "var(--muted)" }}>(auto-failover across keys on limit/error)</span>
                 </span>
                 <button
                   type="button"
                   className="sp-btn"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: 11.5, flexShrink: 0 }}
                   onClick={() => {
                     const ks = editorKeysList();
                     const acs = editorAccountsList(ks.length);
@@ -758,9 +735,20 @@ export function AiSettingsModal({
                 const isCf = /api\.cloudflare\.com/i.test(editing.baseUrl);
                 const acctVal = editorAccountsList(editorKeysList().length)[idx] ?? "";
                 return (
-                <div key={idx} style={{ display: "grid", gap: 6 }}>
+                <div key={idx} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 5, minWidth: 0 }}>
                   {isCf && (
-                    <div style={{ display: "flex", gap: 6, alignItems: "center", paddingLeft: 32 }}>
+                    <div style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          color: "var(--muted)",
+                          minWidth: 38,
+                          flexShrink: 0,
+                        }}
+                      >
+                        Acct #{idx + 1}
+                      </span>
                       <input
                         value={acctVal}
                         onChange={(e) => {
@@ -771,10 +759,12 @@ export function AiSettingsModal({
                           acs[idx] = cf ? cf.accountId : raw.trim().replace(/[^a-zA-Z0-9_-]/g, "");
                           updateEditorKeysAndAccounts(ks, acs);
                         }}
-                        placeholder={idx === 0 ? "Account ID for Key #1 (32-char hex)" : `Account ID for Key #${idx + 1} (can be another CF account)`}
+                        placeholder={idx === 0 ? "Cloudflare Account ID (32-char hex)" : `Account ID for Key #${idx + 1}`}
                         style={{
                           flex: 1,
                           minWidth: 0,
+                          width: "100%",
+                          boxSizing: "border-box",
                           padding: "6px 10px",
                           borderRadius: 8,
                           border: "1px solid var(--border)",
@@ -786,13 +776,14 @@ export function AiSettingsModal({
                       />
                     </div>
                   )}
-                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0 }}>
                   <span
                     style={{
                       fontSize: 10.5,
                       fontWeight: 800,
                       color: idx === 0 ? "var(--primary)" : "var(--muted)",
-                      minWidth: 26,
+                      minWidth: 38,
+                      flexShrink: 0,
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 2,
@@ -823,12 +814,12 @@ export function AiSettingsModal({
                       updateEditorKeysAndAccounts(cur);
                     }}
                     placeholder={isCf ? `Cloudflare API Token #${idx + 1} (cfut_...)` : idx === 0 ? "Primary key: sk-... / gsk_... / AIza..." : `Backup key #${idx + 1} (for failover)`}
-                    style={{ flex: 1, minWidth: 0, padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
+                    style={{ flex: 1, minWidth: 0, width: "100%", boxSizing: "border-box", padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
                   />
                   <button
                     type="button"
                     className="sp-btn"
-                    style={{ padding: "8px 9px" }}
+                    style={{ padding: "8px 9px", flexShrink: 0 }}
                     onClick={() => setShowKeyIdx((prev) => ({ ...prev, [idx]: !prev[idx] }))}
                     title={showKeyIdx[idx] ? "Hide key" : "Show key"}
                   >
@@ -838,7 +829,7 @@ export function AiSettingsModal({
                     <button
                       type="button"
                       className="sp-btn"
-                      style={{ padding: "8px 9px" }}
+                      style={{ padding: "8px 9px", flexShrink: 0 }}
                       title="Make Primary Key"
                       onClick={() => {
                         const cur = [...editorKeysList()];
@@ -855,7 +846,7 @@ export function AiSettingsModal({
                     <button
                       type="button"
                       className="sp-btn"
-                      style={{ padding: "8px 9px", color: "var(--rose)" }}
+                      style={{ padding: "8px 9px", color: "var(--rose)", flexShrink: 0 }}
                       title="Remove Key"
                       onClick={() => {
                         const cur = [...editorKeysList()];
@@ -877,8 +868,8 @@ export function AiSettingsModal({
               </div>
             </div>
 
-            <div style={{ display: "grid", gap: 6 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 12, fontWeight: 700 }}>Working Model <span style={{ fontWeight: 400, color: "var(--muted)" }}>(auto-verified)</span></span>
                 <div style={{ display: "flex", gap: 6 }}>
                   <button
@@ -905,7 +896,7 @@ export function AiSettingsModal({
                 <select
                   value={editing.model}
                   onChange={(e) => setEditing({ ...editing, model: e.target.value })}
-                  style={{ padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
+                  style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
                 >
                   {editorLists.all.length === 0 && <option value={editing.model}>{editing.model || "Enter Base URL & API key → Fetch Working"}</option>}
                   {editorLists.work.length > 0 && (
@@ -928,7 +919,7 @@ export function AiSettingsModal({
                   value={editing.model}
                   placeholder="Manual Model ID (e.g. llama-3.3-70b-versatile)"
                   onChange={(e) => setEditing({ ...editing, model: e.target.value })}
-                  style={{ padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
+                  style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
                 />
               )}
             </div>
@@ -941,20 +932,21 @@ export function AiSettingsModal({
                   borderRadius: 8,
                   background: "var(--surface-2)",
                   color: statusOk ? "var(--emerald)" : "var(--rose)",
+                  overflowWrap: "anywhere",
                 }}
               >
                 {statusMsg}
               </div>
             )}
 
-            <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+            <div style={{ display: "flex", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
               <button type="button" className="sp-btn" onClick={testEditorConnection} disabled={testing}>
                 {testing ? "Testing..." : "⚡ Test"}
               </button>
               <button type="button" className="sp-btn" onClick={() => { stopProbe(); setEditing(null); }}>
                 ← Back
               </button>
-              <button type="button" className="sp-btn sp-btn-primary" style={{ flex: 1 }} onClick={saveEditorProvider}>
+              <button type="button" className="sp-btn sp-btn-primary" style={{ flex: 1, minWidth: 120 }} onClick={saveEditorProvider}>
                 Save &amp; Use
               </button>
             </div>
