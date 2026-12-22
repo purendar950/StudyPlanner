@@ -261,3 +261,89 @@ class CriticalFixTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await billing_store.effective_coupon_used_count(cfg, "sp2026"), 7)
         with patch("app.services.billing_store.pg_count_coupon_redemptions", AsyncMock(return_value=None)):
             self.assertEqual(await billing_store.effective_coupon_used_count(cfg, "SP2026"), 2)
+
+    # -------------------------------------------------------- Audit fixes ---
+
+    async def test_shared_manifest_part1_section_part3_is_blocked_for_free_user(self):
+        from app.routers.quizzes import _load_manifest_checked
+        from app.services.catalog_policy import enforce_effective_quiz_access
+
+        man = {"meta": {"id": "RRB-SUB-25-TEST", "type": "free", "pkg": ["rrb"]}, "sections": {"PART-1": [], "PART-3": []}}
+        access_map = {
+            "rrb-sub-25-test-part-1": ("free", ["rrb"]),
+            "rrb-sub-25-test-part-3": ("paid", ["rrb"]),
+        }
+        free_user = _make_user(is_paid=False)
+        with patch("app.services.catalog_policy.get_catalog_access_index", AsyncMock(return_value=access_map)):
+            with self.assertRaises(HTTPException) as ctx:
+                await enforce_effective_quiz_access("RRB-SUB-25-TEST-part-1", man, free_user, resolved_section="PART-3")
+            self.assertEqual(ctx.exception.status_code, 402)
+
+        with patch("app.routers.quizzes.b2_storage.get_json", AsyncMock(side_effect=[FileNotFoundError(), man])):
+            with self.assertRaises(HTTPException) as ctx_conflict:
+                await _load_manifest_checked("RRB-SUB-25-TEST-part-1", free_user, section="PART-3")
+            self.assertEqual(ctx_conflict.exception.status_code, 400)
+
+    async def test_related_pyqs_requires_pass_or_attempt(self):
+        from app.routers.ai import get_related_pyqs
+
+        free_user = _make_user(uid="u-free-pyq", is_paid=False, active_pkgs=[])
+        man_free = {"meta": {"id": "FREE-1", "type": "free", "pkg": ["ssc"]}, "pack_keys": ["packs/ssc-qb-001.json"], "sections": {"GK": [["L1", "Q1"]]}}
+        with (
+            patch("app.routers.ai.enforce_rate_limit", AsyncMock()),
+            patch("app.routers.quizzes._load_manifest_checked", AsyncMock(return_value=("FREE-1", None, False, man_free))),
+            patch("app.services.answer_access.get_answer_access", AsyncMock(return_value=answer_access.AnswerAccess())),
+        ):
+            with self.assertRaises(HTTPException) as ctx_no_att:
+                await get_related_pyqs(quiz_id="FREE-1", topic="Physics", user=free_user)
+            self.assertEqual(ctx_no_att.exception.status_code, 403)
+
+            with self.assertRaises(HTTPException) as ctx_empty:
+                await get_related_pyqs(quiz_id="", topic="Physics", user=free_user)
+            self.assertEqual(ctx_empty.exception.status_code, 402)
+
+    async def test_sectional_attempt_locks_parent_full_mock_from_ranked_at_no_1(self):
+        from app.routers.attempts import _has_practice_lock
+
+        with (
+            patch("app.routers.attempts.is_key_marked", AsyncMock(return_value=False)),
+            patch(
+                "app.routers.attempts.db.select",
+                AsyncMock(side_effect=[([], 0), ([], 0), ([{"id": "att-sec-1", "status": "completed", "resume_state": {}}], 1)]),
+            ),
+        ):
+            self.assertTrue(await _has_practice_lock("u1", "CGL-2025-FULL", "cbt"))
+
+    async def test_approve_payment_rolls_back_status_when_pass_grant_fails(self):
+        from app.routers.billing_admin import VerifyOrderReq, admin_verify_upi_order
+
+        admin = _make_user(uid="admin-1", is_paid=True, active_pkgs=["all"])
+        admin.role = "admin"
+        orders_map = {
+            "ORD-FAIL-1": {
+                "order_id": "ORD-FAIL-1",
+                "user_id": "u-pay-err",
+                "plan_id": "all-1y",
+                "package_id": "all-access",
+                "plan_name": "1 Year All Exams",
+                "duration_days": 365,
+                "final_amount": 99.0,
+                "status": "pending_verification",
+                "payment_id": "pay-uuid-1",
+            }
+        }
+        mock_update = AsyncMock(return_value=[{"id": "pay-uuid-1"}])
+        with (
+            patch("app.routers.billing.load_orders_index", AsyncMock(return_value=orders_map)),
+            patch("app.routers.billing.load_billing_config", AsyncMock(return_value=billing_store.default_billing_config())),
+            patch("app.routers.billing.ensure_plan_in_supabase", AsyncMock()),
+            patch("app.routers.billing.grant_or_extend_user_pass", AsyncMock(side_effect=RuntimeError("DB timeout"))),
+            patch("app.routers.billing_admin.db.update", mock_update),
+        ):
+            with self.assertRaises(HTTPException) as ctx:
+                await admin_verify_upi_order("ORD-FAIL-1", VerifyOrderReq(action="approve"), user=admin)
+            self.assertEqual(ctx.exception.status_code, 503)
+
+        self.assertEqual(mock_update.call_count, 2)
+        self.assertEqual(mock_update.call_args_list[0].kwargs["payload"], {"status": "completed"})
+        self.assertEqual(mock_update.call_args_list[1].kwargs["payload"], {"status": "pending_verification"})

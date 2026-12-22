@@ -140,6 +140,22 @@ async def admin_get_payment_proof(
     return {"ok": True, "url": f"data:{mime};base64,{encoded}"}
 
 
+def _resolve_plan_for_order(cfg: dict[str, Any], rec: dict[str, Any]) -> dict[str, Any]:
+    plan = next((p for p in (cfg.get("plans") or []) if p.get("id") == rec.get("plan_id")), None)
+    if plan:
+        return plan
+    return {
+        "id": str(rec.get("plan_id") or "all-1y"),
+        "package_id": str(rec.get("package_id") or "all-access"),
+        "package_name": str(rec.get("plan_name") or "Complete All-Exams Pass"),
+        "plan_name": str(rec.get("plan_name") or "1 Year All Exams Pass"),
+        "duration_days": int(rec.get("duration_days") or 365),
+        "price_inr": float(rec.get("original_amount") or rec.get("final_amount") or 149),
+        "includes": ["all", "ssc", "railway", "rrb", "cop", "ib", "dsssb"],
+        "is_active": True,
+    }
+
+
 @admin_router.post("/orders/{order_id}/verify")
 async def admin_verify_upi_order(
     order_id: str,
@@ -167,18 +183,7 @@ async def admin_verify_upi_order(
 
         if body.action == "approve":
             cfg = await _billing.load_billing_config(fresh=True)
-            plan = next((p for p in cfg["plans"] if p.get("id") == rec.get("plan_id")), None)
-            if not plan:
-                plan = {
-                    "id": str(rec.get("plan_id") or "all-1y"),
-                    "package_id": str(rec.get("package_id") or "all-access"),
-                    "package_name": str(rec.get("plan_name") or "Complete All-Exams Pass"),
-                    "plan_name": str(rec.get("plan_name") or "1 Year All Exams Pass"),
-                    "duration_days": int(rec.get("duration_days") or 365),
-                    "price_inr": float(rec.get("original_amount") or rec.get("final_amount") or 149),
-                    "includes": ["all", "ssc", "railway", "rrb", "cop", "ib", "dsssb"],
-                    "is_active": True,
-                }
+            plan = _resolve_plan_for_order(cfg, rec)
 
             await _billing.ensure_plan_in_supabase(plan)
 
@@ -193,7 +198,9 @@ async def admin_verify_upi_order(
                 },
                 payload={"status": "completed"},
             )
+            transitioned_pg = False
             if updated_pay:
+                transitioned_pg = True
                 if not payment_id:
                     payment_id = str(updated_pay[0].get("id") or "")
             elif payment_id:
@@ -214,14 +221,31 @@ async def admin_verify_upi_order(
                     },
                 )
                 if ins:
+                    transitioned_pg = True
                     payment_id = str(ins[0].get("id") or "")
 
-            new_exp_iso = await _billing.grant_or_extend_user_pass(
-                user_id=str(rec["user_id"]),
-                package_id=str(plan.get("package_id") or "all-access"),
-                duration_days=int(rec.get("duration_days") or plan.get("duration_days") or 365),
-                payment_id=payment_id or None,
-            )
+            try:
+                new_exp_iso = await _billing.grant_or_extend_user_pass(
+                    user_id=str(rec["user_id"]),
+                    package_id=str(plan.get("package_id") or "all-access"),
+                    duration_days=int(rec.get("duration_days") or plan.get("duration_days") or 365),
+                    payment_id=payment_id or None,
+                )
+            except Exception as exc:
+                # Roll back Postgres status so the order never gets stuck "completed" without a pass
+                if transitioned_pg:
+                    try:
+                        await db.update(
+                            "payments",
+                            filters={"order_id": db.eq_(order_id), "user_id": db.eq_(rec["user_id"]), "status": "eq.completed"},
+                            payload={"status": "pending_verification"},
+                        )
+                    except Exception:
+                        pass
+                raise HTTPException(
+                    status_code=503,
+                    detail="Pass activation failed — order kept in pending verification so you can retry.",
+                ) from exc
             _billing.invalidate_user_cache(str(rec["user_id"]))
 
             coupon_code = str(rec.get("coupon_code") or "").strip().upper()
@@ -327,3 +351,65 @@ async def admin_verify_upi_order(
         except Exception as exc:
             logger.warning("User payment rejection notify skipped for %s: %s", order_id, exc)
         return {"ok": True, "order": rec}
+
+
+@admin_router.post("/orders/{order_id}/retry-pass")
+async def admin_retry_pass_activation(
+    order_id: str,
+    user: AuthUser = Depends(require_admin),
+):
+    """Idempotent recovery: activate pass for a completed order whose pass grant failed."""
+    from app.routers import billing as _billing
+
+    async with _billing.orders_lock:
+        orders = await _billing.load_orders_index(fresh=True)
+        rec = orders.get(order_id)
+        if not rec:
+            raise HTTPException(status_code=404, detail="Order not found.")
+        if rec.get("status") != "completed":
+            raise HTTPException(
+                status_code=400,
+                detail=f"Order {order_id} is '{rec.get('status')}', not completed.",
+            )
+
+        cfg = await _billing.load_billing_config(fresh=True)
+        plan = _resolve_plan_for_order(cfg, rec)
+        await _billing.ensure_plan_in_supabase(plan)
+
+        payment_id = str(rec.get("payment_id") or "")
+        if not payment_id:
+            try:
+                pg_rows, _ = await db.select(
+                    "payments",
+                    select="id",
+                    filters={"order_id": db.eq_(order_id), "user_id": db.eq_(rec["user_id"])},
+                    limit=1,
+                )
+                if pg_rows:
+                    payment_id = str(pg_rows[0].get("id") or "")
+            except Exception:
+                pass
+
+        new_exp_iso = await _billing.grant_or_extend_user_pass(
+            user_id=str(rec["user_id"]),
+            package_id=str(plan.get("package_id") or "all-access"),
+            duration_days=int(rec.get("duration_days") or plan.get("duration_days") or 365),
+            payment_id=payment_id or None,
+        )
+        _billing.invalidate_user_cache(str(rec["user_id"]))
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        rec["payment_id"] = payment_id
+        rec["pass_exp"] = new_exp_iso
+        rec["verified_by"] = rec.get("verified_by") or user.email or user.username or user.id
+        rec["verified_at"] = rec.get("verified_at") or now_iso
+        rec["admin_note"] = rec.get("admin_note") or "Payment verified & pass activated"
+        orders[order_id] = rec
+        await _billing.save_orders_index(orders)
+        await _log_billing_audit(
+            user,
+            "verify_upi_retry_pass",
+            order_id,
+            {"target_user": rec.get("user_id"), "pass_exp": new_exp_iso},
+        )
+        return {"ok": True, "order": rec, "passExp": new_exp_iso}

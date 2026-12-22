@@ -52,6 +52,8 @@ async def _load_manifest_checked(
             m_part = re.match(r"^(.*)-part-(\d+)$", clean_id, re.I)
             if m_part:
                 cand_base, part_num = m_part.group(1), m_part.group(2)
+                if inferred_section and inferred_section.replace(" ", "").lower() != f"part-{part_num}":
+                    raise HTTPException(status_code=400, detail="Conflicting part and section parameters.")
                 try:
                     manifest = await b2_storage.get_json("private", f"tests/{cand_base}.json", ttl=QUIZ_STATIC_CACHE_TTL_SEC)
                     if isinstance(manifest, dict):
@@ -307,26 +309,31 @@ async def check_single_question(
     if sol is None:
         raise HTTPException(status_code=404, detail="Question data not found")
 
-    # Anti-farming (#4): if user checks answers before completing an attempt, lock out ranked at_no=1
+    # Anti-farming (#4): if user checks answers before completing an attempt, lock out ranked at_no=1.
+    # Also lock parent full-mock clean_id when checking inside a shared-manifest sectional.
     if user.role not in ("admin", "owner"):
-        try:
-            comp_rows, _ = await db.select(
-                "attempts",
-                select="id",
-                filters={"user_id": db.eq_(user.id), "quiz_id": db.eq_(effective_quiz_id), "status": "eq.completed"},
-                limit=1,
-            )
-            if not comp_rows:
-                await mark_key_ttl(f"pchk:{user.id}:{effective_quiz_id}", ttl_sec=86400.0)
-                try:
-                    await db.insert(
-                        "quiz_practice_locks",
-                        {"user_id": user.id, "quiz_id": effective_quiz_id},
-                        upsert=True,
-                    )
-                except Exception:
-                    pass
-        except Exception:
-            await mark_key_ttl(f"pchk:{user.id}:{effective_quiz_id}", ttl_sec=86400.0)
+        lock_targets = [effective_quiz_id]
+        if clean_id and clean_id.lower() != effective_quiz_id.lower():
+            lock_targets.append(clean_id)
+        for target_qid in lock_targets:
+            try:
+                comp_rows, _ = await db.select(
+                    "attempts",
+                    select="id",
+                    filters={"user_id": db.eq_(user.id), "quiz_id": db.eq_(target_qid), "status": "eq.completed"},
+                    limit=1,
+                )
+                if not comp_rows:
+                    await mark_key_ttl(f"pchk:{user.id}:{target_qid}", ttl_sec=86400.0)
+                    try:
+                        await db.insert(
+                            "quiz_practice_locks",
+                            {"user_id": user.id, "quiz_id": target_qid},
+                            upsert=True,
+                        )
+                    except Exception:
+                        pass
+            except Exception:
+                await mark_key_ttl(f"pchk:{user.id}:{target_qid}", ttl_sec=86400.0)
 
     return {"ok": True, "lid": body.lid, **sol}

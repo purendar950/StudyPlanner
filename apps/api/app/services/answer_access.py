@@ -196,9 +196,20 @@ def invalidate_answer_access(user_id: str | None = None) -> None:
 
 async def apply_practice_locks(user: AuthUser, quiz_ids: set[str]) -> None:
     """Mirror the /check anti-farming lock (#4) for pre-completion answer reveals."""
+    expanded: set[str] = set()
     for qid in quiz_ids:
         if not qid:
             continue
+        expanded.add(qid)
+        try:
+            man, sec = await resolve_manifest(qid, user_id=user.id)
+            if isinstance(man, dict) and sec:
+                base_id = str((man.get("meta") or {}).get("id") or "").strip()
+                if base_id and base_id.lower() != qid.lower():
+                    expanded.add(base_id)
+        except Exception:
+            pass
+    for qid in expanded:
         try:
             await mark_key_ttl(f"pchk:{user.id}:{qid}", ttl_sec=86400.0)
             await db.insert(

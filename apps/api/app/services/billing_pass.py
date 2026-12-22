@@ -126,7 +126,7 @@ async def grant_or_extend_user_pass(
 
     existing, _ = await db.select(
         "user_passes",
-        select="id,exp",
+        select="id,exp,last_payment_id",
         filters={"user_id": db.eq_(user_id), "package_id": db.eq_(package_id)},
         limit=1,
     )
@@ -135,6 +135,14 @@ async def grant_or_extend_user_pass(
             cur_exp = datetime.fromisoformat(str(existing[0]["exp"]).replace("Z", "+00:00"))
             if cur_exp.tzinfo is None:
                 cur_exp = cur_exp.replace(tzinfo=timezone.utc)
+            if payment_id and str(existing[0].get("last_payment_id") or "") == str(payment_id) and cur_exp > now_dt:
+                # Idempotent retry guard: this exact payment already activated/extended the pass
+                await db.update(
+                    "profiles",
+                    {"id": db.eq_(user_id)},
+                    {"is_paid": True, "expires_at": cur_exp.isoformat()},
+                )
+                return cur_exp.isoformat()
             if cur_exp > now_dt:
                 base_dt = cur_exp
         except Exception:

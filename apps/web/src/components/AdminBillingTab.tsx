@@ -189,6 +189,23 @@ export function AdminBillingTab({
     }
   }
 
+  async function handleRetryPass(orderId: string) {
+    setBusyOrderId(orderId);
+    try {
+      await apiJson(`/admin/billing/orders/${encodeURIComponent(orderId)}/retry-pass`, {
+        method: "POST",
+      });
+      onToast(`Pass activated for ${orderId}!`);
+      await loadOrders(statusFilter);
+      await loadConfig();
+      onVerified();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : "Could not activate pass");
+    } finally {
+      setBusyOrderId(null);
+    }
+  }
+
   async function handleOpenProof(order: BillingOrder) {
     if (!order.proof_key) return;
     try {
@@ -540,10 +557,23 @@ export function AdminBillingTab({
                       </button>
                     </div>
                   ) : (
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                      {ord.admin_note ? `Remark: ${ord.admin_note}` : null}
-                      {ord.verified_by ? ` · By ${ord.verified_by} on ${fmtDateTime(ord.verified_at)}` : null}
-                      {ord.pass_exp ? ` · Pass valid till ${fmtDateTime(ord.pass_exp)}` : null}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                        {ord.admin_note ? `Remark: ${ord.admin_note}` : null}
+                        {ord.verified_by ? ` · By ${ord.verified_by} on ${fmtDateTime(ord.verified_at)}` : null}
+                        {ord.pass_exp ? ` · Pass valid till ${fmtDateTime(ord.pass_exp)}` : null}
+                      </div>
+                      {isApproved && !ord.pass_exp ? (
+                        <button
+                          type="button"
+                          className="sp-btn sp-btn-primary"
+                          style={{ padding: "5px 11px", fontSize: 12 }}
+                          disabled={busyOrderId === ord.order_id}
+                          onClick={() => handleRetryPass(ord.order_id)}
+                        >
+                          <RefreshCw size={12} /> {busyOrderId === ord.order_id ? "Activating..." : "Retry Pass Activation"}
+                        </button>
+                      ) : null}
                     </div>
                   )}
                 </div>

@@ -549,25 +549,65 @@ async def get_related_pyqs(
     limit: int = Query(default=3, ge=1, le=6),
     user: AuthUser = Depends(require_user),
 ):
-    """Fetch real related PYQs on the same topic from Backblaze B2 Question Bank packs."""
+    """Fetch real related PYQs on the same topic — gated by quiz access, pass, or completed/practice attempt."""
+    from app.routers.quizzes import _load_manifest_checked
+    from app.services.answer_access import apply_practice_locks, get_answer_access, manifest_quids
+    from app.services.catalog_policy import _normalize_pkg_list, _user_has_pkg_access, infer_pkg_for_filename
+
+    await enforce_rate_limit(
+        "ai_related_pyqs",
+        user.id,
+        limit=20,
+        window_sec=60.0,
+        detail="Too many PYQ requests. Please wait a moment.",
+    )
+
     clean_quiz = "".join(c for c in quiz_id if c.isalnum() or c in ("-", "_"))
     pack_candidates: list[str] = []
+    manifest: dict[str, Any] | None = None
+    clean_base_id = clean_quiz
+    is_paid_pkg_user = user.role in ("admin", "owner")
+
+    access = await get_answer_access(user)
+    revealed_quids = access.earned_quids | access.practice_quids
+    blocked_quids: set[str] = set()
 
     if clean_quiz:
-        try:
-            manifest = await b2_storage.get_json("private", f"tests/{clean_quiz}.json")
-            pack_candidates.extend((manifest.get("pack_keys") or [])[:4])
-        except Exception:
-            pass
-
-    if not pack_candidates:
+        clean_base_id, resolved_sec, _, manifest = await _load_manifest_checked(clean_quiz, user)
+        eff_qid = f"{clean_base_id}-{resolved_sec.replace(' ', '').lower()}" if resolved_sec else clean_base_id
+        pack_candidates.extend((manifest.get("pack_keys") or [])[:4])
+        meta = manifest.get("meta") or {}
+        req_pkgs = _normalize_pkg_list(meta.get("pkg")) or [infer_pkg_for_filename(clean_base_id)]
+        if not is_paid_pkg_user:
+            is_paid_pkg_user = _user_has_pkg_access(req_pkgs, user)
+        q_quids = manifest_quids(manifest)
+        has_attempt_access = access.full or bool(q_quids & revealed_quids)
+        if not is_paid_pkg_user and not has_attempt_access:
+            raise HTTPException(
+                status_code=403,
+                detail="Submit this quiz (or use Practice / Pro Pass) to unlock related PYQs with answers.",
+            )
+        if not access.full:
+            # Never leak unsubmitted questions belonging to the active quiz
+            blocked_quids = q_quids - revealed_quids
+            if eff_qid in access.practice_quiz_ids or clean_base_id in access.practice_quiz_ids:
+                await apply_practice_locks(user, {eff_qid, clean_base_id})
+    else:
         prefix = "rrb" if clean_quiz.upper().startswith(("RRB", "NTPC", "ALP", "GROUP")) else "ssc"
+        if not is_paid_pkg_user:
+            is_paid_pkg_user = _user_has_pkg_access([prefix], user)
+        if not is_paid_pkg_user and not access.full:
+            raise HTTPException(
+                status_code=402,
+                detail="Pro Pass or an active quiz attempt is required to browse PYQs.",
+            )
         pack_candidates = [f"packs/{prefix}-qb-001.json", f"packs/{prefix}-qb-002.json"]
 
     want_topic = topic.strip().lower()
     want_subj = subject.strip().lower()
     matches: list[dict] = []
     fallback_subj: list[dict] = []
+    restrict_to_revealed = not (access.full or is_paid_pkg_user)
 
     for pk in pack_candidates:
         try:
@@ -577,7 +617,9 @@ async def get_related_pyqs(
         if not isinstance(pack, dict):
             continue
         for qid, body in pack.items():
-            if qid == exclude or not isinstance(body, dict):
+            if qid == exclude or qid in blocked_quids or not isinstance(body, dict):
+                continue
+            if restrict_to_revealed and qid not in revealed_quids:
                 continue
             q_tp = str(body.get("topic") or "").strip().lower()
             q_sb = str(body.get("subject") or "").strip().lower()

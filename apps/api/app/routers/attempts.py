@@ -94,9 +94,63 @@ async def _has_practice_lock(user_id: str, quiz_id: str, run_mode: str = "cbt") 
             filters={"user_id": db.eq_(user_id), "quiz_id": db.eq_(quiz_id)},
             limit=1,
         )
-        return bool(rows)
+        if rows:
+            return True
+        # Guard against sectional-blank answer farming: if a completed or practice
+        # sectional/part attempt exists for this parent mock before the full mock
+        # has ever been completed, treat the full mock as practice-locked.
+        own_comp, _ = await db.select(
+            "attempts",
+            select="id",
+            filters={"user_id": db.eq_(user_id), "quiz_id": db.eq_(quiz_id), "status": "eq.completed"},
+            limit=1,
+        )
+        if not own_comp:
+            sec_rows, _ = await db.select(
+                "attempts",
+                select="id,status,resume_state",
+                filters={"user_id": db.eq_(user_id), "quiz_id": f"like.{quiz_id}-%"},
+                limit=10,
+            )
+            for sr in sec_rows:
+                st = str(sr.get("status") or "")
+                rs = sr.get("resume_state") if isinstance(sr.get("resume_state"), dict) else {}
+                rm = str(rs.get("runMode") or "").lower()
+                if st == "completed" or (st == "in_progress" and rm.startswith("practice")):
+                    return True
+        return False
     except Exception:
         return False
+
+
+async def _lock_parent_full_mock_if_sectional(
+    user_id: str,
+    quiz_id: str,
+    manifest: dict[str, Any],
+    sec_filter: str | None,
+) -> None:
+    """Submitting/practicing a sectional must prevent a later ranked at_no=1 on the parent mock."""
+    if not sec_filter:
+        return
+    base_id = str((manifest.get("meta") or {}).get("id") or "").strip()
+    if not base_id or base_id.lower() == quiz_id.lower():
+        return
+    try:
+        comp_rows, _ = await db.select(
+            "attempts",
+            select="id",
+            filters={"user_id": db.eq_(user_id), "quiz_id": db.eq_(base_id), "status": "eq.completed"},
+            limit=1,
+        )
+        if not comp_rows:
+            await mark_key_ttl(f"pchk:{user_id}:{base_id}", ttl_sec=86400.0)
+            await db.insert(
+                "quiz_practice_locks",
+                {"user_id": user_id, "quiz_id": base_id},
+                upsert=True,
+            )
+    except Exception as exc:
+        logger.warning("Failed to lock parent full mock %s after sectional %s: %s", base_id, quiz_id, exc)
 
 
 async def _record_question_stats(quiz_id: str, detail_source: dict[str, dict[str, Any]]) -> None:
@@ -528,6 +582,9 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         await _mark_session_completed(user.id, body.quizId, sid)
     if paused_sid and paused_sid != sid:
         await _mark_session_completed(user.id, body.quizId, paused_sid)
+
+    if user.role not in ("admin", "owner"):
+        await _lock_parent_full_mock_if_sectional(user.id, body.quizId, man, sec_filter)
 
     if int(row["at_no"] or 1) == 1 and not practice_locked:
         await _record_question_stats(body.quizId, scored["qDetails"])

@@ -450,7 +450,7 @@ async def enforce_effective_quiz_access(
 
     base_id = str(meta.get("id") or clean_q)
     effective_id = clean_q
-    if resolved_section and "-" not in effective_id[len(base_id):]:
+    if resolved_section:
         sec_slug = resolved_section.replace(" ", "").lower()
         if not effective_id.lower().endswith(f"-{sec_slug}"):
             effective_id = f"{base_id}-{sec_slug}"
