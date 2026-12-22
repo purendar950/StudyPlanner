@@ -90,7 +90,7 @@ async def list_plans(user: AuthUser = Depends(require_user)) -> list[dict]:
     if user is None:
         raise HTTPException(status_code=401, detail="Authentication required")
     try:
-        rows, _ = await db.select("planner_plans", filters={"user_id": f"eq.{user.id}"})
+        rows, _ = await db.select("planner_plans", filters={"user_id": f"eq.{user.id}"}, order="created_at.desc")
         return rows
     except Exception:
         return []  # base planner tables may not exist yet on this deployment
@@ -141,6 +141,19 @@ def _effective_attempt_quiz_id(quiz_id: str, section: str = "") -> str:
 def _like_prefix_filter(prefix: str) -> str:
     escaped = str(prefix).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_").replace("*", "")
     return f"ilike.{escaped}*"
+
+
+async def _attempted_markers(user_id: str) -> set[tuple[str, str]]:
+    """Completed attempts, in the form planner_scope.is_scheduled understands."""
+    try:
+        rows, _ = await db.select(
+            "attempts", select="quiz_id",
+            filters={"user_id": f"eq.{user_id}", "status": "eq.completed"},
+            order="created_at.desc", limit=5000,
+        )
+    except Exception:
+        return set()
+    return {("@attempted", str(r.get("quiz_id") or "").strip().lower()) for r in rows}
 
 
 def _item_out(r: dict) -> dict:
@@ -293,9 +306,9 @@ async def create_item(body: dict, user: AuthUser = Depends(require_user)) -> dic
     priority = str(body.get("priority") or "medium")
     if priority not in {"low", "medium", "high"}:
         priority = "medium"
-    scheduled = str(body.get("date") or date.today().isoformat())[:10]
+    scheduled = str(body.get("date") or planner_schedule.today_ist().isoformat())[:10]
     if len(scheduled) != 10 or scheduled[4] != "-" or scheduled[7] != "-":
-        scheduled = date.today().isoformat()
+        scheduled = planner_schedule.today_ist().isoformat()
     exam = str(body.get("exam") or "").strip()[:20] or "General"
     time_slot = str(body.get("time") or "").strip()[:40] or "Anytime"
     row = {
@@ -395,8 +408,8 @@ async def reschedule_overdue(body: RescheduleOverdueReq, user: AuthUser = Depend
         raise HTTPException(status_code=401, detail="Authentication required")
     await enforce_rate_limit("planner_reschedule", user.id, limit=15, window_sec=60.0)
     try:
-        start_raw = str(body.startDate or "").strip()[:10] or date.today().isoformat()
-        start_dt = max(date.fromisoformat(start_raw), date.today())
+        start_raw = str(body.startDate or "").strip()[:10] or planner_schedule.today_ist().isoformat()
+        start_dt = max(date.fromisoformat(start_raw), planner_schedule.today_ist())
     except ValueError:
         raise HTTPException(status_code=400, detail="startDate must be YYYY-MM-DD") from None
 
@@ -445,7 +458,7 @@ async def create_plan(body: dict, user: AuthUser = Depends(require_user)) -> dic
         "exam": str(body.get("exam") or "cgl"),
         "board": str(body.get("board") or "ssc"),
         "attempts_key": str(body.get("attemptsKey") or "default"),
-        "start_date": str(body.get("startDate") or date.today().isoformat()),
+        "start_date": str(body.get("startDate") or planner_schedule.today_ist().isoformat()),
         "target_date": body.get("targetDate") or None,
         "tests_per_day": 1,
         "status": "active",
@@ -488,7 +501,9 @@ async def preview_mocks(body: GenerateMocksReq, user: AuthUser = Depends(require
         e["testUrl"] = planner_catalog.build_test_url(e)
     item_rows, _ = await db.select("planner_items", filters={"user_id": f"eq.{user.id}"}, limit=5000)
     existing = [planner_schedule.identity_from_row(r) for r in item_rows]
-    today = date.today().isoformat()
+    attempted = (set(), await _attempted_markers(user.id))
+    flat = [e for e in flat if not planner_scope.is_scheduled(e, attempted)]
+    today = planner_schedule.today_ist().isoformat()
     start = max(body.startDate, today)
     scheduled = planner_schedule.distribute(start, body.targetDate, body.daysOfWeek, body.mix, flat, existing)[:200]
     return {"items": [{"date": s["date"], "title": s["entry"].get("title", ""), "kind": s["entry"].get("kind", ""),
@@ -522,8 +537,10 @@ async def generate_mocks(body: GenerateMocksReq, user: AuthUser = Depends(requir
 
     item_rows, _ = await db.select("planner_items", filters={"user_id": f"eq.{user.id}"}, limit=5000)
     existing = [planner_schedule.identity_from_row(r) for r in item_rows]
+    attempted = (set(), await _attempted_markers(user.id))
+    flat = [e for e in flat if not planner_scope.is_scheduled(e, attempted)]
     # I4: never write into the past; cap total items at a sane limit
-    today = date.today().isoformat()
+    today = planner_schedule.today_ist().isoformat()
     start = max(body.startDate, today)
     scheduled = planner_schedule.distribute(start, body.targetDate, body.daysOfWeek, body.mix, flat, existing)
     scheduled = scheduled[:200]
@@ -597,6 +614,8 @@ async def get_catalog_scope(
         except Exception:
             existing_rows = []
     existing = planner_scope.existing_index(existing_rows)
+    if user is not None:
+        existing[1].update(await _attempted_markers(user.id))
     return planner_scope.scope_payload(
         scope, exam=exam_l, board=board_l, user=user, existing=existing
     )
@@ -686,8 +705,8 @@ async def add_mocks(body: AddMocksReq, user: AuthUser = Depends(require_user)) -
         )
     per_day = max(1, min(int(body.perDay or 1), planner_scope.MAX_PER_DAY))
     try:
-        start_raw = str(body.startDate or "").strip()[:10] or date.today().isoformat()
-        start = max(date.fromisoformat(start_raw), date.today())  # never schedule into the past
+        start_raw = str(body.startDate or "").strip()[:10] or planner_schedule.today_ist().isoformat()
+        start = max(date.fromisoformat(start_raw), planner_schedule.today_ist())  # never schedule into the past
     except ValueError:
         raise HTTPException(status_code=400, detail="startDate must be YYYY-MM-DD") from None
 
@@ -713,6 +732,7 @@ async def add_mocks(body: AddMocksReq, user: AuthUser = Depends(require_user)) -
         "planner_items", filters={"user_id": f"eq.{user.id}"}, limit=5000
     )
     existing = planner_scope.existing_index(item_rows)
+    existing[1].update(await _attempted_markers(user.id))
     candidates = planner_scope.available_entries(
         entries, kind=kind, section=body.section, existing=existing
     )
@@ -758,8 +778,8 @@ async def add_selected_mocks(body: AddSelectedMocksReq, user: AuthUser = Depends
         raise HTTPException(status_code=404, detail="Plan not found")
 
     try:
-        start_raw = str(body.startDate or "").strip()[:10] or date.today().isoformat()
-        start = max(date.fromisoformat(start_raw), date.today())
+        start_raw = str(body.startDate or "").strip()[:10] or planner_schedule.today_ist().isoformat()
+        start = max(date.fromisoformat(start_raw), planner_schedule.today_ist())
     except ValueError:
         raise HTTPException(status_code=400, detail="startDate must be YYYY-MM-DD") from None
 

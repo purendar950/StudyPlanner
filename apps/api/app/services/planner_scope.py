@@ -415,6 +415,11 @@ def is_scheduled(entry: dict[str, Any], existing: tuple[set[str], set[tuple[str,
         return False
     ids, pairs = existing
     sec = str(entry.get("section") or "").strip().lower()
+    # Already attempted (stored as "<id>" or "<id>-<section slug>")
+    slug = "".join(sec.split())
+    attempt_id = str(entry.get("id") or "") + (f"-{slug}" if slug else "")
+    if ("@attempted", attempt_id.lower()) in pairs:
+        return True
     if planner_schedule.identity(entry) in ids:
         return True
     return (str(entry.get("id") or ""), sec) in pairs
