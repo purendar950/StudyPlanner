@@ -18,6 +18,17 @@ from app.core.supabase_db import db
 from app.routers.ai import AiChatRequest, ChatMessage, CustomProviderConfig, ai_chat
 from app.routers.mistakes import TIME_SINK_SEC, _load_manifest_for_quiz, _ordered_slots
 from app.services.attempt_scoring import enforce_quiz_access
+from app.services.builder_matcher import (
+    RRB_EXAM_IDS,
+    clean_html_text,
+    detect_return_all,
+    detect_topics_in_prompt,
+    expand_topic_terms,
+    has_term,
+    infer_marking_scheme,
+    match_question_topic,
+    question_has_diagram,
+)
 from app.services.quiz_assembler import LANG_FIELDS, STR_FIELDS, _fill_lang
 from app.services.quiz_assembler import parse_response_stream
 
@@ -145,7 +156,7 @@ class BlueprintSection(BaseModel):
     name: str = "Mixed Section"
     subject: str = "ALL"
     topics: list[str] = Field(default_factory=list)
-    count: int = Field(default=25, ge=1, le=150)
+    count: int = Field(default=25, ge=1, le=500)
 
 
 class QuizBlueprint(BaseModel):
@@ -155,12 +166,20 @@ class QuizBlueprint(BaseModel):
     difficulty: str = "all"  # all | easy | medium | hard
     excludeAttempted: bool = False
     onlyMistakes: bool = False
+    onlyWithDiagram: bool = False
+    returnAll: bool = False
+    excludedTests: list[str] = Field(default_factory=list)
     shuffle: bool = True
     durationMinutes: int = Field(default=0, ge=0, le=300)
     correctScore: float = 2.0
     negativeScore: float = 0.5
     broadenIfShort: bool = False
     sections: list[BlueprintSection] = Field(default_factory=list)
+
+
+# Lightweight in-process question metadata index: pack_key -> {quid: (norm_subj, has_diagram, stem_en_l)}
+_PACK_META_CACHE: dict[str, dict[str, tuple[str, bool, str]]] = {}
+BUILDER_B2_TTL_SEC = 21600
 
 
 def _builder_hmac_key() -> bytes:
@@ -473,65 +492,54 @@ def _user_has_entry_access(entry: dict[str, Any], user: AuthUser) -> bool:
     return False
 
 
-def _expand_topic_terms(topics: list[str]) -> list[str]:
-    terms: list[str] = []
-    for raw in topics:
-        tl = raw.strip().lower()
-        if not tl:
-            continue
-        terms.append(tl)
-        for key, syns in TOPIC_SYNONYMS.items():
-            if tl == key or any(tl in s or s in tl for s in syns):
-                terms.extend(syns)
-                terms.append(key)
-    dedup: list[str] = []
-    seen: set[str] = set()
-    for t in terms:
-        if t and t not in seen:
-            seen.add(t)
-            dedup.append(t)
-    return dedup
+def _expand_topic_terms(topics: list[str]) -> tuple[list[str], list[str]]:
+    return expand_topic_terms(topics)
 
 
 def _deterministic_parse_prompt(prompt: str) -> QuizBlueprint:
     p = prompt.strip()
     pl = p.lower()
 
-    # 1. Detect exams
+    # 1. Detect exams (check specific NTPC Grad / UG before generic NTPC)
     exams: list[str] = []
-    exam_patterns: list[tuple[list[str], str]] = [
-        (["cgl"], "cgl"),
-        (["chsl"], "chsl"),
-        (["mts"], "mts"),
-        (["cpo"], "cpo"),
-        (["steno", "stenographer"], "steno"),
-        (["selection post", "phase"], "selection-post"),
-        (["ssc gd", "gd constable", " gd "], "gd"),
-        (["ssc je"], "je"),
-        (["head constable", "awo", "tpo"], "dp-head-constable"),
-        (["delhi police"], "delhi-police"),
-        (["75 day", "75-day", "hard challenge"], "challenge-75"),
-        (["ntpc graduate", "ntpcg", "ntpc grad"], "ntpcg"),
-        (["ntpc ug", "ntpc undergraduate"], "ntpc-ug"),
-        (["ntpc"], "ntpcg"),
-        (["group d", "group-d"], "group-d"),
-        (["alp", "loco pilot"], "alp"),
-        (["rrb je"], "rrb-je"),
-        (["technician gr 1", "grade 1", "grade i"], "rrb-technician-gr1"),
-        (["technician", "tech gr 3"], "rrb-technician-gr3"),
-        (["section controller"], "rrb-section-controller"),
-        (["computer operator", "upp cop", "up police computer"], "upp-cop"),
+    has_ntpc_grad = any(k in pl for k in ("ntpc graduate", "ntpcg", "ntpc grad"))
+    has_ntpc_ug = any(k in pl for k in ("ntpc ug", "ntpc undergraduate"))
+    exam_patterns: list[tuple[list[str], list[str]]] = [
+        (["cgl"], ["cgl"]),
+        (["chsl"], ["chsl"]),
+        (["mts"], ["mts"]),
+        (["cpo"], ["cpo"]),
+        (["steno", "stenographer"], ["steno"]),
+        (["selection post", "phase"], ["selection-post"]),
+        (["ssc gd", "gd constable", " gd "], ["gd"]),
+        (["ssc je"], ["je"]),
+        (["head constable", "awo", "tpo"], ["dp-head-constable"]),
+        (["delhi police"], ["delhi-police"]),
+        (["75 day", "75-day", "hard challenge"], ["challenge-75"]),
+        (["group d", "group-d"], ["group-d"]),
+        (["alp", "loco pilot"], ["alp"]),
+        (["rrb je"], ["rrb-je"]),
+        (["technician gr 1", "grade 1", "grade i"], ["rrb-technician-gr1"]),
+        (["technician", "tech gr 3"], ["rrb-technician-gr3"]),
+        (["section controller"], ["rrb-section-controller"]),
+        (["computer operator", "upp cop", "up police computer"], ["upp-cop", "cop-section"]),
     ]
-    for kws, eid in exam_patterns:
+    if has_ntpc_grad:
+        exams.append("ntpcg")
+    if has_ntpc_ug:
+        exams.append("ntpc-ug")
+    if not has_ntpc_grad and not has_ntpc_ug and "ntpc" in pl:
+        exams.extend(["ntpcg", "ntpc-ug"])
+
+    for kws, eids in exam_patterns:
         if any(kw in f" {pl} " if kw.strip() != kw else kw in pl for kw in kws):
-            if eid not in exams:
-                exams.append(eid)
-            if eid == "upp-cop" and "cop-section" not in exams:
-                exams.append("cop-section")
+            for eid in eids:
+                if eid not in exams:
+                    exams.append(eid)
 
     if not exams:
         if "railway" in pl or "rrb" in pl:
-            exams = ["ntpcg", "group-d", "alp"]
+            exams = ["ntpcg", "ntpc-ug", "group-d", "alp", "rrb-je", "rrb-technician-gr1", "rrb-technician-gr3", "rrb-section-controller"]
         elif "ssc" in pl:
             exams = ["cgl", "chsl", "mts"]
 
@@ -548,7 +556,7 @@ def _deterministic_parse_prompt(prompt: str) -> QuizBlueprint:
     if not years and any(w in pl for w in ("latest", "recent", "new")):
         years = ["2026", "2025"]
 
-    # 3. Difficulty & personal history flags
+    # 3. Difficulty & personal history / diagram flags
     difficulty = "all"
     if any(w in pl for w in ("hard", "tough", "difficult", "tricky")):
         difficulty = "hard"
@@ -559,33 +567,43 @@ def _deterministic_parse_prompt(prompt: str) -> QuizBlueprint:
 
     only_mistakes = any(w in pl for w in ("mistake", "wrong", "weak", "error log", "time sink"))
     exclude_attempted = any(w in pl for w in ("unattempted", "fresh", "new question", "never attempted", "not attempted"))
+    only_with_diagram = any(
+        w in pl
+        for w in ("with diagram", "with image", "with figure", "with picture", "diagram only", "image only", "chart image")
+    )
 
-    # 4. Global count
+    # 4. Global count & "ALL matching" detection
     m_cnt = re.search(r"\b(\d{1,3})\s*(?:q|qs|ques|question|questions|mcqs|mcq)\b", pl)
+    has_explicit_count = False
     if m_cnt:
         global_cnt = int(m_cnt.group(1))
+        has_explicit_count = True
     else:
         pl_no_min = re.sub(r"\b\d{1,3}\s*(?:min|mins|minute|minutes)\b", " ", pl)
-        nums = [int(x) for x in re.findall(r"\b(\d{1,3})\b", pl_no_min) if 5 <= int(x) <= 150]
-        global_cnt = nums[0] if nums else 25
-    global_cnt = max(5, min(150, global_cnt))
+        nums = [int(x) for x in re.findall(r"\b(\d{1,3})\b", pl_no_min) if 5 <= int(x) <= 500]
+        if nums:
+            global_cnt = nums[0]
+            has_explicit_count = True
+        else:
+            global_cnt = 25
+
+    return_all = detect_return_all(pl, has_explicit_count)
+    global_cnt = 500 if return_all else max(5, min(500, global_cnt))
 
     # 5. Duration
     m_dur = re.search(r"\b(\d{1,3})\s*(?:min|mins|minute|minutes)\b", pl)
     dur_mins = int(m_dur.group(1)) if m_dur else 0
 
-    # 6. Detect explicit topics from TOPIC_SYNONYMS
-    matched_topics: list[tuple[str, str]] = []
-    for canon_topic, syns in TOPIC_SYNONYMS.items():
-        if any(s in pl for s in syns):
-            subj = _norm_subject(canon_topic)
-            matched_topics.append((canon_topic, subj))
+    # 6. Strict word-boundary topic detection (fixes "di" matching discount/distance/coordinate!)
+    detected_topic_keys = detect_topics_in_prompt(pl)
+    matched_topics: list[tuple[str, str]] = [(canon, _norm_subject(canon)) for canon in detected_topic_keys]
 
     # 7. Detect explicit sections / subjects
     is_full_mock = any(w in pl for w in ("full mock", "full paper", "tier 1", "tier-1", "tier 2", "cbt 1", "cbt-1"))
     sections: list[BlueprintSection] = []
 
     if is_full_mock and not matched_topics:
+        return_all = False
         if any(e in exams for e in ("ntpcg", "ntpc-ug", "group-d", "alp")):
             sections = [
                 BlueprintSection(name="General Awareness", subject="General Awareness", count=40),
@@ -607,16 +625,14 @@ def _deterministic_parse_prompt(prompt: str) -> QuizBlueprint:
                 BlueprintSection(name="English", subject="English", count=25),
             ]
     elif matched_topics:
-        # Group matched topics by subject if multiple subjects, or create topic section
         by_subj: dict[str, list[str]] = {}
         for tp, sb in matched_topics:
             by_subj.setdefault(sb, []).append(tp)
-        per_sec = max(5, round(global_cnt / len(by_subj)))
+        per_sec = 500 if return_all else max(5, round(global_cnt / len(by_subj)))
         for sb, tps in by_subj.items():
             label = " + ".join(t.title() for t in tps[:2]) if len(by_subj) == 1 else sb
             sections.append(BlueprintSection(name=label, subject=sb, topics=tps, count=per_sec))
     else:
-        # Subject-level prompt?
         detected_subjs: list[str] = []
         subj_kws = [
             ("Maths", ["math", "maths", "quant", "arithmetic"]),
@@ -632,18 +648,20 @@ def _deterministic_parse_prompt(prompt: str) -> QuizBlueprint:
                 detected_subjs.append(s_name)
 
         if detected_subjs:
-            per_sec = max(5, round(global_cnt / len(detected_subjs)))
+            per_sec = 500 if return_all else max(5, round(global_cnt / len(detected_subjs)))
             for sb in detected_subjs:
                 sections.append(BlueprintSection(name=sb, subject=sb, topics=[], count=per_sec))
         else:
             sections = [BlueprintSection(name="Custom Practice Mix", subject="ALL", topics=[], count=global_cnt)]
 
     exam_str = ", ".join(EXAM_CATALOG_LABELS[e][0] for e in exams[:2]) if exams else "All Exams"
+    if len(exams) > 2:
+        exam_str = f"{exam_str} +{len(exams) - 2}"
     yr_str = f" ({', '.join(years[:3])})" if years else ""
     sec_str = " + ".join(s.name for s in sections[:2])
     title = f"AI Builder · {exam_str}{yr_str} · {sec_str}"[:90]
 
-    c_score, n_score = (3.0, 1.0) if "tier 2" in pl or "mts" in exams else (1.0, 0.25) if any(e in exams for e in ("cpo", "steno", "delhi-police")) else (2.0, 0.5)
+    c_score, n_score = infer_marking_scheme(exams, pl)
     return QuizBlueprint(
         title=title,
         exams=exams,
@@ -651,6 +669,8 @@ def _deterministic_parse_prompt(prompt: str) -> QuizBlueprint:
         difficulty=difficulty,
         excludeAttempted=exclude_attempted,
         onlyMistakes=only_mistakes,
+        onlyWithDiagram=only_with_diagram,
+        returnAll=return_all,
         shuffle=True,
         durationMinutes=dur_mins,
         correctScore=c_score,
@@ -775,18 +795,31 @@ async def parse_builder_prompt(body: ParsePromptReq, user: AuthUser = Depends(re
                     if diff not in ("all", "easy", "medium", "hard"):
                         diff = fallback.difficulty
                     used_ai = True
+                    eff_exams = cleaned_exams or fallback.exams
+                    eff_return_all = bool(fallback.returnAll)
+                    c_def, n_def = infer_marking_scheme(eff_exams, body.prompt.lower())
                     bp = QuizBlueprint(
                         title=str(parsed.get("title") or fallback.title)[:90],
-                        exams=cleaned_exams or fallback.exams,
+                        exams=eff_exams,
                         years=cleaned_years or fallback.years,
                         difficulty=diff,
                         excludeAttempted=bool(parsed.get("excludeAttempted", fallback.excludeAttempted)),
                         onlyMistakes=bool(parsed.get("onlyMistakes", fallback.onlyMistakes)),
+                        onlyWithDiagram=fallback.onlyWithDiagram,
+                        returnAll=eff_return_all,
                         shuffle=True,
                         durationMinutes=max(0, min(300, int(parsed.get("durationMinutes") or fallback.durationMinutes))),
-                        correctScore=float(parsed.get("correctScore") or fallback.correctScore),
-                        negativeScore=float(parsed.get("negativeScore") if parsed.get("negativeScore") is not None else fallback.negativeScore),
-                        sections=secs,
+                        correctScore=c_def if (set(eff_exams) & RRB_EXAM_IDS) else float(parsed.get("correctScore") or c_def),
+                        negativeScore=n_def if (set(eff_exams) & RRB_EXAM_IDS) else float(parsed.get("negativeScore") if parsed.get("negativeScore") is not None else n_def),
+                        sections=[
+                            BlueprintSection(
+                                name=s.name,
+                                subject=s.subject,
+                                topics=s.topics,
+                                count=500 if eff_return_all else s.count,
+                            )
+                            for s in secs
+                        ],
                     )
                     return {"blueprint": bp.model_dump(), "usedAi": used_ai}
         except Exception:
@@ -796,19 +829,19 @@ async def parse_builder_prompt(body: ParsePromptReq, user: AuthUser = Depends(re
 
 
 async def _get_user_question_sets(user: AuthUser) -> tuple[set[str], set[str]]:
-    """Return (attempted_quids, active_mistake_quids) for the user."""
+    """Return (attempted_quids, active_mistake_quids) for the user across full history."""
     attempted_rows, _ = await db.select(
         "attempts",
         select="quiz_id,response_stream,sections",
         filters={"user_id": f"eq.{user.id}", "status": "eq.completed"},
         order="created_at.desc",
-        limit=160,
+        limit=1500,
     )
     resolved_rows, _ = await db.select(
         "mistake_resolutions",
         select="quid",
         filters={"user_id": f"eq.{user.id}"},
-        limit=3000,
+        limit=5000,
     )
     resolved_set = {str(r["quid"]) for r in resolved_rows if r.get("quid")}
 
@@ -816,16 +849,29 @@ async def _get_user_question_sets(user: AuthUser) -> tuple[set[str], set[str]]:
     mistake_quids: set[str] = set()
     latest_ok: set[str] = set()
 
-    # Load unique manifests concurrently
-    qids_ordered = list(dict.fromkeys(str(r.get("quiz_id") or "") for r in attempted_rows if r.get("quiz_id")))[:60]
-    manifests = await asyncio.gather(*[_load_manifest_for_quiz(qid, user_id=user.id) for qid in qids_ordered])
+    # Load unique manifests concurrently (covers migrated MMH accounts cleanly)
+    sem = asyncio.Semaphore(24)
+    qids_ordered = list(dict.fromkeys(str(r.get("quiz_id") or "") for r in attempted_rows if r.get("quiz_id")))[:250]
+
+    async def _get_man(qid: str):
+        async with sem:
+            return await _load_manifest_for_quiz(qid, user_id=user.id)
+
+    manifests = await asyncio.gather(*[_get_man(qid) for qid in qids_ordered])
     man_map = dict(zip(qids_ordered, manifests))
     pack_keys: set[str] = set()
     for man, _ in manifests:
         if man:
             pack_keys.update(man.get("pack_keys") or [])
 
-    packs = await asyncio.gather(*[b2_storage.get_json("private", pk) for pk in list(pack_keys)[:80]])
+    async def _get_pack(pk: str):
+        async with sem:
+            try:
+                return await b2_storage.get_json("private", pk, ttl=BUILDER_B2_TTL_SEC)
+            except Exception:
+                return None
+
+    packs = await asyncio.gather(*[_get_pack(pk) for pk in sorted(pack_keys)[:200]])
     qbank: dict[str, dict[str, Any]] = {}
     for pd in packs:
         if isinstance(pd, dict):
@@ -856,13 +902,21 @@ async def _get_user_question_sets(user: AuthUser) -> tuple[set[str], set[str]]:
     return attempted_quids, mistake_quids
 
 
-def _score_candidate_entry(entry: dict[str, Any], exams: set[str], years: set[str], sec: BlueprintSection, terms: list[str]) -> int:
+def _score_candidate_entry(
+    entry: dict[str, Any],
+    exams: set[str],
+    years: set[str],
+    sec: BlueprintSection,
+    topic_terms: list[str],
+    excluded_tests: set[str] | None = None,
+) -> int:
+    if excluded_tests and entry["test_id"] in excluded_tests:
+        return -1
+
     # Check exam & year match
     if exams and entry["exam"] not in exams:
-        # Allow aggregated ssc-sub / rrb-sub only if exam belongs to same package and year matches
         if entry["exam"] not in ("ssc", "ssc-sub", "exam-ssc-sub", "rrb", "rrb-sub", "rrb-sci-chapter", "rrb-gc-maths"):
             return -1
-        # Check pkg compatibility
         wanted_pkgs = {EXAM_CATALOG_LABELS.get(e, ("", ""))[1] for e in exams}
         if entry["pkg"] not in wanted_pkgs:
             return -1
@@ -874,16 +928,15 @@ def _score_candidate_entry(entry: dict[str, Any], exams: set[str], years: set[st
     sec_subj = sec.subject
     if sec_subj != "ALL" and (entry["kind"] == "chapter" or entry["topic"]):
         if entry["subject"] != sec_subj:
-            # Allow Science <-> General Awareness bridge for GK tests
             if not ({entry["subject"], sec_subj} <= {"Science", "General Awareness"}):
                 return -1
 
-    # Topic scoring
-    if terms:
+    # Strict word-boundary topic scoring (never substring leak like "di" in "discount"/"distance")
+    if topic_terms:
         if entry["kind"] == "chapter" or entry["topic"]:
             tp_text = f"{entry['topic_l']} {entry['title'].lower()}"
-            if any(term in tp_text or tp_text in term for term in terms):
-                score = 100
+            if any(has_term(tp_text, term) for term in topic_terms):
+                score = 140
                 if entry["exam"] in exams:
                     score += 40
                 if years and entry["year"] in years:
@@ -892,15 +945,15 @@ def _score_candidate_entry(entry: dict[str, Any], exams: set[str], years: set[st
                     score += 5
                 return score
             return -1
-        # Full mock or subject paper could contain the topic inside questions
-        score = 20
+        # Full mock or subject paper may contain matching topic questions inside its packs
+        score = 30
         if entry["exam"] in exams:
-            score += 25
+            score += 30
         if years and entry["year"] in years:
             score += 20
         return score
 
-    # No topic filter: full/subject/chapter all valid, prefer full mocks for multi-subject mocks, else match subject
+    # No topic filter: full/subject/chapter all valid
     score = 50
     if entry["exam"] in exams:
         score += 30
@@ -911,28 +964,27 @@ def _score_candidate_entry(entry: dict[str, Any], exams: set[str], years: set[st
     return score
 
 
-def _question_matches_section(q: dict[str, Any], q_sec_name: str, sec: BlueprintSection, terms: list[str]) -> bool:
-    q_subj = _norm_subject(q.get("subject"), q_sec_name)
+def _question_matches_section(
+    q: dict[str, Any],
+    q_sec_name: str,
+    sec: BlueprintSection,
+    topic_terms: list[str],
+    stem_phrases: list[str],
+    norm_subj_override: str | None = None,
+    stem_en_lower: str | None = None,
+) -> str | None:
+    q_subj = norm_subj_override or _norm_subject(q.get("subject"), q_sec_name)
     if sec.subject != "ALL":
         if q_subj != sec.subject:
             if not ({q_subj, sec.subject} <= {"Science", "General Awareness"}):
-                return False
+                return None
 
-    if not terms:
-        return True
-
-    q_tp = str(q.get("topic") or "").lower()
-    if q_tp and any(t in q_tp or q_tp in t for t in terms):
-        return True
-    # Fallback text check in question stem for untagged questions
-    q_en = re.sub(r"<[^>]+>", " ", str((q.get("question") or {}).get("en") if isinstance(q.get("question"), dict) else (q.get("question") or ""))).lower()
-    return any(len(t) >= 5 and t in q_en for t in terms[:4])
+    return match_question_topic(q, topic_terms, stem_phrases, stem_en_lower=stem_en_lower)
 
 
 @router.post("/generate")
 async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_user)):
-    # Rate-limit AI mock generation: expensive LLM + catalog operation.
-    await enforce_rate_limit("builder_generate", user.id, limit=10, window_sec=60.0)
+    await enforce_rate_limit("builder_generate", user.id, limit=12, window_sec=60.0)
     if not bp.sections:
         raise HTTPException(status_code=400, detail="Add at least one section to generate a test.")
 
@@ -942,14 +994,13 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
 
     exams_set = {e.lower() for e in bp.exams if e}
     years_set = {y.lower() for y in bp.years if y}
+    excluded_set = {str(t).strip() for t in (bp.excludedTests or []) if str(t).strip()}
 
-    # Optional personal history sets (only fetched if needed!)
     attempted_quids: set[str] = set()
     mistake_quids: set[str] = set()
     if bp.excludeAttempted or bp.onlyMistakes:
         attempted_quids, mistake_quids = await _get_user_question_sets(user)
 
-    # Track total locked stats across prompt
     locked_test_ids: set[str] = set()
     locked_qs_est = 0
     locked_pkgs: set[str] = set()
@@ -964,19 +1015,24 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
     global_seen_quids: set[str] = set()
     global_seen_stems: set[str] = set()
 
-    total_requested = sum(s.count for s in bp.sections)
+    total_requested = 0 if bp.returnAll else sum(s.count for s in bp.sections)
     total_matched = 0
+    total_pool_matched = 0
+    total_tests_scanned = 0
+    total_tests_matched = 0
+    match_breakdown = {"topic": 0, "stem": 0}
+    sem = asyncio.Semaphore(24)
 
     for s_idx, sec in enumerate(bp.sections):
         sec_title = sec.name.strip() or f"Section {s_idx + 1}"
         while sec_title in sections_out:
             sec_title = f"{sec_title} ({s_idx + 1})"
 
-        terms = _expand_topic_terms(sec.topics)
+        topic_terms, stem_phrases = _expand_topic_terms(sec.topics)
         scored_allowed: list[tuple[int, dict[str, Any]]] = []
 
         for entry in index:
-            sc = _score_candidate_entry(entry, exams_set, years_set, sec, terms)
+            sc = _score_candidate_entry(entry, exams_set, years_set, sec, topic_terms, excluded_set)
             if sc < 0:
                 continue
             if _user_has_entry_access(entry, user):
@@ -987,26 +1043,33 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                     locked_qs_est += int(entry.get("qs") or 25)
                     locked_pkgs.add(str(entry.get("pkg") or "ssc"))
 
-        # If broadenIfShort is enabled and allowed entries look sparse, relax year filter first
         if bp.broadenIfShort and len(scored_allowed) < 3 and years_set:
             existing_tids = {e["test_id"] for _, e in scored_allowed}
             for entry in index:
                 if entry["test_id"] in existing_tids:
                     continue
-                sc = _score_candidate_entry(entry, exams_set, set(), sec, terms)
+                sc = _score_candidate_entry(entry, exams_set, set(), sec, topic_terms, excluded_set)
                 if sc >= 0 and _user_has_entry_access(entry, user):
                     scored_allowed.append((sc - 15, entry))
 
         scored_allowed.sort(key=lambda x: (-x[0], -x[1]["qs"]))
-        chosen_entries = [e for _, e in scored_allowed[:22]]
+        # Never truncate exact chapter-topic matches; scan generously across full/subject papers too
+        exact_chapter_entries = [e for sc, e in scored_allowed if sc >= 140]
+        other_entries = [e for sc, e in scored_allowed if sc < 140]
+        chosen_entries = exact_chapter_entries + other_entries[:240]
+        total_tests_matched += len(scored_allowed)
 
         if not chosen_entries:
             sections_out[sec_title] = []
             section_order.append(sec_title)
+            warnings.append(f"{sec_title}: no matching papers found for the selected exam/year filters.")
             continue
 
-        # Load candidate manifests concurrently
-        man_results = await asyncio.gather(*[_load_manifest_for_quiz(e["test_id"], user_id=user.id) for e in chosen_entries])
+        async def _load_man(tid: str):
+            async with sem:
+                return await _load_manifest_for_quiz(tid, user_id=user.id)
+
+        man_results = await asyncio.gather(*[_load_man(e["test_id"]) for e in chosen_entries])
         valid_mans: list[tuple[dict[str, Any], dict[str, Any], str | None]] = []
         pack_keys: set[str] = set()
         tid_meta: dict[str, dict[str, Any]] = {}
@@ -1026,36 +1089,68 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
             for pk in man_packs:
                 pack_keys.add(pk)
 
-        # Load packs concurrently
-        pack_list = list(pack_keys)[:45]
-        loaded_packs = await asyncio.gather(*[b2_storage.get_json("private", pk) for pk in pack_list])
-        qbank: dict[str, dict[str, Any]] = {}
-        for pd in loaded_packs:
-            if isinstance(pd, dict):
-                qbank.update(pd)
+        total_tests_scanned += len(valid_mans)
 
-        # Fetch question_stats if difficulty filter requested
+        async def _load_pack(pk: str) -> tuple[str, dict[str, Any] | None]:
+            async with sem:
+                try:
+                    data = await b2_storage.get_json("private", pk, ttl=BUILDER_B2_TTL_SEC)
+                    return pk, data if isinstance(data, dict) else None
+                except Exception:
+                    return pk, None
+
+        loaded_pairs = await asyncio.gather(*[_load_pack(pk) for pk in sorted(pack_keys)])
+        qbank: dict[str, dict[str, Any]] = {}
+        qmeta: dict[str, tuple[str, bool, str]] = {}
+        for pk, pd in loaded_pairs:
+            if not pd:
+                continue
+            qbank.update(pd)
+            cached = _PACK_META_CACHE.get(pk)
+            if cached is None:
+                cached = {}
+                for quid, body in pd.items():
+                    if isinstance(body, dict):
+                        cached[quid] = (
+                            _norm_subject(body.get("subject")),
+                            question_has_diagram(body),
+                            clean_html_text(body.get("question")),
+                        )
+                if len(_PACK_META_CACHE) < 400:
+                    _PACK_META_CACHE[pk] = cached
+            qmeta.update(cached)
+
+        # Fetch question_stats in chunks of 40 across ALL scanned quizzes (no [:40] cap)
         stats_by_quiz_lid: dict[tuple[str, str], float] = {}
         if bp.difficulty in ("easy", "medium", "hard") and quiz_ids_for_stats:
-            try:
-                q_rows, _ = await db.select(
-                    "question_stats",
-                    select="quiz_id,local_id,correct_count,wrong_count,skip_count",
-                    filters={"quiz_id": db.in_(quiz_ids_for_stats[:40])},
-                    limit=3000,
-                )
-                for qr in q_rows:
+            chunks = [quiz_ids_for_stats[i:i + 40] for i in range(0, len(quiz_ids_for_stats), 40)]
+
+            async def _get_stat_chunk(ch: list[str]):
+                try:
+                    rows, _ = await db.select(
+                        "question_stats",
+                        select="quiz_id,local_id,correct_count,wrong_count,skip_count",
+                        filters={"quiz_id": db.in_(ch)},
+                        limit=5000,
+                    )
+                    return rows
+                except Exception:
+                    return []
+
+            chunk_rows = await asyncio.gather(*[_get_stat_chunk(ch) for ch in chunks])
+            for rows in chunk_rows:
+                for qr in rows:
                     tot = int(qr.get("correct_count") or 0) + int(qr.get("wrong_count") or 0) + int(qr.get("skip_count") or 0)
                     if tot >= 2:
                         acc_pct = (int(qr.get("correct_count") or 0) / tot) * 100.0
                         stats_by_quiz_lid[(str(qr["quiz_id"]), str(qr["local_id"]))] = acc_pct
-            except Exception:
-                pass
 
-        # Extract matching candidate questions
-        candidates: list[tuple[float, dict[str, Any], str, str]] = []
+        # Extract strictly matching candidate questions
+        candidates: list[tuple[float, int, dict[str, Any], str, str, str]] = []
+        avail_by_tid: dict[str, int] = {}
         for entry, man, part_sec in valid_mans:
             tid = entry["test_id"]
+            is_exact_chapter_paper = (entry["kind"] == "chapter" or bool(entry["topic"])) and bool(topic_terms)
             raw_secs = man.get("sections") or {}
             for s_name, s_val in raw_secs.items():
                 if part_sec and s_name.lower() != part_sec.lower():
@@ -1075,10 +1170,29 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                     body = qbank.get(quid)
                     if not isinstance(body, dict):
                         continue
-                    if not _question_matches_section(body, s_name, sec, terms):
+                    qm = qmeta.get(quid)
+                    norm_s = qm[0] if qm else _norm_subject(body.get("subject"), s_name)
+                    has_diag = qm[1] if qm else question_has_diagram(body)
+                    stem_l = qm[2] if qm else clean_html_text(body.get("question"))
+
+                    if bp.onlyWithDiagram and not has_diag:
                         continue
 
-                    # Difficulty match / priority
+                    if is_exact_chapter_paper and (sec.subject == "ALL" or norm_s == sec.subject or {norm_s, sec.subject} <= {"Science", "General Awareness"}):
+                        match_kind = "topic"
+                    else:
+                        match_kind = _question_matches_section(
+                            body,
+                            s_name,
+                            sec,
+                            topic_terms,
+                            stem_phrases,
+                            norm_subj_override=norm_s,
+                            stem_en_lower=stem_l,
+                        )
+                    if not match_kind:
+                        continue
+
                     peer_acc = stats_by_quiz_lid.get((tid, lid))
                     priority = 1.0
                     if bp.difficulty == "hard":
@@ -1094,8 +1208,7 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                             continue
                         priority = 2.0 if peer_acc is not None else 0.5
 
-                    q_en = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str((body.get("question") or {}).get("en") if isinstance(body.get("question"), dict) else (body.get("question") or "")))).strip().lower()
-                    stem_fp = q_en[:120]
+                    stem_fp = stem_l[:140]
                     if stem_fp and stem_fp in global_seen_stems:
                         continue
 
@@ -1105,28 +1218,50 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                         "quiz_id": tid,
                         "subject": body.get("subject") or sec_title,
                         "topic": body.get("topic") or sec_title,
+                        "matchType": match_kind,
+                        "hasDiagram": has_diag,
+                        "sourceTitle": entry["title"],
                         "answer": str(body.get("answer") or "1"),
                         "correct_score": bp.correctScore,
                         "negative_score": bp.negativeScore,
                         **{f: _fill_lang(body.get(f)) for f in LANG_FIELDS},
                         **{f: body.get(f, "") for f in STR_FIELDS},
                     }
-                    candidates.append((priority, q_out, tid, entry["title"]))
+                    # Exact topic tag matches always rank ahead of stem-phrase matches
+                    rank_tier = 2 if match_kind == "topic" else (1 if match_kind == "all" else 0)
+                    candidates.append((priority, rank_tier, q_out, tid, entry["title"], match_kind))
+                    avail_by_tid[tid] = avail_by_tid.get(tid, 0) + 1
                     global_seen_quids.add(quid)
                     if stem_fp:
                         global_seen_stems.add(stem_fp)
 
-        if bp.shuffle:
-            # Shuffle within priority tiers (peer-matched difficulty stays ahead if applicable)
-            random.shuffle(candidates)
-            candidates.sort(key=lambda x: -x[0])
+        total_pool_matched += len(candidates)
 
-        picked = candidates[: sec.count]
+        if bp.shuffle:
+            random.shuffle(candidates)
+        # Always keep exact topic tag matches ahead of stem keyword matches and peer-matched difficulty ahead
+        candidates.sort(key=lambda x: (-x[1], -x[0]))
+
+        limit_cnt = 500 if bp.returnAll else sec.count
+        picked = candidates[:limit_cnt]
         sec_qs: list[dict[str, Any]] = []
-        for idx_q, (_, q_obj, tid, ttitle) in enumerate(picked):
+        for idx_q, (_, _, q_obj, tid, ttitle, mk) in enumerate(picked):
             q_obj["id"] = f"ab-{s_idx + 1}-{idx_q + 1}"
             sec_qs.append(q_obj)
-            src_rec = sources_used.setdefault(tid, {"testId": tid, "title": ttitle, "picked": 0})
+            if mk == "topic":
+                match_breakdown["topic"] += 1
+            elif mk == "stem":
+                match_breakdown["stem"] += 1
+            src_rec = sources_used.setdefault(
+                tid,
+                {
+                    "testId": tid,
+                    "title": ttitle,
+                    "picked": 0,
+                    "available": avail_by_tid.get(tid, 0),
+                    "matchType": mk,
+                },
+            )
             src_rec["picked"] += 1
             tm = tid_meta.get(tid)
             if tm:
@@ -1139,8 +1274,10 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
         sections_out[sec_title] = sec_qs
         section_order.append(sec_title)
         total_matched += len(sec_qs)
-        if len(sec_qs) < sec.count:
-            warnings.append(f"{sec_title}: found {len(sec_qs)} of {sec.count} requested PYQs.")
+        if not bp.returnAll and len(sec_qs) < sec.count:
+            warnings.append(
+                f"{sec_title}: found {len(sec_qs)} exact matching PYQs of {sec.count} requested (no unrelated chapters added)."
+            )
 
     if bp.durationMinutes > 0:
         duration_sec = bp.durationMinutes * 60
@@ -1152,7 +1289,7 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
         status = "locked"
     elif total_matched == 0:
         status = "empty"
-    elif total_matched < total_requested:
+    elif not bp.returnAll and total_matched < total_requested:
         status = "partial"
 
     meta_obj: dict[str, Any] = {
@@ -1189,12 +1326,17 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
         "quiz": quiz_payload,
         "manifest": manifest_skeleton,
         "report": {
-            "totalRequested": total_requested,
+            "totalRequested": total_pool_matched if bp.returnAll else total_requested,
             "totalMatched": total_matched,
+            "totalPoolMatched": total_pool_matched,
+            "returnAll": bp.returnAll,
+            "totalTestsScanned": total_tests_scanned,
+            "totalTestsMatched": total_tests_matched,
+            "matchBreakdown": match_breakdown,
             "lockedTestsCount": len(locked_test_ids),
             "lockedQsEstimate": locked_qs_est,
             "lockedPkgs": sorted(locked_pkgs),
-            "sourcesUsed": sorted(sources_used.values(), key=lambda x: -x["picked"])[:16],
+            "sourcesUsed": sorted(sources_used.values(), key=lambda x: -x["picked"])[:40],
             "warnings": warnings,
         },
     }

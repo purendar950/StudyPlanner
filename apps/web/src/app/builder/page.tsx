@@ -8,7 +8,9 @@ import {
   Bookmark,
   Cloud,
   Crown,
+  Eye,
   Filter,
+  Image as ImageIcon,
   Lock,
   Pin,
   PinOff,
@@ -20,6 +22,7 @@ import {
   Sparkles,
   Trash2,
   Wand2,
+  X,
 } from "lucide-react";
 import { apiJson } from "@/lib/api";
 import { getActiveProvider, loadAiConfig, providerApiKeys } from "@/lib/ai-client";
@@ -60,6 +63,9 @@ interface QuizBlueprint {
   difficulty: "all" | "easy" | "medium" | "hard";
   excludeAttempted: boolean;
   onlyMistakes: boolean;
+  onlyWithDiagram?: boolean;
+  returnAll?: boolean;
+  excludedTests?: string[];
   shuffle: boolean;
   durationMinutes: number;
   correctScore: number;
@@ -68,13 +74,26 @@ interface QuizBlueprint {
   sections: BlueprintSection[];
 }
 
+interface SourceUsedItem {
+  testId: string;
+  title: string;
+  picked: number;
+  available?: number;
+  matchType?: "topic" | "stem" | "all";
+}
+
 interface GenerateReport {
   totalRequested: number;
   totalMatched: number;
+  totalPoolMatched?: number;
+  returnAll?: boolean;
+  totalTestsScanned?: number;
+  totalTestsMatched?: number;
+  matchBreakdown?: { topic: number; stem: number };
   lockedTestsCount: number;
   lockedQsEstimate: number;
   lockedPkgs: string[];
-  sourcesUsed: Array<{ testId: string; title: string; picked: number }>;
+  sourcesUsed: SourceUsedItem[];
   warnings: string[];
 }
 
@@ -181,6 +200,7 @@ function AiBuilderInner() {
   const [savedMockId, setSavedMockId] = useState("");
   const [savingCloud, setSavingCloud] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [showQPreview, setShowQPreview] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -245,6 +265,81 @@ function AiBuilderInner() {
       (e) => e.label.toLowerCase().includes(q) || e.id.toLowerCase().includes(q) || e.board.toLowerCase().includes(q)
     );
   }, [facets, examSearch]);
+
+  const allPreviewQuestions = useMemo(() => {
+    if (!result?.quiz?.sections) return [];
+    const list: Array<{
+      num: number;
+      section: string;
+      id: string;
+      stem: string;
+      topic: string;
+      sourceTitle: string;
+      matchType: string;
+      hasDiagram: boolean;
+    }> = [];
+    let n = 0;
+    const order = result.quiz.meta.section_order || Object.keys(result.quiz.sections);
+    for (const sn of order) {
+      const qs = (result.quiz.sections[sn] || []) as Array<Record<string, unknown>>;
+      for (const q of qs) {
+        n += 1;
+        const rawQ = q.question;
+        const en =
+          rawQ && typeof rawQ === "object"
+            ? String((rawQ as Record<string, unknown>).en || (rawQ as Record<string, unknown>).hi || "")
+            : String(rawQ || "");
+        const stem = en.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        list.push({
+          num: n,
+          section: sn,
+          id: String(q.id || n),
+          stem: stem.length > 220 ? `${stem.slice(0, 220)}…` : stem,
+          topic: String(q.topic || sn),
+          sourceTitle: String(q.sourceTitle || q.quiz_id || ""),
+          matchType: String(q.matchType || "topic"),
+          hasDiagram: Boolean(q.hasDiagram),
+        });
+      }
+    }
+    return list;
+  }, [result]);
+
+  const applyQuickCount = (targetCount: number | "all") => {
+    const next: QuizBlueprint =
+      targetCount === "all"
+        ? {
+            ...blueprint,
+            returnAll: true,
+            sections: blueprint.sections.map((s) => ({ ...s, count: 500 })),
+          }
+        : {
+            ...blueprint,
+            returnAll: false,
+            sections: blueprint.sections.map((s, idx) => {
+              const n = blueprint.sections.length;
+              const base = Math.floor(targetCount / n);
+              const rem = targetCount - base * n;
+              return { ...s, count: Math.max(1, Math.min(500, base + (idx < rem ? 1 : 0))) };
+            }),
+          };
+    setBlueprint(next);
+    void generateFromBlueprint(next, false);
+  };
+
+  const excludeSourcePaper = (testId: string) => {
+    const cur = blueprint.excludedTests || [];
+    if (cur.includes(testId)) return;
+    const next: QuizBlueprint = { ...blueprint, excludedTests: [...cur, testId] };
+    setBlueprint(next);
+    void generateFromBlueprint(next, false);
+  };
+
+  const clearExcludedPapers = () => {
+    const next: QuizBlueprint = { ...blueprint, excludedTests: [] };
+    setBlueprint(next);
+    void generateFromBlueprint(next, false);
+  };
 
   const generateFromBlueprint = useCallback(
     async (bp: QuizBlueprint, broaden = false) => {
@@ -514,16 +609,43 @@ function AiBuilderInner() {
         </div>
 
         {parseInfo && (
-          <div style={{ fontSize: 12, color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-            <span>✓ {parseInfo}</span>
-            <button
-              type="button"
-              className="sp-btn"
-              style={{ padding: "4px 10px", fontSize: 11.5 }}
-              onClick={() => setShowFilters((s) => !s)}
-            >
-              <Filter size={12} /> {showFilters ? "Hide Fine-Tune Filters" : "Show Fine-Tune Filters"}
-            </button>
+          <div style={{ display: "grid", gap: 8 }}>
+            <div style={{ fontSize: 12, color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+              <span>✓ {parseInfo}</span>
+              <button
+                type="button"
+                className="sp-btn"
+                style={{ padding: "4px 10px", fontSize: 11.5 }}
+                onClick={() => setShowFilters((s) => !s)}
+              >
+                <Filter size={12} /> {showFilters ? "Hide Fine-Tune Filters" : "Show Fine-Tune Filters"}
+              </button>
+            </div>
+            <div className="bld-parsed-chips">
+              <span className="bld-pchip">
+                <b>Exams:</b> {blueprint.exams.length ? blueprint.exams.map((e) => e.toUpperCase()).join(", ") : "All Exams"}
+              </span>
+              <span className="bld-pchip">
+                <b>Years:</b> {blueprint.years.length ? blueprint.years.join(", ") : "All Years"}
+              </span>
+              <span className="bld-pchip">
+                <b>Topics:</b>{" "}
+                {blueprint.sections.flatMap((s) => s.topics).filter(Boolean).join(", ") ||
+                  blueprint.sections.map((s) => s.subject).join(", ")}
+              </span>
+              <span className="bld-pchip">
+                <b>Count:</b> {blueprint.returnAll ? "ALL Matching" : `${blueprint.sections.reduce((a, s) => a + s.count, 0)} Qs`}
+              </span>
+              <span className="bld-pchip">
+                <b>Marking:</b> +{blueprint.correctScore} / −{blueprint.negativeScore}
+              </span>
+              {blueprint.onlyWithDiagram && (
+                <span className="bld-pchip is-accent">Diagram / Chart Only</span>
+              )}
+              {blueprint.difficulty !== "all" && (
+                <span className="bld-pchip is-accent">Difficulty: {blueprint.difficulty}</span>
+              )}
+            </div>
           </div>
         )}
       </section>
@@ -542,12 +664,21 @@ function AiBuilderInner() {
               <h2 style={{ margin: 0, fontSize: 18 }}>{result.quiz.meta.title}</h2>
               <small style={{ color: "var(--muted)", fontSize: 12.5 }}>
                 Strictly Verified Database PYQs · Marking +{blueprint.correctScore} / −{blueprint.negativeScore}
+                {result.report.totalTestsScanned ? ` · Scanned ${result.report.totalTestsScanned} papers` : ""}
+                {result.report.matchBreakdown
+                  ? ` · ${result.report.matchBreakdown.topic} exact topic` +
+                    (result.report.matchBreakdown.stem ? `, ${result.report.matchBreakdown.stem} stem match` : "")
+                  : ""}
               </small>
             </div>
             <div className="bld-prev-kpis">
               <div className="bld-pk">
                 <b>{result.report.totalMatched}</b>
-                <span>/ {result.report.totalRequested} Qs Matched</span>
+                <span>
+                  {result.report.returnAll
+                    ? "All Real Matches"
+                    : `/ ${result.report.totalPoolMatched ?? result.report.totalRequested} Matched`}
+                </span>
               </div>
               <div className="bld-pk">
                 <b>{Math.round(result.quiz.meta.duration_seconds / 60)} min</b>
@@ -559,6 +690,43 @@ function AiBuilderInner() {
               </div>
             </div>
           </div>
+
+          {/* Quick Count Switcher (25 / 50 / 100 / All) */}
+          {result.report.totalMatched > 0 && (
+            <div className="bld-count-strip">
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--muted)" }}>Question Count:</span>
+              {[25, 50, 100].map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  className={`bld-cnt-pill ${!blueprint.returnAll && result.report.totalRequested === cnt ? "on" : ""}`}
+                  disabled={generating}
+                  onClick={() => applyQuickCount(cnt)}
+                >
+                  {cnt}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`bld-cnt-pill ${blueprint.returnAll ? "on" : ""}`}
+                disabled={generating}
+                onClick={() => applyQuickCount("all")}
+              >
+                All ({result.report.totalPoolMatched ?? result.report.totalMatched})
+              </button>
+              {(blueprint.excludedTests?.length || 0) > 0 && (
+                <button
+                  type="button"
+                  className="bld-cnt-pill"
+                  style={{ marginLeft: "auto", color: "var(--rose)" }}
+                  disabled={generating}
+                  onClick={clearExcludedPapers}
+                >
+                  Reset {blueprint.excludedTests?.length} excluded
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Locked / Upgrade Notice for Free Users */}
           {result.report.lockedTestsCount > 0 && (
@@ -614,16 +782,27 @@ function AiBuilderInner() {
             </div>
           )}
 
-          {/* Sources Used Breakdown */}
+          {/* Sources Used Breakdown (with exact/stem badge and × exclude button) */}
           {result.report.sourcesUsed.length > 0 && (
             <div className="bld-sources">
               <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: "uppercase", color: "var(--muted)", marginBottom: 6 }}>
-                Real PYQs Pulled From
+                Real PYQs Pulled From <span style={{ fontWeight: 600, textTransform: "none" }}>(tap × to exclude any paper)</span>
               </div>
               <div className="bld-src-chips">
                 {result.report.sourcesUsed.map((s) => (
                   <span key={s.testId} className="bld-src-chip">
                     {s.title} <b>{s.picked} Qs</b>
+                    {s.matchType === "stem" && <span className="bld-src-tag">stem</span>}
+                    <button
+                      type="button"
+                      className="bld-src-x"
+                      title={`Exclude ${s.title} and rebuild`}
+                      aria-label={`Exclude ${s.title}`}
+                      disabled={generating}
+                      onClick={() => excludeSourcePaper(s.testId)}
+                    >
+                      <X size={11} />
+                    </button>
                   </span>
                 ))}
               </div>
@@ -660,6 +839,13 @@ function AiBuilderInner() {
                 <button
                   type="button"
                   className="sp-btn"
+                  onClick={() => setShowQPreview((v) => !v)}
+                >
+                  <Eye size={14} /> {showQPreview ? "Hide Preview" : `Preview Qs (${result.report.totalMatched})`}
+                </button>
+                <button
+                  type="button"
+                  className="sp-btn"
                   onClick={() => persistCurrentMock(true)}
                   disabled={savingCloud}
                   title="Pin this exact set of PYQs to your Cloud Library"
@@ -679,6 +865,37 @@ function AiBuilderInner() {
                   <Play size={15} /> {savingCloud ? "Saving..." : `Start Test (${result.report.totalMatched} Qs) →`}
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Collapsible Question Preview Drawer */}
+          {showQPreview && allPreviewQuestions.length > 0 && (
+            <div className="bld-qprev-list">
+              {allPreviewQuestions.slice(0, 60).map((q) => (
+                <div key={q.id} className="bld-qprev-row">
+                  <span className="bld-qprev-num">Q{q.num}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="bld-qprev-stem">{q.stem || "(Diagram / Image Question)"}</div>
+                    <div className="bld-qprev-meta">
+                      <span className="bld-qprev-badge">{q.topic}</span>
+                      <span className={`bld-qprev-badge ${q.matchType === "stem" ? "is-stem" : "is-exact"}`}>
+                        {q.matchType === "stem" ? "Stem match" : "Exact topic"}
+                      </span>
+                      {q.hasDiagram && (
+                        <span className="bld-qprev-badge is-diag">
+                          <ImageIcon size={10} /> Diagram
+                        </span>
+                      )}
+                      {q.sourceTitle && <span style={{ color: "var(--muted)" }}>{q.sourceTitle}</span>}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {allPreviewQuestions.length > 60 && (
+                <div style={{ fontSize: 12, color: "var(--muted)", textAlign: "center", padding: 6 }}>
+                  Showing first 60 of {allPreviewQuestions.length} questions — all {allPreviewQuestions.length} are included when you start the test.
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -728,14 +945,15 @@ function AiBuilderInner() {
                 <option value="easy">Easy Scoring (70%+)</option>
               </select>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+            <div className="bld-marks-grid">
               <div>
-                <label className="bld-lbl">Mins (0=auto)</label>
+                <label className="bld-lbl" title="0 = auto duration (45s/Q)">Mins</label>
                 <input
                   type="number"
                   min={0}
                   max={300}
                   className="sp-input"
+                  placeholder="0=auto"
                   value={blueprint.durationMinutes}
                   onChange={(e) => setBlueprint((p) => ({ ...p, durationMinutes: Math.max(0, Number(e.target.value) || 0) }))}
                 />
@@ -754,7 +972,7 @@ function AiBuilderInner() {
                 <label className="bld-lbl">−Neg</label>
                 <input
                   type="number"
-                  step="0.25"
+                  step="0.01"
                   className="sp-input"
                   value={blueprint.negativeScore}
                   onChange={(e) => setBlueprint((p) => ({ ...p, negativeScore: Math.max(0, Number(e.target.value) || 0) }))}
@@ -763,15 +981,31 @@ function AiBuilderInner() {
             </div>
           </div>
 
-          {/* History & Behavior Switches */}
+          {/* Quick Marking Presets & Behavior Switches */}
           <div className="bld-toggles">
+            <label className="bld-chk">
+              <input
+                type="checkbox"
+                checked={Boolean(blueprint.returnAll)}
+                onChange={(e) => setBlueprint((p) => ({ ...p, returnAll: e.target.checked }))}
+              />
+              Return All Matching Qs
+            </label>
+            <label className="bld-chk">
+              <input
+                type="checkbox"
+                checked={Boolean(blueprint.onlyWithDiagram)}
+                onChange={(e) => setBlueprint((p) => ({ ...p, onlyWithDiagram: e.target.checked }))}
+              />
+              With Diagram / Chart Only
+            </label>
             <label className="bld-chk">
               <input
                 type="checkbox"
                 checked={blueprint.excludeAttempted}
                 onChange={(e) => setBlueprint((p) => ({ ...p, excludeAttempted: e.target.checked }))}
               />
-              Exclude Already Attempted Qs
+              Exclude Attempted
             </label>
             <label className="bld-chk">
               <input
@@ -779,7 +1013,7 @@ function AiBuilderInner() {
                 checked={blueprint.onlyMistakes}
                 onChange={(e) => setBlueprint((p) => ({ ...p, onlyMistakes: e.target.checked }))}
               />
-              Only My Mistakes &amp; Time Sinks
+              Only My Mistakes
             </label>
             <label className="bld-chk">
               <input
@@ -787,8 +1021,19 @@ function AiBuilderInner() {
                 checked={blueprint.shuffle}
                 onChange={(e) => setBlueprint((p) => ({ ...p, shuffle: e.target.checked }))}
               />
-              Shuffle Questions
+              Shuffle
             </label>
+            <div style={{ display: "inline-flex", gap: 5, alignItems: "center", marginLeft: "auto" }}>
+              <button type="button" className="bld-cnt-pill" onClick={() => setBlueprint((p) => ({ ...p, correctScore: 1, negativeScore: 0.33 }))}>
+                RRB +1/−0.33
+              </button>
+              <button type="button" className="bld-cnt-pill" onClick={() => setBlueprint((p) => ({ ...p, correctScore: 2, negativeScore: 0.5 }))}>
+                SSC +2/−0.5
+              </button>
+              <button type="button" className="bld-cnt-pill" onClick={() => setBlueprint((p) => ({ ...p, correctScore: 3, negativeScore: 1 }))}>
+                T2 +3/−1
+              </button>
+            </div>
           </div>
 
           {/* Exams Selector */}
@@ -920,11 +1165,12 @@ function AiBuilderInner() {
                   <input
                     type="number"
                     min={1}
-                    max={150}
+                    max={500}
                     className="sp-input"
                     value={sec.count}
-                    onChange={(e) => updateSection(idx, { count: Math.max(1, Math.min(150, Number(e.target.value) || 25)) })}
-                    title="Questions"
+                    disabled={Boolean(blueprint.returnAll)}
+                    onChange={(e) => updateSection(idx, { count: Math.max(1, Math.min(500, Number(e.target.value) || 25)) })}
+                    title={blueprint.returnAll ? "Disabled while Return All Matching Qs is active" : "Questions"}
                   />
                   <button
                     type="button"
