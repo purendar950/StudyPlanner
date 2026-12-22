@@ -576,7 +576,8 @@ function rankAndFilterChatModels(rawList: unknown[], preferredModel = ""): strin
 export async function fetchProviderModelCandidates(
   baseUrl: string,
   apiKey: string,
-  apiKeys?: string[]
+  apiKeys?: string[],
+  preferredModel = ""
 ): Promise<string[]> {
   const root = aiRootBase(baseUrl);
   if (!/^https?:\/\//i.test(root)) throw new Error("Invalid Base URL");
@@ -598,7 +599,7 @@ export async function fetchProviderModelCandidates(
         if (!resp.ok) continue;
         const j = (await resp.json()) as { data?: unknown[]; models?: unknown[] } | unknown[];
         const list = Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : [];
-        if (list.length) return rankAndFilterChatModels(list);
+        if (list.length) return rankAndFilterChatModels(list, preferredModel);
       } catch {}
     }
   }
@@ -609,7 +610,7 @@ export async function fetchProviderModelCandidates(
       method: "POST",
       body: JSON.stringify({ baseUrl: root, apiKey: keyRing[0], apiKeys: keys }),
     });
-    if (res.models?.length) return rankAndFilterChatModels(res.models);
+    if (res.models?.length) return rankAndFilterChatModels(res.models, preferredModel);
   }
   if (authRejected) throw new Error("API key rejected (HTTP 401)");
   throw new Error("Could not fetch /models catalog — use Manual Model ID");
@@ -709,7 +710,7 @@ export async function probeWorkingModels(
   let candidates: string[] = [];
   let noCatalog = false;
   try {
-    candidates = await fetchProviderModelCandidates(prov.baseUrl, keyRing[0], keys);
+    candidates = await fetchProviderModelCandidates(prov.baseUrl, keyRing[0], keys, prov.model?.trim() || "");
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";
     if (/401/.test(msg)) return { working: [], catalog: [], total: 0, noCatalog: false, authErr: msg };
@@ -718,7 +719,7 @@ export async function probeWorkingModels(
   }
 
   const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(prov.baseUrl);
-  const shortlist = candidates.slice(0, isLocal ? 24 : 18);
+  const shortlist = candidates.slice(0, 60);
   if (!shortlist.length) return { working: [], catalog: candidates, total: 0, noCatalog, authErr: "" };
 
   const working: string[] = [];
@@ -728,7 +729,7 @@ export async function probeWorkingModels(
 
   const probeOne = async (modelId: string) => {
     const ac = new AbortController();
-    const tid = setTimeout(() => ac.abort(), isLocal ? 12000 : 8500);
+    const tid = setTimeout(() => ac.abort(), isLocal ? 15000 : 12000);
     if (signal) signal.addEventListener("abort", () => ac.abort(), { once: true });
     try {
       let ok = false;
@@ -738,15 +739,16 @@ export async function probeWorkingModels(
             { id: "probe", name: "Probe", baseUrl: prov.baseUrl, apiKey: k, apiKeys: [k], model: modelId, appendChat: prov.appendChat },
             modelId,
             [{ role: "user", content: "OK" }],
-            { max_tokens: 8, temperature: 0, signal: ac.signal, overrideKey: k }
+            { max_tokens: 16, temperature: 0, signal: ac.signal, overrideKey: k }
           );
           ok = true;
           break;
         } catch (e) {
-          if ((e as { status?: number })?.status === 401 && !authErr) {
+          const st = (e as { status?: number })?.status;
+          if (st === 401 && !authErr) {
             authErr = e instanceof Error ? e.message : "401 Unauthorized";
           }
-          if ((e as { name?: string })?.name === "AbortError") break;
+          if (st === 404 || (e as { name?: string })?.name === "AbortError") break;
         }
       }
       if (ok) working.push(modelId);
@@ -763,7 +765,7 @@ export async function probeWorkingModels(
       await probeOne(m);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, shortlist.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(6, shortlist.length) }, worker));
   return { working, catalog: candidates, total: shortlist.length, noCatalog, authErr };
 }
 
