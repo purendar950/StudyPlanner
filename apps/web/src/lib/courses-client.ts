@@ -124,6 +124,7 @@ function activeProviderPayload() {
         baseUrl: custom.baseUrl,
         apiKey: keys[0] || "",
         apiKeys: keys,
+        accountIds: custom.accountIds || [],
         model: custom.model || "",
         mode: custom.mode || "",
         appendChat: custom.appendChat !== false,

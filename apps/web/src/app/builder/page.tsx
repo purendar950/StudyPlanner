@@ -386,6 +386,7 @@ function AiBuilderInner() {
                 baseUrl: customProv.baseUrl,
                 apiKey: providerApiKeys(customProv)[0] || "",
                 apiKeys: providerApiKeys(customProv),
+                accountIds: customProv.accountIds || [],
                 model: customProv.model,
                 mode: customProv.mode || "openai",
                 appendChat: customProv.appendChat !== false,

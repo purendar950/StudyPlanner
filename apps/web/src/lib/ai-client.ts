@@ -11,6 +11,7 @@ export interface AiProviderEntry {
   baseUrl: string;
   apiKey: string;
   apiKeys?: string[];
+  accountIds?: string[];
   model: string;
   appendChat?: boolean;
   workingModels?: string[];
@@ -171,11 +172,24 @@ export function aiHostOf(u: string): string {
   }
 }
 
-export function resolveAiEndpoint(baseUrl: string, appendChat = true): string {
-  const clean = String(baseUrl || "").trim().replace(/\/+$/, "");
+export function resolveAiEndpoint(baseUrl: string, appendChat = true, accountId?: string): string {
+  let clean = String(baseUrl || "").trim().replace(/\/+$/, "");
   if (!clean) return "";
+  const cleanAcct = String(accountId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+  if (cleanAcct && cleanAcct !== "<ACCOUNT_ID>" && /api\.cloudflare\.com/i.test(clean)) {
+    clean = clean.replace(/(\/client\/v4\/accounts\/)([^/?#]+)/i, `$1${cleanAcct}`);
+  }
   if (!appendChat || /\/ai\/run\//i.test(clean) || /\/(chat\/completions|responses|messages)$/i.test(clean)) return clean;
   return `${clean}/chat/completions`;
+}
+
+export function resolveProviderBaseForAccount(baseUrl: string, accountId?: string): string {
+  const clean = String(baseUrl || "").trim().replace(/\/+$/, "");
+  const cleanAcct = String(accountId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+  if (cleanAcct && cleanAcct !== "<ACCOUNT_ID>" && /api\.cloudflare\.com/i.test(clean)) {
+    return clean.replace(/(\/client\/v4\/accounts\/)([^/?#]+)/i, `$1${cleanAcct}`);
+  }
+  return clean;
 }
 
 function aiRootBase(baseUrl: string): string {
@@ -227,14 +241,30 @@ export function providerApiKeys(prov?: Pick<AiProviderEntry, "apiKey" | "apiKeys
   return normalizeApiKeys(prov.apiKey, prov.apiKeys);
 }
 
+export function providerKeyAccountPairs(
+  prov?: Pick<AiProviderEntry, "baseUrl" | "apiKey" | "apiKeys" | "accountIds"> | null
+): Array<{ key: string; accountId: string }> {
+  if (!prov) return [{ key: "", accountId: "" }];
+  const keys = normalizeApiKeys(prov.apiKey, prov.apiKeys);
+  const baseAcct = extractCloudflareAccountId(prov.baseUrl || "");
+  const rawAccts = Array.isArray(prov.accountIds) ? prov.accountIds : [];
+  if (!keys.length) return [{ key: "", accountId: String(rawAccts[0] || baseAcct || "").trim() }];
+  return keys.map((key, idx) => ({
+    key,
+    accountId: String(rawAccts[idx] || baseAcct || "").trim(),
+  }));
+}
+
 function normalizeProvider(x: Partial<AiProviderEntry>): AiProviderEntry {
   const keys = normalizeApiKeys(x.apiKey, x.apiKeys);
+  const rawAccts = Array.isArray(x.accountIds) ? x.accountIds.map((a) => String(a || "").trim()) : [];
   return {
     id: String(x.id || ""),
     name: String(x.name || aiHostOf(String(x.baseUrl || ""))),
     baseUrl: String(x.baseUrl || ""),
     apiKey: keys[0] || "",
     apiKeys: keys,
+    accountIds: rawAccts.slice(0, Math.max(keys.length, rawAccts.length)),
     model: String(x.model || ""),
     appendChat: x.appendChat !== false,
     workingModels: normalizeModelList(x.workingModels),
@@ -310,14 +340,24 @@ export async function syncAiConfigFromAccount(): Promise<AiConfigStore | null> {
         byId.set(lp.id, lp);
         localHadExtras = true;
       } else {
+        const acctByKey = new Map<string, string>();
+        for (const pair of providerKeyAccountPairs(lp)) {
+          if (pair.key && pair.accountId) acctByKey.set(pair.key, pair.accountId);
+        }
+        for (const pair of providerKeyAccountPairs(existing)) {
+          if (pair.key && pair.accountId) acctByKey.set(pair.key, pair.accountId);
+        }
         const mergedKeys = normalizeApiKeys(existing.apiKey, [
           ...(existing.apiKeys || []),
           lp.apiKey,
           ...(lp.apiKeys || []),
         ]);
-        if (mergedKeys.length > (existing.apiKeys?.length || 0)) {
+        const mergedAccounts = mergedKeys.map((k) => acctByKey.get(k) || "");
+        const prevAccts = existing.accountIds || [];
+        const acctsChanged = mergedAccounts.some((a, i) => a !== (prevAccts[i] || ""));
+        if (mergedKeys.length > (existing.apiKeys?.length || 0) || acctsChanged) {
           localHadExtras = true;
-          byId.set(lp.id, { ...existing, apiKey: mergedKeys[0] || "", apiKeys: mergedKeys });
+          byId.set(lp.id, { ...existing, apiKey: mergedKeys[0] || "", apiKeys: mergedKeys, accountIds: mergedAccounts });
         }
       }
     }
@@ -624,21 +664,26 @@ export async function fetchProviderModelCandidates(
   baseUrl: string,
   apiKey: string,
   apiKeys?: string[],
-  preferredModel = ""
+  preferredModel = "",
+  accountIds?: string[]
 ): Promise<string[]> {
   const root = aiRootBase(baseUrl);
   if (!/^https?:\/\//i.test(root)) throw new Error("Invalid Base URL");
-  const mCf = root.match(/^(https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/[a-f0-9]+\/ai)(?:\/.*)?$/i);
-  const tryUrls = mCf
-    ? [`${mCf[1]}/models/search?task=Text+Generation&per_page=100`, `${mCf[1]}/v1/models`]
-    : [`${root}/models`];
-  if (!mCf && !/\/v\d+$/i.test(root)) tryUrls.push(`${root}/v1/models`);
-  if (/:11434|ollama/i.test(root)) tryUrls.push(`${root.replace(/\/v1$/i, "")}/api/tags`);
 
   const keys = normalizeApiKeys(apiKey, apiKeys);
   const keyRing = keys.length ? keys : [""];
+  const baseAcct = extractCloudflareAccountId(root);
   let authRejected = false;
-  for (const key of keyRing) {
+  for (let i = 0; i < keyRing.length; i++) {
+    const key = keyRing[i];
+    const effRoot = resolveProviderBaseForAccount(root, accountIds?.[i] || baseAcct);
+    const mCf = effRoot.match(/^(https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/[a-f0-9]+\/ai)(?:\/.*)?$/i);
+    const tryUrls = mCf
+      ? [`${mCf[1]}/models/search?task=Text+Generation&per_page=100`, `${mCf[1]}/v1/models`]
+      : [`${effRoot}/models`];
+    if (!mCf && !/\/v\d+$/i.test(effRoot)) tryUrls.push(`${effRoot}/v1/models`);
+    if (/:11434|ollama/i.test(effRoot)) tryUrls.push(`${effRoot.replace(/\/v1$/i, "")}/api/tags`);
+
     for (const u of tryUrls) {
       try {
         const resp = await fetch(u, { method: "GET", headers: buildDirectHeaders(u, key) });
@@ -666,7 +711,7 @@ export async function fetchProviderModelCandidates(
   if (/^https:\/\//i.test(root)) {
     const res = await apiJson<{ models: string[] }>("/ai/models", {
       method: "POST",
-      body: JSON.stringify({ baseUrl: root, apiKey: keyRing[0], apiKeys: keys }),
+      body: JSON.stringify({ baseUrl: root, apiKey: keyRing[0], apiKeys: keys, accountIds: accountIds || [] }),
     });
     if (res.models?.length) return rankAndFilterChatModels(res.models, preferredModel);
   }
@@ -696,11 +741,13 @@ async function singleCustomChatCall(
   prov: AiProviderEntry,
   modelId: string,
   messages: ChatMsg[],
-  opts?: { temperature?: number; max_tokens?: number; signal?: AbortSignal; overrideKey?: string }
+  opts?: { temperature?: number; max_tokens?: number; signal?: AbortSignal; overrideKey?: string; overrideAccountId?: string }
 ): Promise<{ reply: string; provider: string; model: string }> {
-  const endpoint = resolveAiEndpoint(prov.baseUrl, prov.appendChat !== false);
+  const endpoint = resolveAiEndpoint(prov.baseUrl, prov.appendChat !== false, opts?.overrideAccountId);
   if (!/^https?:\/\//i.test(endpoint)) throw new Error(`Invalid Base URL for ${prov.name || "provider"}.`);
   const useKey = opts?.overrideKey !== undefined ? opts.overrideKey : prov.apiKey;
+  const effBase = resolveProviderBaseForAccount(prov.baseUrl, opts?.overrideAccountId);
+  const effAccountIds = opts?.overrideAccountId ? [opts.overrideAccountId] : prov.accountIds || [];
   const payload = {
     model: modelId,
     messages: messages.map((m) => ({ role: m.role, content: m.content })),
@@ -746,9 +793,10 @@ async function singleCustomChatCall(
         body: JSON.stringify({
           messages: payload.messages,
           provider: {
-            baseUrl: prov.baseUrl,
+            baseUrl: effBase,
             apiKey: useKey,
             apiKeys: opts?.overrideKey !== undefined ? [useKey] : providerApiKeys(prov),
+            accountIds: effAccountIds,
             model: modelId,
             mode: prov.mode || "",
             appendChat: prov.appendChat !== false,
@@ -763,16 +811,22 @@ async function singleCustomChatCall(
 }
 
 export async function probeWorkingModels(
-  prov: { baseUrl: string; apiKey: string; apiKeys?: string[]; model?: string; appendChat?: boolean },
+  prov: { baseUrl: string; apiKey: string; apiKeys?: string[]; accountIds?: string[]; model?: string; appendChat?: boolean },
   onProgress?: (p: { done: number; total: number; working: string[]; catalog: string[] }) => void,
   signal?: AbortSignal
 ): Promise<{ working: string[]; catalog: string[]; total: number; noCatalog: boolean; authErr: string }> {
-  const keys = normalizeApiKeys(prov.apiKey, prov.apiKeys);
-  const keyRing = keys.length ? keys : [""];
+  const pairs = providerKeyAccountPairs(prov);
+  const keys = pairs.map((p) => p.key);
   let candidates: string[] = [];
   let noCatalog = false;
   try {
-    candidates = await fetchProviderModelCandidates(prov.baseUrl, keyRing[0], keys, prov.model?.trim() || "");
+    candidates = await fetchProviderModelCandidates(
+      prov.baseUrl,
+      keys[0],
+      keys,
+      prov.model?.trim() || "",
+      pairs.map((p) => p.accountId)
+    );
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";
     if (/401/.test(msg)) return { working: [], catalog: [], total: 0, noCatalog: false, authErr: msg };
@@ -795,13 +849,13 @@ export async function probeWorkingModels(
     if (signal) signal.addEventListener("abort", () => ac.abort(), { once: true });
     try {
       let ok = false;
-      for (const k of keyRing) {
+      for (const { key: k, accountId } of pairs) {
         try {
           await singleCustomChatCall(
-            { id: "probe", name: "Probe", baseUrl: prov.baseUrl, apiKey: k, apiKeys: [k], model: modelId, appendChat: prov.appendChat },
+            { id: "probe", name: "Probe", baseUrl: prov.baseUrl, apiKey: k, apiKeys: [k], accountIds: [accountId], model: modelId, appendChat: prov.appendChat },
             modelId,
             [{ role: "user", content: "Reply with just OK" }],
-            { max_tokens: 64, temperature: 0, signal: ac.signal, overrideKey: k }
+            { max_tokens: 64, temperature: 0, signal: ac.signal, overrideKey: k, overrideAccountId: accountId }
           );
           ok = true;
           break;
@@ -844,20 +898,20 @@ async function runCustomProvider(
   prov.workingModels?.forEach(pushM);
   if (!tryModels.length) pushM("gpt-4o-mini");
 
-  const endpoint = resolveAiEndpoint(prov.baseUrl, prov.appendChat !== false);
-  const rawKeys = providerApiKeys(prov);
-  const keys = rawKeys.length ? rawKeys : [""];
-  // Prioritize keys not in short-term error cooldown, then cooled-down keys as fallback
-  const orderedKeys = [
-    ...keys.filter((k) => !isKeyCooledDown(endpoint, k)),
-    ...keys.filter((k) => isKeyCooledDown(endpoint, k)),
+  const pairs = providerKeyAccountPairs(prov);
+  const pairEp = (acctId: string) => resolveAiEndpoint(prov.baseUrl, prov.appendChat !== false, acctId);
+  // Prioritize pairs not in short-term error cooldown, then cooled-down pairs as fallback
+  const orderedPairs = [
+    ...pairs.filter((p) => !isKeyCooledDown(pairEp(p.accountId), p.key)),
+    ...pairs.filter((p) => isKeyCooledDown(pairEp(p.accountId), p.key)),
   ];
 
   let lastErr: unknown = null;
   for (const mId of tryModels) {
-    for (const k of orderedKeys) {
+    for (const { key: k, accountId } of orderedPairs) {
+      const endpoint = pairEp(accountId);
       try {
-        const out = await singleCustomChatCall(prov, mId, messages, { overrideKey: k });
+        const out = await singleCustomChatCall(prov, mId, messages, { overrideKey: k, overrideAccountId: accountId });
         if (mId !== prov.model) {
           const st = loadAiConfig();
           const t = st.providers.find((x) => x.id === prov.id);
@@ -873,7 +927,7 @@ async function runCustomProvider(
         if (k && (stCode === 401 || stCode === 402 || stCode === 403 || stCode === 429 || (typeof stCode === "number" && stCode >= 500))) {
           markKeyCooldown(endpoint, k, stCode);
         }
-        // Fail over cleanly to the next key on this provider before switching models!
+        // Fail over cleanly to the next key (+ its paired Account ID) before switching models!
       }
     }
   }

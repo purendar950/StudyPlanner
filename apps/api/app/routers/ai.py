@@ -69,6 +69,7 @@ class CustomProviderConfig(BaseModel):
     baseUrl: str = ""
     apiKey: str = ""
     apiKeys: list[str] = Field(default_factory=list, max_length=20)
+    accountIds: list[str] = Field(default_factory=list, max_length=20)
     model: str = ""
     mode: str = ""  # "", "openai", "horde"
     appendChat: bool = True
@@ -80,6 +81,7 @@ class SavedProviderEntry(BaseModel):
     baseUrl: str = Field(default="", max_length=500)
     apiKey: str = Field(default="", max_length=500)
     apiKeys: list[str] = Field(default_factory=list, max_length=20)
+    accountIds: list[str] = Field(default_factory=list, max_length=20)
     model: str = Field(default="", max_length=160)
     appendChat: bool = True
     workingModels: list[str] = Field(default_factory=list, max_length=120)
@@ -104,18 +106,58 @@ class AiModelsRequest(BaseModel):
     baseUrl: str
     apiKey: str = ""
     apiKeys: list[str] = Field(default_factory=list, max_length=20)
+    accountIds: list[str] = Field(default_factory=list, max_length=20)
+
+
+def _candidate_key_pairs(
+    primary: str = "",
+    extras: list[str] | None = None,
+    account_ids: list[str] | None = None,
+) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    raw_accts = [str(a or "").strip() for a in (account_ids or [])]
+
+    def _add(raw_val: str, acct_hint: str) -> None:
+        for part in re.split(r"[\r\n,]+", str(raw_val or "")):
+            k = part.strip()
+            if not k:
+                continue
+            a = acct_hint
+            if "|" in k:
+                left, right = k.split("|", 1)
+                if re.fullmatch(r"[a-zA-Z0-9_-]{8,64}", left.strip()) and right.strip():
+                    a = left.strip()
+                    k = right.strip()
+            pair = (k, a)
+            if pair not in seen:
+                seen.add(pair)
+                out.append(pair)
+
+    if extras:
+        for idx, item in enumerate(extras):
+            acct = raw_accts[idx] if idx < len(raw_accts) else ""
+            _add(str(item), acct)
+    if primary:
+        _add(primary, raw_accts[0] if raw_accts else "")
+    return out or [("", raw_accts[0] if raw_accts else "")]
 
 
 def _candidate_keys(primary: str = "", extras: list[str] | None = None) -> list[str]:
-    out: list[str] = []
-    seen: set[str] = set()
-    for raw in [primary, *(extras or [])]:
-        for part in re.split(r"[\r\n,]+", str(raw or "")):
-            k = part.strip()
-            if k and k not in seen:
-                seen.add(k)
-                out.append(k)
-    return out or [""]
+    return [k for k, _ in _candidate_key_pairs(primary, extras)] or [""]
+
+
+def _apply_cf_account(base_url: str, account_id: str) -> str:
+    clean_acct = re.sub(r"[^a-zA-Z0-9_-]", "", str(account_id or "").strip())
+    if not clean_acct or "api.cloudflare.com" not in base_url.lower():
+        return base_url
+    return re.sub(
+        r"(/client/v4/accounts/)([^/?#]+)",
+        rf"\g<1>{clean_acct}",
+        base_url,
+        count=1,
+        flags=re.I,
+    )
 
 
 def _validate_public_https(raw_url: str) -> str:
@@ -252,18 +294,18 @@ async def _call_ai_horde(req: AiChatRequest, api_key: str, model: str) -> dict:
     raise HTTPException(status_code=504, detail="AI Horde queue timed out (45s) — try Pollinations or retry.")
 
 
-def _resolve_provider(req: AiChatRequest) -> tuple[bool, str, list[str], str, str, bool]:
-    """Return (is_horde, base_url, api_keys, model, prov_label, append_chat)."""
+def _resolve_provider(req: AiChatRequest) -> tuple[bool, str, list[tuple[str, str]], str, str, bool]:
+    """Return (is_horde, base_url, [(api_key, account_id)], model, prov_label, append_chat)."""
     settings = get_settings()
     custom = req.provider
     if custom and (custom.mode.lower() == "horde" or "aihorde.net" in custom.baseUrl.lower()):
-        return True, "", _candidate_keys(custom.apiKey, custom.apiKeys), custom.model, "AI Horde Free", False
+        return True, "", _candidate_key_pairs(custom.apiKey, custom.apiKeys, custom.accountIds), custom.model, "AI Horde Free", False
     if custom and custom.baseUrl.strip():
         base_url = _validate_public_https(custom.baseUrl)
         return (
             False,
             base_url,
-            _candidate_keys(custom.apiKey, custom.apiKeys),
+            _candidate_key_pairs(custom.apiKey, custom.apiKeys, custom.accountIds),
             custom.model.strip() or "gpt-4o-mini",
             urlparse(base_url).hostname or "Custom",
             custom.appendChat,
@@ -272,12 +314,12 @@ def _resolve_provider(req: AiChatRequest) -> tuple[bool, str, list[str], str, st
         return (
             False,
             settings.ai_base_url.strip(),
-            [settings.ai_api_key.strip()],
+            [(settings.ai_api_key.strip(), "")],
             settings.ai_model.strip() or "openai",
             "Server AI",
             True,
         )
-    return False, "https://text.pollinations.ai/openai", [""], "openai-fast", "Pollinations AI (Free)", True
+    return False, "https://text.pollinations.ai/openai", [("", "")], "openai-fast", "Pollinations AI (Free)", True
 
 
 async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIterator[str]:
@@ -297,19 +339,18 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
     except Exception:
         pass
 
-    is_horde, base_url, api_keys, model, prov_label, append_chat = _resolve_provider(req)
+    is_horde, base_url, key_pairs, model, prov_label, append_chat = _resolve_provider(req)
     if is_horde:
         try:
-            res = await _call_ai_horde(req, api_keys[0], model)
+            res = await _call_ai_horde(req, key_pairs[0][0], model)
             yield f"data: {json.dumps({'delta': res['reply']})}\n\n"
             yield f"data: {json.dumps({'done': True, 'provider': res['provider'], 'model': res['model']})}\n\n"
         except HTTPException as exc:
             yield f"data: {json.dumps({'error': str(exc.detail)})}\n\n"
         return
 
-    endpoint = _chat_endpoint(base_url, append_chat)
     base_headers = {"Content-Type": "application/json", "Accept": "text/event-stream, application/json"}
-    if "openrouter.ai" in endpoint.lower():
+    if "openrouter.ai" in base_url.lower():
         base_headers["HTTP-Referer"] = "https://study-planner-sepia.vercel.app"
         base_headers["X-Title"] = "StudyPlanner AI Tutor"
 
@@ -323,7 +364,8 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
 
     last_err = "AI stream failed"
     client = await db.get_client()
-    for key in api_keys:
+    for key, acct_id in key_pairs:
+        endpoint = _chat_endpoint(_apply_cf_account(base_url, acct_id), append_chat)
         headers = dict(base_headers)
         if key:
             headers["Authorization"] = f"Bearer {key}"
@@ -397,13 +439,12 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
     except Exception:
         pass
 
-    is_horde, base_url, api_keys, model, prov_label, append_chat = _resolve_provider(req)
+    is_horde, base_url, key_pairs, model, prov_label, append_chat = _resolve_provider(req)
     if is_horde:
-        return await _call_ai_horde(req, api_keys[0], model)
+        return await _call_ai_horde(req, key_pairs[0][0], model)
 
-    endpoint = _chat_endpoint(base_url, append_chat)
     base_headers = {"Content-Type": "application/json", "Accept": "application/json"}
-    if "openrouter.ai" in endpoint.lower():
+    if "openrouter.ai" in base_url.lower():
         base_headers["HTTP-Referer"] = "https://study-planner-sepia.vercel.app"
         base_headers["X-Title"] = "StudyPlanner AI Tutor"
 
@@ -416,7 +457,8 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
 
     client = await db.get_client()
     last_exc: HTTPException | None = None
-    for key in api_keys:
+    for key, acct_id in key_pairs:
+        endpoint = _chat_endpoint(_apply_cf_account(base_url, acct_id), append_chat)
         headers = dict(base_headers)
         if key:
             headers["Authorization"] = f"Bearer {key}"
@@ -471,17 +513,18 @@ async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(re
         detail="Too many model lookup requests. Please wait a moment.",
     )
     base_url = _validate_public_https(req.baseUrl)
-    m_cf = re.match(r"^(https://api\.cloudflare\.com/client/v4/accounts/[a-f0-9]+/ai)(?:/.*)?$", base_url, re.I)
-    if m_cf:
-        endpoints = [f"{m_cf.group(1)}/models/search?task=Text+Generation&per_page=100", f"{m_cf.group(1)}/v1/models"]
-    else:
-        endpoints = [f"{base_url}/models"]
-
     client = await db.get_client()
     last_status = 502
     last_err = "Failed to contact provider"
     data = None
-    for key in _candidate_keys(req.apiKey, req.apiKeys):
+    for key, acct_id in _candidate_key_pairs(req.apiKey, req.apiKeys, req.accountIds):
+        eff_base = _apply_cf_account(base_url, acct_id)
+        m_cf = re.match(r"^(https://api\.cloudflare\.com/client/v4/accounts/[a-f0-9]+/ai)(?:/.*)?$", eff_base, re.I)
+        endpoints = (
+            [f"{m_cf.group(1)}/models/search?task=Text+Generation&per_page=100", f"{m_cf.group(1)}/v1/models"]
+            if m_cf
+            else [f"{eff_base}/models"]
+        )
         headers = {"Accept": "application/json"}
         if key:
             headers["Authorization"] = f"Bearer {key}"
@@ -560,8 +603,10 @@ async def save_user_ai_config(body: AiConfigPayload, user: AuthUser = Depends(re
     await enforce_rate_limit("ai_cfg_save", user.id, limit=30, window_sec=60.0)
     clean_providers = []
     for p in body.providers[:25]:
-        keys = _candidate_keys(p.apiKey, p.apiKeys)
-        clean_keys = [k for k in keys if k]
+        pairs = _candidate_key_pairs(p.apiKey, p.apiKeys, p.accountIds)
+        clean_pairs = [(k, a) for k, a in pairs if k]
+        clean_keys = [k for k, _ in clean_pairs]
+        clean_accounts = [a for _, a in clean_pairs]
         clean_providers.append(
             {
                 "id": p.id.strip()[:80],
@@ -569,6 +614,7 @@ async def save_user_ai_config(body: AiConfigPayload, user: AuthUser = Depends(re
                 "baseUrl": p.baseUrl.strip()[:500],
                 "apiKey": clean_keys[0] if clean_keys else "",
                 "apiKeys": clean_keys[:20],
+                "accountIds": clean_accounts[:20],
                 "model": p.model.strip()[:160],
                 "appendChat": bool(p.appendChat),
                 "workingModels": [str(m).strip()[:160] for m in p.workingModels[:120] if str(m).strip()],

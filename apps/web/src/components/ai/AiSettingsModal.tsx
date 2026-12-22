@@ -96,6 +96,7 @@ export function AiSettingsModal({
       baseUrl: "",
       apiKey: "",
       apiKeys: [""],
+      accountIds: [""],
       model: "",
       appendChat: true,
       workingModels: [],
@@ -109,10 +110,14 @@ export function AiSettingsModal({
   const startEdit = (p: AiProviderEntry) => {
     stopProbe();
     const keys = providerApiKeys(p);
+    const baseAcct = extractCloudflareAccountId(p.baseUrl || "");
+    const len = Math.max(1, keys.length);
+    const accts = Array.from({ length: len }, (_, i) => String(p.accountIds?.[i] || (i === 0 ? baseAcct : "") || "").trim());
     setEditing({
       ...p,
       apiKey: keys[0] || "",
       apiKeys: keys.length ? keys : [""],
+      accountIds: accts,
       appendChat: p.appendChat !== false,
       workingModels: [...(p.workingModels || [])],
       catalogModels: [...(p.catalogModels || [])],
@@ -256,15 +261,35 @@ export function AiSettingsModal({
       : [editing.apiKey || ""];
   };
 
-  const updateEditorKeys = (nextKeys: string[]) => {
+  const editorAccountsList = (len: number): string[] => {
+    if (!editing) return Array.from({ length: len }, () => "");
+    const baseAcct = extractCloudflareAccountId(editing.baseUrl || "");
+    const src = Array.isArray(editing.accountIds) ? editing.accountIds : [];
+    return Array.from({ length: len }, (_, i) => String(src[i] ?? (i === 0 ? baseAcct : "")));
+  };
+
+  const updateEditorKeysAndAccounts = (nextKeys: string[], nextAccounts?: string[]) => {
     if (!editing) return;
     const list = nextKeys.length ? nextKeys : [""];
+    const accts = (nextAccounts || editorAccountsList(list.length)).slice(0, list.length);
+    while (accts.length < list.length) accts.push("");
     const clean = normalizeApiKeys(undefined, list);
+    let nextBase = editing.baseUrl;
+    if (/api\.cloudflare\.com/i.test(nextBase)) {
+      const a0 = accts[0]?.trim();
+      nextBase = `https://api.cloudflare.com/client/v4/accounts/${a0 || "<ACCOUNT_ID>"}/ai/v1`;
+    }
     setEditing({
       ...editing,
+      baseUrl: nextBase,
       apiKey: clean[0] || "",
       apiKeys: list,
+      accountIds: accts,
     });
+  };
+
+  const updateEditorKeys = (nextKeys: string[]) => {
+    updateEditorKeysAndAccounts(nextKeys);
   };
 
   const persistAndSync = async (nextCfg: AiConfigStore) => {
@@ -290,13 +315,27 @@ export function AiSettingsModal({
       return;
     }
     stopProbe();
-    const cleanKeys = normalizeApiKeys(editing.apiKey, editing.apiKeys);
+    const rawKeys = editorKeysList();
+    const rawAccts = editorAccountsList(rawKeys.length);
+    const seenK = new Set<string>();
+    const cleanKeys: string[] = [];
+    const cleanAccounts: string[] = [];
+    for (let i = 0; i < rawKeys.length; i++) {
+      for (const part of String(rawKeys[i] || "").split(/[\r\n,]+/)) {
+        const k = part.trim();
+        if (!k || seenK.has(k)) continue;
+        seenK.add(k);
+        cleanKeys.push(k);
+        cleanAccounts.push(String(rawAccts[i] || "").trim());
+      }
+    }
     const cleaned: AiProviderEntry = {
       ...editing,
       name: editing.name.trim() || aiHostOf(editing.baseUrl),
       baseUrl: editing.baseUrl.trim(),
       apiKey: cleanKeys[0] || "",
       apiKeys: cleanKeys,
+      accountIds: cleanAccounts,
       model: editing.model.trim(),
       appendChat: editing.appendChat !== false,
     };
@@ -628,17 +667,23 @@ export function AiSettingsModal({
                   const val = e.target.value;
                   const cf = parseCloudflareAiInput(val);
                   if (cf && /\/ai\/run\//i.test(val)) {
+                    const accts = editorAccountsList(editorKeysList().length);
+                    accts[0] = cf.accountId;
                     setEditing({
                       ...editing,
                       name: editing.name.trim() ? editing.name : "Cloudflare AI",
                       baseUrl: cf.baseUrl,
+                      accountIds: accts,
                       model: cf.model || editing.model,
                       appendChat: true,
                     });
                     setStatusOk(true);
                     setStatusMsg("Converted Cloudflare /ai/run URL → OpenAI-compatible /ai/v1 endpoint ✓");
                   } else {
-                    setEditing({ ...editing, baseUrl: val });
+                    const acct = extractCloudflareAccountId(val);
+                    const accts = editorAccountsList(editorKeysList().length);
+                    if (/api\.cloudflare\.com/i.test(val)) accts[0] = acct;
+                    setEditing({ ...editing, baseUrl: val, accountIds: accts });
                   }
                 }}
                 placeholder="https://api.groq.com/openai/v1"
@@ -654,17 +699,23 @@ export function AiSettingsModal({
                       const raw = e.target.value;
                       const cf = parseCloudflareAiInput(raw);
                       if (cf) {
+                        const accts = editorAccountsList(editorKeysList().length);
+                        accts[0] = cf.accountId;
                         setEditing({
                           ...editing,
                           baseUrl: cf.baseUrl,
+                          accountIds: accts,
                           model: cf.model || editing.model,
                           appendChat: true,
                         });
                       } else {
                         const cleanId = raw.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+                        const accts = editorAccountsList(editorKeysList().length);
+                        accts[0] = cleanId;
                         setEditing({
                           ...editing,
                           baseUrl: `https://api.cloudflare.com/client/v4/accounts/${cleanId || "<ACCOUNT_ID>"}/ai/v1`,
+                          accountIds: accts,
                         });
                       }
                     }}
@@ -694,13 +745,48 @@ export function AiSettingsModal({
                   type="button"
                   className="sp-btn"
                   style={{ padding: "4px 9px", fontSize: 11.5 }}
-                  onClick={() => updateEditorKeys([...editorKeysList(), ""])}
+                  onClick={() => {
+                    const ks = editorKeysList();
+                    const acs = editorAccountsList(ks.length);
+                    updateEditorKeysAndAccounts([...ks, ""], [...acs, acs[0] || ""]);
+                  }}
                 >
                   <Plus size={12} /> Add Key
                 </button>
               </div>
-              {editorKeysList().map((kVal, idx) => (
-                <div key={idx} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              {editorKeysList().map((kVal, idx) => {
+                const isCf = /api\.cloudflare\.com/i.test(editing.baseUrl);
+                const acctVal = editorAccountsList(editorKeysList().length)[idx] ?? "";
+                return (
+                <div key={idx} style={{ display: "grid", gap: 6 }}>
+                  {isCf && (
+                    <div style={{ display: "flex", gap: 6, alignItems: "center", paddingLeft: 32 }}>
+                      <input
+                        value={acctVal}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const cf = parseCloudflareAiInput(raw);
+                          const ks = [...editorKeysList()];
+                          const acs = editorAccountsList(ks.length);
+                          acs[idx] = cf ? cf.accountId : raw.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+                          updateEditorKeysAndAccounts(ks, acs);
+                        }}
+                        placeholder={idx === 0 ? "Account ID for Key #1 (32-char hex)" : `Account ID for Key #${idx + 1} (can be another CF account)`}
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          padding: "6px 10px",
+                          borderRadius: 8,
+                          border: "1px solid var(--border)",
+                          background: "var(--surface-2)",
+                          color: "var(--text)",
+                          fontFamily: "monospace",
+                          fontSize: 11.5,
+                        }}
+                      />
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                   <span
                     style={{
                       fontSize: 10.5,
@@ -724,16 +810,19 @@ export function AiSettingsModal({
                         const split = val.split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean);
                         if (split.length > 1) {
                           const cur = [...editorKeysList()];
+                          const curAccts = editorAccountsList(cur.length);
+                          const insAccts = split.map(() => curAccts[idx] || curAccts[0] || "");
                           cur.splice(idx, 1, ...split);
-                          updateEditorKeys(cur);
+                          curAccts.splice(idx, 1, ...insAccts);
+                          updateEditorKeysAndAccounts(cur, curAccts);
                           return;
                         }
                       }
                       const cur = [...editorKeysList()];
                       cur[idx] = val;
-                      updateEditorKeys(cur);
+                      updateEditorKeysAndAccounts(cur);
                     }}
-                    placeholder={idx === 0 ? "Primary key: sk-... / gsk_... / AIza..." : `Backup key #${idx + 1} (for failover)`}
+                    placeholder={isCf ? `Cloudflare API Token #${idx + 1} (cfut_...)` : idx === 0 ? "Primary key: sk-... / gsk_... / AIza..." : `Backup key #${idx + 1} (for failover)`}
                     style={{ flex: 1, minWidth: 0, padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
                   />
                   <button
@@ -753,8 +842,10 @@ export function AiSettingsModal({
                       title="Make Primary Key"
                       onClick={() => {
                         const cur = [...editorKeysList()];
-                        const [picked] = cur.splice(idx, 1);
-                        updateEditorKeys([picked, ...cur]);
+                        const curAccts = editorAccountsList(cur.length);
+                        const [pickedK] = cur.splice(idx, 1);
+                        const [pickedA] = curAccts.splice(idx, 1);
+                        updateEditorKeysAndAccounts([pickedK, ...cur], [pickedA, ...curAccts]);
                       }}
                     >
                       <ArrowUp size={14} />
@@ -768,15 +859,19 @@ export function AiSettingsModal({
                       title="Remove Key"
                       onClick={() => {
                         const cur = [...editorKeysList()];
+                        const curAccts = editorAccountsList(cur.length);
                         cur.splice(idx, 1);
-                        updateEditorKeys(cur);
+                        curAccts.splice(idx, 1);
+                        updateEditorKeysAndAccounts(cur, curAccts);
                       }}
                     >
                       <Trash2 size={14} />
                     </button>
                   )}
+                  </div>
                 </div>
-              ))}
+                );
+              })}
               <div style={{ fontSize: 11, color: "var(--muted)" }}>
                 Tip: Paste multiple keys separated by commas or newlines to add all at once.
               </div>
