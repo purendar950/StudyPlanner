@@ -281,7 +281,8 @@ function AiBuilderInner() {
     let n = 0;
     const order = result.quiz.meta.section_order || Object.keys(result.quiz.sections);
     for (const sn of order) {
-      const qs = (result.quiz.sections[sn] || []) as Array<Record<string, unknown>>;
+      const rawSec = result.quiz.sections[sn];
+      const qs = (Array.isArray(rawSec) ? rawSec : (rawSec as { questions?: unknown[] } | undefined)?.questions || []) as unknown as Array<Record<string, unknown>>;
       for (const q of qs) {
         n += 1;
         const rawQ = q.question;
