@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { subscribeThemeChange, toggleThemePreference } from "@/lib/theme";
 import {
   Bookmark,
   BookOpen,
@@ -85,7 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(true);
   const [authOpen, setAuthOpen] = useState(false);
   const [authStage, setAuthStage] = useState<"welcome" | "form">("welcome");
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const userCardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark-mode"));
+    const unsubTheme = subscribeThemeChange(setDark);
     try {
       setCollapsed(localStorage.getItem("sp_sidebar_collapsed") === "1");
     } catch {}
@@ -150,6 +150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("spProfileUpdated", onUpdate);
     window.addEventListener("spOpenAuth", onOpenAuth);
     return () => {
+      unsubTheme();
       authSub?.data.subscription.unsubscribe();
       window.removeEventListener("spProfileUpdated", onUpdate);
       window.removeEventListener("spOpenAuth", onOpenAuth);
@@ -211,21 +212,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [mobileOpen]);
 
   const toggleTheme = () => {
-    const next = !dark;
-    const apply = () => {
-      flushSync(() => setDark(next));
-      document.documentElement.classList.toggle("dark-mode", next);
-      try {
-        localStorage.setItem("sp_theme", next ? "dark" : "light");
-      } catch {}
-    };
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
-    try {
-      if (doc.startViewTransition) doc.startViewTransition(apply);
-      else apply();
-    } catch {
-      apply();
-    }
+    toggleThemePreference({ syncReact: (next) => setDark(next) });
   };
 
   const toggleCollapsed = () => {

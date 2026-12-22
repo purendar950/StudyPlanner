@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { flushSync } from "react-dom";
+import { subscribeThemeChange, toggleThemePreference } from "@/lib/theme";
 import { Bookmark, BookOpen, CalendarDays, ClipboardCheck, Flag, Flame, Home, Layers, LogOut, Moon, ShieldCheck, Sparkles, Sun, User, Wand2, X } from "lucide-react";
 import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
@@ -20,7 +20,7 @@ export function Navbar() {
   const pathname = usePathname();
   const hideHeader = pathname?.startsWith("/test");
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(true);
   const [authOpen, setAuthOpen] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const aiShortLabel = useAiShortLabel();
@@ -28,7 +28,7 @@ export function Navbar() {
   const [annDismissed, setAnnDismissed] = useState(false);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark-mode"));
+    const unsubTheme = subscribeThemeChange(setDark);
     fetch("/api/catalog/flags")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -66,6 +66,7 @@ export function Navbar() {
     window.addEventListener("spProfileUpdated", onUpdate);
     window.addEventListener("spOpenAuth", onOpenAuth);
     return () => {
+      unsubTheme();
       authSub?.data.subscription.unsubscribe();
       window.removeEventListener("spProfileUpdated", onUpdate);
       window.removeEventListener("spOpenAuth", onOpenAuth);
@@ -73,21 +74,7 @@ export function Navbar() {
   }, []);
 
   const toggleTheme = () => {
-    const next = !dark;
-    const apply = () => {
-      flushSync(() => setDark(next));
-      document.documentElement.classList.toggle("dark-mode", next);
-      try {
-        localStorage.setItem("sp_theme", next ? "dark" : "light");
-      } catch {}
-    };
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
-    try {
-      if (doc.startViewTransition) doc.startViewTransition(apply);
-      else apply();
-    } catch {
-      apply();
-    }
+    toggleThemePreference({ syncReact: (next) => setDark(next) });
   };
 
   const handleLogout = async () => {

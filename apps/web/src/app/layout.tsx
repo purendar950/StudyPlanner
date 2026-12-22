@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 import { Footer } from "@/components/Footer";
@@ -28,13 +29,22 @@ export const viewport: Viewport = {
   themeColor: "#0a0f1e",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const cookieStore = await cookies();
+  const themeCookie = cookieStore.get("sp_theme")?.value;
+  const initialDark = themeCookie !== "light";
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={initialDark ? "dark-mode" : undefined}
+      style={{ colorScheme: initialDark ? "dark" : "light" }}
+      suppressHydrationWarning
+    >
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('sp_theme');if(t!=='light'){t='dark';}if(t==='dark')document.documentElement.classList.add('dark-mode');}catch(e){document.documentElement.classList.add('dark-mode');}})();`,
+            __html: `(function(){try{var m=document.cookie.match(/(?:^|; )sp_theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):'';var ls=localStorage.getItem('sp_theme');var t=(ls==='light'||ls==='dark')?ls:((c==='light'||c==='dark')?c:'dark');var d=t!=='light';document.documentElement.classList.toggle('dark-mode',d);document.documentElement.style.colorScheme=d?'dark':'light';localStorage.setItem('sp_theme',d?'dark':'light');document.cookie='sp_theme='+(d?'dark':'light')+'; path=/; max-age=31536000; SameSite=Lax';}catch(e){document.documentElement.classList.add('dark-mode');}})();`,
           }}
         />
       </head>

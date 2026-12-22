@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { flushSync } from "react-dom";
+import { subscribeThemeChange, toggleThemePreference } from "@/lib/theme";
 import {
   BookOpen,
   CalendarDays,
@@ -66,30 +66,11 @@ export function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number>(0);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark-mode"));
-    const obs = new MutationObserver(() => {
-      setDark(document.documentElement.classList.contains("dark-mode"));
-    });
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => obs.disconnect();
+    return subscribeThemeChange(setDark);
   }, []);
 
   const toggleTheme = () => {
-    const next = !dark;
-    const apply = () => {
-      flushSync(() => setDark(next));
-      document.documentElement.classList.toggle("dark-mode", next);
-      try {
-        localStorage.setItem("sp_theme", next ? "dark" : "light");
-      } catch {}
-    };
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
-    try {
-      if (doc.startViewTransition) doc.startViewTransition(apply);
-      else apply();
-    } catch {
-      apply();
-    }
+    toggleThemePreference({ syncReact: (next) => setDark(next) });
   };
 
   const applyCoupon = () => {

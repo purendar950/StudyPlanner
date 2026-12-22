@@ -7,6 +7,7 @@ import { importCourse } from "@/lib/courses-client";
 import { resolveTargetExamProfile } from "@/lib/exam-personalization";
 import { createPlan, rescheduleOverdue } from "@/lib/planner-client";
 import { getLocalProfile } from "@/lib/supabase";
+import { subscribeThemeChange } from "@/lib/theme";
 import { MockAutoScheduler } from "./MockAutoScheduler";
 
 type View = "day" | "week" | "month" | "year";
@@ -400,22 +401,7 @@ export function PlannerClient() {
 
   useEffect(() => {
     void load();
-    const syncTheme = () => {
-      try {
-        const stored = localStorage.getItem("sp_theme");
-        if (stored === "light" || stored === "dark") {
-          setDark(stored === "dark");
-        } else {
-          setDark(document.documentElement.classList.contains("dark-mode"));
-        }
-      } catch {}
-    };
-    syncTheme();
-    const observer = new MutationObserver(() => {
-      setDark(document.documentElement.classList.contains("dark-mode"));
-    });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    window.addEventListener("storage", syncTheme);
+    const unsubTheme = subscribeThemeChange(setDark);
     try {
       const d = new URLSearchParams(window.location.search).get("d");
       const parsed = parseYMD(d || undefined);
@@ -426,8 +412,7 @@ export function PlannerClient() {
       }
     } catch {}
     return () => {
-      observer.disconnect();
-      window.removeEventListener("storage", syncTheme);
+      unsubTheme();
     };
   }, [load]);
 

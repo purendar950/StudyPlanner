@@ -25,6 +25,7 @@ import {
   type QuestionSolutionPatch,
 } from "@/lib/test-session";
 import { getLocalProfile } from "@/lib/supabase";
+import { subscribeThemeChange, toggleThemePreference } from "@/lib/theme";
 import type {
   AssembledQuiz,
   QuestionStatEntry,
@@ -231,18 +232,11 @@ function TestEngineInner() {
   };
 
   useEffect(() => {
-    setIsDark(document.documentElement.classList.contains("dark-mode"));
+    return subscribeThemeChange(setIsDark);
   }, []);
 
   const toggleThemeMode = () => {
-    setIsDark((prev) => {
-      const next = !prev;
-      document.documentElement.classList.toggle("dark-mode", next);
-      try {
-        localStorage.setItem("sp_theme", next ? "dark" : "light");
-      } catch {}
-      return next;
-    });
+    toggleThemePreference({ animate: false, syncReact: (next) => setIsDark(next) });
   };
 
   useEffect(() => {
