@@ -528,28 +528,6 @@ export function AdminClient({
     }
   };
 
-  if (checking) {
-    return <div className="sp-container"><div className="sp-card" style={{ padding: 28 }}>Verifying Admin access...</div></div>;
-  }
-
-  if (authErr) {
-    return (
-      <div className="sp-container">
-        <div className="sp-card" style={{ maxWidth: 460, margin: "40px auto", textAlign: "center", display: "grid", gap: 10 }}>
-          <ShieldCheck size={36} style={{ margin: "0 auto", color: "var(--rose)" }} />
-          <h2 style={{ margin: 0 }}>Admin Access Restricted</h2>
-          <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5 }}>{authErr}</p>
-          <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-            <button type="button" className="sp-btn sp-btn-primary" onClick={() => window.dispatchEvent(new Event("spOpenAuth"))}>
-              Login
-            </button>
-            <Link href="/" className="sp-btn">Home</Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const navGroups = useMemo(() => {
     const groups: Array<{
       title: string;
@@ -602,6 +580,28 @@ export function AdminClient({
     }
     return navGroups[0].items[0];
   }, [navGroups, tab]);
+
+  if (checking) {
+    return <div className="sp-container"><div className="sp-card" style={{ padding: 28 }}>Verifying Admin access...</div></div>;
+  }
+
+  if (authErr) {
+    return (
+      <div className="sp-container">
+        <div className="sp-card" style={{ maxWidth: 460, margin: "40px auto", textAlign: "center", display: "grid", gap: 10 }}>
+          <ShieldCheck size={36} style={{ margin: "0 auto", color: "var(--rose)" }} />
+          <h2 style={{ margin: 0 }}>Admin Access Restricted</h2>
+          <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5 }}>{authErr}</p>
+          <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+            <button type="button" className="sp-btn sp-btn-primary" onClick={() => window.dispatchEvent(new Event("spOpenAuth"))}>
+              Login
+            </button>
+            <Link href="/" className="sp-btn">Home</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="sp-container adm-wrap">
