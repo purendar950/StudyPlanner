@@ -15,7 +15,7 @@ def test_prebuilt_catalog_access_index_loads_without_b2(monkeypatch):
     monkeypatch.setattr(catalog_policy, "_load_catalog_json", fail_b2)
     idx = asyncio.run(catalog_policy.get_catalog_access_index())
     assert len(idx) > 1000
-    assert "cgl-mock-1" in idx
+    assert "cgl-01-oct-2026-shift-1" in idx
 
 
 def test_static_catalog_uses_local_or_cdn_before_b2(monkeypatch, tmp_path):

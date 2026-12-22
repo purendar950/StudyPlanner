@@ -134,12 +134,13 @@ def _candidate_key_pairs(
                 seen.add(pair)
                 out.append(pair)
 
+    # Primary first (it is the configured key), then the failover extras.
+    if primary:
+        _add(primary, raw_accts[0] if raw_accts else "")
     if extras:
         for idx, item in enumerate(extras):
             acct = raw_accts[idx] if idx < len(raw_accts) else ""
             _add(str(item), acct)
-    if primary:
-        _add(primary, raw_accts[0] if raw_accts else "")
     return out or [("", raw_accts[0] if raw_accts else "")]
 
 
