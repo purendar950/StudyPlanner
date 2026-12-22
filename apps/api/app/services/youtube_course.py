@@ -692,6 +692,8 @@ async def _fetch_player_android(
                     }
                 },
                 "videoId": vid,
+                "contentCheckOk": True,
+                "racyCheckOk": True,
             },
             timeout=12.0,
         )
@@ -745,6 +747,38 @@ async def _fetch_player_ios(
         return None
 
 
+_WEB_CLIENT_CACHE: dict[str, Any] = {"at": 0.0, "version": "", "visitor": ""}
+_WEB_CLIENT_TTL = 21600.0  # 6h
+
+
+async def _live_web_client(client: Any, vid: str = "") -> tuple[str, str]:
+    """Current WEB client version + visitor data from the watch page (cached).
+
+    YouTube rejects inner-tube calls made with a stale client version, so read
+    the version the site itself ships instead of hard-coding one.
+    """
+    now = time.monotonic()
+    if _WEB_CLIENT_CACHE["version"] and (now - _WEB_CLIENT_CACHE["at"]) < _WEB_CLIENT_TTL:
+        return str(_WEB_CLIENT_CACHE["version"]), str(_WEB_CLIENT_CACHE["visitor"])
+    version, visitor = "2.20241120.01.00", ""
+    try:
+        res = await client.get(
+            f"https://www.youtube.com/watch?v={vid or 'dQw4w9WgXcQ'}",
+            headers=_YT_HEADERS, timeout=12.0, follow_redirects=True,
+        )
+        if res.status_code == 200:
+            m = re.search(r'"INNERTUBE_CLIENT_VERSION":"([^"]+)"', res.text)
+            if m:
+                version = m.group(1)
+            m2 = re.search(r'"VISITOR_DATA":"([^"]+)"', res.text)
+            if m2:
+                visitor = m2.group(1)
+    except Exception:
+        pass
+    _WEB_CLIENT_CACHE.update({"at": now, "version": version, "visitor": visitor})
+    return version, visitor
+
+
 async def _fetch_next_info(client: Any, vid: str) -> dict[str, Any]:
     """Call InnerTube /youtubei/v1/next (works even when /player hits datacenter LOGIN_REQUIRED)."""
     out: dict[str, Any] = {
@@ -754,18 +788,25 @@ async def _fetch_next_info(client: Any, vid: str) -> dict[str, Any]:
         "transcript_params": "",
         "visitor_data": "",
     }
+    version, visitor = await _live_web_client(client, vid)
     ctx = {
         "client": {
             "clientName": "WEB",
-            "clientVersion": "2.20241120.01.00",
+            "clientVersion": version,
             "hl": "en",
             "gl": "IN",
+            "visitorData": visitor,
         }
     }
     try:
+        hdrs = dict(_WEB_INNERTUBE_HEADERS)
+        hdrs["X-YouTube-Client-Version"] = version
+        if visitor:
+            hdrs["X-Goog-Visitor-Id"] = visitor
+        hdrs["Origin"] = "https://www.youtube.com"
         nres = await client.post(
             "https://www.youtube.com/youtubei/v1/next?prettyPrint=false",
-            headers={**_WEB_INNERTUBE_HEADERS, "Origin": "https://www.youtube.com"},
+            headers=hdrs,
             json={"context": ctx, "videoId": vid},
             timeout=12.0,
         )
@@ -828,12 +869,15 @@ async def _fetch_transcript_via_innertube_panel(
     client: Any, vid: str, params: str = "", visitor_data: str = ""
 ) -> str:
     """Personal_YT M1 method: /youtubei/v1/next -> getTranscriptEndpoint -> /get_transcript."""
+    version, live_visitor = await _live_web_client(client, vid)
+    visitor_data = visitor_data or live_visitor
     ctx = {
         "client": {
             "clientName": "WEB",
-            "clientVersion": "2.20241120.01.00",
+            "clientVersion": version,
             "hl": "en",
             "gl": "IN",
+            "visitorData": visitor_data,
         }
     }
     try:
