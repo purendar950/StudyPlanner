@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FeaturedCardItem, ServerBoardExamItem, ServerBoardSummary } from "@/lib/catalog-server";
 import { fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
 import { HomeClient } from "./HomeClient";
 import { LandingPage } from "./LandingPage";
+import { landingExamGroups } from "@/lib/landing";
 
 export function HomeGate({
   initialBoards,
@@ -17,6 +18,7 @@ export function HomeGate({
   initialFeatured?: FeaturedCardItem[] | null;
 }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const examGroups = useMemo(() => landingExamGroups(initialBoards, initialExams), [initialBoards, initialExams]);
 
   useEffect(() => {
     const sync = () => setProfile(getLocalProfile());
@@ -41,7 +43,7 @@ export function HomeGate({
   }, []);
 
   if (!profile) {
-    return <LandingPage />;
+    return <LandingPage examGroups={examGroups} />;
   }
 
   return (
