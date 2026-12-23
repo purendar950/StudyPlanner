@@ -11,6 +11,7 @@ import {
 } from "@/lib/ai-client";
 import type { QuizQuestion } from "@/lib/types";
 import { MathText } from "@/components/MathText";
+import { AiDeepAnalysis } from "./AiDeepAnalysis";
 import { AiSettingsModal } from "./AiSettingsModal";
 import { FreeAiProviderStrip } from "./FreeAiProviderStrip";
 
@@ -25,7 +26,7 @@ const DIAGNOSIS_PILLS = [
     id: "traps",
     label: "⏱ Error Trap & Speed Analysis",
     prompt:
-      "Analyze my **Hasty Mistakes (<12s wrong)**, **Concept Gaps**, and **Time Traps (>90s)**. Give concrete exam-hall rules to stop losing negative marks and manage my clock better.",
+      "Analyze my **Hasty Mistakes (<10s wrong)**, **Concept Gaps**, and **Time Traps (≥45s)**. Give concrete exam-hall rules to stop losing negative marks and manage my clock better.",
   },
   {
     id: "plan",
@@ -167,7 +168,7 @@ export function AiTestReportModal({
             <FreeAiProviderStrip onOpenSettings={() => setSettingsOpen(true)} />
             <div className="ai-diag-grid">
               <div className="ai-diag-stat">
-                <span>Hasty Mistakes (&lt;12s)</span>
+                <span>Hasty Mistakes (&lt;10s)</span>
                 <b style={{ color: "var(--rose)" }}>{diag.hastyWrong}</b>
               </div>
               <div className="ai-diag-stat">
@@ -175,7 +176,7 @@ export function AiTestReportModal({
                 <b style={{ color: "var(--amber)" }}>{diag.conceptWrong}</b>
               </div>
               <div className="ai-diag-stat">
-                <span>Time Traps (&gt;90s)</span>
+                <span>Time Traps (≥45s)</span>
                 <b style={{ color: "var(--primary)" }}>{diag.timeTrap}</b>
               </div>
               <div className="ai-diag-stat">
@@ -208,6 +209,16 @@ export function AiTestReportModal({
                 </button>
               ))}
             </div>
+
+            <AiDeepAnalysis
+              sectionNames={sectionNames}
+              sections={sections}
+              answers={answers}
+              qTime={qTime}
+              busy={busy}
+              setBusy={setBusy}
+              onMessage={(msg) => setMessages((prev) => [...prev, msg])}
+            />
 
             {messages.length === 0 && (
               <div className="ai-pop-empty">
