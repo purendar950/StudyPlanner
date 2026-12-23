@@ -5,10 +5,32 @@ import { AppShell } from "@/components/AppShell";
 import { Footer } from "@/components/Footer";
 import { PwaClient } from "@/components/PwaClient";
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://study-planner-sepia.vercel.app");
+const SITE_TITLE = "StudyPlanner — Mock Tests + AI Diagnosis for SSC, Railway & Police Exams";
+const SITE_DESCRIPTION =
+  "Attempt real EDIQUITY/TCS CBT mocks in English or Hindi. AI Test Diagnosis finds your weak topics and missed concepts and builds a 7-day plan for your next mock.";
+
 export const metadata: Metadata = {
-  title: "StudyPlanner — Online Mock Tests, PYQs & Rank Analytics",
-  description:
-    "Practice SSC & Railway mock tests with EDIQUITY and TCS CBT interfaces, bilingual solutions, saved questions, and all-India rank analytics.",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  keywords: ["SSC CGL mock test", "RRB NTPC mock test", "UP Police Computer Operator", "TCS CBT mock", "AI test analysis", "study planner", "Hindi mock test"],
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "StudyPlanner",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+    locale: "en_IN",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
   applicationName: "StudyPlanner",
   appleWebApp: {
     capable: true,

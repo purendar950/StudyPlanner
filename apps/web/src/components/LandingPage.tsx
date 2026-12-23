@@ -1,519 +1,192 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { subscribeThemeChange, toggleThemePreference } from "@/lib/theme";
+import { useEffect, useRef, useState } from "react";
 import {
+  ArrowRight,
   BookOpen,
-  CalendarDays,
+  Brain,
+  CalendarCheck,
+  Check,
   ChevronDown,
+  Languages,
   LineChart,
   Monitor,
   Moon,
   PlaySquare,
-  Puzzle,
+  Repeat,
+  Sparkles,
   Sun,
+  Target,
+  Timer,
+  Zap,
 } from "lucide-react";
+import { subscribeThemeChange, toggleThemePreference } from "@/lib/theme";
+import { FALLBACK_EXAM_GROUPS, type LandingExamGroup } from "@/lib/landing";
+import "./landing.css";
 
-type HeroTab = "mock" | "planner" | "course";
-
-const EXAMS = [
-  "SSC CGL",
-  "SSC CHSL",
-  "SSC MTS",
-  "SSC CPO",
-  "SSC Steno",
-  "RRB NTPC",
-  "RRB Group D",
-  "RRB ALP",
-  "RRB JE",
-  "Delhi Police",
-  "UP Police COP",
-];
-
-const FAQS = [
+const FAQS: Array<{ q: string; a: string }> = [
   {
-    q: "Can I try StudyPlanner without paying?",
-    a: "Yes. Every paid mock series includes 2 free demo tests, plus full access to the Study Planner, Vocab drills, SpeedMath, and YouTube playlist playback after creating a free account.",
+    q: "Can I use StudyPlanner for free?",
+    a: "Yes. Create a free account to get 2 demo mocks on every paid series, the full Study Planner and Mock Browser, the YouTube course player, Vocab and SpeedMath drills, and your saved questions and mistakes.",
   },
   {
-    q: "Are the mock interfaces like real SSC / Railway exams?",
-    a: "Yes — switch between EDIQUITY and TCS CBT modes with bilingual English/Hindi support, real exam timers, question palette filtering, and server-verified scoring.",
+    q: "What does the AI Test Diagnosis show me?",
+    a: "After a mock it breaks down where your marks went (right, wrong, negative, not attempted), ranks weak topics by marks at stake, tells you whether you skipped a topic or got it wrong, groups mistakes by the concept behind them, and builds a 7-day recovery plan plus an attempt strategy for your next mock.",
   },
   {
-    q: "How does the SP2026 ₹99 offer work?",
-    a: "Sign in, open My Passes, apply coupon SP2026 to drop the 1-Year Complete Pass from ₹149 to ₹99, pay via UPI, and once verified all paid exams and AI tools unlock for 365 days.",
+    q: "Do I need my own AI API key?",
+    a: "No. Built-in free AI works without a key. If you prefer, you can add your own provider key (for example a free Gemini key) in AI settings.",
   },
   {
-    q: "What happens when I log out?",
-    a: "Logging out clears your session and returns you directly to this landing page. Signing back in opens your full StudyPlanner dashboard automatically.",
+    q: "Are the mocks like the real exam?",
+    a: "Yes. You can switch between EDIQUITY and TCS CBT interfaces with English/Hindi, real exam timers, a question palette with filters and server-verified scoring.",
+  },
+  {
+    q: "How does the ₹99 offer work?",
+    a: "Sign in, open My Passes and apply coupon SP2026. The 1-Year Complete Pass drops from ₹149 to ₹99. Pay via UPI and, once verified, all paid exams and AI tools unlock for 365 days.",
   },
 ];
 
 function openAuth(mode: "signin" | "signup") {
-  window.dispatchEvent(
-    new CustomEvent("spOpenAuth", { detail: { stage: "welcome", mode } })
+  window.dispatchEvent(new CustomEvent("spOpenAuth", { detail: { stage: "welcome", mode } }));
+}
+
+/** Adds `.lp-in` to `.lp-reveal` elements as they enter the viewport. */
+function useReveal(root: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const items = Array.from(el.querySelectorAll<HTMLElement>(".lp-reveal"));
+    if (typeof IntersectionObserver === "undefined") {
+      items.forEach((i) => i.classList.add("lp-in"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) {
+            e.target.classList.add("lp-in");
+            io.unobserve(e.target);
+          }
+        }
+      },
+      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
+    );
+    items.forEach((i) => io.observe(i));
+    return () => io.disconnect();
+  }, [root]);
+}
+
+/* ---------- Hero product preview (sample data, mirrors the real AI diagnosis) ---------- */
+
+function HeroPreview() {
+  const score = 74.5;
+  const total = 200;
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="lp-preview" aria-label="Sample AI Test Diagnosis report">
+      <div className="lp-preview-card">
+        <div className="lp-preview-head">
+          <span className="lp-preview-icon"><Sparkles size={15} /></span>
+          <div>
+            <b>AI Test Diagnosis</b>
+            <small>UP Police Computer Operator · Mock 3</small>
+          </div>
+          <span className="lp-sample">Sample</span>
+        </div>
+
+        <div className="lp-verdict">
+          <svg viewBox="0 0 120 120" className="lp-ring" aria-hidden="true">
+            <circle cx="60" cy="60" r={r} className="lp-ring-bg" />
+            <circle
+              cx="60"
+              cy="60"
+              r={r}
+              className="lp-ring-val"
+              style={{ strokeDasharray: c, ["--off" as string]: c * (1 - score / total), ["--c-full" as string]: c }}
+            />
+          </svg>
+          <div className="lp-ring-num">
+            <b>{score}</b>
+            <small>of {total}</small>
+          </div>
+          <div className="lp-verdict-side">
+            <div className="lp-target">
+              Target <b>120</b> · need <b className="lp-bad">+45.5</b>
+            </div>
+            <div className="lp-split" aria-hidden="true">
+              <i style={{ flex: 37, background: "var(--lp-good)" }} />
+              <i style={{ flex: 11, background: "var(--lp-bad)" }} />
+              <i style={{ flex: 3, background: "var(--lp-violet)" }} />
+              <i style={{ flex: 49, background: "var(--lp-warn)" }} />
+            </div>
+            <div className="lp-split-legend">
+              <span><i style={{ background: "var(--lp-good)" }} />Scored</span>
+              <span><i style={{ background: "var(--lp-bad)" }} />Wrong</span>
+              <span><i style={{ background: "var(--lp-warn)" }} />Skipped</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="lp-weak">
+          <div className="lp-mini-title">Fix these first</div>
+          {[
+            ["Blood Relations", "Not attempted", "warn", "+16.5"],
+            ["Coding-Decoding", "Attempted-wrong", "bad", "+16.5"],
+            ["Networking", "Slow", "info", "+8"],
+          ].map(([t, tag, tone, m], i) => (
+            <div className="lp-weak-row" key={t} style={{ ["--i" as string]: i }}>
+              <span className="lp-rank">{i + 1}</span>
+              <span className="lp-weak-name">{t}</span>
+              <span className={`lp-tag lp-tag-${tone}`}>{tag}</span>
+              <span className="lp-gain">{m}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="lp-float lp-float-plan" aria-hidden="true">
+        <span className="lp-day">DAY<b>1</b></span>
+        <div>
+          <b>Fix the biggest leak</b>
+          <small>Blood Relations · 1h 25m</small>
+        </div>
+      </div>
+      <div className="lp-float lp-float-cbt" aria-hidden="true">
+        <Timer size={14} />
+        <span>TCS CBT · <b>54:18</b></span>
+        <span className="lp-lang">EN | हिं</span>
+      </div>
+    </div>
   );
 }
 
-export function LandingPage() {
-  const [dark, setDark] = useState(true);
-  const [heroTab, setHeroTab] = useState<HeroTab>("mock");
-  const [coupon, setCoupon] = useState("SP2026");
-  const [applied, setApplied] = useState(false);
-  const [couponMsg, setCouponMsg] = useState("Tap Apply to test coupon SP2026 live.");
-  const [couponErr, setCouponErr] = useState(false);
-  const [openFaq, setOpenFaq] = useState<number>(0);
+/* ---------- Page ---------- */
 
+export function LandingPage({ examGroups }: { examGroups?: LandingExamGroup[] }) {
+  const [dark, setDark] = useState(true);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useReveal(rootRef);
+
+  useEffect(() => subscribeThemeChange(setDark), []);
   useEffect(() => {
-    return subscribeThemeChange(setDark);
+    setDark(document.documentElement.classList.contains("dark-mode"));
   }, []);
 
-  const toggleTheme = () => {
-    toggleThemePreference({ syncReact: (next) => setDark(next) });
-  };
-
-  const applyCoupon = () => {
-    const code = coupon.trim().toUpperCase();
-    if (code === "SP2026") {
-      setApplied(true);
-      setCouponErr(false);
-      setCouponMsg("✓ SP2026 applied! You save ₹50 on the ₹149 pass.");
-    } else {
-      setApplied(false);
-      setCouponErr(true);
-      setCouponMsg("Invalid coupon — try SP2026 for the ₹99 offer.");
-    }
-  };
+  const groups = examGroups && examGroups.length ? examGroups : FALLBACK_EXAM_GROUPS;
+  const allExams = groups.flatMap((g) => g.exams);
+  const toggleTheme = () => toggleThemePreference({ syncReact: (next) => setDark(next) });
 
   return (
-    <div className="sp-lp">
-      <style>{`
-        .sp-lp {
-          min-height: 100vh;
-          background: var(--bg);
-          color: var(--text);
-          overflow-x: hidden;
-        }
-        .sp-lp-wrap {
-          max-width: 1140px;
-          margin: 0 auto;
-          padding: 0 20px;
-        }
-        .sp-lp-nav {
-          position: sticky;
-          top: 0;
-          z-index: 40;
-          background: color-mix(in srgb, var(--bg) 82%, transparent);
-          backdrop-filter: blur(14px);
-          border-bottom: 1px solid var(--border);
-        }
-        .sp-lp-nav-in {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          height: 64px;
-          gap: 12px;
-        }
-        .sp-lp-brand {
-          display: inline-flex;
-          align-items: center;
-          gap: 10px;
-          font-weight: 800;
-          font-size: 17px;
-          text-decoration: none;
-          color: var(--text);
-        }
-        .sp-lp-badge {
-          width: 32px;
-          height: 32px;
-          border-radius: 10px;
-          background: linear-gradient(135deg, #10b981, #059669);
-          color: #fff;
-          font-size: 12px;
-          font-weight: 900;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
-        }
-        .sp-lp-links {
-          display: flex;
-          gap: 22px;
-          font-size: 13px;
-          font-weight: 600;
-          color: var(--muted);
-        }
-        .sp-lp-links a { text-decoration: none; color: inherit; }
-        .sp-lp-links a:hover { color: var(--text); }
-        .sp-lp-actions { display: flex; align-items: center; gap: 8px; }
-        .sp-lp-icon-btn {
-          width: 36px;
-          height: 36px;
-          border-radius: 10px;
-          border: 1px solid var(--border);
-          background: var(--surface);
-          color: var(--text);
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-        }
-        .sp-lp-btn {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 7px;
-          padding: 9px 16px;
-          border-radius: 10px;
-          font-size: 13px;
-          font-weight: 700;
-          border: 1px solid transparent;
-          cursor: pointer;
-          text-decoration: none;
-          transition: transform 0.15s ease, opacity 0.15s ease;
-        }
-        .sp-lp-btn:hover { transform: translateY(-1px); }
-        .sp-lp-btn-ghost {
-          background: var(--surface);
-          border-color: var(--border);
-          color: var(--text);
-        }
-        .sp-lp-btn-em {
-          background: linear-gradient(135deg, var(--primary), var(--primary-2, #4356e8));
-          color: #fff;
-          box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 34%, transparent);
-        }
-        .sp-lp-btn-blue {
-          background: var(--surface);
-          border-color: var(--border);
-          color: var(--text);
-        }
-        .sp-lp-hero {
-          padding: 54px 0 42px;
-          background:
-            radial-gradient(620px 300px at 15% 10%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%),
-            radial-gradient(600px 320px at 85% 20%, color-mix(in srgb, var(--purple) 14%, transparent), transparent 70%);
-        }
-        .sp-lp-hero-grid {
-          display: grid;
-          grid-template-columns: 1.05fr 0.95fr;
-          gap: 34px;
-          align-items: center;
-        }
-        .sp-lp-offer {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          padding: 6px 12px;
-          border-radius: 999px;
-          background: var(--primary-soft);
-          border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
-          color: var(--primary);
-          font-size: 12px;
-          font-weight: 700;
-          margin-bottom: 16px;
-        }
-        .sp-lp-dot {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          background: var(--emerald);
-          animation: spLpPulse 1.6s infinite;
-        }
-        @keyframes spLpPulse {
-          0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.45; transform: scale(1.3); }
-        }
-        .sp-lp-h1 {
-          font-size: clamp(30px, 4.4vw, 48px);
-          font-weight: 900;
-          line-height: 1.08;
-          letter-spacing: -0.03em;
-          margin: 0 0 14px;
-        }
-        .sp-lp-grad {
-          background: linear-gradient(90deg, var(--primary), #8b5cf6, var(--emerald));
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-        }
-        .sp-lp-sub {
-          font-size: 15px;
-          color: var(--muted);
-          max-width: 520px;
-          margin: 0 0 22px;
-          line-height: 1.55;
-        }
-        .sp-lp-ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
-        .sp-lp-trust {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 12px;
-          font-size: 12px;
-          color: var(--muted);
-          font-weight: 600;
-        }
-        .sp-lp-trust b { color: var(--text); }
-        .sp-lp-preview {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 18px;
-          box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
-          overflow: hidden;
-        }
-        html.dark-mode .sp-lp-preview {
-          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
-        }
-        .sp-lp-preview-top {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 10px 14px;
-          border-bottom: 1px solid var(--border);
-          background: var(--surface-2);
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-        .sp-lp-dots { display: flex; gap: 6px; }
-        .sp-lp-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); display: block; }
-        .sp-lp-ptabs { display: flex; gap: 4px; }
-        .sp-lp-ptab {
-          padding: 5px 10px;
-          border-radius: 8px;
-          font-size: 11px;
-          font-weight: 700;
-          border: 1px solid transparent;
-          background: transparent;
-          color: var(--muted);
-          cursor: pointer;
-        }
-        .sp-lp-ptab.active {
-          background: var(--primary-soft);
-          color: var(--primary);
-          border-color: color-mix(in srgb, var(--primary) 32%, transparent);
-        }
-        .sp-lp-preview-body { padding: 16px; min-height: 248px; }
-        .sp-lp-mock-head {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: 11px;
-          font-weight: 700;
-          color: var(--muted);
-          margin-bottom: 8px;
-        }
-        .sp-lp-timer {
-          color: var(--amber);
-          background: var(--amber-soft);
-          padding: 2px 8px;
-          border-radius: 6px;
-          font-family: ui-monospace, monospace;
-        }
-        .sp-lp-opt {
-          padding: 8px 11px;
-          margin-bottom: 7px;
-          border-radius: 10px;
-          border: 1px solid var(--border);
-          background: var(--surface-2);
-          font-size: 12px;
-          font-weight: 600;
-        }
-        .sp-lp-opt.sel {
-          border-color: var(--emerald);
-          background: var(--emerald-soft);
-          color: var(--emerald);
-        }
-        .sp-lp-pal { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
-        .sp-lp-pal span.sq {
-          width: 24px;
-          height: 24px;
-          border-radius: 6px;
-          font-size: 10px;
-          font-weight: 800;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .sp-lp-task {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-          padding: 10px 12px;
-          border-radius: 11px;
-          border: 1px solid var(--border);
-          background: var(--surface-2);
-          margin-bottom: 8px;
-          font-size: 12px;
-        }
-        .sp-lp-pill {
-          font-size: 10px;
-          font-weight: 800;
-          padding: 2px 7px;
-          border-radius: 999px;
-          white-space: nowrap;
-        }
-        .sp-lp-heat { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin-top: 8px; }
-        .sp-lp-heat i { aspect-ratio: 1; border-radius: 3px; background: var(--surface-2); display: block; }
-        .sp-lp-strip {
-          padding: 20px 0 18px;
-          border-top: 1px solid var(--border);
-          border-bottom: 1px solid var(--border);
-          background: var(--surface);
-        }
-        .sp-lp-strip-label {
-          font-size: 11px;
-          font-weight: 800;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          color: var(--muted);
-          text-align: center;
-          margin-bottom: 12px;
-        }
-        .sp-lp-exams { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-        .sp-lp-exam {
-          padding: 6px 13px;
-          border-radius: 999px;
-          font-size: 12px;
-          font-weight: 700;
-          background: var(--surface-2);
-          border: 1px solid var(--border);
-        }
-        .sp-lp-sec { padding: 54px 0; }
-        .sp-lp-head { text-align: center; max-width: 640px; margin: 0 auto 30px; }
-        .sp-lp-eye {
-          font-size: 11.5px;
-          font-weight: 800;
-          text-transform: uppercase;
-          letter-spacing: 0.08em;
-          color: var(--primary);
-          margin-bottom: 8px;
-        }
-        .sp-lp-head h2 { font-size: clamp(24px, 3vw, 34px); font-weight: 900; letter-spacing: -0.025em; margin: 0 0 10px; }
-        .sp-lp-head p { font-size: 14px; color: var(--muted); margin: 0; }
-        .sp-lp-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-        .sp-lp-card {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 16px;
-          padding: 20px;
-          transition: border-color 0.2s, transform 0.2s;
-        }
-        .sp-lp-card:hover { border-color: color-mix(in srgb, var(--primary) 48%, transparent); transform: translateY(-2px); }
-        .sp-lp-ficon {
-          width: 40px;
-          height: 40px;
-          border-radius: 11px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin-bottom: 12px;
-        }
-        .sp-lp-card h3 { font-size: 15px; font-weight: 800; margin: 0 0 6px; }
-        .sp-lp-card p { font-size: 12.8px; color: var(--muted); margin: 0; line-height: 1.5; }
-        .sp-lp-stepnum {
-          width: 28px;
-          height: 28px;
-          border-radius: 8px;
-          background: var(--primary-soft);
-          color: var(--primary);
-          font-weight: 900;
-          font-size: 13px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin-bottom: 10px;
-        }
-        .sp-lp-pgrid { display: grid; grid-template-columns: 1fr 1.12fr; gap: 18px; max-width: 820px; margin: 0 auto; }
-        .sp-lp-pcard {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 18px;
-          padding: 24px;
-          display: flex;
-          flex-direction: column;
-        }
-        .sp-lp-pcard.pro {
-          border-color: color-mix(in srgb, var(--primary) 55%, transparent);
-          background: linear-gradient(180deg, var(--primary-soft), var(--surface) 48%);
-          box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
-        }
-        html.dark-mode .sp-lp-pcard.pro {
-          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.36);
-        }
-        .sp-lp-plist { list-style: none; padding: 0; margin: 14px 0 18px; display: grid; gap: 9px; font-size: 13px; flex: 1; }
-        .sp-lp-plist li::before { content: "✓ "; color: var(--emerald); font-weight: 900; }
-        .sp-lp-coupon { display: flex; gap: 6px; margin-bottom: 6px; }
-        .sp-lp-coupon input {
-          flex: 1;
-          min-width: 0;
-          padding: 8px 11px;
-          border-radius: 9px;
-          border: 1px solid var(--border);
-          background: var(--surface-2);
-          color: var(--text);
-          font-size: 12px;
-          font-weight: 700;
-          text-transform: uppercase;
-        }
-        .sp-lp-faq { max-width: 720px; margin: 0 auto; display: grid; gap: 10px; }
-        .sp-lp-faq-item {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 14px;
-          overflow: hidden;
-        }
-        .sp-lp-faq-q {
-          width: 100%;
-          text-align: left;
-          padding: 15px 18px;
-          background: transparent;
-          border: none;
-          color: var(--text);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: 13.8px;
-          font-weight: 700;
-          cursor: pointer;
-        }
-        .sp-lp-faq-a { padding: 0 18px 15px; font-size: 13px; color: var(--muted); line-height: 1.55; }
-        .sp-lp-cta {
-          background: linear-gradient(135deg, var(--primary-soft), color-mix(in srgb, var(--purple) 14%, var(--surface)));
-          border: 1px solid var(--border);
-          border-radius: 22px;
-          padding: 36px 24px;
-          text-align: center;
-        }
-        .sp-lp-foot {
-          border-top: 1px solid var(--border);
-          padding: 24px 0;
-          font-size: 12px;
-          color: var(--muted);
-          margin-top: 24px;
-        }
-        .sp-lp-foot-in {
-          display: flex;
-          flex-wrap: wrap;
-          justify-content: space-between;
-          gap: 12px;
-          align-items: center;
-        }
-        .sp-lp-flinks { display: flex; flex-wrap: wrap; gap: 14px; }
-        .sp-lp-flinks a { color: inherit; text-decoration: none; }
-        .sp-lp-flinks a:hover { color: var(--text); }
-        @media (max-width: 860px) {
-          .sp-lp-hero-grid, .sp-lp-grid3, .sp-lp-pgrid { grid-template-columns: 1fr; }
-          .sp-lp-links { display: none; }
-          .sp-lp-hero { padding: 34px 0 28px; }
-        }
-      `}</style>
+    <div className="lp" ref={rootRef}>
+      <a href="#main" className="lp-skip">Skip to content</a>
 
-      {/* NAVBAR */}
-      <header className="sp-lp-nav">
-        <div className="sp-lp-wrap sp-lp-nav-in">
-          <Link href="/" className="sp-brand-link">
+      {/* NAV */}
+      <header className="lp-nav">
+        <div className="lp-wrap lp-nav-in">
+          <Link href="/" className="sp-brand-link lp-brand" aria-label="StudyPlanner home">
             <span className="sp-brand-badge">
               <span style={{ color: "#ffffff" }}>S</span>
               <span style={{ color: "#22c55e" }}>P</span>
@@ -523,472 +196,317 @@ export function LandingPage() {
               <span className="sp-brand-planner">Planner</span>
             </span>
           </Link>
-          <nav className="sp-lp-links">
+          <nav className="lp-links" aria-label="Sections">
+            <a href="#how">How it works</a>
             <a href="#features">Features</a>
-            <a href="#how">How It Works</a>
+            <a href="#exams">Exams</a>
             <a href="#pricing">Pricing</a>
             <a href="#faq">FAQ</a>
           </nav>
-          <div className="sp-lp-actions">
-            <button type="button" className="sp-lp-icon-btn" onClick={toggleTheme} aria-label="Toggle theme" title="Toggle theme">
+          <div className="lp-actions">
+            <button type="button" className="lp-icon-btn" onClick={toggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>
               {dark ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <button type="button" className="sp-lp-btn sp-lp-btn-ghost" onClick={() => openAuth("signin")}>
+            <button type="button" className="lp-btn lp-btn-ghost lp-btn-sm" onClick={() => openAuth("signin")}>
               Login
             </button>
-            <button type="button" className="sp-lp-btn sp-lp-btn-em" onClick={() => openAuth("signup")}>
-              Start Free
+            <button type="button" className="lp-btn lp-btn-primary lp-btn-sm" onClick={() => openAuth("signup")}>
+              Start free
             </button>
           </div>
         </div>
       </header>
 
-      {/* HERO */}
-      <div className="sp-lp-hero">
-        <div className="sp-lp-wrap sp-lp-hero-grid">
-          <div>
-            <div className="sp-lp-offer">
-              <span className="sp-lp-dot" />
-              <span>
-                Launch Offer: Coupon <b>SP2026</b> — 1 Year All Exams for ₹99
-              </span>
-            </div>
-            <h1 className="sp-lp-h1">
-              Practice Real <span className="sp-lp-grad">CBT Mocks</span>, Plan Daily &amp; Master YouTube Courses
-            </h1>
-            <p className="sp-lp-sub">
-              All-in-one SSC &amp; Railway exam workspace with EDIQUITY/TCS CBT interfaces, auto-rescheduling Study Planner, AI-powered YouTube lecture notes &amp; quizzes, and verified rank analytics.
-            </p>
-            <div className="sp-lp-ctas">
-              <button
-                type="button"
-                className="sp-lp-btn sp-lp-btn-em"
-                style={{ padding: "12px 22px", fontSize: 14 }}
-                onClick={() => openAuth("signup")}
-              >
-                Start Free — 2 Demo Mocks / Series →
+      <main id="main">
+        {/* HERO */}
+        <section className="lp-hero">
+          <div className="lp-hero-glow" aria-hidden="true" />
+          <div className="lp-wrap lp-hero-grid">
+            <div className="lp-hero-copy">
+              <button type="button" className="lp-offer" onClick={() => openAuth("signup")}>
+                <span className="lp-offer-dot" />
+                <span>
+                  Coupon <b>SP2026</b> · 1-year all-exam pass for <b>₹99</b>
+                </span>
+                <ArrowRight size={13} />
               </button>
-              <a className="sp-lp-btn sp-lp-btn-ghost" style={{ padding: "12px 18px", fontSize: 14 }} href="#features">
-                Explore Features
-              </a>
+              <h1 className="lp-h1">
+                Every mock tells you <span className="lp-grad">exactly what to fix.</span>
+              </h1>
+              <p className="lp-sub">
+                Attempt real CBT mocks for SSC, Railway &amp; Police exams. AI Test Diagnosis finds your weak topics and missing
+                concepts, then turns them into a 7-day plan, so each mock moves you closer to selection.
+              </p>
+              <div className="lp-ctas">
+                <button type="button" className="lp-btn lp-btn-primary lp-btn-lg" onClick={() => openAuth("signup")}>
+                  Start free <ArrowRight size={17} />
+                </button>
+                <a className="lp-btn lp-btn-ghost lp-btn-lg" href="#how">
+                  See how it works
+                </a>
+              </div>
+              <ul className="lp-trust" aria-label="Highlights">
+                <li><Monitor size={14} /> EDIQUITY &amp; TCS interface</li>
+                <li><Languages size={14} /> English / हिंदी</li>
+                <li><Sparkles size={14} /> Free built-in AI</li>
+              </ul>
             </div>
-            <div className="sp-lp-trust">
-              <span><b>EDIQUITY &amp; TCS</b> Interfaces</span>
-              <span>•</span>
-              <span><b>Bilingual</b> English / Hindi</span>
-              <span>•</span>
-              <span><b>First-Attempt</b> Fair Ranks</span>
-            </div>
+            <HeroPreview />
           </div>
+        </section>
 
-          <div className="sp-lp-preview">
-            <div className="sp-lp-preview-top">
-              <div className="sp-lp-dots"><i /><i /><i /></div>
-              <div className="sp-lp-ptabs">
-                {(
-                  [
-                    ["mock", "CBT Mock"],
-                    ["planner", "Planner"],
-                    ["course", "YT Course"],
-                  ] as Array<[HeroTab, string]>
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`sp-lp-ptab ${heroTab === key ? "active" : ""}`}
-                    onClick={() => setHeroTab(key)}
-                  >
-                    {label}
-                  </button>
+        {/* EXAM MARQUEE */}
+        <div className="lp-marquee" aria-label="Exams covered">
+          <div className="lp-marquee-track">
+            {[0, 1].map((dup) => (
+              <div className="lp-marquee-row" key={dup} aria-hidden={dup === 1}>
+                {allExams.map((ex) => (
+                  <span key={`${dup}-${ex}`} className="lp-chip">{ex}</span>
                 ))}
               </div>
+            ))}
+          </div>
+        </div>
+
+        {/* HOW IT WORKS: the improvement loop */}
+        <section className="lp-sec" id="how">
+          <div className="lp-wrap">
+            <div className="lp-head lp-reveal">
+              <div className="lp-eye">The improvement loop</div>
+              <h2>Mock → Diagnose → Fix → Repeat</h2>
+              <p>Most aspirants just take mock after mock. StudyPlanner closes the loop so every attempt shows you what to study next.</p>
             </div>
-            <div className="sp-lp-preview-body">
-              {heroTab === "mock" && (
-                <div>
-                  <div className="sp-lp-mock-head">
-                    <span>SSC CGL Tier-1 · General Science</span>
-                    <span className="sp-lp-timer">54:18</span>
-                  </div>
-                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12 }}>
-                    Q.6 The foundational understanding of the law of inertia was established by which physicist?
-                  </div>
-                  <div className="sp-lp-opt">A. Albert Einstein</div>
-                  <div className="sp-lp-opt">B. Michael Faraday</div>
-                  <div className="sp-lp-opt sel">C. Galileo Galilei ✓</div>
-                  <div className="sp-lp-opt">D. Archimedes</div>
-                  <div className="sp-lp-pal">
-                    <span className="sq" style={{ background: "#10b981", color: "#fff" }}>1</span>
-                    <span className="sq" style={{ background: "#10b981", color: "#fff" }}>2</span>
-                    <span className="sq" style={{ background: "#ef4444", color: "#fff" }}>3</span>
-                    <span className="sq" style={{ background: "#a855f7", color: "#fff" }}>4</span>
-                    <span className="sq" style={{ background: "#10b981", color: "#fff" }}>5</span>
-                    <span className="sq" style={{ background: "#10b981", color: "#fff" }}>6</span>
-                    <span className="sq" style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--muted)" }}>7</span>
-                    <span style={{ marginLeft: "auto", fontSize: 10.5, color: "var(--muted)", fontWeight: 700 }}>EDIQUITY / TCS</span>
-                  </div>
-                </div>
-              )}
-              {heroTab === "planner" && (
-                <div>
-                  <div className="sp-lp-mock-head">
-                    <span>Mon, Dec 21 · Daily Study Plan</span>
-                    <span className="sp-lp-pill" style={{ background: "var(--amber-soft)", color: "var(--amber)" }}>
-                      🔥 12 Day Streak
-                    </span>
-                  </div>
-                  <div className="sp-lp-task">
-                    <div>
-                      <b>CGL 2026 Full Mock #04</b>
-                      <div style={{ fontSize: 10.5, color: "var(--muted)" }}>Score: 156.5 · Analysis ↗</div>
-                    </div>
-                    <span className="sp-lp-pill" style={{ background: "var(--emerald-soft)", color: "var(--emerald)" }}>Done</span>
-                  </div>
-                  <div className="sp-lp-task">
-                    <div>
-                      <b>Chemistry One-Shot (Parmar Sir)</b>
-                      <div style={{ fontSize: 10.5, color: "var(--muted)" }}>Course Lecture · 1h 53m</div>
-                    </div>
-                    <span className="sp-lp-pill" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>Course</span>
-                  </div>
-                  <div className="sp-lp-task">
-                    <div>
-                      <b>Maths Sectional — Trigonometry</b>
-                      <div style={{ fontSize: 10.5, color: "var(--muted)" }}>Picked via Mock Browser</div>
-                    </div>
-                    <span className="sp-lp-pill" style={{ background: "color-mix(in srgb, var(--purple) 14%, transparent)", color: "var(--purple)" }}>To Do</span>
-                  </div>
-                  <div style={{ fontSize: 10.5, color: "var(--muted)", fontWeight: 700, marginTop: 8 }}>Annual Consistency Heatmap</div>
-                  <div className="sp-lp-heat">
-                    {[0, 1, 2, 3, 2, 1, 0, 2, 3, 3, 2, 1, 3, 2, 1, 0, 2, 2, 3, 1, 3, 3, 2, 1, 0, 2, 3, 2].map((lvl, idx) => (
-                      <i
-                        key={idx}
-                        style={{
-                          background:
-                            lvl === 0
-                              ? "var(--surface-2)"
-                              : lvl === 1
-                                ? "rgba(16,185,129,0.28)"
-                                : lvl === 2
-                                  ? "rgba(16,185,129,0.58)"
-                                  : "#10b981",
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-              {heroTab === "course" && (
-                <div>
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: 10,
-                      alignItems: "center",
-                      padding: 10,
-                      borderRadius: 12,
-                      background: "var(--surface-2)",
-                      border: "1px solid var(--border)",
-                      marginBottom: 8,
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 48,
-                        height: 32,
-                        borderRadius: 8,
-                        background: "linear-gradient(135deg,#2563eb,#10b981)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        color: "#fff",
-                        fontWeight: 900,
-                        fontSize: 12,
-                        flexShrink: 0,
-                      }}
-                    >
-                      ▶
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        RRB NTPC Science — Chemistry One-Shot
-                      </div>
-                      <div style={{ fontSize: 10.5, color: "var(--muted)" }}>Notes · AI Tutor · Uncapped Quiz</div>
-                    </div>
-                  </div>
+            <ol className="lp-steps">
+              {[
+                [Monitor, "Attempt a real CBT mock", "Full, sectional or chapter-wise tests in the EDIQUITY or TCS interface, with timer, palette and English/Hindi switch."],
+                [Brain, "Get your AI diagnosis", "See where your marks went, your weak topics ranked by marks at stake, and the concepts you keep missing."],
+                [CalendarCheck, "Follow a 7-day plan", "A day-by-day recovery plan and next-mock attempt strategy, scheduled straight into your Study Planner."],
+                [Repeat, "Re-test & track progress", "Your next diagnosis compares scores and flags topics that are weak mock after mock."],
+              ].map(([Icon, t, d], i) => {
+                const I = Icon as typeof Monitor;
+                return (
+                  <li className="lp-step lp-reveal" key={String(t)} style={{ ["--d" as string]: `${i * 90}ms` }}>
+                    <span className="lp-step-n">{i + 1}</span>
+                    <span className="lp-step-ic"><I size={20} /></span>
+                    <h3>{String(t)}</h3>
+                    <p>{String(d)}</p>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </section>
+
+        {/* FEATURES BENTO */}
+        <section className="lp-sec lp-sec-alt" id="features">
+          <div className="lp-wrap">
+            <div className="lp-head lp-reveal">
+              <div className="lp-eye">Everything in one place</div>
+              <h2>Built for serious government-exam aspirants</h2>
+              <p>Practice, analysis, planning and revision, connected so nothing falls through the cracks.</p>
+            </div>
+
+            <div className="lp-bento">
+              <article className="lp-card lp-card-xl lp-reveal">
+                <div className="lp-card-ic" style={{ ["--c" as string]: "var(--lp-violet)" }}><Brain size={20} /></div>
+                <h3>AI Test Diagnosis</h3>
+                <p>Turns a 100-question mock into a short to-do list: what to learn, what to fix and where you need speed.</p>
+                <ul className="lp-checks">
+                  <li><Check size={15} /> Marks lost to wrong answers, negatives and skips</li>
+                  <li><Check size={15} /> Weak topics tagged <em>Not attempted</em>, <em>Attempted-wrong</em> or <em>Slow</em></li>
+                  <li><Check size={15} /> Mistakes grouped by concept with a one-line rule to remember</li>
+                  <li><Check size={15} /> 7-day plan, next-mock strategy and an AI coach (Hindi too)</li>
+                </ul>
+                <div className="lp-mini-topics" aria-hidden="true">
                   {[
-                    ["01. Introduction & Syllabus", "00:00", false],
-                    ["02. Atomic Structure", "12:45", true],
-                    ["03. Periodic Table Trends", "34:10", false],
-                    ["04. Acids, Bases & Salts PYQs", "58:22", false],
-                  ].map(([title, ts, active]) => (
-                    <div
-                      key={String(title)}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        fontSize: 11.5,
-                        padding: "7px 10px",
-                        borderRadius: 8,
-                        border: `1px solid ${active ? "var(--primary)" : "var(--border)"}`,
-                        background: active ? "var(--primary-soft)" : "transparent",
-                        marginBottom: 6,
-                      }}
-                    >
-                      <span style={{ fontWeight: active ? 800 : 500 }}>
-                        {title}
-                        {active && (
-                          <span className="sp-lp-pill" style={{ marginLeft: 6, background: "var(--emerald-soft)", color: "var(--emerald)" }}>
-                            PLAYING
-                          </span>
-                        )}
-                      </span>
-                      <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 10.5, fontWeight: 700, color: "var(--emerald)" }}>{ts}</span>
+                    ["General Awareness", 0, "Not attempted"],
+                    ["Reasoning", 12, "50% acc"],
+                    ["Computer", 72, "81% acc"],
+                  ].map(([t, w, s]) => (
+                    <div key={String(t)} className="lp-mt">
+                      <div><b>{String(t)}</b><span>{String(s)}</span></div>
+                      <div className="lp-mt-bar"><i style={{ ["--w" as string]: `${w}%` }} /></div>
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+              </article>
 
-      {/* EXAMS STRIP */}
-      <div className="sp-lp-strip">
-        <div className="sp-lp-wrap">
-          <div className="sp-lp-strip-label">Dedicated Preparation For</div>
-          <div className="sp-lp-exams">
-            {EXAMS.map((ex) => (
-              <span key={ex} className="sp-lp-exam">{ex}</span>
-            ))}
-          </div>
-        </div>
-      </div>
+              <article className="lp-card lp-card-tall lp-reveal">
+                <div className="lp-card-ic" style={{ ["--c" as string]: "var(--primary)" }}><Monitor size={20} /></div>
+                <h3>Real CBT exam engine</h3>
+                <p>The exam-hall layout you will actually face: EDIQUITY or TCS mode, bilingual questions, font zoom, palette filters, server-verified scoring and fair first-attempt ranks.</p>
+                <div className="lp-palette" aria-hidden="true">
+                  {["a", "a", "w", "m", "a", "a", "n", "a", "w", "a", "n", "m", "a", "a", "n"].map((s, i) => (
+                    <span key={i} className={`lp-pq lp-pq-${s}`}>{i + 1}</span>
+                  ))}
+                </div>
+              </article>
 
-      {/* FEATURES */}
-      <section className="sp-lp-sec" id="features">
-        <div className="sp-lp-wrap">
-          <div className="sp-lp-head">
-            <div className="sp-lp-eye">Everything You Need</div>
-            <h2>Built Specifically For Serious Aspirants</h2>
-            <p>Every tool connects together — schedule mocks &amp; playlists, attempt real CBT papers, save mistakes, and track real progress.</p>
-          </div>
-          <div className="sp-lp-grid3">
-            <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>
-                <Monitor size={19} />
-              </div>
-              <h3>EDIQUITY &amp; TCS CBT Engine</h3>
-              <p>Exact exam-hall layout with bilingual switch, font zoom, swipeable question palette, server-scored attempts, and fair first-attempt leaderboards.</p>
-            </div>
-            <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "var(--emerald-soft)", color: "var(--emerald)" }}>
-                <CalendarDays size={19} />
-              </div>
-              <h3>Smart Study Planner</h3>
-              <p>Auto-schedule full/sectional/chapter mocks or browse &amp; pick exact tests manually. Overdue tasks shift forward automatically with real daily streaks.</p>
-            </div>
-            <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "color-mix(in srgb, #0284c7 15%, transparent)", color: "#0ea5e9" }}>
-                <PlaySquare size={19} />
-              </div>
-              <h3>YouTube Courses Workbench</h3>
-              <p>Turn any playlist into a structured course with clickable subchapters, sequential AI lecture notes, streaming AI Tutor, and solved-question quizzes.</p>
-            </div>
-            <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "color-mix(in srgb, var(--purple) 14%, transparent)", color: "var(--purple)" }}>
-                <BookOpen size={19} />
-              </div>
-              <h3>Vocab &amp; SpeedMath Drills</h3>
-              <p>Master synonyms, idioms, OWS, and homonyms with cached offline-ready decks, plus rapid mental calculation practice built for exam speed.</p>
-            </div>
-            <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "var(--amber-soft)", color: "var(--amber)" }}>
-                <Puzzle size={19} />
-              </div>
-              <h3>Custom Builder &amp; Mistakes</h3>
-              <p>Bookmark tough questions into Saved Library, review auto-collected mistakes, and build custom timed practice sets anytime.</p>
-            </div>
-            <div className="sp-lp-card">
-              <div className="sp-lp-ficon" style={{ background: "var(--rose-soft)", color: "var(--rose)" }}>
-                <LineChart size={19} />
-              </div>
-              <h3>Live Rank &amp; Score Analysis</h3>
-              <p>Every scheduled mock links directly to your real score and full analysis — accuracy, section timing, solutions, and topper comparison.</p>
-            </div>
-          </div>
-        </div>
-      </section>
+              <article className="lp-card lp-reveal">
+                <div className="lp-card-ic" style={{ ["--c" as string]: "var(--lp-good)" }}><CalendarCheck size={20} /></div>
+                <h3>Smart Study Planner</h3>
+                <p>Schedule full, sectional or chapter mocks. Overdue tasks move forward automatically, and your streak and consistency heatmap keep you honest.</p>
+                <div className="lp-heat" aria-hidden="true">
+                  {[0, 1, 2, 3, 2, 1, 0, 2, 3, 3, 2, 1, 3, 2, 1, 0, 2, 2, 3, 1, 3].map((l, i) => (
+                    <i key={i} data-l={l} />
+                  ))}
+                </div>
+              </article>
 
-      {/* HOW IT WORKS */}
-      <section className="sp-lp-sec" id="how" style={{ paddingTop: 10 }}>
-        <div className="sp-lp-wrap">
-          <div className="sp-lp-head">
-            <div className="sp-lp-eye">Simple Workflow</div>
-            <h2>From Playlist To Exam-Ready In 3 Steps</h2>
-          </div>
-          <div className="sp-lp-grid3">
-            <div className="sp-lp-card">
-              <div className="sp-lp-stepnum">1</div>
-              <h3>Choose Your Exam</h3>
-              <p>Pick SSC CGL, CHSL, NTPC, Group D, ALP, or any supported exam and start with 2 free demo mocks per series.</p>
-            </div>
-            <div className="sp-lp-card">
-              <div className="sp-lp-stepnum">2</div>
-              <h3>Schedule Mocks &amp; Courses</h3>
-              <p>Pick exact tests from the Mock Browser or paste a YouTube playlist URL with your target date to balance daily study load.</p>
-            </div>
-            <div className="sp-lp-card">
-              <div className="sp-lp-stepnum">3</div>
-              <h3>Track, Revise &amp; Improve</h3>
-              <p>Scores sync straight into your Planner, mistakes are saved automatically, and AI generates sequential notes &amp; quizzes from lectures.</p>
-            </div>
-          </div>
-        </div>
-      </section>
+              <article className="lp-card lp-reveal">
+                <div className="lp-card-ic" style={{ ["--c" as string]: "#0ea5e9" }}><PlaySquare size={20} /></div>
+                <h3>YouTube course workbench</h3>
+                <p>Turn any playlist into a structured course with chapters, AI lecture notes, a streaming AI Tutor and quizzes on solved questions.</p>
+              </article>
 
-      {/* PRICING */}
-      <section className="sp-lp-sec" id="pricing">
-        <div className="sp-lp-wrap">
-          <div className="sp-lp-head">
-            <div className="sp-lp-eye">Student-Friendly Pricing</div>
-            <h2>One Pass. Every Exam. Full Year.</h2>
-            <p>Start free with no card required. Upgrade via instant UPI with coupon <b>SP2026</b>.</p>
-          </div>
-          <div className="sp-lp-pgrid">
-            <div className="sp-lp-pcard">
-              <h3 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>Free Plan</h3>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8, margin: "12px 0" }}>
-                <span style={{ fontSize: 38, fontWeight: 900 }}>₹0</span>
-                <span style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 600 }}>/ forever</span>
-              </div>
-              <ul className="sp-lp-plist">
-                <li>2 free demo mocks on every paid series</li>
-                <li>Full Study Planner &amp; Mock Browser</li>
-                <li>YouTube Course player &amp; manual notes</li>
-                <li>Vocab practice &amp; SpeedMath drills</li>
-                <li>Saved questions &amp; Mistakes review</li>
-              </ul>
-              <button type="button" className="sp-lp-btn sp-lp-btn-ghost" onClick={() => openAuth("signup")}>
-                Create Free Account
-              </button>
-            </div>
+              <article className="lp-card lp-reveal">
+                <div className="lp-card-ic" style={{ ["--c" as string]: "var(--lp-warn)" }}><Target size={20} /></div>
+                <h3>Mistakes, saved &amp; custom tests</h3>
+                <p>Mistakes are collected automatically, tough questions go into your Saved library, and you can build custom timed practice sets.</p>
+              </article>
 
-            <div className="sp-lp-pcard pro">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <h3 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>1-Year Complete Pass</h3>
-                <span className="sp-lp-pill" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>
-                  BEST VALUE
-                </span>
-              </div>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8, margin: "12px 0" }}>
-                <span style={{ fontSize: 38, fontWeight: 900 }}>{applied ? "₹99" : "₹149"}</span>
-                <span style={{ fontSize: 16, color: "var(--muted)", textDecoration: "line-through" }}>₹299</span>
-                <span style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 600 }}>/ 1 year · all exams</span>
-              </div>
-              <div className="sp-lp-coupon">
-                <input
-                  value={coupon}
-                  onChange={(e) => setCoupon(e.target.value)}
-                  placeholder="Enter coupon (SP2026)"
-                />
-                <button type="button" className="sp-lp-btn sp-lp-btn-ghost" style={{ padding: "8px 12px" }} onClick={applyCoupon}>
-                  Apply
+              <article className="lp-card lp-reveal">
+                <div className="lp-card-ic" style={{ ["--c" as string]: "var(--lp-bad)" }}><Zap size={20} /></div>
+                <h3>Vocab &amp; SpeedMath drills</h3>
+                <p>Synonyms, idioms, one-word substitutions and homonyms, plus rapid mental-calculation practice built for exam speed.</p>
+              </article>
+
+              <article className="lp-card lp-reveal">
+                <div className="lp-card-ic" style={{ ["--c" as string]: "#14b8a6" }}><LineChart size={20} /></div>
+                <h3>Rank &amp; score analysis</h3>
+                <p>Every attempt links to full analysis: accuracy, section timing, solutions and comparison with toppers.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* EXAMS */}
+        <section className="lp-sec" id="exams">
+          <div className="lp-wrap">
+            <div className="lp-head lp-reveal">
+              <div className="lp-eye">Exam coverage</div>
+              <h2>Mock series for {allExams.length} exams</h2>
+              <p>Each series includes free demo mocks, so you can try the interface before you unlock anything.</p>
+            </div>
+            <div className="lp-exam-groups">
+              {groups.map((g, i) => (
+                <div className="lp-exam-group lp-reveal" key={g.boardId} style={{ ["--d" as string]: `${i * 80}ms` }}>
+                  <h3>{g.board}</h3>
+                  <div className="lp-exam-chips">
+                    {g.exams.map((e) => (
+                      <span key={e} className="lp-chip">{e}</span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* PRICING */}
+        <section className="lp-sec lp-sec-alt" id="pricing">
+          <div className="lp-wrap">
+            <div className="lp-head lp-reveal">
+              <div className="lp-eye">Student-friendly pricing</div>
+              <h2>One pass. Every exam. Full year.</h2>
+              <p>Start free, no card needed. Upgrade any time via UPI.</p>
+            </div>
+            <div className="lp-pricing">
+              <div className="lp-plan lp-reveal">
+                <h3>Free</h3>
+                <div className="lp-price"><b>₹0</b><span>forever</span></div>
+                <ul className="lp-checks">
+                  <li><Check size={15} /> 2 free demo mocks on every paid series</li>
+                  <li><Check size={15} /> Full Study Planner &amp; Mock Browser</li>
+                  <li><Check size={15} /> YouTube course player &amp; manual notes</li>
+                  <li><Check size={15} /> Vocab &amp; SpeedMath drills</li>
+                  <li><Check size={15} /> Saved questions &amp; mistakes review</li>
+                </ul>
+                <button type="button" className="lp-btn lp-btn-ghost lp-btn-block" onClick={() => openAuth("signup")}>
+                  Create free account
                 </button>
               </div>
-              <div style={{ fontSize: 11.5, fontWeight: 700, minHeight: 16, marginBottom: 10, color: couponErr ? "var(--amber)" : "var(--emerald)" }}>
-                {couponMsg}
-              </div>
-              <ul className="sp-lp-plist">
-                <li>Unlock all paid SSC, Railway &amp; Police mocks</li>
-                <li>AI Tutor with live streaming &amp; screenshot doubts</li>
-                <li>Complete sequential AI Lecture Notes</li>
-                <li>Uncapped Teacher-Solved Video Quiz extractor</li>
-                <li>Direct UPI checkout + verified receipt</li>
-              </ul>
-              <button type="button" className="sp-lp-btn sp-lp-btn-em" onClick={() => openAuth("signup")}>
-                Unlock 1-Year Pass →
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section className="sp-lp-sec" id="faq" style={{ paddingTop: 10 }}>
-        <div className="sp-lp-wrap">
-          <div className="sp-lp-head">
-            <div className="sp-lp-eye">FAQ</div>
-            <h2>Quick Answers</h2>
-          </div>
-          <div className="sp-lp-faq">
-            {FAQS.map((item, i) => (
-              <div key={item.q} className="sp-lp-faq-item">
-                <button
-                  type="button"
-                  className="sp-lp-faq-q"
-                  onClick={() => setOpenFaq(openFaq === i ? -1 : i)}
-                >
-                  <span>{item.q}</span>
-                  <ChevronDown
-                    size={16}
-                    style={{
-                      transform: openFaq === i ? "rotate(180deg)" : "none",
-                      transition: "transform 0.2s",
-                      color: "var(--muted)",
-                    }}
-                  />
+              <div className="lp-plan lp-plan-pro lp-reveal" style={{ ["--d" as string]: "90ms" }}>
+                <div className="lp-plan-top">
+                  <h3>1-Year Complete Pass</h3>
+                  <span className="lp-best">Best value</span>
+                </div>
+                <div className="lp-price">
+                  <b>₹99</b>
+                  <s>₹149</s>
+                  <span>/ year · all exams</span>
+                </div>
+                <div className="lp-coupon"><Sparkles size={13} /> With coupon <b>SP2026</b> · regular price ₹149</div>
+                <ul className="lp-checks">
+                  <li><Check size={15} /> All paid SSC, Railway &amp; Police mocks</li>
+                  <li><Check size={15} /> AI Tutor with streaming answers &amp; screenshot doubts</li>
+                  <li><Check size={15} /> Complete sequential AI lecture notes</li>
+                  <li><Check size={15} /> Uncapped teacher-solved video quiz extractor</li>
+                  <li><Check size={15} /> Direct UPI checkout + verified receipt</li>
+                </ul>
+                <button type="button" className="lp-btn lp-btn-primary lp-btn-block" onClick={() => openAuth("signup")}>
+                  Unlock for ₹99 <ArrowRight size={16} />
                 </button>
-                {openFaq === i && <div className="sp-lp-faq-a">{item.a}</div>}
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* FINAL CTA */}
-      <section className="sp-lp-sec" style={{ paddingTop: 10 }}>
-        <div className="sp-lp-wrap">
-          <div className="sp-lp-cta">
-            <h2 style={{ fontSize: "clamp(22px, 3vw, 30px)", fontWeight: 900, margin: "0 0 10px" }}>
-              Ready To Study Smarter For Your Next Exam?
-            </h2>
-            <p style={{ fontSize: 14, color: "var(--muted)", margin: "0 0 18px" }}>
-              Join free today — start your first mock test and build your personalized study plan in under a minute.
-            </p>
-            <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="sp-lp-btn sp-lp-btn-em"
-                style={{ padding: "12px 24px", fontSize: 14 }}
-                onClick={() => openAuth("signup")}
-              >
-                Start Free Now →
-              </button>
-              <button
-                type="button"
-                className="sp-lp-btn sp-lp-btn-blue"
-                style={{ padding: "12px 20px", fontSize: 14 }}
-                onClick={() => openAuth("signin")}
-              >
-                Sign In
-              </button>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <footer className="sp-lp-foot">
-        <div className="sp-lp-wrap sp-lp-foot-in">
-          <span>© 2026 StudyPlanner · Built for SSC &amp; Railway Aspirants</span>
-          <nav className="sp-lp-flinks">
+        {/* FAQ */}
+        <section className="lp-sec" id="faq">
+          <div className="lp-wrap lp-faq-wrap">
+            <div className="lp-head lp-reveal">
+              <div className="lp-eye">FAQ</div>
+              <h2>Quick answers</h2>
+            </div>
+            <div className="lp-faq">
+              {FAQS.map((f, i) => (
+                <details key={f.q} className="lp-faq-item" open={i === 0}>
+                  <summary>
+                    <span>{f.q}</span>
+                    <ChevronDown size={17} aria-hidden="true" />
+                  </summary>
+                  <p>{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* FINAL CTA */}
+        <section className="lp-sec lp-sec-cta">
+          <div className="lp-wrap">
+            <div className="lp-cta lp-reveal">
+              <BookOpen size={26} aria-hidden="true" className="lp-cta-ic" />
+              <h2>Your next mock could be your most useful one.</h2>
+              <p>Create a free account, attempt a demo mock and get your first AI diagnosis today.</p>
+              <div className="lp-ctas lp-ctas-center">
+                <button type="button" className="lp-btn lp-btn-light lp-btn-lg" onClick={() => openAuth("signup")}>
+                  Start free <ArrowRight size={17} />
+                </button>
+                <button type="button" className="lp-btn lp-btn-outline-light lp-btn-lg" onClick={() => openAuth("signin")}>
+                  I already have an account
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="lp-foot">
+        <div className="lp-wrap lp-foot-in">
+          <div>
+            <b>StudyPlanner</b>
+            <span>Mock tests, AI diagnosis &amp; study plans for SSC, Railway &amp; Police exams.</span>
+          </div>
+          <nav className="lp-foot-links" aria-label="Legal and company">
             <Link href="/about-us">About</Link>
             <Link href="/contact-us">Contact</Link>
             <Link href="/privacy-policy">Privacy</Link>
             <Link href="/refund-policy">Refund</Link>
             <Link href="/terms-conditions">Terms</Link>
           </nav>
+          <small>© {new Date().getFullYear()} StudyPlanner</small>
         </div>
       </footer>
     </div>
