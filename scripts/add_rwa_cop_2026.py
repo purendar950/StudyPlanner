@@ -1,24 +1,27 @@
 """Add the Rojgar With Ankit 'UP Police Computer Operator 2026' test series.
 
-Reads captured RWA JSONs (question paper, answer sheet, result and assessment)
-from --src, converts the paper into StudyPlanner's v4 format, writes a private
-pack + test manifest, adds it to a separate RWA folder on the COP board and
-exports the user's attempt as a Supabase `attempts` row (optionally pushing it).
+Reads captured RWA JSONs from --src (series metadata, question papers,
+assessment metadata, and the user's answer sheet/result), converts every paper
+into StudyPlanner's v4 format, writes private packs + test manifests, rebuilds
+the separate RWA folder on the COP board and exports the user's attempt as a
+Supabase `attempts` row (optionally pushing it).
+
+Expected --src layout:
+    series_523_tests.json
+    papers/<test_id>.json
+    assessments/<test_id>.json
+    answers_<attempt_id>.json
+    result_<attempt_id>.json
 
 Usage:
     python3 scripts/add_rwa_cop_2026.py [--src DIR] [--upload]
     python3 scripts/add_rwa_cop_2026.py --push-attempt --user-id <uuid>
 
---src          directory with questions_<test>.json, answers_<attempt>.json,
-               result_<attempt>.json and assessment_<test>.json
-               (default: /sdcard/Download/rwa-cop-2026)
 --upload       also push changed catalog/manifest/pack files to Backblaze B2
-               (needs B2_* env vars)
+               (needs B2_KEY_ID, B2_APPLICATION_KEY, B2_PUBLIC_BUCKET,
+               B2_PRIVATE_BUCKET)
 --push-attempt insert the exported attempt row into Supabase (needs
                SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, plus --user-id)
-
-Only the 13 December 2026 test is imported: RWA only exposes a paper through an
-attempt, and that is the only test this account has attempted.
 """
 from __future__ import annotations
 
@@ -26,6 +29,7 @@ import argparse
 import json
 import os
 import re
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -39,22 +43,13 @@ COP_BOARD_FILE = V2 / 'cop.json'
 SERIES_ID = 'rwa-cop'
 SERIES_TITLE = 'RWA COMPUTER OPERATOR 2026'
 SERIES_FILE = V2 / 'rwa-cop-data.json'
-BOARD = 'cop'
 AK = 'upp-cop'
 PACK_KEY = 'qb/packs/upp-cop-rwa-2026-001.json'
 
-TEST_ID = '2934902'
-ATTEMPT_ID = '56331545'
 YEAR_NODE_ID = '2026'
-MONTH_NODE_ID = '2026-12'
-MONTH_LABEL = 'DEC 2026'
-
-# RWA section id -> StudyPlanner section name (board config order below)
-SECTION_MAP = {
-    '1198242': 'General Awareness',
-    '1198243': 'Mental Reasoning and Intelligence',
-    '1198244': 'Computer',
-}
+ATTEMPT_TEST_ID = '2934902'
+ATTEMPT_ID = '56331545'
+MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 SECTION_ORDER = ['Computer', 'General Awareness', 'Mental Reasoning and Intelligence']
 
 
@@ -90,60 +85,82 @@ def convert(q: dict) -> dict:
     }
 
 
-def load(src: Path) -> tuple[list[dict], dict, dict, dict]:
-    questions = json.loads((src / f'questions_{TEST_ID}.json').read_text(encoding='utf-8'))
-    answers = json.loads((src / f'answers_{ATTEMPT_ID}.json').read_text(encoding='utf-8'))
-    result = json.loads((src / f'result_{ATTEMPT_ID}.json').read_text(encoding='utf-8'))
-    assessment = json.loads((src / f'assessment_{TEST_ID}.json').read_text(encoding='utf-8'))
-    return questions, answers, result, assessment
+def map_section(title: str) -> str | None:
+    t = str(title or '').lower()
+    if 'computer' in t:
+        return 'Computer'
+    if 'general knowledge' in t or 'general awareness' in t or 'awareness' in t:
+        return 'General Awareness'
+    if 'mental' in t or 'reason' in t:
+        return 'Mental Reasoning and Intelligence'
+    return None
 
 
-def build_manifest(questions: list[dict], assessment: dict) -> tuple[dict, dict]:
+def load_sources(src: Path) -> tuple[list[dict], dict[str, list[dict]], dict[str, dict]]:
+    series = json.loads((src / 'series_523_tests.json').read_text(encoding='utf-8'))
+    items = list(series.get('items') or [])
+    papers: dict[str, list[dict]] = {}
+    assessments: dict[str, dict] = {}
+    for it in items:
+        tid = str(it['id'])
+        papers[tid] = json.loads((src / 'papers' / f'{tid}.json').read_text(encoding='utf-8'))
+        assessments[tid] = json.loads((src / 'assessments' / f'{tid}.json').read_text(encoding='utf-8'))
+    return items, papers, assessments
+
+
+def build_manifests(items: list[dict], papers: dict, assessments: dict) -> tuple[dict[str, dict], dict[str, dict]]:
+    manifests: dict[str, dict] = {}
     bank: dict[str, dict] = {}
-    by_section: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
-    for q in questions:
-        raw = str(q.get('id') or '')
-        if not raw:
-            continue
-        qid = qid_of(raw)
-        bank[qid] = convert(q)
-        sec_name = SECTION_MAP.get(str(q.get('section_id') or ''))
-        if sec_name:
+    for it in items:
+        tid = str(it['id'])
+        ass = assessments[tid]
+        paper = papers[tid]
+        sec_map = {str(s.get('cmsSectionId') or s.get('id')): map_section(s.get('title')) for s in ass.get('sections') or []}
+        by_section: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
+        for q in paper:
+            raw = str(q.get('id') or '')
+            if not raw:
+                continue
+            sec_name = sec_map.get(str(q.get('section_id')))
+            if not sec_name:
+                raise SystemExit(f'test {tid}: unknown section_id {q.get("section_id")!r} for question {raw}')
+            qid = qid_of(raw)
+            bank[qid] = convert(q)
             by_section[sec_name].append(qid)
 
-    secs: dict[str, dict] = {}
-    ordered: list[str] = []
-    total = 0
-    for name in SECTION_ORDER:
-        qlist = by_section[name]
-        if not qlist:
-            continue
-        ordered.append(name)
-        secs[name] = {
-            'time_seconds': max(60, round(len(qlist) * 45)),
-            'questions': [[f'{name[:12]}-{i + 1}', q] for i, q in enumerate(qlist)],
-        }
-        total += len(qlist)
+        secs: dict[str, dict] = {}
+        ordered: list[str] = []
+        total = 0
+        for name in SECTION_ORDER:
+            qlist = by_section[name]
+            if not qlist:
+                continue
+            ordered.append(name)
+            secs[name] = {
+                'time_seconds': max(60, round(len(qlist) * 45)),
+                'questions': [[f'{name[:12]}-{i + 1}', q] for i, q in enumerate(qlist)],
+            }
+            total += len(qlist)
 
-    manifest = {
-        'meta': {
-            'id': TEST_ID,
-            'title': str(assessment.get('title') or f'UP Police Computer Operator ({TEST_ID})'),
-            'attemptsKey': AK,
-            'type': 'free',
-            'pkg': 'cop',
-            'duration_seconds': int(float(assessment.get('durationMinutes') or 120) * 60),
-            'total_questions': total,
-            'correct_score': float(assessment.get('marksPerQuestion') or 1.25),
-            'negative_score': float(assessment.get('negativeMarks') or 0),
-            'section_order': ordered,
-            'qualifying_sections': [],
-            'optional_subject': '',
-        },
-        'pack_keys': [PACK_KEY],
-        'sections': secs,
-    }
-    return manifest, bank
+        manifests[tid] = {
+            'meta': {
+                'id': tid,
+                'title': str(ass.get('title') or it.get('title') or tid),
+                'attemptsKey': AK,
+                'type': 'free',
+                'pkg': 'cop',
+                'duration_seconds': int(float(ass.get('durationMinutes') or it.get('durationMinutes') or 120) * 60),
+                'total_questions': total,
+                'correct_score': float(ass.get('marksPerQuestion') or it.get('marksPerQuestion') or 1.25),
+                'negative_score': float(ass.get('negativeMarks') or it.get('negativeMarks') or 0),
+                'section_order': ordered,
+                'qualifying_sections': [],
+                'optional_subject': '',
+            },
+            'pack_keys': [PACK_KEY],
+            'sections': secs,
+        }
+    return manifests, bank
 
 
 def answer_map(answers: dict) -> dict[str, tuple[str, int, bool]]:
@@ -164,12 +181,12 @@ def build_attempt(manifest: dict, bank: dict, amap: dict, result: dict, username
     stream_tokens: list[str] = []
     sections: dict[str, dict] = {}
     total_score = total_correct = total_wrong = 0
+    cor_score = float(manifest['meta']['correct_score'])
+    neg_score = float(manifest['meta']['negative_score'])
     for s_name in manifest['meta']['section_order']:
         sec = manifest['sections'][s_name]
         s_score = 0.0
         s_cor = s_wr = s_time = 0
-        cor_score = float(manifest['meta']['correct_score'])
-        neg_score = float(manifest['meta']['negative_score'])
         for _label, qid in sec['questions']:
             ans, t_sec, marked = amap.get(qid, ('0', 0, False))
             stream_tokens.append(f'{ans}:{t_sec}' + (':Y' if marked else ''))
@@ -201,7 +218,7 @@ def build_attempt(manifest: dict, bank: dict, amap: dict, result: dict, username
     row = {
         'user_id': None,
         'username': username,
-        'quiz_id': TEST_ID,
+        'quiz_id': str(manifest['meta']['id']),
         'attempts_key': AK,
         'at_no': 1,
         'status': 'completed',
@@ -272,38 +289,50 @@ def _ensure_series_card() -> None:
     print(f'{COP_BOARD_FILE.name}: cards', [i['id'] for i in items])
 
 
-def add_to_board(title: str, qs: int, marks: float, time_label: str) -> None:
-    """Write the test into its own RWA folder, separate from the existing COP tree."""
-    if SERIES_FILE.exists():
-        board = json.loads(SERIES_FILE.read_text(encoding='utf-8'))
-    else:
-        board = {
-            'attemptsKey': AK, 'view': 'chips', 'unit': 'years',
-            'title': SERIES_TITLE, 'pageTitle': SERIES_TITLE, 'children': [], 'pkg': 'cop',
-        }
-    year = next((c for c in board.get('children') or [] if str(c.get('id')) == YEAR_NODE_ID), None)
-    if year is None:
-        year = {
+def write_series_board(items: list[dict], manifests: dict[str, dict]) -> None:
+    """Rebuild the RWA folder: 2026 -> month (newest first) -> tests."""
+    by_month: dict[str, list[dict]] = {}
+    for it in items:
+        tid = str(it['id'])
+        man = manifests[tid]['meta']
+        dt = datetime.fromisoformat(str(it.get('scheduledAt') or '').replace('Z', '+00:00'))
+        ym = f'{dt.year}-{dt.month:02d}'
+        by_month.setdefault(ym, []).append({
+            'id': tid,
+            'title': man['title'],
+            'type': 'free',
+            'releaseDate': '',
+            'qs': man['total_questions'],
+            'time': f'{man["duration_seconds"] // 60} Min',
+            'marks': float(man['total_questions'] * man['correct_score']),
+            'pkg': 'cop',
+            '_sort': dt.isoformat(),
+        })
+
+    months = []
+    for ym in sorted(by_month, reverse=True):
+        y, mo = ym.split('-')
+        label = f'{MONTHS[int(mo) - 1]} {y}'
+        entries = sorted(by_month[ym], key=lambda x: x['_sort'], reverse=True)
+        for e in entries:
+            e.pop('_sort', None)
+        months.append({
+            'id': ym,
+            'title': label,
+            'lists': {'full_mocks': {'label': label, 'kind': 'full', 'items': entries}},
+        })
+
+    board = {
+        'attemptsKey': AK, 'view': 'chips', 'unit': 'years',
+        'title': SERIES_TITLE, 'pageTitle': SERIES_TITLE,
+        'children': [{
             'id': YEAR_NODE_ID, 'title': YEAR_NODE_ID, 'view': 'chips', 'unit': 'months',
-            'config': _year_config(), 'children': [],
-        }
-        board['children'] = [year, *(board.get('children') or [])]
-    item = {
-        'id': TEST_ID, 'title': title, 'type': 'free', 'releaseDate': '',
-        'qs': qs, 'time': time_label, 'marks': marks, 'pkg': 'cop',
+            'config': _year_config(), 'children': months,
+        }],
+        'pkg': 'cop',
     }
-    month = next((c for c in year.get('children') or [] if str(c.get('id')) == MONTH_NODE_ID), None)
-    if month is None:
-        month = {
-            'id': MONTH_NODE_ID, 'title': MONTH_LABEL,
-            'lists': {'full_mocks': {'label': MONTH_LABEL, 'kind': 'full', 'items': []}},
-        }
-        year['children'] = [month, *(year.get('children') or [])]
-    items = month['lists']['full_mocks']['items']
-    items[:] = [i for i in items if str(i.get('id')) != TEST_ID]
-    items.insert(0, item)
     SERIES_FILE.write_text(json.dumps(board, ensure_ascii=False, indent=1), encoding='utf-8')
-    print(f'{SERIES_FILE.name}: {MONTH_LABEL} items', [i['id'] for i in items])
+    print(f'{SERIES_FILE.name}: months', [(m['id'], len(m['lists']['full_mocks']['items'])) for m in months])
     _ensure_series_card()
 
 
@@ -311,7 +340,6 @@ def upload_to_b2(jobs: list[tuple[str, str, Path]]) -> None:
     """Upload via the B2 native API (S3 region names vary per account)."""
     import base64
     import hashlib
-    import urllib.parse
 
     key_id, app_key = os.environ['B2_KEY_ID'], os.environ['B2_APPLICATION_KEY']
     pub, priv = os.environ['B2_PUBLIC_BUCKET'], os.environ['B2_PRIVATE_BUCKET']
@@ -364,46 +392,52 @@ def main() -> None:
     ap.add_argument('--username', default='Purendar Chauhan')
     args = ap.parse_args()
 
-    questions, answers, result, assessment = load(args.src)
-    manifest, bank = build_manifest(questions, assessment)
-    amap = answer_map(answers)
-    export = build_attempt(manifest, bank, amap, result, args.username)
+    items, papers, assessments = load_sources(args.src)
+    manifests, bank = build_manifests(items, papers, assessments)
 
-    # sanity checks against RWA's own result before writing anything
-    row = export['row']
-    assert row['score'] == float(result['score']), (row['score'], result['score'])
-    assert row['correct'] == int(result['correct']), (row['correct'], result['correct'])
-    assert row['wrong'] == int(result['incorrect']), (row['wrong'], result['incorrect'])
-    assert len(bank) == manifest['meta']['total_questions'] == len(row['response_stream'].split('|'))
+    # sanity: every manifest is complete and unique inside the shared pack
+    for tid, man in manifests.items():
+        ids = [q for s in man['sections'].values() for _l, q in s['questions']]
+        assert len(ids) == len(set(ids)) == man['meta']['total_questions'], tid
+        assert all(q in bank for q in ids), tid
+    print(f'{len(manifests)} manifests, pack {PACK_KEY}: {len(bank)} unique questions')
 
     (PRIV / 'tests').mkdir(parents=True, exist_ok=True)
-    (PRIV / 'tests' / f'{TEST_ID}.json').write_text(json.dumps(manifest, ensure_ascii=False), encoding='utf-8')
+    for tid, man in manifests.items():
+        (PRIV / 'tests' / f'{tid}.json').write_text(json.dumps(man, ensure_ascii=False), encoding='utf-8')
     (PRIV / 'qb' / 'packs').mkdir(parents=True, exist_ok=True)
     (PRIV / PACK_KEY).write_text(json.dumps(bank, ensure_ascii=False), encoding='utf-8')
-    print(f'pack {PACK_KEY}: {len(bank)} questions')
-    print(f'manifest tests/{TEST_ID}.json: {manifest["meta"]["total_questions"]} questions, sections {manifest["meta"]["section_order"]}')
+    write_series_board(items, manifests)
 
-    meta = manifest['meta']
-    time_label = f'{int(meta["duration_seconds"] // 60)} Min'
-    add_to_board(meta['title'], meta['total_questions'], meta['total_questions'] * meta['correct_score'], time_label)
-
-    MIGRATIONS.mkdir(parents=True, exist_ok=True)
-    attempt_file = MIGRATIONS / f'attempt_{ATTEMPT_ID}.json'
-    attempt_file.write_text(json.dumps(export, ensure_ascii=False, indent=1), encoding='utf-8')
-    print(f'attempt export {attempt_file}: score={row["score"]} correct={row["correct"]} wrong={row["wrong"]} time={row["time_taken"]}s')
-
-    if args.push_attempt:
-        if not args.user_id:
-            raise SystemExit('--push-attempt needs --user-id')
-        push_attempt(export, args.user_id)
+    attempt_file = None
+    answers_file = args.src / f'answers_{ATTEMPT_ID}.json'
+    result_file = args.src / f'result_{ATTEMPT_ID}.json'
+    if answers_file.exists() and result_file.exists() and ATTEMPT_TEST_ID in manifests:
+        answers = json.loads(answers_file.read_text(encoding='utf-8'))
+        result = json.loads(result_file.read_text(encoding='utf-8'))
+        export = build_attempt(manifests[ATTEMPT_TEST_ID], bank, answer_map(answers), result, args.username)
+        row = export['row']
+        assert row['score'] == float(result['score']), (row['score'], result['score'])
+        assert row['correct'] == int(result['correct']), (row['correct'], result['correct'])
+        assert row['wrong'] == int(result['incorrect']), (row['wrong'], result['incorrect'])
+        MIGRATIONS.mkdir(parents=True, exist_ok=True)
+        attempt_file = MIGRATIONS / f'attempt_{ATTEMPT_ID}.json'
+        attempt_file.write_text(json.dumps(export, ensure_ascii=False, indent=1), encoding='utf-8')
+        print(f'attempt export {attempt_file}: score={row["score"]} correct={row["correct"]} wrong={row["wrong"]} time={row["time_taken"]}s')
+        if args.push_attempt:
+            if not args.user_id:
+                raise SystemExit('--push-attempt needs --user-id')
+            push_attempt(export, args.user_id)
 
     if args.upload:
-        upload_to_b2([
+        jobs: list[tuple[str, str, Path]] = [
             ('public', 'catalog/v2/cop.json', COP_BOARD_FILE),
             ('public', f'catalog/v2/{SERIES_FILE.name}', SERIES_FILE),
             ('private', PACK_KEY, PRIV / PACK_KEY),
-            ('private', f'tests/{TEST_ID}.json', PRIV / 'tests' / f'{TEST_ID}.json'),
-        ])
+        ]
+        for tid in manifests:
+            jobs.append(('private', f'tests/{tid}.json', PRIV / 'tests' / f'{tid}.json'))
+        upload_to_b2(jobs)
 
 
 if __name__ == '__main__':

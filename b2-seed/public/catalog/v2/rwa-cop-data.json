@@ -60,6 +60,176 @@
        ]
       }
      }
+    },
+    {
+     "id": "2026-11",
+     "title": "NOV 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "NOV 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "1235382",
+         "title": "UP Police Computer Operator (29 November 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "333995",
+         "title": "UP Police Computer Operator (15 November 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "57005",
+         "title": "UP Police Computer Operator (01 November 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-10",
+     "title": "OCT 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "OCT 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "18584",
+         "title": "UP Police Computer Operator (18 October 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "18583",
+         "title": "UP Police Computer Operator (04 October 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-09",
+     "title": "SEP 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "SEP 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "18582",
+         "title": "UP Police Computer Operator (20 September 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "18581",
+         "title": "UP Police Computer Operator (06 September 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-08",
+     "title": "AUG 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "AUG 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "18580",
+         "title": "UP Police Computer Operator (23 August 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "18579",
+         "title": "UP Police Computer Operator (09 August 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-07",
+     "title": "JUL 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "JUL 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "18578",
+         "title": "UP Police Computer Operator (26 July 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "18577",
+         "title": "UP Police Computer Operator (12 July 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
     }
    ]
   }
