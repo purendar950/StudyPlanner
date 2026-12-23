@@ -167,18 +167,51 @@ export function AddToPlannerSheet({
   const maxCount = maxSelectableCount(selectedType);
   const selectedCount = maxCount > 0 ? Math.min(Math.max(1, count), maxCount) : 0;
 
+  const [byTopic, setByTopic] = useState(false);
+  const [topicRows, setTopicRows] = useState<Array<{ date: string; title: string }>>([]);
+  const topical = selectedType?.kind === "topic" || selectedType?.kind === "chapter";
+  const topicMode = byTopic && topical;
+
+  useEffect(() => {
+    let live = true;
+    setTopicRows([]);
+    if (!topicMode || !selectedType || selectedCount <= 0) return;
+    void (async () => {
+      try {
+        const plans = await listPlans();
+        const planId = String(plans?.[0]?.id || "");
+        if (!planId) return;
+        const res = await addMocksToPlanner({
+          planId, exam, board, path, kind: selectedType.kind, count: selectedCount,
+          startDate, perDay, byTopic: true, dryRun: true,
+        });
+        if (live) setTopicRows(res.items as unknown as Array<{ date: string; title: string }>);
+      } catch {}
+    })();
+    return () => { live = false; };
+  }, [topicMode, selectedType, selectedCount, startDate, perDay, exam, board, path]);
+
   const previewRows = useMemo(() => {
     if (!selectedType) return [];
+    if (topicMode) {
+      // one row per day
+      const days = new Map<string, string[]>();
+      for (const r of topicRows) days.set(r.date, [...(days.get(r.date) || []), r.title]);
+      return [...days].map(([date, t]) => ({
+        date, locked: false, title: t.length > 1 ? `${t[0]} +${t.length - 1} more` : t[0],
+      }));
+    }
     const next = Array.isArray(selectedType.next) ? selectedType.next : [];
     return previewSchedule(next, selectedCount, startDate, perDay);
-  }, [selectedType, selectedCount, startDate, perDay]);
+  }, [selectedType, selectedCount, startDate, perDay, topicMode, topicRows]);
   const shownPreview = previewRows.slice(0, 8);
-  const moreCount = Math.max(0, selectedCount - shownPreview.length);
+  const moreCount = topicMode ? 0 : Math.max(0, selectedCount - shownPreview.length);
   const endDate = useMemo(() => {
     if (selectedCount <= 0) return startDate;
+    if (topicMode) return topicRows[topicRows.length - 1]?.date || startDate;
     const dates = scheduleDates(startDate, selectedCount, perDay);
     return dates[dates.length - 1] || startDate;
-  }, [selectedCount, startDate, perDay]);
+  }, [selectedCount, startDate, perDay, topicMode, topicRows]);
 
   const today = todayIso();
   const todayDate = parseIsoDate(today) || new Date();
@@ -229,6 +262,7 @@ export function AddToPlannerSheet({
         count: selectedCount,
         startDate,
         perDay,
+        byTopic: topicMode,
         runMode: "cbt",
         interface: "ediquity",
       });
@@ -503,6 +537,19 @@ export function AddToPlannerSheet({
                           )}
                         </div>
                       </div>
+                      {topical && (
+                        <label className="atp-ctl-row">
+                          <div>
+                            <div className="atp-ctl-label">One topic per day</div>
+                            <div className="atp-ctl-sub">Adds all available tests, without All Mixed</div>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={byTopic}
+                            onChange={(e) => { setByTopic(e.target.checked); if (e.target.checked) setPerDay(4); }}
+                          />
+                        </label>
+                      )}
                       <div className="atp-ctl-row">
                         <div>
                           <div className="atp-ctl-label">Mocks per day</div>
@@ -605,7 +652,9 @@ export function AddToPlannerSheet({
                         <div className="atp-preview-head">
                           <span className="atp-preview-sum">
                             {selectedCount > 0
-                              ? `${selectedCount} mock${selectedCount === 1 ? "" : "s"} · ${perDay}/day`
+                              ? topicMode
+                                ? `${topicRows.length || "All"} tests · one topic per day, up to ${perDay}`
+                                : `${selectedCount} mock${selectedCount === 1 ? "" : "s"} · ${perDay}/day`
                               : "Nothing to schedule"}
                           </span>
                           {selectedCount > 0 && (

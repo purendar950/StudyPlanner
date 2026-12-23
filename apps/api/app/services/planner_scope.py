@@ -309,6 +309,34 @@ def _int(value: Any) -> int:
         return 0
 
 
+def part_meta(node: ScopeNode, raw: dict[str, Any], i: int) -> dict[str, Any]:
+    """Questions, time, marks and demo status of one part (mirrors hub-engine.ts)."""
+    chain, cur = [], node
+    while cur:
+        chain.append(cur.raw.get("config") or {})
+        cur = cur.parent
+    cfg: dict[str, Any] = {}
+    for c in reversed(chain):
+        cfg.update(c)
+    spec = raw["parts"][i]
+    own = spec if isinstance(spec, dict) else {}
+    part_qs = _int(cfg.get("partQs")) or 25
+    qs = (_int(own.get("qs")) or part_qs) if own else _int(spec)
+    minutes = max(1, int(qs * float(cfg.get("timePerQ") or 0.6) + 0.5))
+    time = own.get("time") or (qs == part_qs and raw.get("timePerPart")) or f"{minutes} Min"
+    meta = {"qs": qs, "time": time, "marks": _int(own.get("marks")) or int(qs * float(cfg.get("marksPerQ") or 2))}
+    if not raw.get("manualType") and i < int(raw.get("freeParts", 2)):
+        meta["type"] = "free"
+    return meta
+
+
+def drop_mixed(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Leave out "All Mixed" folders, unless they are all that was asked for."""
+    kept = [e for e in entries
+            if str(e.get("catalogPath") or "").rsplit("/", 1)[-1] not in {"all-mixed", "all-topics"}]
+    return kept or entries
+
+
 def collect_entries(scope: ScopeNode) -> list[dict[str, Any]]:
     """All planner-catalog entries inside a scope subtree, in catalog order."""
     out: list[dict[str, Any]] = []
@@ -375,7 +403,7 @@ def collect_entries(scope: ScopeNode) -> list[dict[str, Any]]:
                 if isinstance(parts, list) and parts:
                     for i in range(len(parts)):
                         add(pc.make_entry(
-                            {**raw, "id": raw.get("commonId") or raw.get("baseId") or raw["id"]},
+                            {**raw, **part_meta(node, raw, i), "id": raw.get("commonId") or raw.get("baseId") or raw["id"]},
                             kind, node.attempts_key, node.board, catalog_path,
                             section=f"PART-{i + 1}", pkg=raw_pkg, run="practice",
                         ))

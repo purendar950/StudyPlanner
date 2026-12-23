@@ -61,6 +61,8 @@ class AddMocksReq(BaseModel):
     perDay: int = 1
     runMode: str = "cbt"
     interface: str = "ediquity"
+    byTopic: bool = False
+    dryRun: bool = False
 
 
 class SelectedMockItem(BaseModel):
@@ -276,6 +278,22 @@ async def list_items(planId: str = "", user: AuthUser = Depends(require_user)) -
                     pass
 
             await asyncio.gather(*(_persist_one(iid, patch) for iid, patch in to_persist[:30]))
+        # A paused test shows as In Progress (display only)
+        if any(i.get("status") == "todo" for i in items):
+            try:
+                paused_rows, _ = await db.select(
+                    "attempts", select="quiz_id,status",
+                    filters={"user_id": f"eq.{user.id}", "status": "eq.in_progress"}, limit=500,
+                )
+            except Exception:
+                paused_rows = []
+            paused = {str(a.get("quiz_id") or "").lower() for a in paused_rows if a.get("status") == "in_progress"}
+            for i in items:
+                sec = str(i.get("section") or "")
+                sec = "" if sec.startswith("{") else sec
+                key = _effective_attempt_quiz_id(str(i.get("quiz_id") or ""), sec).lower()
+                if i.get("status") == "todo" and key in paused:
+                    i["status"] = "in_progress"
         return items
     except Exception:
         return []
@@ -728,7 +746,10 @@ async def add_mocks(body: AddMocksReq, user: AuthUser = Depends(require_user)) -
     """Add mocks from a catalog folder/series to a plan, starting on a chosen day."""
     if user is None:
         raise HTTPException(status_code=401, detail="Authentication required")
-    await enforce_rate_limit("planner_add_mocks", user.id, limit=20, window_sec=60.0)
+    await enforce_rate_limit(
+        "planner_scope" if body.dryRun else "planner_add_mocks",
+        user.id, limit=240 if body.dryRun else 20, window_sec=60.0,
+    )
     plan_id = str(body.planId or "").strip()
     if not plan_id:
         raise HTTPException(status_code=400, detail="planId is required")
@@ -775,13 +796,23 @@ async def add_mocks(body: AddMocksReq, user: AuthUser = Depends(require_user)) -
         entries, kind=kind, section=body.section, existing=existing
     )
     picked = candidates[:count]
+    if body.byTopic:
+        picked = planner_scope.drop_mixed(candidates)[:planner_scope.MAX_SCHEDULE_COUNT]
     if not picked:
         return {
             "items": [], "skipped": [], "requested": count,
             "available": len(candidates), "scheduled": 0,
         }
 
-    dates = planner_scope.schedule_dates(start, len(picked), per_day)
+    if body.byTopic:
+        dates = planner_schedule.schedule_by_topic(start, picked, per_day)
+    else:
+        dates = planner_scope.schedule_dates(start, len(picked), per_day)
+    if body.dryRun:
+        return {
+            "items": [{"date": d, "title": e.get("title", "")} for d, e in zip(dates, picked)],
+            "skipped": [], "requested": count, "available": len(candidates), "scheduled": 0,
+        }
     new_rows = planner_scope.build_item_rows(
         plan_id=plan_id,
         user_id=user.id,
