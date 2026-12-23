@@ -75,7 +75,28 @@ if ! command -v cloudflared >/dev/null 2>&1; then
 fi
 
 TUNNEL_URL=""
-if command -v cloudflared >/dev/null 2>&1; then
+
+# Preferred: Tailscale Funnel -> permanent URL that survives restarts.
+# One-time phone setup (login in browser):
+#   pkg install tailscale
+#   mkdir -p ~/.tailscale
+#   nohup tailscaled --tun=userspace-networking --state=$HOME/.tailscale/tailscaled.state --socket=$HOME/.tailscale/tailscaled.sock > ~/tailscaled.log 2>&1 &
+#   tailscale --socket=$HOME/.tailscale/tailscaled.sock up --hostname=studyplanner
+TS_CMD=""
+if command -v tailscale >/dev/null 2>&1; then
+  for sock in "$HOME/.tailscale/tailscaled.sock" /var/run/tailscale/tailscaled.sock; do
+    [ -S "$sock" ] && TS_CMD="tailscale --socket=$sock" && break
+  done
+  [ -z "$TS_CMD" ] && TS_CMD="tailscale"
+  if $TS_CMD status >/dev/null 2>&1; then
+    echo "==> Using Tailscale Funnel (permanent URL)..."
+    $TS_CMD funnel --bg $PORT >/dev/null 2>&1 || true
+    DNS="$($TS_CMD status --json 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin); print((d.get('Self') or {}).get('DNSName') or '')" 2>/dev/null)"
+    [ -n "$DNS" ] && TUNNEL_URL="https://${DNS%/}"
+  fi
+fi
+
+if [ -z "$TUNNEL_URL" ] && command -v cloudflared >/dev/null 2>&1; then
   nohup cloudflared tunnel --url "http://127.0.0.1:$PORT" > "$HOME/transcript_tunnel.log" 2>&1 &
   echo "==> Tunnel starting..."
   for _ in $(seq 1 40); do
