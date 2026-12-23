@@ -48,6 +48,16 @@
        "kind": "full",
        "items": [
         {
+         "id": "5403",
+         "title": "Computer Operator 20 DEC 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
          "id": "5390",
          "title": "Computer Operator 13 DEC 2026",
          "type": "free",
