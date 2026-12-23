@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import re
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -182,7 +183,7 @@ def main() -> None:
         }
         (PRIV / 'tests').mkdir(parents=True, exist_ok=True)
         (PRIV / 'tests' / f'{tid}.json').write_text(json.dumps(manifest, ensure_ascii=False), encoding='utf-8')
-        tests.append({'id': tid, 'title': title, 'qs': total, 'kind': 'full'})
+        tests.append({'id': tid, 'title': title, 'qs': total, 'kind': 'full', 'date_time': a.get('date_time') or ''})
         print(f'{tid:>8} {title:28} sections={len(ordered)} qs={total}')
 
     (PRIV / 'qb' / 'packs').mkdir(parents=True, exist_ok=True)
@@ -190,34 +191,45 @@ def main() -> None:
     print(f'pack {PACK_KEY}: {len(bank)} questions')
 
     # date-wise catalog: separate TWA folder, year -> month (newest first)
-    by_month: dict[str, list[dict]] = {}
+    by_year: dict[str, dict[str, list[dict]]] = {}
     for t in tests:
-        y, mo, d = test_date(t['title'])
+        dt = None
+        try:
+            dt = datetime.fromisoformat(str(t.get('date_time') or '').replace('Z', '+00:00'))
+        except ValueError:
+            dt = None
+        if dt is not None:
+            y, mo, d = dt.year, dt.month, dt.day
+        else:
+            y, mo, d = test_date(t['title'])
         key = f'{y}-{mo:02d}-{d:02d}'
-        by_month.setdefault(f'{y}-{mo:02d}', []).append({**t, '_sort': key})
-    months = []
-    for ym in sorted(by_month, reverse=True):
-        y, mo = ym.split('-')
-        label = f'{MONTHS[int(mo) - 1]} {y}'
-        items = sorted(by_month[ym], key=lambda x: x['_sort'], reverse=True)
-        months.append({
-            'id': ym,
-            'title': label,
-            'lists': {'full_mocks': {'label': label, 'kind': 'full', 'items': [
-                {'id': i['id'], 'title': i['title'], 'type': 'free', 'releaseDate': '',
-                 'qs': i['qs'], 'time': '120 Min', 'marks': 200.0, 'pkg': 'cop'} for i in items]}},
+        by_year.setdefault(str(y), {}).setdefault(f'{y}-{mo:02d}', []).append({**t, '_sort': key})
+    year_nodes = []
+    for y in sorted(by_year, reverse=True):
+        months = []
+        for ym in sorted(by_year[y], reverse=True):
+            mo = ym.split('-')[1]
+            label = f'{MONTHS[int(mo) - 1]} {y}'
+            items = sorted(by_year[y][ym], key=lambda x: x['_sort'], reverse=True)
+            months.append({
+                'id': ym,
+                'title': label,
+                'lists': {'full_mocks': {'label': label, 'kind': 'full', 'items': [
+                    {'id': i['id'], 'title': i['title'], 'type': 'free', 'releaseDate': '',
+                     'qs': i['qs'], 'time': '120 Min', 'marks': 200.0, 'pkg': 'cop'} for i in items]}},
+            })
+        year_nodes.append({
+            'id': y, 'title': y, 'view': 'chips', 'unit': 'months',
+            'config': _year_config(), 'children': months,
         })
     board = {
         'attemptsKey': AK, 'view': 'chips', 'unit': 'years',
         'title': SERIES_TITLE, 'pageTitle': SERIES_TITLE,
-        'children': [{
-            'id': '2026', 'title': '2026', 'view': 'chips', 'unit': 'months',
-            'config': _year_config(), 'children': months,
-        }],
+        'children': year_nodes,
         'pkg': 'cop',
     }
     SERIES_FILE.write_text(json.dumps(board, ensure_ascii=False, indent=1), encoding='utf-8')
-    print(f'{SERIES_FILE.name}: months', [(m['id'], len(m['lists']['full_mocks']['items'])) for m in months])
+    print(f'{SERIES_FILE.name}: years', [(y['id'], sum(len(m['lists']['full_mocks']['items']) for m in y['children'])) for y in year_nodes])
     _ensure_series_card()
 
     if args.upload:

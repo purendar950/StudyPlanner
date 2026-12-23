@@ -170,6 +170,390 @@
          "time": "120 Min",
          "marks": 200.0,
          "pkg": "cop"
+        },
+        {
+         "id": "5000",
+         "title": "Computer Operator 11 OCT 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "4934",
+         "title": "Computer Operator 04 OCT 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-09",
+     "title": "SEP 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "SEP 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "4902",
+         "title": "Computer Operator 27 SEP 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "4854",
+         "title": "Computer Operator 20 SEP 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "4750",
+         "title": "Computer Operator 13 SEP 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-08",
+     "title": "AUG 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "AUG 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "4726",
+         "title": "Computer Operator 30 Aug 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "4738",
+         "title": "Computer Operator 06 SEP 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "4619",
+         "title": "Computer Operator 23 Aug 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "4138",
+         "title": "Computer Operator 16 Aug 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "3936",
+         "title": "Computer Operator 09 Aug 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "3820",
+         "title": "Computer Operator 02 Aug 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-07",
+     "title": "JUL 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "JUL 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "3768",
+         "title": "Computer Operator 26 July 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "3717",
+         "title": "Computer Operator 19 July 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "3711",
+         "title": "Computer Operator 12 July 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "3673",
+         "title": "Computer Operator 05 July 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-06",
+     "title": "JUN 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "JUN 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "3405",
+         "title": "Computer Operator 28 June 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2930",
+         "title": "Computer Operator 21 June 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2783",
+         "title": "Computer Operator 14 June 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2771",
+         "title": "Computer Operator 07 June 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-05",
+     "title": "MAY 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "MAY 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "2751",
+         "title": "Computer Operator 31 May 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2725",
+         "title": "Computer Operator 24 May 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2699",
+         "title": "Computer Operator 17 May 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2659",
+         "title": "Computer Operator 10 May 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2628",
+         "title": "Computer Operator 03 May 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-04",
+     "title": "APR 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "APR 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "2594",
+         "title": "Computer Operator 26 April 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2513",
+         "title": "Computer Operator 19 April 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2442",
+         "title": "Computer Operator 12 April 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-03",
+     "title": "MAR 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "MAR 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "2291",
+         "title": "Computer Operator 29 March 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2402",
+         "title": "Computer Operator 05 April 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "2270",
+         "title": "Computer Operator 22 March 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
         }
        ]
       }
