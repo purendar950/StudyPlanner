@@ -1,6 +1,7 @@
 """Pure mock scheduling helpers mirrored from apps/web/src/lib/mock-scheduler.ts."""
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode, urlparse, parse_qsl
 
@@ -233,7 +234,9 @@ def series_key(row: dict) -> str:
     if not qid or qid.startswith("custom:"):
         return ""
     ak = dict(parse_qsl(urlparse(str(row.get("test_url") or "")).query)).get("ak", "")
-    return f"{ak}|{row.get('mock_kind')}|{str(row.get('section') or '').lower()}|{row.get('catalog_path') or ''}"
+    # PART-n are pieces of one topic; only sectionals use section as a separate series
+    section = str(row.get("section") or "").lower() if row.get("mock_kind") == "sectional" else ""
+    return f"{ak}|{row.get('mock_kind')}|{section}|{row.get('catalog_path') or ''}"
 
 
 def plan_pull_forward(done: dict, rows: list[dict], position: dict[str, int]) -> list[dict]:
@@ -245,7 +248,8 @@ def plan_pull_forward(done: dict, rows: list[dict], position: dict[str, int]) ->
     def rank(r: dict) -> tuple:
         video = str(r.get("quiz_id") or "").rsplit(":", 1)[-1]
         return (str(r.get("scheduled_date"))[:10], position.get(video, 0),
-                str(r.get("created_at") or ""), str(r.get("title") or ""))
+                str(r.get("created_at") or ""),
+                [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", str(r.get("title") or ""))])
 
     later = sorted(
         (r for r in rows if r["id"] != done["id"] and series_key(r) == key
@@ -260,3 +264,15 @@ def plan_pull_forward(done: dict, rows: list[dict], position: dict[str, int]) ->
             moves.append({"id": str(r["id"]), "from": day, "to": slot})
         slot = day
     return moves
+
+
+def schedule_by_topic(start: date, entries: list[dict], per_day: int) -> list[str]:
+    """One topic per day; a topic bigger than per_day continues on the next day."""
+    day, used, topic, out = start, 0, None, []
+    for e in entries:
+        key = e.get("catalogPath")
+        if out and (key != topic or used >= max(1, per_day)):
+            day, used = day + timedelta(days=1), 0
+        topic, used = key, used + 1
+        out.append(day.isoformat())
+    return out

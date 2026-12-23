@@ -59,6 +59,8 @@ export type AddMocksBody = {
   perDay?: number;
   runMode?: string;
   interface?: string;
+  byTopic?: boolean;
+  dryRun?: boolean;
 };
 
 export type PlannerItem = {

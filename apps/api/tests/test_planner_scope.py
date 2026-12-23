@@ -348,7 +348,7 @@ class PlannerScopeServiceTests(unittest.TestCase):
             self.assertIn("run=practice", rows[0]["test_url"])
             self.assertIn("section=PART-1", rows[0]["test_url"])
             self.assertEqual(rows[0]["mock_kind"], "topic")
-            self.assertIsNone(rows[0]["duration_min"])
+            self.assertEqual(rows[0]["duration_min"], 15)
             self.assertEqual(rows[1]["mock_kind"], "chapter")
         asyncio.run(run())
 
