@@ -12,6 +12,14 @@
    "src": "upp-cop-data.json"
   },
   {
+   "id": "prepp-cop",
+   "title": "PREPP COMPUTER OPERATOR 2026",
+   "subtitle": "Prepp · UP Police Computer Operator 2026 · Full Tests",
+   "icon": "computer",
+   "badge": "PREPP",
+   "src": "prepp-cop-data.json"
+  },
+  {
    "id": "twa-cop",
    "title": "TWA COMPUTER OPERATOR 2026",
    "subtitle": "Target With Ankit · UP Police Computer Operator 2026 · 160-Q Series",

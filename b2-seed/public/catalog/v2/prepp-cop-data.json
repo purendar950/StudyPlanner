@@ -1,0 +1,128 @@
+{
+ "attemptsKey": "upp-cop",
+ "view": "chips",
+ "unit": "years",
+ "title": "PREPP COMPUTER OPERATOR 2026",
+ "pageTitle": "PREPP COMPUTER OPERATOR 2026",
+ "children": [
+  {
+   "id": "2026",
+   "title": "2026",
+   "view": "chips",
+   "unit": "months",
+   "config": {
+    "sections": [
+     {
+      "id": "COMPUTER",
+      "name": "Computer",
+      "backendName": "Computer",
+      "qs": 80,
+      "time": "60 Min",
+      "marks": 100.0
+     },
+     {
+      "id": "GA",
+      "name": "General Awareness",
+      "backendName": "General Awareness",
+      "qs": 40,
+      "time": "30 Min",
+      "marks": 50.0
+     },
+     {
+      "id": "REASONING",
+      "name": "Mental Reasoning and Intelligence",
+      "backendName": "Mental Reasoning and Intelligence",
+      "qs": 40,
+      "time": "30 Min",
+      "marks": 50.0
+     }
+    ]
+   },
+   "children": [
+    {
+     "id": "full-tests",
+     "title": "FULL TESTS",
+     "lists": {
+      "full_mocks": {
+       "label": "FULL TESTS",
+       "kind": "full",
+       "items": [
+        {
+         "id": "6964daa888abd8be7c612f06",
+         "title": "Full Test - 07 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "6964da766b768a70c697c8f0",
+         "title": "Full Test - 06 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "6964da3542e9a706f7d6e937",
+         "title": "Full Test - 05 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "6964d9db6b768a70c6970eb3",
+         "title": "Full Test - 04 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "6964d7402a8826028ae50fd0",
+         "title": "Full Test - 03 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "6964d7052a8826028ae49dc2",
+         "title": "Full Test - 02 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "6964d624043675e9f0e55051",
+         "title": "Full Test - 01 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "pkg": "cop"
+}
