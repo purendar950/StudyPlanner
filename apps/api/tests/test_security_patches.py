@@ -1,4 +1,5 @@
 """Regression tests: builder answer keys, note sanitizer, secrets, paging, payments."""
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -58,12 +59,11 @@ def test_missing_secret_is_rejected():
     assert _verify_secret("", "anything") is False
 
 
-@pytest.mark.asyncio
-async def test_select_all_reads_every_page():
+def test_select_all_reads_every_page():
     data = [{"id": i} for i in range(1234)]
 
     async def fake(table, select="*", filters=None, order=None, limit=None, offset=None, count_exact=False):
         return data[offset : offset + limit], None
 
     with patch.object(db, "select", fake):
-        assert await db.select_all("payments") == data
+        assert asyncio.run(db.select_all("payments")) == data
