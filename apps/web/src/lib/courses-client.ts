@@ -370,7 +370,7 @@ export type CompleteNotesChunkResult = {
 export async function generateCompleteVideoNotes(
   enrollmentId: string,
   videoId: string,
-  opts?: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean }
+  opts?: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string }
 ): Promise<CompleteNotesChunkResult> {
   return apiJson(
     `/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}/generate`,
@@ -381,6 +381,7 @@ export async function generateCompleteVideoNotes(
         chunkIndex: opts?.chunkIndex ?? 0,
         sectionOffset: opts?.sectionOffset ?? 1,
         finalize: Boolean(opts?.finalize),
+        transcript: opts?.transcript ?? "",
         provider: activeProviderPayload(),
       }),
     }
@@ -391,7 +392,7 @@ export async function generateCompleteVideoNotes(
 export async function generateCompleteVideoNotesStream(
   enrollmentId: string,
   videoId: string,
-  opts: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean },
+  opts: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string },
   handlers: { onDelta: (text: string) => void; onDone: (res: CompleteNotesChunkResult) => void }
 ): Promise<void> {
   const res = await apiFetch(
@@ -404,6 +405,7 @@ export async function generateCompleteVideoNotesStream(
         chunkIndex: opts.chunkIndex ?? 0,
         sectionOffset: opts.sectionOffset ?? 1,
         finalize: Boolean(opts.finalize),
+        transcript: opts.transcript ?? "",
         provider: activeProviderPayload(),
       }),
     }

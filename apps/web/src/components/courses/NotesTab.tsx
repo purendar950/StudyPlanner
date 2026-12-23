@@ -115,6 +115,24 @@ function writeLocalNote(enrollmentId: string, videoId: string, html: string): vo
   } catch {}
 }
 
+/** Transcript from the user's own Termux helper on this device (127.0.0.1). */
+async function fetchLocalTranscript(videoId: string): Promise<string> {
+  try {
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 9000);
+    try {
+      const r = await fetch(`http://127.0.0.1:8765/transcript?video=${encodeURIComponent(videoId)}`, { signal: ctrl.signal });
+      if (!r.ok) return "";
+      const j = await r.json();
+      return typeof j?.transcript === "string" && j.transcript.trim() ? j.transcript : "";
+    } finally {
+      window.clearTimeout(timer);
+    }
+  } catch {
+    return "";
+  }
+}
+
 export function NotesTab({
   enrollmentId,
   videoId,
@@ -238,6 +256,8 @@ export function NotesTab({
     setAiNotesBusy(true);
     setAiNotesErr("");
     setAiProgress({ done: 0, total: 1, label: "Fetching lecture transcript..." });
+    const localTx = await fetchLocalTranscript(videoId);
+    if (localTx) setAiProgress({ done: 0, total: 1, label: "Transcript received from your Termux server..." });
 
     try {
       let chunkIndex: number | null = 0;
@@ -260,7 +280,7 @@ export function NotesTab({
           generateCompleteVideoNotesStream(
             enrollmentId,
             videoId,
-            { chunkIndex: chunkIndex ?? 0, sectionOffset },
+            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined },
             {
               onDelta: (d) => {
                 live += d;
@@ -311,6 +331,7 @@ export function NotesTab({
           chunkIndex: totalChunks,
           sectionOffset,
           finalize: true,
+          transcript: localTx || undefined,
         });
         const finalHtml = cleanLoadedNoteHtml(fin.contentHtml || latestHtml);
         setHtmlState(finalHtml);
