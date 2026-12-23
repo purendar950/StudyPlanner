@@ -481,3 +481,13 @@ html.dark-mode .lp {
   .lp-marquee { mask-image: none; -webkit-mask-image: none; }
 }
 @media print { .lp-reveal { opacity: 1; transform: none; } }
+
+/* Grid children must be allowed to shrink below their min-content width (prevents clipping on narrow phones). */
+.lp-hero-grid > *, .lp-steps > *, .lp-bento > *, .lp-exam-groups > *, .lp-pricing > *, .lp-card-xl > * { min-width: 0; }
+@media (max-width: 1024px) {
+  .lp-hero-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .lp-steps, .lp-bento, .lp-pricing, .lp-card-xl { grid-template-columns: minmax(0, 1fr); }
+  .lp-offer { white-space: normal; text-align: left; max-width: 100%; }
+}
