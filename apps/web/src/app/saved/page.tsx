@@ -586,7 +586,7 @@ function SavedLibraryInner() {
             <Search size={15} className="mmh-search-ico" />
             <input
               type="text"
-              className="mmh-search-in"
+              className="mmh-search-input"
               placeholder={`Search topics in ${activeSubjectObj.name}...`}
               value={topicSearch}
               onChange={(e) => setTopicSearch(e.target.value)}

@@ -633,7 +633,7 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
               <Search size={15} className="mmh-search-ico" />
               <input
                 type="text"
-                className="mmh-search-in"
+                className="mmh-search-input"
                 placeholder="Search attempted tests..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}

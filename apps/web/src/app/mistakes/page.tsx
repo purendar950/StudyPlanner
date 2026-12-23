@@ -662,7 +662,7 @@ function MistakesPageInner() {
               <Search size={15} className="mmh-search-ico" />
               <input
                 type="text"
-                className="mmh-search-in"
+                className="mmh-search-input"
                 placeholder="Search mistakes by question, topic, or exam..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
