@@ -1,5 +1,6 @@
 "use client";
 
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bold,
@@ -65,13 +66,14 @@ function fixMojibake(text: string): string {
 
 function cleanLoadedNoteHtml(raw: string): string {
   if (!raw) return "";
-  return fixMojibake(raw)
+  const tidied = fixMojibake(raw)
     .replace(/^\s*```(?:html|md|markdown)?\s*(?:<br\s*\/?>)?\s*/i, "")
     .replace(/\s*(?:<br\s*\/?>)?\s*```\s*$/i, "")
     .replace(/<p>\s*```(?:html|md|markdown)?\s*<\/p>/gi, "")
     .replace(/>\s*\r?\n\s*</g, "><")
     .replace(/<p>\s*(?:&nbsp;|<br\s*\/?>)?\s*<\/p>/gi, "")
     .trim();
+  return sanitizeHtml(tidied);
 }
 
 function parseTimestampSec(raw: string): number | null {
@@ -265,9 +267,10 @@ export function NotesTab({
                 painted += d.length;
                 if (painted < 24) return;   // batch tiny repaints
                 painted = 0;
-                setHtmlState(live);
+                const safeLive = sanitizeHtml(live);
+                setHtmlState(safeLive);
                 if (editorRef.current) {
-                  editorRef.current.innerHTML = live;
+                  editorRef.current.innerHTML = safeLive;
                   editorRef.current.scrollTop = editorRef.current.scrollHeight;
                 }
               },
