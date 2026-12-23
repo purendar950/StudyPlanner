@@ -74,6 +74,7 @@ export function AiTestReportModal({
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [providerLabel, setProviderLabel] = useState("🌸 Pollinations AI (Free Default)");
+  const [tab, setTab] = useState<"overview" | "questions" | "coach">("overview");
   const listRef = useRef<HTMLDivElement>(null);
 
   const diag = useMemo(
@@ -101,10 +102,10 @@ export function AiTestReportModal({
   }, [open, settingsOpen]);
 
   useEffect(() => {
-    if (listRef.current) {
+    if (listRef.current && tab === "coach") {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [messages, busy]);
+  }, [messages, busy, tab]);
 
   if (!open) return null;
 
@@ -120,6 +121,7 @@ export function AiTestReportModal({
       display: displayLabel || promptText.trim(),
     };
     const nextHistory = [...messages, userMsg];
+    setTab("coach");
     setMessages(nextHistory);
     setInput("");
     setBusy(true);
@@ -145,7 +147,7 @@ export function AiTestReportModal({
   return (
     <>
       <div className="ai-pop-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div className="ai-pop-card">
+        <div className="ai-pop-card dx-wide">
           <div className="ai-pop-head">
             <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
               <span className="ai-pop-logo"><Sparkles size={15} /></span>
@@ -166,36 +168,30 @@ export function AiTestReportModal({
 
           <div className="ai-pop-body" ref={listRef}>
             <FreeAiProviderStrip onOpenSettings={() => setSettingsOpen(true)} />
-            <div className="ai-diag-grid">
-              <div className="ai-diag-stat">
-                <span>Hasty Mistakes (&lt;10s)</span>
-                <b style={{ color: "var(--rose)" }}>{diag.hastyWrong}</b>
-              </div>
-              <div className="ai-diag-stat">
-                <span>Concept Gaps</span>
-                <b style={{ color: "var(--amber)" }}>{diag.conceptWrong}</b>
-              </div>
-              <div className="ai-diag-stat">
-                <span>Time Traps (≥45s)</span>
-                <b style={{ color: "var(--primary)" }}>{diag.timeTrap}</b>
-              </div>
-              <div className="ai-diag-stat">
-                <span>Skipped</span>
-                <b>{diag.skipped}</b>
-              </div>
+            <div className="dx-tabs" role="tablist">
+              {(["overview", "questions", "coach"] as const).map((t) => (
+                <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+                  {{ overview: "📊 Overview", questions: "🔍 Questions", coach: "🤖 Coach" }[t]}
+                </button>
+              ))}
             </div>
+            <AiDeepAnalysis
+              view={tab}
+              sectionNames={sectionNames}
+              sections={sections}
+              answers={answers}
+              qTime={qTime}
+              score={score}
+              maxScore={maxScore}
+              diag={diag}
+              busy={busy}
+              setBusy={setBusy}
+              onAsk={sendPrompt}
+              onMessage={(msg) => setMessages((prev) => [...prev, msg])}
+            />
 
-            {diag.weakTopics.length > 0 && (
-              <div className="ai-pop-qctx">
-                <div className="ai-pop-qctx-lbl">Priority Weak Topics Detected</div>
-                <div className="ai-pop-qctx-txt">
-                  {diag.weakTopics
-                    .map((t) => `${t.name} (${t.r}✓/${t.w}✗ · ${t.pct}% · ${t.avgSec}s)`)
-                    .join("  •  ")}
-                </div>
-              </div>
-            )}
-
+            {tab === "coach" && (
+              <>
             <div className="ai-pop-pills">
               {DIAGNOSIS_PILLS.map((p) => (
                 <button
@@ -209,16 +205,6 @@ export function AiTestReportModal({
                 </button>
               ))}
             </div>
-
-            <AiDeepAnalysis
-              sectionNames={sectionNames}
-              sections={sections}
-              answers={answers}
-              qTime={qTime}
-              busy={busy}
-              setBusy={setBusy}
-              onMessage={(msg) => setMessages((prev) => [...prev, msg])}
-            />
 
             {messages.length === 0 && (
               <div className="ai-pop-empty">
@@ -242,6 +228,8 @@ export function AiTestReportModal({
                 </div>
               )}
             </div>
+              </>
+            )}
           </div>
 
           <div className="ai-pop-foot">
