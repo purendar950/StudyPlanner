@@ -1472,15 +1472,14 @@ export function ResultDashboard({
         open={aiDiagOpen}
         onClose={() => setAiDiagOpen(false)}
         quizTitle={quizTitle}
-        sectionNames={sectionNames}
-        sections={sections}
-        answers={answers}
-        qTime={qTime}
+        quizId={payload.quizId}
+        examKey={payload.attemptsKey}
+        runKey={payload.atNo ?? payload.submittedAt}
+        submittedAt={payload.submittedAt}
+        analysis={overallAnalysis}
         score={payload.score}
         maxScore={payload.total}
-        right={payload.correct}
-        wrong={payload.wrong}
-        skip={basicStats.skip}
+        rankData={rankData}
       />
     </div>
   );
