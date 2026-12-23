@@ -1060,6 +1060,25 @@ def _ytdlp_subs_sync(vid: str) -> str:
     return ""
 
 
+async def _fetch_transcript_via_service(vid: str, client: Any) -> str:
+    """Fetch the transcript from the user's own Termux helper (residential IP)."""
+    settings = get_settings()
+    base = (settings.transcript_service_url or "").rstrip("/")
+    if not base:
+        return ""
+    headers = {"Accept": "application/json"}
+    if settings.transcript_service_key:
+        headers["X-Api-Key"] = settings.transcript_service_key
+    try:
+        res = await client.get(f"{base}/transcript", params={"video": vid}, headers=headers, timeout=90.0)
+        if res.status_code != 200:
+            return ""
+        data = res.json()
+        return str(data.get("transcript") or "")
+    except Exception:
+        return ""
+
+
 async def _fetch_transcript_via_ytdlp(vid: str) -> str:
     try:
         return await asyncio.to_thread(_ytdlp_subs_sync, vid)
@@ -1185,7 +1204,11 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
                 client, vid, params=nxt["transcript_params"], visitor_data=nxt["visitor_data"]
             )
 
-    # Fallback 4: yt-dlp subtitle extraction (keeps up with YouTube client changes)
+    # Fallback 4: the user's own Termux transcript server (residential IP)
+    if include_transcript and not transcript_full:
+        transcript_full = await _fetch_transcript_via_service(vid, client)
+
+    # Fallback 5: yt-dlp subtitle extraction (keeps up with YouTube client changes)
     if include_transcript and not transcript_full:
         transcript_full = await _fetch_transcript_via_ytdlp(vid)
 
