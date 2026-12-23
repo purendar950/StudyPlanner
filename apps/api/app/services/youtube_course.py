@@ -1060,10 +1060,36 @@ def _ytdlp_subs_sync(vid: str) -> str:
     return ""
 
 
+TRANSCRIPT_ENDPOINT_KEY = "catalog/transcript-endpoint.json"
+
+
+async def get_transcript_service_base() -> str:
+    """Current Termux-helper URL: last registered by the helper, else env fallback."""
+    try:
+        from app.core.b2 import b2_storage
+
+        saved = await b2_storage.get_json("private", TRANSCRIPT_ENDPOINT_KEY, ttl=60)
+        if isinstance(saved, dict) and str(saved.get("url") or "").startswith("https://"):
+            return str(saved["url"]).rstrip("/")
+    except Exception:
+        pass
+    return (get_settings().transcript_service_url or "").rstrip("/")
+
+
+async def save_transcript_service_base(url: str) -> None:
+    from app.core.b2 import b2_storage
+
+    import json as _json
+
+    raw = _json.dumps({"url": url, "updated_at": int(time.time())}).encode("utf-8")
+    await b2_storage.upload_bytes("private", TRANSCRIPT_ENDPOINT_KEY, raw, "application/json")
+    b2_storage.purge_cache(TRANSCRIPT_ENDPOINT_KEY)
+
+
 async def _fetch_transcript_via_service(vid: str, client: Any) -> str:
     """Fetch the transcript from the user's own Termux helper (residential IP)."""
     settings = get_settings()
-    base = (settings.transcript_service_url or "").rstrip("/")
+    base = await get_transcript_service_base()
     if not base:
         return ""
     headers = {"Accept": "application/json"}
