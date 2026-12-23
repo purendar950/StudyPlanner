@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # MMH Sync: only the cron secret and MMH's public auth config live in env.
     # The admin's MMH password is never stored; its session token lives in B2.
     cron_secret: str = ""
+    # Optional transcript helper running on a residential IP (Termux server);
+    # YouTube serves no captions to datacenter IPs, so Vercel calls this instead.
+    transcript_service_url: str = ""
+    transcript_service_key: str = ""
     mmh_auth_url: str = "https://auth.mockmatrixhub.in"
     mmh_anon_key: str = ""
 
