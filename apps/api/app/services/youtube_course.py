@@ -1015,33 +1015,48 @@ def _parse_vtt_transcript(raw: str, max_chars: int = 450000) -> str:
 
 
 def _ytdlp_subs_sync(vid: str) -> str:
-    """Extract subtitles with yt-dlp (it tracks YouTube's client changes)."""
+    """Extract subtitles with yt-dlp (it tracks YouTube's client changes).
+
+    One language per invocation so a failure/rate-limit on one track can never
+    block the other, and every outcome is logged for diagnosis.
+    """
     import glob as _glob
+    import logging
     import tempfile
 
     import yt_dlp
 
+    log = logging.getLogger("youtube_course.ytdlp")
+    url = f"https://www.youtube.com/watch?v={vid}"
     with tempfile.TemporaryDirectory() as tmp:
-        opts = {
-            "skip_download": True,
-            "quiet": True,
-            "no_warnings": True,
-            "writesubtitles": True,
-            "writeautomaticsub": True,
-            "subtitleslangs": ["hi", "en"],
-            "subtitlesformat": "vtt",
-            "outtmpl": f"{tmp}/%(id)s.%(ext)s",
-        }
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download([f"https://www.youtube.com/watch?v={vid}"])
-        except Exception:
-            pass
         for lang in ("hi", "en"):
+            outtmpl = f"{tmp}/{vid}.%(ext)s"
+            opts = {
+                "skip_download": True,
+                "quiet": True,
+                "no_warnings": True,
+                "noplaylist": True,
+                "ignoreerrors": True,
+                "writesubtitles": True,
+                "writeautomaticsub": True,
+                "subtitleslangs": [lang],
+                "subtitlesformat": "vtt",
+                "outtmpl": outtmpl,
+            }
+            err = ""
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    ydl.download([url])
+            except Exception as exc:  # yt-dlp raises DownloadError per track
+                err = str(exc)[:160]
             files = _glob.glob(f"{tmp}/*.{lang}.vtt")
+            log.info("[ytdlp] vid=%s lang=%s files=%s err=%s", vid, lang, [f.rsplit('/', 1)[-1] for f in files], err)
             if files:
                 with open(files[0], encoding="utf-8", errors="ignore") as fh:
-                    return _parse_vtt_transcript(fh.read())
+                    parsed = _parse_vtt_transcript(fh.read())
+                log.info("[ytdlp] vid=%s lang=%s parsed_chars=%d", vid, lang, len(parsed))
+                if parsed:
+                    return parsed
     return ""
 
 
