@@ -194,8 +194,8 @@ async def pg_load_payments() -> tuple[list[dict[str, Any]], bool]:
     metadata, ...) have not been migrated yet.
     """
     try:
-        rows, _ = await db.select("payments", select=PAYMENTS_EXTENDED_SELECT, order="created_at.asc", limit=20000)
-        return (rows or []), True
+        rows = await db.select_all("payments", select=PAYMENTS_EXTENDED_SELECT, order="created_at.asc,id.asc")
+        return rows, True
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code if exc.response is not None else 0
         if status != 400:
@@ -205,8 +205,8 @@ async def pg_load_payments() -> tuple[list[dict[str, Any]], bool]:
         logger.warning("payments extended query failed: %s", exc)
         return [], False
     try:
-        rows, _ = await db.select("payments", select=PAYMENTS_BASE_SELECT, order="created_at.asc", limit=20000)
-        return (rows or []), False
+        rows = await db.select_all("payments", select=PAYMENTS_BASE_SELECT, order="created_at.asc,id.asc")
+        return rows, False
     except Exception as exc:
         logger.warning("payments base query failed: %s", exc)
         return [], False

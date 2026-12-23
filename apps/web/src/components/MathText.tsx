@@ -1,5 +1,6 @@
 "use client";
 
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import { useEffect, useRef } from "react";
 import type { LangText } from "@/lib/types";
 
@@ -330,7 +331,7 @@ export function MathText({ html, className }: { html: string; className?: string
     const needsMath = hasMathDelimiters(rawHtml);
 
     if (!needsMath) {
-      el.innerHTML = rawHtml;
+      el.innerHTML = sanitizeHtml(rawHtml);
       return;
     }
 
@@ -340,17 +341,17 @@ export function MathText({ html, className }: { html: string; className?: string
     }
 
     if (window.MathJax?.typesetPromise) {
-      el.innerHTML = rawHtml;
+      el.innerHTML = sanitizeHtml(rawHtml);
       queueMathJaxTypeset(el);
       return;
     }
 
     // Show clean formatted fallback immediately (no raw \( \frac{...} \) text), then upgrade when MathJax finishes loading
-    el.innerHTML = renderFallbackMathHtml(rawHtml);
+    el.innerHTML = sanitizeHtml(renderFallbackMathHtml(rawHtml));
 
     const cancelWait = ensureMathJaxReady(() => {
       if (cancelled || !el.isConnected) return;
-      el.innerHTML = rawHtml;
+      el.innerHTML = sanitizeHtml(rawHtml);
       queueMathJaxTypeset(el);
     });
 

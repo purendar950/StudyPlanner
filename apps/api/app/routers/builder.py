@@ -29,6 +29,7 @@ from app.services.builder_matcher import (
     match_question_topic,
     question_has_diagram,
 )
+from app.services.catalog_policy import enforce_effective_quiz_access
 from app.services.quiz_assembler import LANG_FIELDS, STR_FIELDS, _fill_lang
 from app.services.quiz_assembler import parse_response_stream
 
@@ -1155,6 +1156,15 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
             for s_name, s_val in raw_secs.items():
                 if part_sec and s_name.lower() != part_sec.lower():
                     continue
+                # Same paid / release-date rules as opening the test directly
+                try:
+                    await enforce_effective_quiz_access(tid, man, user, s_name)
+                except HTTPException as exc:
+                    if exc.status_code == 402 and tid not in locked_test_ids:
+                        locked_test_ids.add(tid)
+                        locked_qs_est += int(entry.get("qs") or 25)
+                        locked_pkgs.add(str(entry.get("pkg") or "ssc"))
+                    continue
                 items = s_val if isinstance(s_val, list) else s_val.get("questions", [])
                 for pair in items:
                     if not isinstance(pair, (list, tuple)) or len(pair) < 2:
@@ -1221,11 +1231,15 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                         "matchType": match_kind,
                         "hasDiagram": has_diag,
                         "sourceTitle": entry["title"],
-                        "answer": str(body.get("answer") or "1"),
                         "correct_score": bp.correctScore,
                         "negative_score": bp.negativeScore,
                         **{f: _fill_lang(body.get(f)) for f in LANG_FIELDS},
                         **{f: body.get(f, "") for f in STR_FIELDS},
+                        # Answer keys and solutions are never sent with a generated mock
+                        "answer": "",
+                        "solution_text": {"en": "", "hi": ""},
+                        "solution_image": "",
+                        "solution_video": "",
                     }
                     # Exact topic tag matches always rank ahead of stem-phrase matches
                     rank_tier = 2 if match_kind == "topic" else (1 if match_kind == "all" else 0)

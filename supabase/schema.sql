@@ -170,7 +170,7 @@ alter table public.payments
 -- One live order per UTR: blocks duplicate submissions at the database level,
 -- even across concurrent serverless instances.
 create unique index if not exists idx_payments_active_utr
-  on public.payments (utr)
+  on public.payments (upper(utr))
   where utr is not null and status in ('pending_verification', 'completed');
 
 create index if not exists idx_payments_user_created

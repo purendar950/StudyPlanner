@@ -118,7 +118,7 @@ export default function CoursesPage() {
             Import YouTube Playlist or Video
           </h2>
         </div>
-        <div style={{ display: "grid", gap: 10, gridTemplateColumns: "1fr auto" }}>
+        <div style={{ display: "grid", gap: 10, gridTemplateColumns: "minmax(0, 1fr) auto" }}>
           <input
             type="text"
             value={url}

@@ -318,6 +318,7 @@ async def admin_verify_upi_order(
             raise
         except Exception as exc:
             logger.warning("Failed updating rejected payment row %s: %s", order_id, exc)
+            raise HTTPException(status_code=503, detail="Could not reject the order. Please try again.") from exc
 
         rec["status"] = "rejected"
         rec["verified_by"] = user.email or user.username or user.id

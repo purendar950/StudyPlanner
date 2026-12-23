@@ -89,7 +89,16 @@ def sanitize_note_html(raw: str) -> str:
         attr_str = (" " + " ".join(kept)) if kept else ""
         return f"<{tag}{attr_str}>"
 
-    cleaned = _TAG_RE.sub(_clean_tag, text)
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    # Escape every "<" outside a matched tag, so stripped tags cannot recombine
+    parts: list[str] = []
+    pos = 0
+    for m in _TAG_RE.finditer(text):
+        parts.append(text[pos:m.start()].replace("<", "&lt;"))
+        parts.append(_clean_tag(m))
+        pos = m.end()
+    parts.append(text[pos:].replace("<", "&lt;"))
+    cleaned = "".join(parts)
     # Remove stray newlines between tags so editors never render giant blank gaps
     cleaned = re.sub(r">\s*\r?\n\s*<", "><", cleaned)
     cleaned = re.sub(r"<p>\s*(?:&nbsp;|<br\s*/?>)?\s*</p>", "", cleaned, flags=re.I)

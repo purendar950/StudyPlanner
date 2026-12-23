@@ -9794,3 +9794,77 @@ html.dark-mode .sp-ld-status {
   .sp-ld-title { font-size: 18px; }
   .sp-ld-chips span { font-size: 12px; padding: 5px 10px; }
 }
+
+/* ==================== Small-screen layout fixes ==================== */
+/* 1fr lets long one-line text widen the column past the screen */
+.mmh-nav-list { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) {
+  .mmh-nav-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mmh-nav-list.is-single { grid-template-columns: minmax(0, 1fr); }
+}
+.mmh-nc-body { min-width: 0; }
+
+/* App top bar (AI Tutor stays available in the drawer) */
+@media (max-width: 560px) {
+  .sp-topbar { padding: 0 8px; gap: 6px; }
+  .sp-topbar-left, .sp-topbar-right { gap: 5px; }
+  .sp-topbar .sp-brand-word, .sp-topbar-ai-btn { display: none; }
+  .sp-topbar-pass-btn { padding: 6px 8px; white-space: nowrap; }
+}
+
+/* Signed-out landing header */
+@media (max-width: 380px) {
+  .sp-lp-nav .sp-lp-nav-in { padding-inline: 10px; }
+  .sp-lp-nav .sp-lp-actions { gap: 5px; }
+  .sp-lp-nav .sp-lp-actions .sp-lp-btn { padding-inline: 8px; white-space: nowrap; }
+  .sp-lp-nav .sp-brand-badge { display: none; }
+}
+
+/* Exam screen: keep Pause, timer and palette visible */
+@media (max-width: 1150px) {
+  .cbt-hdr .cbt-sp-brand, .cbt-hdr .cbt-hdr-av,
+  .cbt-hdr [title="Fullscreen"] { display: none; }
+  .cbt-hdr [title="Toggle Swipe to Navigate"] { font-size: 0; }
+  .cbt-hdr [title="Toggle Swipe to Navigate"]::after { content: "⇆"; font-size: 16px; }
+  .cbt-hdr .cbt-center-title { min-width: 0; overflow: hidden; }
+  .cbt-hdr .pause-pill { margin-left: auto; }
+}
+@media (max-width: 640px) {
+  .cbt-hdr .cbt-center-title, .cbt-hdr [title="Zoom out"], .cbt-hdr [title="Reset zoom"],
+  .cbt-hdr [title="Zoom in"], .cbt-hdr [title="Switch CBT Interface"],
+  .cbt-hdr [title="Toggle theme"] { display: none; }
+  .cbt-fbar { flex-wrap: wrap; height: auto; min-height: 56px; gap: 6px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .cbt-fbar button { flex: 1 1 auto; padding: 0 8px; }
+  .cbt-fbar .btn-tcs-prev { margin-left: 0; }
+  .cbt-main { padding-bottom: 140px; }
+}
+
+/* Short landscape phones: give the drawer menu more room */
+@media (max-height: 500px) {
+  .sp-sidebar .sp-tier-card { display: none; }
+}
+
+/* Instructions header */
+@media (max-width: 640px) {
+  .ws-bar { flex-wrap: wrap; gap: 6px; padding: 8px; }
+  .ws-bar .cbt-sp-brand, .ws-bar .ws-title { display: none; }
+  .ws-bar > div:last-child { margin-left: auto; justify-content: flex-end; }
+}
+
+/* Very narrow phones (320px) */
+@media (max-width: 360px) {
+  .sp-topbar { padding: 0 6px; }
+  .sp-topbar-left, .sp-topbar-right { gap: 3px; }
+  .sp-topbar-icon-btn { padding: 6px; }
+  .sp-topbar-pass-btn { padding: 6px; font-size: 11.5px; }
+}
+
+@media (max-width: 360px) {
+  .ws-table th, .ws-table td { padding: 6px 4px; font-size: 11px; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 360px) {
+  .cbt-hdr { gap: 3px; padding: 0 6px; }
+  .cbt-hdr .pause-pill { padding-inline: 8px; }
+}

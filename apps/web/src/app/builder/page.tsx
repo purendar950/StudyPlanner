@@ -492,12 +492,11 @@ function AiBuilderInner() {
   const launchGeneratedTest = async () => {
     if (!result || !result.quiz || result.report.totalMatched === 0) return;
     const cloudId = savedMockId || (await persistCurrentMock(false));
+    // Generated mocks carry no answer keys, so there is no local fallback:
+    // if the save failed, persistCurrentMock has already shown the error.
     if (cloudId) {
       window.location.assign(`/test?id=${encodeURIComponent(cloudId)}&run=${runMode}&interface=${iface}`);
-      return;
     }
-    sessionStorage.setItem("sp_saved_custom_quiz", JSON.stringify(result.quiz));
-    window.location.assign(`/test?id=saved-custom&run=${runMode}&interface=${iface}`);
   };
 
   const togglePinMock = async (m: SavedCustomMockItem) => {

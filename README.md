@@ -7,7 +7,7 @@ Mock test & study platform modeled on **Mock Matrix Hub**'s CBT architecture, bu
 - **Auth & Database**: Supabase (Auth + PostgreSQL)
 
 ## Key Features Implemented
-- **Dual-Interface CBT Engine (`/test`)**: `EDIQUITY` (modern card layout) and `TCS` (`?interface=tcs` exam-authentic split layout), sectional & overall timers, Mark for Review, MathJax 3 rendering, `responseStream` encoding (`ans:time[:Y]|...`), instant client scoring (answer keys sent upfront), Solution Mode, and automatic answer-key rescoring (`PUT /api/attempts/update`).
+- **Dual-Interface CBT Engine (`/test`)**: `EDIQUITY` (modern card layout) and `TCS` (`?interface=tcs` exam-authentic split layout), sectional & overall timers, Mark for Review, MathJax 3 rendering, `responseStream` encoding (`ans:time[:Y]|...`), server-side scoring (answer keys are released only after submission or a practice check), Solution Mode, and automatic answer-key rescoring (`PUT /api/attempts/update`).
 - **Question Bank v4 + Backblaze B2**: Compact `[[localId, quid, correct?, neg?, overrides?]]` test manifests + sharded question packs stored in Backblaze B2 (`studyplanner-private`) and cached in FastAPI with TTL.
 - **Hybrid Client Store (`sp-store.ts`)**: Offloads completed results (`result_`), summaries (`qsum_`), cloud sync checklists (`CLOUD_SYNC_`), and catalog copies (`sp-dc:`) to IndexedDB + `BroadcastChannel`, keeping active mid-test state (`state_`) in `localStorage` and capping stored attempts at 25.
 - **Attempts, Rank & Toppers**: Indexed PostgreSQL `(quiz_id, score DESC, time_taken ASC)` queries returning rank, percentile, 25%-filtered average score, top-10 toppers, and per-question accuracy (`questionStats`) in the same submit response, plus cross-device Cloud Recovery.

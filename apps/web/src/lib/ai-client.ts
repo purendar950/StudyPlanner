@@ -1165,7 +1165,7 @@ export function formatAiMarkdown(raw: string): string {
   // Preserve MathJax delimiters \(...\) and \[...\] while formatting basic Markdown cleanly
   const mathSlots: string[] = [];
   let s = String(raw || "").replace(/(\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\])/g, (m) => {
-    const idx = mathSlots.push(m) - 1;
+    const idx = mathSlots.push(m.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")) - 1;
     return `@@MATH_${idx}@@`;
   });
 

@@ -504,7 +504,7 @@ function VocabMatrixInner() {
                 <Search size={15} className="mmh-search-ico" />
                 <input
                   type="text"
-                  className="mmh-search-in"
+                  className="mmh-search-input"
                   placeholder="Search word, Hindi/English meaning, similar words..."
                   value={topicSearch}
                   onChange={(e) => { setTopicSearch(e.target.value); setTopicLimit(80); }}
@@ -697,7 +697,7 @@ function VocabMatrixInner() {
             <Search size={15} className="mmh-search-ico" />
             <input
               type="text"
-              className="mmh-search-in"
+              className="mmh-search-input"
               placeholder="Search across all 5,445 words, idioms, OWS, spelling, homophones, Hindi..."
               value={hubSearch}
               onChange={(e) => setHubSearch(e.target.value)}
@@ -777,7 +777,7 @@ function VocabMatrixInner() {
             <Search size={15} className="mmh-search-ico" />
             <input
               type="text"
-              className="mmh-search-in"
+              className="mmh-search-input"
               placeholder="Find any word from A to Z... tap word pill for Dossier, Hindi, PYQs & AI Tutor"
               value={azSearch}
               onChange={(e) => { setAzSearch(e.target.value); setAzLimit(160); }}

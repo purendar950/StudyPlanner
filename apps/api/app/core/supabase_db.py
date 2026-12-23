@@ -117,6 +117,29 @@ class SupabaseClient:
                     total = int(tail)
         return res.json(), total
 
+    async def select_all(
+        self,
+        table: str,
+        select: str = "*",
+        filters: dict[str, str] | None = None,
+        order: str = "id.asc",
+        max_rows: int = 50000,
+        page_size: int = 500,
+    ) -> list[dict[str, Any]]:
+        """Read in pages: PostgREST silently caps one response (1,000 rows by default).
+
+        `order` must be stable (end with a unique column). Goes through `self.select`.
+        """
+        out: list[dict[str, Any]] = []
+        while len(out) < max_rows:
+            rows, _ = await self.select(
+                table, select=select, filters=filters, order=order, limit=page_size, offset=len(out)
+            )
+            out.extend(rows or [])
+            if len(rows or []) < page_size:
+                break
+        return out[:max_rows]
+
     async def insert(
         self,
         table: str,

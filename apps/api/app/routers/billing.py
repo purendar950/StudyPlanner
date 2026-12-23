@@ -244,7 +244,13 @@ async def submit_upi_payment(
         except httpx.HTTPStatusError as exc:
             if is_pg_unique_violation(exc):
                 raise HTTPException(status_code=409, detail="This UTR / Transaction Reference ID has already been submitted.") from exc
-            # Graceful fallback if extended payments columns haven't been migrated yet
+            # Fall back only when the extended columns are missing. Any other error must not
+            # store a payment without its UTR.
+            resp = exc.response
+            body_txt = (resp.text or "") if resp is not None else ""
+            if resp is None or resp.status_code != 400 or not ("PGRST204" in body_txt or "42703" in body_txt):
+                logger.error("UPI payment insert failed for %s: %s", order_id, exc)
+                raise HTTPException(status_code=503, detail="Could not record the payment. Please try again.") from exc
             inserted = await db.insert(
                 "payments",
                 {
@@ -311,6 +317,7 @@ async def cancel_my_pending_order(order_id: str, user: AuthUser = Depends(requir
             raise
         except Exception as exc:
             logger.warning("Failed updating cancelled payment row %s: %s", order_id, exc)
+            raise HTTPException(status_code=503, detail="Could not cancel the order. Please try again.") from exc
 
         rec["status"] = "cancelled"
         rec["admin_note"] = "Cancelled by user"

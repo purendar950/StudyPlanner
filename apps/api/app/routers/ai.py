@@ -181,7 +181,7 @@ def _validate_public_https(raw_url: str) -> str:
         for res in socket.getaddrinfo(host, None):
             ip_str = res[4][0]
             ip = ipaddress.ip_address(ip_str)
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+            if not ip.is_global or ip.is_multicast or ip.is_reserved:
                 raise HTTPException(status_code=400, detail="Private IP endpoints are not allowed.")
     except HTTPException:
         raise

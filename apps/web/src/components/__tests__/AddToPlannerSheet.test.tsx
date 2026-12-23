@@ -179,6 +179,7 @@ describe("AddToPlannerSheet", () => {
         perDay: 2,
         runMode: "cbt",
         interface: "ediquity",
+        byTopic: false,
       })
     );
     expect(await screen.findByText("Scheduled 2 mocks")).toBeTruthy();

@@ -53,7 +53,7 @@ class BroadcastReq(BaseModel):
 
 def _verify_secret(expected: str, provided: str | None) -> bool:
     if not expected:
-        return get_settings().app_env != "production"
+        return False
     return hmac.compare_digest(expected, str(provided or ""))
 
 
