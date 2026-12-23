@@ -113,6 +113,17 @@ if command -v tailscale >/dev/null 2>&1; then
   fi
 fi
 
+# Named tunnel (permanent URL) if ~/.cloudflared/config.yml routes a hostname here.
+NAMED_HOST=""
+if [ -f "$HOME/.cloudflared/config.yml" ]; then
+  NAMED_HOST="$(grep -E '^[[:space:]]*- hostname:' "$HOME/.cloudflared/config.yml" | head -1 | sed 's/.*hostname:[[:space:]]*//')"
+fi
+if [ -z "$TUNNEL_URL" ] && [ -n "$NAMED_HOST" ] && command -v cloudflared >/dev/null 2>&1; then
+  nohup cloudflared tunnel --config "$HOME/.cloudflared/config.yml" run > "$HOME/transcript_tunnel.log" 2>&1 &
+  echo "==> Named tunnel starting..."
+  TUNNEL_URL="https://$NAMED_HOST"
+fi
+
 if [ -z "$TUNNEL_URL" ] && command -v cloudflared >/dev/null 2>&1; then
   nohup cloudflared tunnel --url "http://127.0.0.1:$PORT" > "$HOME/transcript_tunnel.log" 2>&1 &
   echo "==> Tunnel starting..."
