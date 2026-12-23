@@ -260,14 +260,20 @@ async def check_single_question(
         )
 
     effective_quiz_id = f"{clean_id}-{resolved_section.replace(' ', '').lower()}" if resolved_section else clean_id
+    # A running CBT attempt on the full mock OR on any of its sections / parts
+    # shares the same questions, so it must block practice checks through every
+    # alias (base id, ``-<section>`` slug, ``-part-N``), not only the exact id.
+    related_quiz_ids = {clean_id, effective_quiz_id}
+    for sec_name in (manifest.get("sections") or {}):
+        related_quiz_ids.add(f"{clean_id}-{str(sec_name).replace(' ', '').lower()}")
     in_prog_rows, _ = await db.select(
         "attempts",
         select="resume_state",
-        filters={"user_id": db.eq_(user.id), "quiz_id": db.eq_(effective_quiz_id), "status": "eq.in_progress"},
-        limit=1,
+        filters={"user_id": db.eq_(user.id), "quiz_id": db.in_(sorted(related_quiz_ids)), "status": "eq.in_progress"},
+        limit=50,
     )
-    if in_prog_rows:
-        rs = in_prog_rows[0].get("resume_state") or {}
+    for row in in_prog_rows or []:
+        rs = row.get("resume_state") or {}
         if str(rs.get("runMode") or "") == "cbt":
             raise HTTPException(
                 status_code=403,

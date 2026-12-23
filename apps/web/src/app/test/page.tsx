@@ -10,6 +10,7 @@ import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
 import {
   buildSectionTimers,
+  computeSectionTimeTaken,
   deriveOptionalSelectionFromNames,
   getDefaultOptionalSelection,
   getEffectiveSections,
@@ -206,6 +207,16 @@ function TestEngineInner() {
 
   const isPractice = runMode === "practice" || runMode === "practice_notimer";
   const isNoTimer = runMode === "practice_notimer";
+  const computeTimeTaken = (totalSec: number, mode: TestRunMode, timers: Record<string, number>): number => {
+    if (mode === "practice_notimer") return elapsedRef.current;
+    // Section-timed CBT mocks only count down per-section timers; the global
+    // secondsLeft never moves, so derive time from the section timers instead.
+    const timedSecs = Object.keys(timers).filter((n) => (timers[n] || 0) > 0);
+    if (mode === "cbt" && timedSecs.length > 0) {
+      return computeSectionTimeTaken(timers, secTimersLeftRef.current);
+    }
+    return Math.max(0, totalSec - secondsLeftRef.current);
+  };
   const optionalGroups = useMemo(
     () => parseOptionalGroups(quiz?.meta, allSectionNames),
     [quiz, allSectionNames]
@@ -374,6 +385,10 @@ function TestEngineInner() {
         setActiveSection(effNames[0] || "");
         setSecTimersLeft(initSecTimers);
         const totalSec = customMins > 0 ? customMins * 60 : Number(loaded.meta.duration_seconds || 900);
+        // Read the mode the page was opened with, not the live runMode state:
+        // switching mode mid-session (Retry Wrong/Skipped, cloud resume) must not
+        // re-run boot and bounce the user back to the instructions screen.
+        const isPracticeBoot = initialRunMode === "practice" || initialRunMode === "practice_notimer";
 
         if (isReattempt && !isResume && !reattemptResetDoneRef.current) {
           reattemptResetDoneRef.current = true;
@@ -504,7 +519,7 @@ function TestEngineInner() {
                 }
                 resumedFromCloud = true;
               }
-            } else if (cloud.found && cloud.responseStream && !localStateParsed && !isPractice) {
+            } else if (cloud.found && cloud.responseStream && !localStateParsed && !isPracticeBoot) {
               map = await fetchFullSolutions(map);
               if (!active) return;
               setSections(map);
@@ -549,7 +564,7 @@ function TestEngineInner() {
 
         if (resumedFromCloud) {
           // Already initialized directly into quiz view from cloud in-progress state
-        } else if (savedRaw && !isPractice) {
+        } else if (savedRaw && !isPracticeBoot) {
           map = await fetchFullSolutions(map);
           if (!active) return;
           setSections(map);
@@ -702,7 +717,7 @@ function TestEngineInner() {
     return () => {
       active = false;
     };
-  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isResume, wantsInstantWelcome, isPractice, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
+  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isResume, wantsInstantWelcome, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
 
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
@@ -796,7 +811,7 @@ function TestEngineInner() {
     setSubmitting(true);
     try {
       const totalSec = customMins > 0 ? customMins * 60 : Number(quiz.meta.duration_seconds || 900);
-      const timeTaken = isNoTimer ? elapsedRef.current : Math.max(0, totalSec - secondsLeftRef.current);
+      const timeTaken = computeTimeTaken(totalSec, runModeRef.current, sectionTimers);
       const stream = encodeResponseStream(sectionNames, sections, answersRef.current, qTimeRef.current, markedRef.current);
       const scores = computeQuizScores(
         sectionNames,
@@ -1143,9 +1158,7 @@ function TestEngineInner() {
       const curGroups = parseOptionalGroups(qz.meta, allSectionNames);
       const effNames = getEffectiveSections(allSectionNames, curGroups, optionalSelectionRef.current);
       const totalSec = customMins > 0 ? customMins * 60 : Number(qz.meta.duration_seconds || 900);
-      const timeTaken = runModeRef.current === "practice_notimer"
-        ? elapsedRef.current
-        : Math.max(0, totalSec - secondsLeftRef.current);
+      const timeTaken = computeTimeTaken(totalSec, runModeRef.current, buildSectionTimers(qz, effNames));
       const stream = encodeResponseStream(
         effNames,
         sectionsRef.current,
@@ -1429,8 +1442,23 @@ function TestEngineInner() {
         }
       }
     }
+    // Start a fresh practice session: without resetting these, the timer,
+    // local save and cloud sync stay disabled and "Finish" does nothing.
+    attemptSessionRef.current = makeAttemptSessionId();
+    submittedRef.current = false;
+    autoSubmittedRef.current = false;
+    setSubmitError("");
+    spStore.remove(stateKey);
     setAnswers(keepAnswers);
     setChecked(keepChecked);
+    setMarked({});
+    setQTime({});
+    setSecTime({});
+    setLockedSections({});
+    const totalSec = customMins > 0 ? customMins * 60 : Number(quiz.meta.duration_seconds || 900);
+    setSecondsLeft(totalSec);
+    setElapsed(0);
+    runModeRef.current = "practice";
     setRunMode("practice");
     setActiveSection(sectionNames[0] || "");
     setQIdx(0);

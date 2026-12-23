@@ -249,8 +249,9 @@ async def import_mmh_items(
             pkg_key = "rrb" if eff_board == "railway" else (eff_board or "ssc")
 
             dur_sec = int(meta.get("timer_seconds") or sum(s.get("time_seconds", 0) for s in secs.values()) or 900)
-            c_score = float(meta.get("correct_score") or 2)
-            n_score = float(meta.get("negative_score") or 0.5)
+            # 0 is a legitimate value (e.g. no negative marking); only default when missing.
+            c_score = float(meta["correct_score"]) if meta.get("correct_score") is not None else 2.0
+            n_score = float(meta["negative_score"]) if meta.get("negative_score") is not None else 0.5
 
             manifest = {
                 "meta": {

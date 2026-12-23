@@ -90,7 +90,9 @@ def _merge_config_defaults(raw: dict[str, Any] | None) -> dict[str, Any]:
         return base
     if isinstance(raw.get("upi"), dict):
         base["upi"] = {**base["upi"], **{k: v for k, v in raw["upi"].items() if v is not None}}
-    if isinstance(raw.get("plans"), list) and raw["plans"]:
+    # An explicitly empty list means the admin removed every plan; only fall
+    # back to DEFAULT_PLANS when the key is missing / malformed.
+    if isinstance(raw.get("plans"), list):
         base["plans"] = raw["plans"]
     if isinstance(raw.get("coupons"), list):
         base["coupons"] = raw["coupons"]

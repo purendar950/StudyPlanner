@@ -1,6 +1,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 import json
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -523,6 +524,19 @@ async def admin_search_users(q: str = Query(""), limit: int = Query(30, ge=1, le
     return {"ok": True, "users": rows, "total": total or len(rows)}
 
 
+_GRANTABLE_EXAMS = ("ssc", "railway", "rrb", "cop", "ib", "dsssb")
+_ALL_ACCESS_PACKAGE_IDS = ("all", "all-access", "all-exams", "complete")
+
+
+def _exams_for_package_id(package_id: str) -> list[str]:
+    """Exams explicitly named in a package id, e.g. ``rrb-ntpc-monthly`` -> [railway, rrb]."""
+    tokens = set(re.split(r"[^a-z0-9]+", package_id.strip().lower()))
+    exams = [e for e in _GRANTABLE_EXAMS if e in tokens]
+    if "rrb" in exams or "railway" in exams:
+        exams = sorted(set(exams) | {"rrb", "railway"}, key=_GRANTABLE_EXAMS.index)
+    return exams
+
+
 @router.post("/users/grant-pass")
 async def admin_grant_pass(body: GrantPassReq, user: AuthUser = Depends(require_admin)):
     if body.revoke:
@@ -535,16 +549,31 @@ async def admin_grant_pass(body: GrantPassReq, user: AuthUser = Depends(require_
     exp_iso = (datetime.now(timezone.utc) + timedelta(days=max(1, body.days))).isoformat()
     # Ensure package exists (and keep all-access coverage rows complete)
     pkg_rows, _ = await db.select("packages", select="id", filters={"id": f"eq.{body.package_id}"}, limit=1)
+    is_all_access = body.package_id.strip().lower() in _ALL_ACCESS_PACKAGE_IDS
+    new_pkg_exams: list[str] = []
+    if not pkg_rows and not is_all_access:
+        # A brand-new package must only cover the exam(s) named in its id
+        # (e.g. "ssc-monthly" -> ssc). Never default an unknown id to every exam:
+        # the mapping would persist for everyone granted that package later.
+        new_pkg_exams = _exams_for_package_id(body.package_id)
+        if not new_pkg_exams:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Unknown package '{body.package_id}'. Create it first, or use an id that names "
+                    f"the exam it covers ({', '.join(_GRANTABLE_EXAMS)})."
+                ),
+            )
     if not pkg_rows:
         await db.insert("packages", {"id": body.package_id, "name": body.package_id.replace("-", " ").title()})
-    if body.package_id.strip().lower() in ("all", "all-access", "all-exams", "complete"):
-        for p in ("all", "ssc", "railway", "rrb", "cop", "ib", "dsssb"):
+    if is_all_access:
+        for p in ("all", *_GRANTABLE_EXAMS):
             try:
                 await db.insert("package_items", {"package_id": body.package_id, "pkg": p}, upsert=True)
             except Exception:
                 pass
     elif not pkg_rows:
-        for p in ("ssc", "railway", "rrb", "cop", "ib", "dsssb"):
+        for p in new_pkg_exams:
             try:
                 await db.insert("package_items", {"package_id": body.package_id, "pkg": p}, upsert=True)
             except Exception:

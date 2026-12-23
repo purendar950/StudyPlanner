@@ -1030,6 +1030,12 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
             sec_title = f"{sec_title} ({s_idx + 1})"
 
         topic_terms, stem_phrases = _expand_topic_terms(sec.topics)
+        # Per-section dedupe while collecting candidates; only questions actually
+        # PICKED for this section are added to the global seen-sets below, so an
+        # unpicked candidate stays available to later sections.
+        sec_seen_quids: set[str] = set()
+        sec_seen_stems: set[str] = set()
+        cand_keys: dict[int, tuple[str, str]] = {}
         scored_allowed: list[tuple[int, dict[str, Any]]] = []
 
         for entry in index:
@@ -1170,7 +1176,7 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                     if not isinstance(pair, (list, tuple)) or len(pair) < 2:
                         continue
                     lid, quid = str(pair[0]), str(pair[1])
-                    if quid in global_seen_quids:
+                    if quid in global_seen_quids or quid in sec_seen_quids:
                         continue
                     if bp.excludeAttempted and quid in attempted_quids:
                         continue
@@ -1219,7 +1225,7 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                         priority = 2.0 if peer_acc is not None else 0.5
 
                     stem_fp = stem_l[:140]
-                    if stem_fp and stem_fp in global_seen_stems:
+                    if stem_fp and (stem_fp in global_seen_stems or stem_fp in sec_seen_stems):
                         continue
 
                     q_out = {
@@ -1245,9 +1251,10 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                     rank_tier = 2 if match_kind == "topic" else (1 if match_kind == "all" else 0)
                     candidates.append((priority, rank_tier, q_out, tid, entry["title"], match_kind))
                     avail_by_tid[tid] = avail_by_tid.get(tid, 0) + 1
-                    global_seen_quids.add(quid)
+                    cand_keys[id(q_out)] = (quid, stem_fp)
+                    sec_seen_quids.add(quid)
                     if stem_fp:
-                        global_seen_stems.add(stem_fp)
+                        sec_seen_stems.add(stem_fp)
 
         total_pool_matched += len(candidates)
 
@@ -1258,6 +1265,12 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
 
         limit_cnt = 500 if bp.returnAll else sec.count
         picked = candidates[:limit_cnt]
+        for _p in picked:
+            p_quid, p_stem = cand_keys.get(id(_p[2]), ("", ""))
+            if p_quid:
+                global_seen_quids.add(p_quid)
+            if p_stem:
+                global_seen_stems.add(p_stem)
         sec_qs: list[dict[str, Any]] = []
         for idx_q, (_, _, q_obj, tid, ttitle, mk) in enumerate(picked):
             q_obj["id"] = f"ab-{s_idx + 1}-{idx_q + 1}"

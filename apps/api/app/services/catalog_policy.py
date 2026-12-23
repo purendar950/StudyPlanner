@@ -1,6 +1,6 @@
 import asyncio
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import re
 import time
@@ -12,6 +12,8 @@ from app.core.config import get_settings
 from app.core.security import AuthUser
 from app.core.static_catalog import get_public_json, purge_public_catalog_cache
 from app.core.supabase_db import db
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 FREE_DEMO_PER_SERIES = 2
 EXEMPT_SLUGS = {
@@ -167,7 +169,11 @@ def _extract_access_from_items(
         part_count = len(parts) if isinstance(parts, list) and parts else (
             max(1, (total_qs + part_qs - 1) // part_qs) if total_qs > 0 else 1
         )
-        free_parts = int(items.get("freeParts") or FREE_DEMO_PER_SERIES) if not exempt else part_count
+        raw_free_parts = items.get("freeParts")
+        free_parts = (
+            part_count if exempt
+            else int(raw_free_parts) if raw_free_parts is not None else FREE_DEMO_PER_SERIES
+        )
         for idx in range(part_count):
             p_num = idx + 1
             p_type = "free" if (exempt or p_num <= free_parts) else "paid"
@@ -435,6 +441,10 @@ async def enforce_effective_quiz_access(
     if live_from_raw:
         try:
             live_from = datetime.fromisoformat(str(live_from_raw).replace("Z", "+00:00"))
+            if live_from.tzinfo is None:
+                # Admin-entered times without an offset are Indian Standard Time;
+                # comparing a naive datetime with an aware one raises TypeError.
+                live_from = live_from.replace(tzinfo=IST)
             if datetime.now(timezone.utc) < live_from:
                 raise HTTPException(status_code=403, detail="This test is not live yet")
         except ValueError:

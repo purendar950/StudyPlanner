@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import re
 from typing import Any
 
@@ -11,6 +11,8 @@ from app.core.security import AuthUser
 from app.core.supabase_db import db
 from app.services.overrides import load_overrides
 from app.services.quiz_assembler import _fill_lang, parse_response_stream
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 logger = get_logger("scoring")
 
@@ -33,6 +35,10 @@ def enforce_quiz_access(man: dict[str, Any], user: AuthUser) -> None:
     if live_from_raw:
         try:
             live_from = datetime.fromisoformat(str(live_from_raw).replace("Z", "+00:00"))
+            if live_from.tzinfo is None:
+                # Admin-entered times without an offset are Indian Standard Time;
+                # comparing a naive datetime with an aware one raises TypeError.
+                live_from = live_from.replace(tzinfo=IST)
             if datetime.now(timezone.utc) < live_from:
                 raise HTTPException(status_code=403, detail="This test is not live yet")
         except ValueError:

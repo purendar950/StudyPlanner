@@ -482,9 +482,11 @@ async def hydrate_mistake_questions(body: HydrateMistakesReq, user: AuthUser = D
     man_res = await asyncio.gather(*[resolve_manifest(q, user_id=user.id) for q in qids])
     pack_keys: set[str] = set()
     manifests: dict[str, dict[str, Any]] = {}
-    for qid, (man, _) in zip(qids, man_res):
+    sections: dict[str, str | None] = {}
+    for qid, (man, sec_flt) in zip(qids, man_res):
         if man:
             manifests[qid] = man
+            sections[qid] = sec_flt
             for pk in man.get("pack_keys") or []:
                 pack_keys.add(str(pk))
 
@@ -506,7 +508,7 @@ async def hydrate_mistake_questions(body: HydrateMistakesReq, user: AuthUser = D
         # C1 gate: the quid must actually belong to the attempted quiz's manifest
         # (fail closed if the manifest could not be loaded).
         man = manifests.get(it.quizId)
-        if not isinstance(man, dict) or it.quid not in manifest_quids(man):
+        if not isinstance(man, dict) or it.quid not in manifest_quids(man, sections.get(it.quizId)):
             continue
         single_man = {
             "meta": {**(man.get("meta") or {}), "section_order": ["_s"]},

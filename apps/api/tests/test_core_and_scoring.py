@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 import httpx
 from pydantic import ValidationError
 
@@ -589,6 +589,7 @@ class BillingUpiTests(unittest.IsolatedAsyncioTestCase):
                     sessionId="sess_replay_1",
                     responseStream="1:12",
                 ),
+                background=BackgroundTasks(),
                 user=user,
             )
         mock_insert.assert_not_awaited()
@@ -609,6 +610,7 @@ class BillingUpiTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(HTTPException) as ctx_fail:
                 await save_attempt(
                     SaveAttemptReq(quizId="cgl-idem", sessionId=fail_sid, responseStream="1:12"),
+                    background=BackgroundTasks(),
                     user=user,
                 )
             self.assertEqual(ctx_fail.exception.status_code, 503)

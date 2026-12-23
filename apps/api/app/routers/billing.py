@@ -94,7 +94,8 @@ async def get_billing_qr_image():
             logger.warning("Failed serving custom UPI QR %s: %s", custom_key, exc)
 
     assets_qr = Path(__file__).resolve().parents[1] / "assets" / "upi-qr.png"
-    web_qr = Path(__file__).resolve().parents[3] / "apps" / "web" / "public" / "upi-qr.png"
+    # parents: [0]=routers [1]=app [2]=api [3]=apps -> apps/web/public/upi-qr.png
+    web_qr = Path(__file__).resolve().parents[3] / "web" / "public" / "upi-qr.png"
     fallback = assets_qr if assets_qr.is_file() else web_qr
     if fallback.is_file():
         return Response(
@@ -224,6 +225,19 @@ async def submit_upi_payment(
             "created_at": now_iso,
         }
 
+        # Upload the proof BEFORE recording the payment: if the upload fails after the
+        # row (with its UTR) is committed, the order never reaches the orders index,
+        # the user cannot see/cancel it and every retry with the same UTR gets 409.
+        if proof_raw is not None and proof_key:
+            try:
+                await b2_storage.upload_bytes("private", proof_key, proof_raw, proof_ct)
+            except Exception as exc:
+                logger.error("UPI proof upload failed for %s: %s", order_id, exc)
+                raise HTTPException(
+                    status_code=503,
+                    detail="Could not upload the payment proof. Please try again.",
+                ) from exc
+
         try:
             inserted = await db.insert(
                 "payments",
@@ -263,8 +277,6 @@ async def submit_upi_payment(
                 },
             )
 
-        if proof_raw is not None and proof_key:
-            await b2_storage.upload_bytes("private", proof_key, proof_raw, proof_ct)
 
         pay_row = inserted[0] if inserted else {}
         order_rec: dict[str, Any] = {
