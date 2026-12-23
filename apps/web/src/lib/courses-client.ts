@@ -392,13 +392,14 @@ export async function generateCompleteVideoNotes(
 export async function generateCompleteVideoNotesStream(
   enrollmentId: string,
   videoId: string,
-  opts: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string },
+  opts: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string; signal?: AbortSignal },
   handlers: { onDelta: (text: string) => void; onDone: (res: CompleteNotesChunkResult) => void }
 ): Promise<void> {
   const res = await apiFetch(
     `/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}/generate`,
     {
       method: "POST",
+      signal: opts.signal,
       body: JSON.stringify({
         style: "complete",
         stream: true,

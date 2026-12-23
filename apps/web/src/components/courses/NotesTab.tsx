@@ -3,6 +3,7 @@
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   Bold,
   Check,
   Clock,
@@ -20,14 +21,20 @@ import {
   Square,
   Trash2,
   Underline,
+  X,
 } from "lucide-react";
 import {
-  generateCompleteVideoNotes,
-  generateCompleteVideoNotesStream,
   getCourseNote,
   notifyCourseNoteUpdated,
   saveCourseNote,
 } from "@/lib/courses-client";
+import {
+  dismissNotesJob,
+  NotesJob,
+  startNotesJob,
+  stopNotesJob,
+  subscribeNotesJob,
+} from "@/lib/notes-job";
 
 const CP1252_EXTRA: Record<string, number> = {
   "\u20ac": 0x80, "\u201a": 0x82, "\u0192": 0x83, "\u201e": 0x84, "\u2026": 0x85,
@@ -116,23 +123,6 @@ function writeLocalNote(enrollmentId: string, videoId: string, html: string): vo
 }
 
 /** Transcript from the user's own Termux helper on this device (127.0.0.1). */
-async function fetchLocalTranscript(videoId: string): Promise<string> {
-  try {
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 9000);
-    try {
-      const r = await fetch(`http://127.0.0.1:8765/transcript?video=${encodeURIComponent(videoId)}`, { signal: ctrl.signal });
-      if (!r.ok) return "";
-      const j = await r.json();
-      return typeof j?.transcript === "string" && j.transcript.trim() ? j.transcript : "";
-    } finally {
-      window.clearTimeout(timer);
-    }
-  } catch {
-    return "";
-  }
-}
-
 export function NotesTab({
   enrollmentId,
   videoId,
@@ -150,15 +140,14 @@ export function NotesTab({
   const saveTimerRef = useRef<number | null>(null);
   const dirtyRef = useRef(false);
   const loadedRef = useRef(false);
-  const cancelGenRef = useRef(false);
+  const lastJobHtmlRef = useRef("");
 
   const [status, setStatus] = useState<"loading" | "idle" | "saving" | "saved" | "error">("loading");
   const [started, setStarted] = useState(false);
   const [htmlState, setHtmlState] = useState("");
   const [copied, setCopied] = useState(false);
-  const [aiNotesBusy, setAiNotesBusy] = useState(false);
-  const [aiNotesErr, setAiNotesErr] = useState("");
-  const [aiProgress, setAiProgress] = useState<{ done: number; total: number; label: string } | null>(null);
+  const [aiJob, setAiJob] = useState<NotesJob | null>(null);
+  const [, setJobTick] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const persistNow = useCallback(
@@ -250,104 +239,45 @@ export function NotesTab({
     return () => window.removeEventListener("sp-course-note-updated", onExternalUpdate);
   }, [enrollmentId, videoId]);
 
-  const handleGenerateFullNotes = async () => {
-    if (aiNotesBusy) return;
-    cancelGenRef.current = false;
-    setAiNotesBusy(true);
-    setAiNotesErr("");
-    setAiProgress({ done: 0, total: 1, label: "Fetching lecture transcript..." });
-    const localTx = await fetchLocalTranscript(videoId);
-    if (localTx) setAiProgress({ done: 0, total: 1, label: "Transcript received from your Termux server..." });
+  useEffect(() => subscribeNotesJob(setAiJob), []);
 
-    try {
-      let chunkIndex: number | null = 0;
-      let sectionOffset = 1;
-      let totalChunks = 0;
-      let hasTranscript = false;
-      let latestHtml = "";
+  const aiBusy = aiJob?.status === "running" || aiJob?.status === "stopping";
+  const aiNotesBusy = Boolean(aiBusy);
 
-      while (chunkIndex !== null && !cancelGenRef.current) {
-        const stepLabel =
-          totalChunks > 0 ? `Part ${chunkIndex + 1} / ${totalChunks}` : "Part 1...";
-        setAiProgress({
-          done: chunkIndex,
-          total: Math.max(1, totalChunks),
-          label: `Writing ${stepLabel}...`,
-        });
-        let live = latestHtml;
-        let painted = 0;
-        const res = await new Promise<Awaited<ReturnType<typeof generateCompleteVideoNotes>>>((resolve, reject) => {
-          generateCompleteVideoNotesStream(
-            enrollmentId,
-            videoId,
-            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined },
-            {
-              onDelta: (d) => {
-                live += d;
-                painted += d.length;
-                if (painted < 24) return;   // batch tiny repaints
-                painted = 0;
-                const safeLive = sanitizeHtml(live);
-                setHtmlState(safeLive);
-                if (editorRef.current) {
-                  editorRef.current.innerHTML = safeLive;
-                  editorRef.current.scrollTop = editorRef.current.scrollHeight;
-                }
-              },
-              onDone: (final) => resolve(final),
-            }
-          ).catch(reject);
-        });
-        latestHtml = cleanLoadedNoteHtml(res.contentHtml || "");
-        hasTranscript = Boolean(res.hasTranscript);
-        totalChunks = Number(res.totalChunks || (hasTranscript ? 1 : 1));
-        sectionOffset = Number(res.nextSectionNumber || sectionOffset + 1);
+  useEffect(() => {
+    if (!aiBusy) return;
+    const t = window.setInterval(() => setJobTick((x) => x + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [aiBusy]);
 
-        setHtmlState(latestHtml);
-        setStarted(true);
-        dirtyRef.current = false;
-        notifyCourseNoteUpdated(enrollmentId, videoId, latestHtml);
-        if (editorRef.current) {
-          editorRef.current.innerHTML = latestHtml;
-          editorRef.current.scrollTop = editorRef.current.scrollHeight;
-        }
+  // Live preview of the streaming note; completed parts also arrive via sp-course-note-updated.
+  useEffect(() => {
+    if (!aiJob || aiJob.videoId !== videoId || aiJob.html === lastJobHtmlRef.current) return;
+    lastJobHtmlRef.current = aiJob.html;
+    if (!editorRef.current || document.activeElement === editorRef.current) return;
+    editorRef.current.innerHTML = aiJob.html;
+    editorRef.current.scrollTop = editorRef.current.scrollHeight;
+    setStarted(aiJob.html.replace(/<[^>]*>/g, "").trim().length > 0);
+  }, [aiJob, videoId]);
 
-        const nextIdx = res.nextChunkIndex;
-        setAiProgress({
-          done: nextIdx === null || nextIdx === undefined ? totalChunks : nextIdx,
-          total: totalChunks,
-          label: res.coverageLabel ? `Covered ${res.coverageLabel}` : `Completed ${stepLabel}`,
-        });
-        chunkIndex = typeof nextIdx === "number" ? nextIdx : null;
-      }
-
-      if (hasTranscript && !cancelGenRef.current && latestHtml) {
-        setAiProgress({
-          done: totalChunks,
-          total: totalChunks + 1,
-          label: "Adding Quick Revision & Exam Summary...",
-        });
-        const fin = await generateCompleteVideoNotes(enrollmentId, videoId, {
-          chunkIndex: totalChunks,
-          sectionOffset,
-          finalize: true,
-          transcript: localTx || undefined,
-        });
-        const finalHtml = cleanLoadedNoteHtml(fin.contentHtml || latestHtml);
-        setHtmlState(finalHtml);
-        notifyCourseNoteUpdated(enrollmentId, videoId, finalHtml);
-        if (editorRef.current) editorRef.current.innerHTML = finalHtml;
-      }
-
+  useEffect(() => {
+    if (!aiJob || aiJob.videoId !== videoId) return;
+    if (aiJob.status === "done") {
       setStatus("saved");
       window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2200);
-    } catch (err) {
-      setAiNotesErr(err instanceof Error ? err.message : "Could not generate AI lecture notes.");
-    } finally {
-      setAiNotesBusy(false);
-      setAiProgress(null);
-      cancelGenRef.current = false;
+    } else if (aiJob.status === "error") {
+      setStatus("error");
     }
+  }, [aiJob, videoId]);
+
+  const handleGenerateFullNotes = () => {
+    if (aiNotesBusy) return;
+    void startNotesJob({
+      enrollmentId,
+      videoId,
+      existingHtml: htmlState,
+      cleanHtml: cleanLoadedNoteHtml,
+    });
   };
 
   const scheduleSave = (html: string) => {
@@ -506,7 +436,6 @@ export function NotesTab({
             </button>
           )}
         </div>
-        {aiNotesErr && <div style={{ fontSize: 11.5, color: "#f87171" }}>{aiNotesErr}</div>}
       </div>
     );
   }
@@ -823,7 +752,7 @@ export function NotesTab({
                 dirtyRef.current = false;
                 setHtmlState("");
                 setStarted(false);
-                setAiNotesErr("");
+                dismissNotesJob();
                 if (editorRef.current) editorRef.current.innerHTML = "";
                 notifyCourseNoteUpdated(enrollmentId, videoId, "");
                 void saveCourseNote(enrollmentId, videoId, "").catch(() => {});
@@ -846,9 +775,7 @@ export function NotesTab({
           {aiNotesBusy && (
             <button
               type="button"
-              onClick={() => {
-                cancelGenRef.current = true;
-              }}
+              onClick={stopNotesJob}
               title="Stop generating remaining parts"
               style={{
                 display: "inline-flex",
@@ -897,51 +824,106 @@ export function NotesTab({
         </div>
       </div>
 
-      {aiProgress && (
-        <div
-          style={{
-            padding: "6px 12px",
-            borderBottom: "1px solid var(--border)",
-            background: "rgba(16,185,129,0.08)",
-            display: "flex",
-            flexDirection: "column",
-            gap: 4,
-            flexShrink: 0,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: "#34d399", fontWeight: 700 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Loader2 size={12} className="animate-spin" /> {aiProgress.label}
-            </span>
-            <span>{Math.min(100, Math.round((aiProgress.done / Math.max(1, aiProgress.total)) * 100))}%</span>
-          </div>
-          <div style={{ height: 4, borderRadius: 999, background: "rgba(16,185,129,0.18)", overflow: "hidden" }}>
+      {aiJob &&
+        (() => {
+          const pct = Math.min(100, Math.round((aiJob.done / Math.max(1, aiJob.total)) * 100));
+          const agoSec = Math.max(0, Math.round((Date.now() - aiJob.lastActivityAt) / 1000));
+          const elapsedSec = Math.max(0, Math.round((Date.now() - aiJob.startedAt) / 1000));
+          const running = aiJob.status === "running" || aiJob.status === "stopping";
+          const accent =
+            aiJob.status === "error" ? "#f87171" : aiJob.status === "stopped" ? "var(--muted)" : "#34d399";
+          const fmt = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`);
+          return (
             <div
               style={{
-                height: "100%",
-                width: `${Math.max(8, Math.min(100, Math.round((aiProgress.done / Math.max(1, aiProgress.total)) * 100)))}%`,
-                background: "linear-gradient(90deg, #10b981, #38bdf8)",
-                transition: "width 0.3s ease",
+                padding: "7px 12px",
+                borderBottom: "1px solid var(--border)",
+                background: aiJob.status === "error" ? "rgba(239,68,68,0.10)" : "rgba(16,185,129,0.08)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 5,
+                flexShrink: 0,
               }}
-            />
-          </div>
-        </div>
-      )}
-
-      {aiNotesErr && (
-        <div
-          style={{
-            padding: "6px 12px",
-            fontSize: 11.5,
-            color: "#f87171",
-            background: "rgba(239,68,68,0.10)",
-            borderBottom: "1px solid rgba(239,68,68,0.25)",
-            flexShrink: 0,
-          }}
-        >
-          {aiNotesErr}
-        </div>
-      )}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, fontWeight: 700, color: accent }}>
+                {running ? (
+                  <Loader2 size={12} className="animate-spin" />
+                ) : aiJob.status === "error" ? (
+                  <AlertTriangle size={12} />
+                ) : aiJob.status === "done" ? (
+                  <Check size={12} />
+                ) : (
+                  <Square size={9} fill="currentColor" />
+                )}
+                <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {aiJob.label}
+                  {aiJob.videoId !== videoId ? " · other video" : ""}
+                </span>
+                <span style={{ marginLeft: "auto", flexShrink: 0 }}>{running ? `${pct}%` : ""}</span>
+                {running ? (
+                  <button
+                    type="button"
+                    onClick={stopNotesJob}
+                    title="Stop generating"
+                    style={{
+                      flexShrink: 0,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "3px 8px",
+                      borderRadius: 7,
+                      border: "1px solid rgba(239,68,68,0.4)",
+                      background: "rgba(239,68,68,0.14)",
+                      color: "#f87171",
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Square size={8} fill="currentColor" /> Stop
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={dismissNotesJob}
+                    title="Dismiss"
+                    style={{ flexShrink: 0, border: 0, background: "transparent", color: "var(--muted)", cursor: "pointer", padding: 2 }}
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+              <div style={{ height: 4, borderRadius: 999, background: "rgba(16,185,129,0.18)", overflow: "hidden" }}>
+                <div
+                  style={{
+                    height: "100%",
+                    width: `${Math.max(6, pct)}%`,
+                    background: aiJob.status === "error" ? "#ef4444" : "linear-gradient(90deg, #10b981, #38bdf8)",
+                    transition: "width 0.3s ease",
+                  }}
+                />
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 4, fontSize: 10.5, color: "var(--muted)" }}>
+                <span
+                  style={{
+                    fontWeight: 600,
+                    color: aiJob.transcript === "missing" ? "#fbbf24" : aiJob.transcript === "received" ? "#34d399" : "var(--muted)",
+                  }}
+                >
+                  {aiJob.transcript === "checking"
+                    ? "⏳ Checking transcript…"
+                    : aiJob.transcript === "received"
+                      ? `✓ Transcript received · ${aiJob.transcriptChars.toLocaleString()} chars`
+                      : "⚠ No local transcript · server will use video context"}
+                </span>
+                {running && <span>· {aiJob.streamChars.toLocaleString()} chars streamed</span>}
+                {running && <span>· active {fmt(agoSec)} ago</span>}
+                {running && <span>· elapsed {fmt(elapsedSec)}</span>}
+                {aiJob.status === "error" && aiJob.error && <span style={{ color: "#f87171" }}>· {aiJob.error}</span>}
+              </div>
+            </div>
+          );
+        })()}
 
       <div
         ref={editorRef}
