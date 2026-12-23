@@ -647,6 +647,7 @@ async def get_related_pyqs(
     subject: str = Query(default=""),
     exclude: str = Query(default=""),
     limit: int = Query(default=3, ge=1, le=6),
+    board: str = Query(default=""),
     user: AuthUser = Depends(require_user),
 ):
     """Fetch real related PYQs on the same topic — gated by quiz access, pass, or completed/practice attempt."""
@@ -693,7 +694,17 @@ async def get_related_pyqs(
             if eff_qid in access.practice_quiz_ids or clean_base_id in access.practice_quiz_ids:
                 await apply_practice_locks(user, {eff_qid, clean_base_id})
     else:
-        prefix = "rrb" if clean_quiz.upper().startswith(("RRB", "NTPC", "ALP", "GROUP")) else "ssc"
+        # No quiz context: pick the board from the explicit ?board= param, else
+        # from the user's passes (an RRB-only pass holder browses RRB packs).
+        board_norm = board.strip().lower() if isinstance(board, str) else ""
+        if board_norm in ("rrb", "railway"):
+            prefix = "rrb"
+        elif board_norm == "ssc":
+            prefix = "ssc"
+        elif _user_has_pkg_access(["rrb"], user) and not _user_has_pkg_access(["ssc"], user):
+            prefix = "rrb"
+        else:
+            prefix = "ssc"
         if not is_paid_pkg_user:
             is_paid_pkg_user = _user_has_pkg_access([prefix], user)
         if not is_paid_pkg_user and not access.full:

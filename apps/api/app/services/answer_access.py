@@ -121,10 +121,22 @@ async def resolve_manifest(quiz_id: str, user_id: str | None = None) -> tuple[di
     return None, None
 
 
-def manifest_quids(man: dict[str, Any]) -> set[str]:
-    """All quids referenced by any section of a manifest."""
+def _norm_section(name: Any) -> str:
+    return str(name or "").replace(" ", "").lower()
+
+
+def manifest_quids(man: dict[str, Any], section: str | None = None) -> set[str]:
+    """Quids referenced by a manifest.
+
+    With ``section`` (a section name or ``PART-n`` as returned by
+    :func:`resolve_manifest`), only that slice is included, so a sectional /
+    part attempt never unlocks answers for the rest of the full mock.
+    """
     quids: set[str] = set()
-    for sec_val in (man.get("sections") or {}).values():
+    want = _norm_section(section) if section else None
+    for sec_name, sec_val in (man.get("sections") or {}).items():
+        if want is not None and _norm_section(sec_name) != want:
+            continue
         items = sec_val if isinstance(sec_val, list) else (sec_val or {}).get("questions", [])
         for entry in items:
             if isinstance(entry, (list, tuple)) and len(entry) >= 2:
@@ -175,13 +187,14 @@ async def get_answer_access(user: AuthUser) -> AnswerAccess:
         for qid, res in zip(unique_qids, man_results):
             if isinstance(res, BaseException) or not isinstance(res, tuple):
                 continue
-            man = res[0]
+            man, sec = res[0], res[1]
             if not isinstance(man, dict):
                 continue
+            slice_quids = manifest_quids(man, sec)
             if qid in completed_qids:
-                acc.earned_quids |= manifest_quids(man)
+                acc.earned_quids |= slice_quids
             else:
-                acc.practice_quids |= manifest_quids(man)
+                acc.practice_quids |= slice_quids
 
     _ACCESS_CACHE[user.id] = (now, acc)
     return acc

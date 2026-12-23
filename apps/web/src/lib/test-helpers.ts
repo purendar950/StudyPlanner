@@ -77,6 +77,26 @@ export function buildSectionTimers(quiz: AssembledQuiz | null, names: string[]):
   return out;
 }
 
+/**
+ * Time taken on a section-timed mock: the sum of time used in every timed
+ * section (configured seconds minus seconds left). A section with no entry in
+ * `left` was never opened and counts as 0.
+ */
+export function computeSectionTimeTaken(
+  timers: Record<string, number>,
+  left: Record<string, number>
+): number {
+  let total = 0;
+  for (const [name, configured] of Object.entries(timers)) {
+    const cfg = Math.max(0, Number(configured) || 0);
+    if (cfg <= 0) continue;
+    const rawLeft = left[name];
+    const secLeft = typeof rawLeft === "number" && Number.isFinite(rawLeft) ? rawLeft : cfg;
+    total += Math.min(cfg, Math.max(0, cfg - secLeft));
+  }
+  return Math.round(total);
+}
+
 export function countSectionStatuses(
   qs: QuizQuestion[],
   answers: Record<string, string>,

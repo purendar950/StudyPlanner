@@ -41,8 +41,8 @@ class SupabaseClient:
             s = str(raw).strip()
             if not s:
                 continue
-            if any(ch in s for ch in (",", "(", ")", '"', " ", "\t", "\n")):
-                s_esc = s.replace('"', '\\"')
+            if any(ch in s for ch in (",", "(", ")", '"', "\\", " ", "\t", "\n")):
+                s_esc = s.replace("\\", "\\\\").replace('"', '\\"')
                 cleaned.append(f'"{s_esc}"')
             else:
                 cleaned.append(s)
