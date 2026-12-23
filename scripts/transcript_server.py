@@ -39,6 +39,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 HOST = os.environ.get("TRANSCRIPT_HOST", "127.0.0.1")
+ALLOWED_ORIGINS = {
+    *(o.strip() for o in os.environ.get(
+        "TRANSCRIPT_ALLOWED_ORIGINS",
+        "https://study-planner-sepia.vercel.app,https://purendar950.github.io",
+    ).split(",") if o.strip()),
+}
 PORT = int(os.environ.get("TRANSCRIPT_PORT", "8765"))
 SECRET = (os.environ.get("TRANSCRIPT_SECRET") or "").strip()
 CACHE_DIR = Path(os.environ.get("TRANSCRIPT_CACHE", str(Path.home() / ".cache" / "transcript_server")))
@@ -128,13 +134,44 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        for k, v in self._cors_headers().items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
-    def _authorized(self) -> bool:
-        if not SECRET:
+    def _origin_allowed(self) -> bool:
+        origin = (self.headers.get("Origin") or "").strip()
+        if not origin:
+            return False
+        if origin in ALLOWED_ORIGINS:
             return True
-        return (self.headers.get("X-Api-Key") or "") == SECRET
+        return bool(re.match(r"https?://(localhost|127\.0\.0\.1)(:\d+)?$", origin))
+
+    def _cors_headers(self) -> dict:
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin and self._origin_allowed():
+            return {
+                "Access-Control-Allow-Origin": origin,
+                "Access-Control-Allow-Methods": "GET, OPTIONS",
+                "Access-Control-Allow-Headers": "X-Api-Key, Content-Type",
+                "Vary": "Origin",
+            }
+        return {}
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        for k, v in self._cors_headers().items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _authorized(self) -> bool:
+        # Browser on the same device: allowlisted Origin (no key needed).
+        if self._origin_allowed():
+            return True
+        if SECRET:
+            return (self.headers.get("X-Api-Key") or "") == SECRET
+        return not (self.headers.get("Origin") or "").strip()
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)

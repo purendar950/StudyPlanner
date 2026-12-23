@@ -352,6 +352,10 @@ class CoursePyqReq(BaseModel):
 class CourseNotesGenReq(BaseModel):
     style: str = "complete"
     stream: bool = False
+    # Transcript fetched in the browser (e.g. from the user's own Termux
+    # helper on 127.0.0.1); when present it replaces server-side fetching,
+    # which YouTube blocks from datacenter IPs.
+    transcript: str = Field(default="", max_length=600000)
     chunkIndex: int = Field(default=0, ge=0, le=200)
     sectionOffset: int = Field(default=1, ge=1, le=500)
     finalize: bool = False
@@ -1072,12 +1076,13 @@ async def generate_complete_video_notes(
     )
     db_row = db_rows[0] if db_rows else {}
 
-    meta = await youtube_course.fetch_video_metadata(video_id, include_transcript=True)
+    supplied_tx = (body.transcript or "").strip()
+    meta = await youtube_course.fetch_video_metadata(video_id, include_transcript=not supplied_tx)
     title = str(meta.get("title") or db_row.get("title") or "Lecture Notes").strip()
     desc = str(meta.get("description") or db_row.get("description") or "").strip()
     dur_sec = int(meta.get("durationSec") or db_row.get("duration_sec") or 0)
     chapters = meta.get("chapters") or db_row.get("chapters_json") or []
-    full_tx = str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "").strip()
+    full_tx = supplied_tx or str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "").strip()
     chap_lines = "\n".join(f"[{c.get('timeStr')}] {c.get('title')}" for c in chapters[:60] if isinstance(c, dict))
 
     windows = (
