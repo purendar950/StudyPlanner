@@ -97,22 +97,29 @@ def map_section(title: str) -> str | None:
 
 
 def load_sources(src: Path) -> tuple[list[dict], dict[str, list[dict]], dict[str, dict]]:
+    """Series metadata plus whatever papers/assessments are present (subset ok)."""
     series = json.loads((src / 'series_523_tests.json').read_text(encoding='utf-8'))
     items = list(series.get('items') or [])
     papers: dict[str, list[dict]] = {}
     assessments: dict[str, dict] = {}
     for it in items:
         tid = str(it['id'])
-        papers[tid] = json.loads((src / 'papers' / f'{tid}.json').read_text(encoding='utf-8'))
-        assessments[tid] = json.loads((src / 'assessments' / f'{tid}.json').read_text(encoding='utf-8'))
+        pp = src / 'papers' / f'{tid}.json'
+        ap = src / 'assessments' / f'{tid}.json'
+        if pp.exists():
+            papers[tid] = json.loads(pp.read_text(encoding='utf-8'))
+        if ap.exists():
+            assessments[tid] = json.loads(ap.read_text(encoding='utf-8'))
     return items, papers, assessments
 
 
-def build_manifests(items: list[dict], papers: dict, assessments: dict) -> tuple[dict[str, dict], dict[str, dict]]:
+def build_manifests(items: list[dict], papers: dict, assessments: dict, seed_bank: dict | None = None) -> tuple[dict[str, dict], dict[str, dict]]:
     manifests: dict[str, dict] = {}
-    bank: dict[str, dict] = {}
+    bank: dict[str, dict] = dict(seed_bank or {})
     for it in items:
         tid = str(it['id'])
+        if tid not in papers or tid not in assessments:
+            continue
         ass = assessments[tid]
         paper = papers[tid]
         sec_map = {str(s.get('cmsSectionId') or s.get('id')): map_section(s.get('title')) for s in ass.get('sections') or []}
@@ -289,22 +296,21 @@ def _ensure_series_card() -> None:
     print(f'{COP_BOARD_FILE.name}: cards', [i['id'] for i in items])
 
 
-def write_series_board(items: list[dict], manifests: dict[str, dict]) -> None:
+def write_series_board(items: list[dict]) -> None:
     """Rebuild the RWA folder: 2026 -> month (newest first) -> tests."""
     by_month: dict[str, list[dict]] = {}
     for it in items:
         tid = str(it['id'])
-        man = manifests[tid]['meta']
         dt = datetime.fromisoformat(str(it.get('scheduledAt') or '').replace('Z', '+00:00'))
         ym = f'{dt.year}-{dt.month:02d}'
         by_month.setdefault(ym, []).append({
             'id': tid,
-            'title': man['title'],
+            'title': str(it.get('title') or tid),
             'type': 'free',
             'releaseDate': '',
-            'qs': man['total_questions'],
-            'time': f'{man["duration_seconds"] // 60} Min',
-            'marks': float(man['total_questions'] * man['correct_score']),
+            'qs': int(it.get('questionCount') or 0),
+            'time': f'{int(it.get("durationMinutes") or 0)} Min',
+            'marks': float(it.get('maxMarks') or 0),
             'pkg': 'cop',
             '_sort': dt.isoformat(),
         })
@@ -393,29 +399,32 @@ def main() -> None:
     args = ap.parse_args()
 
     items, papers, assessments = load_sources(args.src)
-    manifests, bank = build_manifests(items, papers, assessments)
+    pack_file = PRIV / PACK_KEY
+    seed_bank = json.loads(pack_file.read_text(encoding='utf-8')) if pack_file.exists() else {}
+    manifests, bank = build_manifests(items, papers, assessments, seed_bank)
 
     # sanity: every manifest is complete and unique inside the shared pack
     for tid, man in manifests.items():
         ids = [q for s in man['sections'].values() for _l, q in s['questions']]
         assert len(ids) == len(set(ids)) == man['meta']['total_questions'], tid
         assert all(q in bank for q in ids), tid
-    print(f'{len(manifests)} manifests, pack {PACK_KEY}: {len(bank)} unique questions')
+    print(f'{len(manifests)} new manifests, pack {PACK_KEY}: {len(bank)} unique questions')
 
     (PRIV / 'tests').mkdir(parents=True, exist_ok=True)
     for tid, man in manifests.items():
         (PRIV / 'tests' / f'{tid}.json').write_text(json.dumps(man, ensure_ascii=False), encoding='utf-8')
     (PRIV / 'qb' / 'packs').mkdir(parents=True, exist_ok=True)
-    (PRIV / PACK_KEY).write_text(json.dumps(bank, ensure_ascii=False), encoding='utf-8')
-    write_series_board(items, manifests)
+    pack_file.write_text(json.dumps(bank, ensure_ascii=False), encoding='utf-8')
+    write_series_board(items)
 
     attempt_file = None
     answers_file = args.src / f'answers_{ATTEMPT_ID}.json'
     result_file = args.src / f'result_{ATTEMPT_ID}.json'
-    if answers_file.exists() and result_file.exists() and ATTEMPT_TEST_ID in manifests:
+    if answers_file.exists() and result_file.exists():
+        man = manifests.get(ATTEMPT_TEST_ID) or json.loads((PRIV / 'tests' / f'{ATTEMPT_TEST_ID}.json').read_text(encoding='utf-8'))
         answers = json.loads(answers_file.read_text(encoding='utf-8'))
         result = json.loads(result_file.read_text(encoding='utf-8'))
-        export = build_attempt(manifests[ATTEMPT_TEST_ID], bank, answer_map(answers), result, args.username)
+        export = build_attempt(man, bank, answer_map(answers), result, args.username)
         row = export['row']
         assert row['score'] == float(result['score']), (row['score'], result['score'])
         assert row['correct'] == int(result['correct']), (row['correct'], result['correct'])

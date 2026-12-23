@@ -1,0 +1,59 @@
+name: RWA series sync
+
+on:
+  schedule:
+    - cron: "30 1 * * *" # 07:00 IST daily
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rwa-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Sync RWA series
+        env:
+          RWA_LOGIN_ID: ${{ secrets.RWA_LOGIN_ID }}
+          RWA_PASSWORD: ${{ secrets.RWA_PASSWORD }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_PUBLIC_BUCKET: ${{ secrets.B2_PUBLIC_BUCKET }}
+          B2_PRIVATE_BUCKET: ${{ secrets.B2_PRIVATE_BUCKET }}
+        run: python3 scripts/sync_rwa_series.py --upload
+
+      - name: Rebuild catalog index
+        run: node scripts/sync_catalog_v2.mjs
+
+      - name: Commit and push catalog changes
+        run: |
+          git config user.name "rwa-sync-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add b2-seed apps/api/app/data/catalog_access_index.json
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "chore(catalog): sync new RWA COP mocks"
+          git push
+
+      - name: Purge jsDelivr cache
+        run: |
+          curl -sS "https://purge.jsdelivr.net/gh/purendar950/StudyPlanner@main/b2-seed/public/catalog/v2/rwa-cop-data.json" || true
+          curl -sS "https://purge.jsdelivr.net/gh/purendar950/StudyPlanner@main/b2-seed/public/catalog/v2/cop.json" || true
