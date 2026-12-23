@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import json
 import re
 from typing import Any, Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 import httpx
 from pydantic import BaseModel, Field, field_validator
 
@@ -237,6 +237,9 @@ class SaveAttemptReq(BaseModel):
     sections: dict[str, Any] = Field(default_factory=dict)
     qOutcomes: dict[str, str] = Field(default_factory=dict)
     qDetails: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    # Local-first clients set this so rank/topper stats are computed by the
+    # separate /rank-and-toppers call instead of blocking the submit request.
+    fast: bool = False
 
     @field_validator("sessionId")
     @classmethod
@@ -458,8 +461,34 @@ async def discard_progress(quiz_id: str = Query(...), user: AuthUser = Depends(r
     return {"ok": True}
 
 
+def _pending_analytics() -> dict[str, Any]:
+    """Placeholder analytics for fast saves: the client fills them in via /rank-and-toppers."""
+    return {
+        "rank": 0,
+        "percentile": "0.00",
+        "isFirstAttempt": False,
+        "projectedRank": 0,
+        "projectedPercentile": "0.00",
+        "total": 0,
+        "stateName": None,
+        "stateRank": None,
+        "stateProjectedRank": None,
+        "stateTotal": None,
+        "statePercentile": None,
+        "avgScore": None,
+        "avgTime": None,
+        "avgAcc": None,
+        "topperScore": None,
+        "buckets": [],
+        "scorePool": [],
+        "toppers": [],
+        "questionStats": {},
+        "analyticsPending": True,
+    }
+
+
 @router.post("/save")
-async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_user)):
+async def save_attempt(body: SaveAttemptReq, background: BackgroundTasks, user: AuthUser = Depends(require_user)):
     # Rate-limit attempt saves: prevents spamming completed attempts per quiz.
     await enforce_rate_limit("attempts_save", f"{user.id}:{body.quizId}", limit=30, window_sec=60.0)
     sid = body.sessionId
@@ -481,12 +510,16 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
             replay_solutions = hydrated.get("solutions") or {}
         except Exception as exc:
             logger.warning("Failed hydrating solutions during idempotent replay for %s: %s", body.quizId, exc)
-        analytics = await _compute_rank_and_toppers(
-            body.quizId,
-            float(prior.get("score") or 0),
-            int(prior.get("time_taken") or 0),
-            float(prior.get("total_marks") or 0),
-            at_no=int(prior.get("at_no") or 1),
+        analytics = (
+            _pending_analytics()
+            if body.fast
+            else await _compute_rank_and_toppers(
+                body.quizId,
+                float(prior.get("score") or 0),
+                int(prior.get("time_taken") or 0),
+                float(prior.get("total_marks") or 0),
+                at_no=int(prior.get("at_no") or 1),
+            )
         )
         await _mark_session_completed(user.id, body.quizId, sid)
         return {
@@ -587,15 +620,22 @@ async def save_attempt(body: SaveAttemptReq, user: AuthUser = Depends(require_us
         await _lock_parent_full_mock_if_sectional(user.id, body.quizId, man, sec_filter)
 
     if int(row["at_no"] or 1) == 1 and not practice_locked:
-        await _record_question_stats(body.quizId, scored["qDetails"])
+        if body.fast:
+            background.add_task(_record_question_stats, body.quizId, scored["qDetails"])
+        else:
+            await _record_question_stats(body.quizId, scored["qDetails"])
 
-    analytics = await _compute_rank_and_toppers(
-        body.quizId,
-        scored["score"],
-        scored["timeTaken"],
-        float(scored["totalMarks"]),
-        at_no=int(row["at_no"] or 1),
-        user_id=user.id,
+    analytics = (
+        _pending_analytics()
+        if body.fast
+        else await _compute_rank_and_toppers(
+            body.quizId,
+            scored["score"],
+            scored["timeTaken"],
+            float(scored["totalMarks"]),
+            at_no=int(row["at_no"] or 1),
+            user_id=user.id,
+        )
     )
     return {
         "atNo": row["at_no"],

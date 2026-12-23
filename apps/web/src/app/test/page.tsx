@@ -820,71 +820,135 @@ function TestEngineInner() {
         }
       }
 
-      const saved = quizId === "saved-custom"
-        ? {
-            atNo: 1,
-            createdAt: new Date().toISOString(),
-            score: scores.totalMarks,
-            totalMarks: scores.maxTotalMarks,
-            correct: scores.totalCorrect,
-            wrong: scores.totalWrong,
-            timeTaken,
-            sections: scores.sectionalData,
-            rank: 1,
-            percentile: "100.00",
-            total: 1,
-            avgScore: scores.totalMarks,
-            toppers: [],
-            scorePool: [],
-            questionStats: undefined,
+      const attemptsKey = quiz.meta.attemptsKey || "default";
+      const submittedAt = Date.now();
+
+      // Local-first: show the result instantly from locally computed scores,
+      // then sync the attempt to the server (MockMatrixHub-style).
+      const localRecord: StoredResultRecord = {
+        submitted: true,
+        payload: {
+          name: username,
+          score: scores.totalMarks,
+          total: scores.maxTotalMarks,
+          correct: scores.totalCorrect,
+          wrong: scores.totalWrong,
+          timeTaken,
+          quizId: effectiveQuizId,
+          attemptsKey,
+          sections: scores.sectionalData,
+          responseStream: stream,
+          submittedAt,
+          atNo: null,
+        },
+        rankData: { rank: 0, percentile: "0.00", total: 0, avgScore: null },
+        toppersList: [],
+      };
+      submittedRef.current = true;
+      autoSubmittedRef.current = false;
+      spStore.set(resultKey, JSON.stringify(localRecord));
+      spStore.set(qsumKey, JSON.stringify({ score: scores.totalMarks, submittedAt }));
+      spStore.remove(stateKey);
+      spStore.enforceMaxAttempts(username);
+      setResultRecord(localRecord);
+      setViewMode("result");
+
+      type SavedAttempt = {
+        atNo: number;
+        createdAt: string;
+        score?: number;
+        totalMarks?: number;
+        correct?: number;
+        wrong?: number;
+        timeTaken?: number;
+        sections?: typeof scores.sectionalData;
+        rank: number;
+        percentile: string;
+        total: number;
+        avgScore: number | null;
+        toppers: TopperEntry[];
+        scorePool?: number[];
+        questionStats?: Record<string, QuestionStatEntry>;
+        analyticsPending?: boolean;
+        solutions?: Record<string, QuestionSolutionPatch>;
+      };
+      let saved: SavedAttempt | null = null;
+
+      if (quizId === "saved-custom") {
+        saved = {
+          atNo: 1,
+          createdAt: new Date().toISOString(),
+          score: scores.totalMarks,
+          totalMarks: scores.maxTotalMarks,
+          correct: scores.totalCorrect,
+          wrong: scores.totalWrong,
+          timeTaken,
+          sections: scores.sectionalData,
+          rank: 1,
+          percentile: "100.00",
+          total: 1,
+          avgScore: scores.totalMarks,
+          toppers: [],
+          scorePool: [],
+          questionStats: undefined,
+        };
+      } else {
+        const saveBody = JSON.stringify({
+          quizId: effectiveQuizId,
+          attemptsKey,
+          sessionId: attemptSessionRef.current,
+          runMode,
+          score: scores.totalMarks,
+          totalMarks: scores.maxTotalMarks,
+          correct: scores.totalCorrect,
+          wrong: scores.totalWrong,
+          timeTaken,
+          responseStream: stream,
+          sections: scores.sectionalData,
+          qOutcomes,
+          qDetails,
+          fast: true,
+        });
+        // The save is idempotent per sessionId on the server, so retries can't duplicate the attempt.
+        for (let tryNo = 0; tryNo < 3 && !saved; tryNo++) {
+          try {
+            saved = await apiJson<SavedAttempt>("/attempts/save", { method: "POST", body: saveBody });
+          } catch {
+            if (tryNo < 2) await new Promise((r) => setTimeout(r, 2000 * (tryNo + 1)));
           }
-        : await apiJson<{
-            atNo: number;
-            createdAt: string;
-            score?: number;
-            totalMarks?: number;
-            correct?: number;
-            wrong?: number;
-            timeTaken?: number;
-            sections?: typeof scores.sectionalData;
-            rank: number;
-            percentile: string;
-            total: number;
-            avgScore: number | null;
-            toppers: TopperEntry[];
-            scorePool?: number[];
-            questionStats?: Record<string, QuestionStatEntry>;
-            solutions?: Record<string, QuestionSolutionPatch>;
-          }>("/attempts/save", {
-            method: "POST",
-            body: JSON.stringify({
-              quizId: effectiveQuizId,
-              attemptsKey: quiz.meta.attemptsKey || "default",
-              sessionId: attemptSessionRef.current,
-              runMode,
-              score: scores.totalMarks,
-              totalMarks: scores.maxTotalMarks,
-              correct: scores.totalCorrect,
-              wrong: scores.totalWrong,
-              timeTaken,
-              responseStream: stream,
-              sections: scores.sectionalData,
-              qOutcomes,
-              qDetails,
-            }),
-          });
-
-      if ("solutions" in saved && saved.solutions) {
-        setSections((prev) => applySolutionsMap(prev, saved.solutions));
+        }
+        if (!saved) {
+          showToast("Result saved on this device. Cloud sync will retry after refresh.");
+          return;
+        }
       }
-      syncPlanner("submit", { atNo: saved.atNo, score: saved.score ?? scores.totalMarks });
 
-      const finalScore = saved.score ?? scores.totalMarks;
-      const finalTotal = saved.totalMarks ?? scores.maxTotalMarks;
-      const finalCorrect = saved.correct ?? scores.totalCorrect;
-      const finalWrong = saved.wrong ?? scores.totalWrong;
-      const finalTimeTaken = saved.timeTaken ?? timeTaken;
-      const finalSections = saved.sections ?? scores.sectionalData;
+      const savedAttempt = saved;
+
+      const finalScore = savedAttempt.score ?? scores.totalMarks;
+      const finalTotal = savedAttempt.totalMarks ?? scores.maxTotalMarks;
+      const finalCorrect = savedAttempt.correct ?? scores.totalCorrect;
+      const finalWrong = savedAttempt.wrong ?? scores.totalWrong;
+      const finalTimeTaken = savedAttempt.timeTaken ?? timeTaken;
+      const finalSections = savedAttempt.sections ?? scores.sectionalData;
+
+      if (savedAttempt.solutions) {
+        const solutions = savedAttempt.solutions;
+        setSections((prev) => applySolutionsMap(prev, solutions));
+      }
+      syncPlanner("submit", { atNo: savedAttempt.atNo, score: finalScore });
+
+      // A late server response must not overwrite a reattempt started meanwhile.
+      const stillCurrent = (() => {
+        const raw = spStore.get(resultKey);
+        if (!raw) return false;
+        try {
+          return (JSON.parse(raw) as StoredResultRecord).payload?.submittedAt === submittedAt;
+        } catch {
+          return false;
+        }
+      })();
+      if (!stillCurrent) return;
 
       const record: StoredResultRecord = {
         submitted: true,
@@ -896,27 +960,20 @@ function TestEngineInner() {
           wrong: finalWrong,
           timeTaken: finalTimeTaken,
           quizId: effectiveQuizId,
-          attemptsKey: quiz.meta.attemptsKey || "default",
+          attemptsKey,
           sections: finalSections,
           responseStream: stream,
-          submittedAt: Date.now(),
-          atNo: saved.atNo,
-          createdAt: saved.createdAt,
+          submittedAt,
+          atNo: savedAttempt.atNo,
+          createdAt: savedAttempt.createdAt,
         },
-        rankData: toRankSummary(saved as RankSummary),
-        toppersList: saved.toppers || [],
-        questionStats: saved.questionStats,
+        rankData: toRankSummary(savedAttempt as RankSummary),
+        toppersList: savedAttempt.toppers || [],
+        questionStats: savedAttempt.questionStats,
       };
 
-      submittedRef.current = true;
-      autoSubmittedRef.current = false;
       spStore.set(resultKey, JSON.stringify(record));
-      spStore.set(qsumKey, JSON.stringify({ score: finalScore, submittedAt: Date.now() }));
-      spStore.remove(stateKey);
-      spStore.enforceMaxAttempts(username);
-
       setResultRecord(record);
-      setViewMode("result");
       if (quizId === "saved-custom" && quiz.meta.attemptsKey === "mistakes") {
         const solvedQuids = sectionNames
           .flatMap((n) => sections[n] || [])
@@ -930,6 +987,28 @@ function TestEngineInner() {
         }
       }
       loadAttemptList();
+
+      // The fast save skipped rank/toppers: fill them in without blocking the result screen.
+      if (quizId !== "saved-custom" && savedAttempt.analyticsPending) {
+        const atNo = savedAttempt.atNo;
+        void apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
+          `/attempts/rank-and-toppers?quiz_id=${encodeURIComponent(effectiveQuizId)}&score=${finalScore}&time_taken=${finalTimeTaken}&total_marks=${finalTotal}&at_no=${atNo}`
+        )
+          .then((fresh) => {
+            setResultRecord((prev) => {
+              if (!prev || prev.payload.atNo !== atNo) return prev;
+              const nextRec: StoredResultRecord = {
+                ...prev,
+                rankData: toRankSummary(fresh),
+                toppersList: fresh.toppers || prev.toppersList,
+                questionStats: fresh.questionStats || prev.questionStats,
+              };
+              spStore.set(resultKey, JSON.stringify(nextRec));
+              return nextRec;
+            });
+          })
+          .catch(() => {});
+      }
     } catch (e: unknown) {
       setSubmitError(
         e instanceof Error
