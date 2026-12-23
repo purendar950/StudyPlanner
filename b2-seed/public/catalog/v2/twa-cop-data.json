@@ -90,8 +90,38 @@
        "kind": "full",
        "items": [
         {
+         "id": "5340",
+         "title": "Computer Operator 29 NOV 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
          "id": "5305",
          "title": "Computer Operator 22 NOV 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "5289",
+         "title": "Computer Operator 15 NOV 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "5280",
+         "title": "Computer Operator 08 NOV 2026",
          "type": "free",
          "releaseDate": "",
          "qs": 160,
