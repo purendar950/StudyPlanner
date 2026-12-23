@@ -12,6 +12,14 @@
    "src": "upp-cop-data.json"
   },
   {
+   "id": "twa-cop",
+   "title": "TWA COMPUTER OPERATOR 2026",
+   "subtitle": "Target With Ankit · UP Police Computer Operator 2026 · 160-Q Series",
+   "icon": "computer",
+   "badge": "TWA",
+   "src": "twa-cop-data.json"
+  },
+  {
    "id": "rwa-cop",
    "title": "RWA COMPUTER OPERATOR 2026",
    "subtitle": "Rojgar With Ankit · UP Police Computer Operator 2026 · 160-Q Series",

@@ -1,0 +1,142 @@
+{
+ "attemptsKey": "upp-cop",
+ "view": "chips",
+ "unit": "years",
+ "title": "TWA COMPUTER OPERATOR 2026",
+ "pageTitle": "TWA COMPUTER OPERATOR 2026",
+ "children": [
+  {
+   "id": "2026",
+   "title": "2026",
+   "view": "chips",
+   "unit": "months",
+   "config": {
+    "sections": [
+     {
+      "id": "COMPUTER",
+      "name": "Computer",
+      "backendName": "Computer",
+      "qs": 80,
+      "time": "60 Min",
+      "marks": 100.0
+     },
+     {
+      "id": "GA",
+      "name": "General Awareness",
+      "backendName": "General Awareness",
+      "qs": 40,
+      "time": "30 Min",
+      "marks": 50.0
+     },
+     {
+      "id": "REASONING",
+      "name": "Mental Reasoning and Intelligence",
+      "backendName": "Mental Reasoning and Intelligence",
+      "qs": 40,
+      "time": "30 Min",
+      "marks": 50.0
+     }
+    ]
+   },
+   "children": [
+    {
+     "id": "2026-12",
+     "title": "DEC 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "DEC 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "5390",
+         "title": "Computer Operator 13 DEC 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "5359",
+         "title": "Computer Operator 06 DEC 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-11",
+     "title": "NOV 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "NOV 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "5305",
+         "title": "Computer Operator 22 NOV 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "5239",
+         "title": "Computer Operator 01 NOV 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "2026-10",
+     "title": "OCT 2026",
+     "lists": {
+      "full_mocks": {
+       "label": "OCT 2026",
+       "kind": "full",
+       "items": [
+        {
+         "id": "5212",
+         "title": "Computer Operator 25 OCT 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "5185",
+         "title": "Computer Operator 18 OCT 2026",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "pkg": "cop"
+}

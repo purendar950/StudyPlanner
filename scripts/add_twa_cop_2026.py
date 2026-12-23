@@ -25,6 +25,10 @@ PRIV = ROOT / 'b2-seed/private'
 BOARD = 'cop'
 AK = 'upp-cop'
 PACK_KEY = 'qb/packs/upp-cop-twa-2026-001.json'
+SERIES_ID = 'twa-cop'
+SERIES_TITLE = 'TWA COMPUTER OPERATOR 2026'
+SERIES_FILE = V2 / 'twa-cop-data.json'
+COP_BOARD_FILE = V2 / 'cop.json'
 
 MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 
@@ -70,7 +74,47 @@ def test_date(title: str) -> tuple[int, int, int]:
     m = re.search(r'(\d{1,2})\s+([A-Z]{3})\s+(\d{4})', title.upper())
     if not m:
         return (0, 0, 0)
-    return (int(m.group(3)), MONTHS.index(m.group(2)) if m.group(2) in MONTHS else 0, int(m.group(1)))
+    return (int(m.group(3)), MONTHS.index(m.group(2)) + 1 if m.group(2) in MONTHS else 1, int(m.group(1)))
+
+
+DEFAULT_SECTIONS = [
+    {'id': 'COMPUTER', 'name': 'Computer', 'backendName': 'Computer', 'qs': 80, 'time': '60 Min', 'marks': 100.0},
+    {'id': 'GA', 'name': 'General Awareness', 'backendName': 'General Awareness', 'qs': 40, 'time': '30 Min', 'marks': 50.0},
+    {'id': 'REASONING', 'name': 'Mental Reasoning and Intelligence', 'backendName': 'Mental Reasoning and Intelligence', 'qs': 40, 'time': '30 Min', 'marks': 50.0},
+]
+
+
+def _year_config() -> dict:
+    """Reuse the COP 2026 section config from any existing series board."""
+    for f in (SERIES_FILE, V2 / 'rwa-cop-data.json', V2 / 'upp-cop-data.json'):
+        if not f.exists():
+            continue
+        try:
+            board = json.loads(f.read_text(encoding='utf-8'))
+        except ValueError:
+            continue
+        year = next((c for c in board.get('children') or [] if str(c.get('id')) == '2026'), None)
+        if year and year.get('config'):
+            return json.loads(json.dumps(year['config']))
+    return {'sections': [dict(s) for s in DEFAULT_SECTIONS]}
+
+
+def _ensure_series_card() -> None:
+    cop = json.loads(COP_BOARD_FILE.read_text(encoding='utf-8'))
+    items = cop.setdefault('items', [])
+    card = {
+        'id': SERIES_ID,
+        'title': SERIES_TITLE,
+        'subtitle': 'Target With Ankit · UP Police Computer Operator 2026 · 160-Q Series',
+        'icon': 'computer',
+        'badge': 'TWA',
+        'src': SERIES_FILE.name,
+    }
+    items[:] = [i for i in items if str(i.get('id')) != SERIES_ID]
+    pos = next((n for n, i in enumerate(items) if str(i.get('id')) == 'upp-cop'), -1) + 1
+    items.insert(pos, card)
+    COP_BOARD_FILE.write_text(json.dumps(cop, ensure_ascii=False, indent=1), encoding='utf-8')
+    print(f'{COP_BOARD_FILE.name}: cards', [i['id'] for i in items])
 
 
 def main() -> None:
@@ -145,7 +189,7 @@ def main() -> None:
     (PRIV / PACK_KEY).write_text(json.dumps(bank, ensure_ascii=False), encoding='utf-8')
     print(f'pack {PACK_KEY}: {len(bank)} questions')
 
-    # date-wise catalog: year -> month (newest first)
+    # date-wise catalog: separate TWA folder, year -> month (newest first)
     by_month: dict[str, list[dict]] = {}
     for t in tests:
         y, mo, d = test_date(t['title'])
@@ -154,40 +198,36 @@ def main() -> None:
     months = []
     for ym in sorted(by_month, reverse=True):
         y, mo = ym.split('-')
+        label = f'{MONTHS[int(mo) - 1]} {y}'
         items = sorted(by_month[ym], key=lambda x: x['_sort'], reverse=True)
         months.append({
-            'id': f'{y}-{mo}',
-            'title': f"{MONTHS[int(mo)-1]} {y}",
-            'lists': {'full_mocks': {'label': f"{MONTHS[int(mo)-1]} {y}", 'kind': 'full', 'items': [
+            'id': ym,
+            'title': label,
+            'lists': {'full_mocks': {'label': label, 'kind': 'full', 'items': [
                 {'id': i['id'], 'title': i['title'], 'type': 'free', 'releaseDate': '',
                  'qs': i['qs'], 'time': '120 Min', 'marks': 200.0, 'pkg': 'cop'} for i in items]}},
         })
-    year_node = {'id': '2026', 'title': '2026', 'view': 'chips', 'unit': 'months',
-                 'config': {'sections': [
-                     {'id': 'COMPUTER', 'name': 'Computer', 'backendName': 'Computer', 'qs': 80, 'time': '60 Min', 'marks': 100.0},
-                     {'id': 'GA', 'name': 'General Awareness', 'backendName': 'General Awareness', 'qs': 40, 'time': '30 Min', 'marks': 50.0},
-                     {'id': 'REASONING', 'name': 'Mental Reasoning and Intelligence', 'backendName': 'Mental Reasoning and Intelligence', 'qs': 40, 'time': '30 Min', 'marks': 50.0},
-                 ]},
-                 'children': months}
-    up = json.loads((V2 / 'upp-cop-data.json').read_text(encoding='utf-8'))
-    kids = [c for c in up.get('children') or [] if str(c.get('id')) != '2026']
-    kids.insert(0, year_node)
-    up['children'] = kids
-    (V2 / 'upp-cop-data.json').write_text(json.dumps(up, ensure_ascii=False, indent=1), encoding='utf-8')
-    print('upp-cop-data.json: years', [c.get('id') for c in kids])
+    board = {
+        'attemptsKey': AK, 'view': 'chips', 'unit': 'years',
+        'title': SERIES_TITLE, 'pageTitle': SERIES_TITLE,
+        'children': [{
+            'id': '2026', 'title': '2026', 'view': 'chips', 'unit': 'months',
+            'config': _year_config(), 'children': months,
+        }],
+        'pkg': 'cop',
+    }
+    SERIES_FILE.write_text(json.dumps(board, ensure_ascii=False, indent=1), encoding='utf-8')
+    print(f'{SERIES_FILE.name}: months', [(m['id'], len(m['lists']['full_mocks']['items'])) for m in months])
+    _ensure_series_card()
 
     if args.upload:
-        import boto3
-        c = boto3.client('s3', endpoint_url=os.environ['B2_ENDPOINT'], region_name=os.environ.get('B2_REGION', 'us-east-005'),
-                         aws_access_key_id=os.environ['B2_KEY_ID'], aws_secret_access_key=os.environ['B2_APPLICATION_KEY'])
-        pub, priv = os.environ['B2_PUBLIC_BUCKET'], os.environ['B2_PRIVATE_BUCKET']
-        jobs = [(pub, 'catalog/v2/upp-cop-data.json', V2 / 'upp-cop-data.json'),
-                (priv, PACK_KEY, PRIV / PACK_KEY)]
+        from add_rwa_cop_2026 import upload_to_b2
+        jobs = [('public', 'catalog/v2/cop.json', COP_BOARD_FILE),
+                ('public', f'catalog/v2/{SERIES_FILE.name}', SERIES_FILE),
+                ('private', PACK_KEY, PRIV / PACK_KEY)]
         for t in tests:
-            jobs.append((priv, f"tests/{t['id']}.json", PRIV / 'tests' / f"{t['id']}.json"))
-        for bucket, key, fp in jobs:
-            c.upload_file(str(fp), bucket, key, ExtraArgs={'ContentType': 'application/json'})
-        print(f'uploaded {len(jobs)} files to B2')
+            jobs.append(('private', f"tests/{t['id']}.json", PRIV / 'tests' / f"{t['id']}.json"))
+        upload_to_b2(jobs)
 
 
 if __name__ == '__main__':
