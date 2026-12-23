@@ -1,163 +1,274 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Send, Settings2, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Brain, CalendarCheck, Gauge, MessageCircle, Send, Settings2, Sparkles, Target, X } from "lucide-react";
 import {
   callAiChat,
-  computeTestDiagnostics,
   formatAiMarkdown,
-  getActiveProviderLabel,
+  getActiveProvider,
+  getActiveProviderShortLabel,
+  loadAiConfig,
   type ChatMsg,
 } from "@/lib/ai-client";
-import type { QuizQuestion } from "@/lib/types";
+import {
+  buildActionPlan,
+  buildCoachDigest,
+  buildProgress,
+  buildVerdict,
+  cleanModelName,
+  COACH_SYSTEM_PREFIX,
+  CONCEPT_SYSTEM_PROMPT,
+  examFamily,
+  groupConcepts,
+  loadHistory,
+  loadNotes,
+  loadTarget,
+  noteKey,
+  notesFromAiItems,
+  parseAiJsonArray,
+  questionDetail,
+  questionLabel,
+  questionsToDiagnose,
+  rankWeakTopics,
+  saveHistoryEntry,
+  saveNotes,
+  saveTarget,
+  sectionStats,
+  summarizeAttempt,
+  type ConceptNote,
+  type MockSummary,
+} from "@/lib/ai-diagnosis";
+import type { AnalyzedQuestion, TestAnalysisResult } from "@/lib/analysis";
+import type { RankSummary } from "@/lib/types";
 import { MathText } from "@/components/MathText";
-import { AiDeepAnalysis } from "./AiDeepAnalysis";
 import { AiSettingsModal } from "./AiSettingsModal";
-import { FreeAiProviderStrip } from "./FreeAiProviderStrip";
+import { VerdictTab } from "./diagnosis/VerdictTab";
+import { TopicsTab } from "./diagnosis/TopicsTab";
+import { ConceptsTab } from "./diagnosis/ConceptsTab";
+import { PlanTab } from "./diagnosis/PlanTab";
+import "./ai-diagnosis.css";
 
-const DIAGNOSIS_PILLS = [
-  {
-    id: "full",
-    label: "📊 Full Score Diagnosis",
-    prompt:
-      "Give an honest, actionable exam-coach analysis:\n1. **Biggest Score Leak** (negative marks vs skipped vs time traps)\n2. **Top 3 Weak Topics to Fix First** with marks gain potential\n3. **Section-Wise Strategy** for the next mock",
-  },
-  {
-    id: "traps",
-    label: "⏱ Error Trap & Speed Analysis",
-    prompt:
-      "Analyze my **Hasty Mistakes (<10s wrong)**, **Concept Gaps**, and **Time Traps (≥45s)**. Give concrete exam-hall rules to stop losing negative marks and manage my clock better.",
-  },
-  {
-    id: "plan",
-    label: "🗓 7-Day Recovery Plan",
-    prompt:
-      "Build a crisp **7-Day Study & Practice Plan** prioritized strictly around my weak topics above, with daily drill targets and revision loops.",
-  },
-  {
-    id: "hindi",
-    label: "🇮🇳 Simple Hindi Diagnosis",
-    prompt:
-      "Mere test score, galtiyon (hasty mistakes vs concept gaps), aur weak topics ka complete analysis **simple Hindi / Hinglish** mein samjhao aur agle 7 din ka practical plan do.",
-  },
+const BATCH = 5;
+
+type Tab = "verdict" | "topics" | "concepts" | "plan" | "coach";
+const TABS: Array<{ id: Tab; label: string; Icon: typeof Gauge }> = [
+  { id: "verdict", label: "Verdict", Icon: Gauge },
+  { id: "topics", label: "Weak topics", Icon: Target },
+  { id: "concepts", label: "Concepts", Icon: Brain },
+  { id: "plan", label: "Plan", Icon: CalendarCheck },
+  { id: "coach", label: "Coach", Icon: MessageCircle },
 ];
+
+export function activeModelLabel(): string {
+  const cfg = loadAiConfig();
+  const p = getActiveProvider(cfg);
+  if (p) return `${p.name} · ${cleanModelName(p.model)}`;
+  return getActiveProviderShortLabel(cfg);
+}
 
 export function AiTestReportModal({
   open,
   onClose,
   quizTitle,
-  sectionNames,
-  sections,
-  answers,
-  qTime,
+  quizId,
+  examKey,
+  runKey,
+  submittedAt,
+  analysis,
   score,
   maxScore,
-  right,
-  wrong,
-  skip,
+  rankData,
 }: {
   open: boolean;
   onClose: () => void;
   quizTitle: string;
-  sectionNames: string[];
-  sections: Record<string, QuizQuestion[]>;
-  answers: Record<string, string>;
-  qTime: Record<string, number>;
+  quizId: string;
+  examKey?: string | null;
+  runKey: string | number;
+  submittedAt?: number | null;
+  analysis: TestAnalysisResult;
   score: number;
   maxScore: number;
-  right: number;
-  wrong: number;
-  skip: number;
+  rankData?: RankSummary | null;
 }) {
+  const [tab, setTab] = useState<Tab>("verdict");
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [providerLabel, setProviderLabel] = useState("🌸 Pollinations AI (Free Default)");
-  const [tab, setTab] = useState<"overview" | "questions" | "coach">("overview");
-  const listRef = useRef<HTMLDivElement>(null);
+  const [modelLabel, setModelLabel] = useState("");
+  const family = useMemo(() => examFamily(quizTitle, examKey), [quizTitle, examKey]);
+  const [target, setTarget] = useState<number | null>(null);
+  const [history, setHistory] = useState<MockSummary[]>([]);
+  const [notes, setNotes] = useState<Record<string, ConceptNote>>({});
+  const [step, setStep] = useState("");
+  const [runError, setRunError] = useState("");
+  const bodyRef = useRef<HTMLDivElement>(null);
 
-  const diag = useMemo(
-    () =>
-      computeTestDiagnostics({
-        title: quizTitle,
-        sectionNames,
-        sections,
-        answers,
-        qTime,
-        score,
-        maxScore,
-        right,
-        wrong,
-        skip,
-      }),
-    [quizTitle, sectionNames, sections, answers, qTime, score, maxScore, right, wrong, skip]
-  );
+  const multiSection = useMemo(() => new Set(analysis.qs.map((q) => q.sName)).size > 1, [analysis]);
+  const verdict = useMemo(() => buildVerdict(analysis, { score, maxScore, target }), [analysis, score, maxScore, target]);
+  const weak = useMemo(() => rankWeakTopics(analysis), [analysis]);
+  const sections = useMemo(() => sectionStats(analysis), [analysis]);
+  const lists = useMemo(() => questionsToDiagnose(analysis), [analysis]);
+  const groups = useMemo(() => groupConcepts([...lists.wrong, ...lists.slow, ...lists.skipped], notes), [lists, notes]);
+  const plan = useMemo(() => buildActionPlan({ weak, verdict, sections }), [weak, verdict, sections]);
+  const strong = useMemo(() => analysis.topics.filter((t) => t.status === "strong"), [analysis]);
+  const currentId = `${quizId || quizTitle}#${runKey}`;
+  const progress = useMemo(() => buildProgress(history, family), [history, family]);
+
+  // Load per-device state and record this attempt in the cross-mock history.
+  useEffect(() => {
+    if (!open) return;
+    setTarget(loadTarget(family));
+    setNotes(loadNotes());
+    const base = buildVerdict(analysis, { score, maxScore });
+    const entry = summarizeAttempt({
+      analysis,
+      verdict: base,
+      quizId,
+      runKey,
+      title: quizTitle,
+      family,
+      date: submittedAt || Date.now(),
+    });
+    setHistory(saveHistoryEntry(entry));
+  }, [open, analysis, score, maxScore, quizId, runKey, quizTitle, family, submittedAt]);
 
   useEffect(() => {
-    const sync = () => setProviderLabel(getActiveProviderLabel());
+    const sync = () => setModelLabel(activeModelLabel());
     if (open) sync();
     window.addEventListener("spAiConfigUpdated", sync);
     return () => window.removeEventListener("spAiConfigUpdated", sync);
   }, [open, settingsOpen]);
 
   useEffect(() => {
-    if (listRef.current && tab === "coach") {
-      listRef.current.scrollTop = listRef.current.scrollHeight;
-    }
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !settingsOpen) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose, settingsOpen]);
+
+  useEffect(() => {
+    if (tab === "coach" && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
   }, [messages, busy, tab]);
 
-  if (!open) return null;
+  const goTab = useCallback((t: Tab) => {
+    setTab(t);
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, []);
 
-  const systemPrompt =
-    "You are an expert SSC/RRB Performance Mentor diagnosing a student's mock test result. Use clear headings, bullet points, exact numbers from their telemetry, and practical action items.\n\n" +
-    diag.digest;
+  const digest = useMemo(
+    () =>
+      buildCoachDigest({
+        title: quizTitle,
+        verdict,
+        weak,
+        sections,
+        concepts: groups,
+        progress,
+        plan,
+        peerAvgScore: rankData?.avgScore ?? null,
+        topperScore: rankData?.topperScore ?? null,
+      }),
+    [quizTitle, verdict, weak, sections, groups, progress, plan, rankData]
+  );
+
+  const saveTargetValue = (v: number | null) => {
+    saveTarget(family, v);
+    setTarget(v);
+  };
 
   const sendPrompt = async (promptText: string, displayLabel?: string) => {
     if (!promptText.trim() || busy) return;
-    const userMsg: ChatMsg = {
-      role: "user",
-      content: promptText.trim(),
-      display: displayLabel || promptText.trim(),
-    };
-    const nextHistory = [...messages, userMsg];
+    const userMsg: ChatMsg = { role: "user", content: promptText.trim(), display: displayLabel || promptText.trim() };
+    const next = [...messages, userMsg];
     setTab("coach");
-    setMessages(nextHistory);
+    setMessages(next);
     setInput("");
     setBusy(true);
-
     try {
       const res = await callAiChat([
-        { role: "system", content: systemPrompt },
-        ...nextHistory.map((m) => ({ role: m.role, content: m.content })),
+        { role: "system", content: COACH_SYSTEM_PREFIX + digest },
+        ...next.map((m) => ({ role: m.role, content: m.content })),
       ]);
-      setProviderLabel(getActiveProviderLabel());
+      setModelLabel(activeModelLabel());
       setMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "AI diagnosis failed";
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: `⚠️ **Error:** ${msg}\n\nTip: Check your API provider settings (⚙).` },
-      ]);
+      const msg = err instanceof Error ? err.message : "AI request failed";
+      setMessages((prev) => [...prev, { role: "assistant", content: `⚠️ **Error:** ${msg}\n\nTip: switch provider or model in AI settings (⚙).` }]);
     } finally {
       setBusy(false);
     }
   };
 
+  const runConcepts = async (qs: AnalyzedQuestion[]) => {
+    if (busy || !qs.length) return;
+    setBusy(true);
+    setRunError("");
+    let all = { ...loadNotes(), ...notes };
+    try {
+      for (let i = 0; i < qs.length; i += BATCH) {
+        const batch = qs.slice(i, i + BATCH);
+        setStep(`Checking ${i + 1}–${Math.min(i + BATCH, qs.length)} of ${qs.length}…`);
+        const ask = () =>
+          callAiChat([
+            { role: "system", content: CONCEPT_SYSTEM_PROMPT },
+            { role: "user", content: batch.map((q, k) => `#${k + 1}\n${questionDetail(q, questionLabel(q, multiSection))}`).join("\n\n") },
+          ]);
+        let mapped = notesFromAiItems(parseAiJsonArray((await ask()).reply), batch.length);
+        if (!mapped.length) mapped = notesFromAiItems(parseAiJsonArray((await ask()).reply), batch.length);
+        if (!mapped.length) throw new Error("the AI reply was not valid JSON");
+        for (const { idx, note } of mapped) {
+          const q = batch[idx];
+          all = { ...all, [noteKey(q)]: { ...note, topic: q.topic } };
+        }
+        setNotes(all);
+        saveNotes(all);
+      }
+    } catch (e) {
+      setRunError(`Stopped: ${e instanceof Error ? e.message : "AI request failed"}. Progress is saved — tap the button to continue.`);
+    } finally {
+      setStep("");
+      setBusy(false);
+    }
+  };
+
+  if (!open) return null;
+  const tabIdx = TABS.findIndex((t) => t.id === tab);
+
+  const quickPrompts = [
+    { label: "📉 Where am I losing most marks?", prompt: "Where exactly am I losing the most marks in this mock — skipped sections, wrong answers or negative marking? Rank the leaks with numbers and tell me what to fix first." },
+    {
+      label: verdict.target != null ? `🎯 How do I reach ${verdict.target}?` : "🎯 What score can I reach next?",
+      prompt:
+        verdict.target != null
+          ? `My target is ${verdict.target}. Show the fastest realistic path from ${verdict.score} to ${verdict.target}: which topics, how many extra correct answers, and the attempt strategy.`
+          : "Based on this mock, what score is realistic in my next mock if I fix the top weak topics? Show the maths.",
+    },
+    { label: "🧭 Attempt strategy for next mock", prompt: "Give me a section-by-section attempt strategy for my next mock: order, time per section, how many to attempt, and when to skip vs guess given the negative marking." },
+    { label: "🧠 Explain my weakest concept", prompt: "Pick my single weakest concept from this mock, teach it from basics with an exam shortcut, then give 3 practice questions with answers at the end." },
+    { label: "🇮🇳 Hindi mein samjhao", prompt: "Mere mock ka poora analysis simple Hindi / Hinglish mein samjhao: kahan marks gaye, kaun se topics weak hain (skip vs galat), aur agle 7 din kya karna hai." },
+  ];
+
   return (
     <>
-      <div className="ai-pop-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div className="ai-pop-card dx-wide">
-          <div className="ai-pop-head">
-            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-              <span className="ai-pop-logo"><Sparkles size={15} /></span>
+      <div className="ai-pop-overlay dx-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className="ai-pop-card dx-wide dx-root" role="dialog" aria-modal="true" aria-labelledby="dx-title">
+          <div className="ai-pop-head dx-head">
+            <div className="dx-head-main">
+              <span className="ai-pop-logo dx-logo"><Sparkles size={15} /></span>
               <div style={{ minWidth: 0 }}>
-                <div className="ai-pop-title">AI Test Diagnosis</div>
-                <div className="ai-pop-sub">{quizTitle} · {providerLabel}</div>
+                <div className="ai-pop-title" id="dx-title">AI Test Diagnosis</div>
+                <button type="button" className="dx-model" onClick={() => setSettingsOpen(true)} title="Change AI provider or model">
+                  <i aria-hidden="true" />
+                  <span>{modelLabel || "AI"}</span>
+                </button>
               </div>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <button type="button" className="ai-pop-iconbtn" title="AI Provider Settings" onClick={() => setSettingsOpen(true)}>
+            <div className="dx-head-actions">
+              <button type="button" className="ai-pop-iconbtn" title="AI provider settings" aria-label="AI provider settings" onClick={() => setSettingsOpen(true)}>
                 <Settings2 size={15} />
               </button>
               <button type="button" className="ai-pop-iconbtn" onClick={onClose} aria-label="Close AI Diagnosis">
@@ -166,70 +277,90 @@ export function AiTestReportModal({
             </div>
           </div>
 
-          <div className="ai-pop-body" ref={listRef}>
-            <FreeAiProviderStrip onOpenSettings={() => setSettingsOpen(true)} />
-            <div className="dx-tabs" role="tablist">
-              {(["overview", "questions", "coach"] as const).map((t) => (
-                <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-                  {{ overview: "📊 Overview", questions: "🔍 Questions", coach: "🤖 Coach" }[t]}
-                </button>
-              ))}
-            </div>
-            <AiDeepAnalysis
-              view={tab}
-              sectionNames={sectionNames}
-              sections={sections}
-              answers={answers}
-              qTime={qTime}
-              score={score}
-              maxScore={maxScore}
-              diag={diag}
-              busy={busy}
-              setBusy={setBusy}
-              onAsk={sendPrompt}
-              onMessage={(msg) => setMessages((prev) => [...prev, msg])}
-            />
+          <div className="dx-tabs" role="tablist" aria-label="Diagnosis sections" style={{ ["--idx" as string]: tabIdx, ["--n" as string]: TABS.length } as CSSProperties}>
+            <span className="dx-tab-ind" aria-hidden="true" />
+            {TABS.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`dx-tab-${id}`}
+                aria-controls="dx-panel"
+                aria-selected={tab === id}
+                tabIndex={tab === id ? 0 : -1}
+                onClick={() => goTab(id)}
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                  const ni = (tabIdx + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
+                  goTab(TABS[ni].id);
+                  (e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[ni])?.focus();
+                }}
+              >
+                <Icon size={16} aria-hidden="true" />
+                <span>{label}</span>
+                {id === "concepts" && groups.length > 0 && <em className="dx-badge">{groups.length}</em>}
+              </button>
+            ))}
+          </div>
 
-            {tab === "coach" && (
-              <>
-            <div className="ai-pop-pills">
-              {DIAGNOSIS_PILLS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  disabled={busy}
-                  className="ai-pop-pill"
-                  onClick={() => sendPrompt(p.prompt, p.label)}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-
-            {messages.length === 0 && (
-              <div className="ai-pop-empty">
-                Select a diagnostic report pill above to get a tailored breakdown of your speed, accuracy, negative-mark leaks, and a 7-day fix plan.
-              </div>
-            )}
-
-            <div className="ai-pop-msgs">
-              {messages.map((m, idx) => (
-                <div key={idx} className={`ai-pop-msg ${m.role === "user" ? "is-user" : "is-bot"}`}>
-                  {m.role === "user" ? (
-                    <span>{m.display || m.content}</span>
-                  ) : (
-                    <MathText className="ai-md-body" html={formatAiMarkdown(m.content)} />
+          <div className="ai-pop-body dx-body" ref={bodyRef}>
+            <div key={tab} id="dx-panel" role="tabpanel" aria-labelledby={`dx-tab-${tab}`} className="dx-panel">
+              {tab === "verdict" && (
+                <VerdictTab
+                  title={quizTitle}
+                  verdict={verdict}
+                  weak={weak}
+                  sections={sections}
+                  progress={progress}
+                  currentId={currentId}
+                  onSaveTarget={saveTargetValue}
+                  onGo={goTab}
+                />
+              )}
+              {tab === "topics" && <TopicsTab weak={weak} strong={strong} busy={busy} onAsk={sendPrompt} />}
+              {tab === "concepts" && (
+                <ConceptsTab
+                  groups={groups}
+                  lists={lists}
+                  notes={notes}
+                  multiSection={multiSection}
+                  busy={busy}
+                  step={step}
+                  error={runError}
+                  onRun={runConcepts}
+                  onAsk={sendPrompt}
+                />
+              )}
+              {tab === "plan" && <PlanTab plan={plan} busy={busy} onAsk={sendPrompt} />}
+              {tab === "coach" && (
+                <div className="dx-coach">
+                  <div className="ai-pop-pills">
+                    {quickPrompts.map((p) => (
+                      <button key={p.label} type="button" disabled={busy} className="ai-pop-pill" onClick={() => sendPrompt(p.prompt, p.label)}>
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                  {messages.length === 0 && (
+                    <div className="ai-pop-empty">
+                      Your coach already knows this mock's score, weak topics, concept gaps, past mocks and your 7-day plan. Ask anything or tap a prompt.
+                    </div>
                   )}
-                </div>
-              ))}
-              {busy && (
-                <div className="ai-pop-msg is-bot">
-                  <span className="ai-typing">Analyzing test telemetry...</span>
+                  <div className="ai-pop-msgs" aria-live="polite">
+                    {messages.map((m, idx) => (
+                      <div key={idx} className={`ai-pop-msg ${m.role === "user" ? "is-user" : "is-bot"}`}>
+                        {m.role === "user" ? <span>{m.display || m.content}</span> : <MathText className="ai-md-body" html={formatAiMarkdown(m.content)} />}
+                      </div>
+                    ))}
+                    {busy && (
+                      <div className="ai-pop-msg is-bot">
+                        <span className="ai-typing">Coach is thinking<span className="dx-dots-anim" aria-hidden="true"><i /><i /><i /></span></span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
-              </>
-            )}
           </div>
 
           <div className="ai-pop-foot">
@@ -242,7 +373,8 @@ export function AiTestReportModal({
             >
               <input
                 type="text"
-                placeholder="Ask AI coach (e.g. How to raise Maths accuracy above 85%?)..."
+                aria-label="Ask the AI coach"
+                placeholder="Ask your coach (e.g. How do I stop losing marks in GA?)"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 disabled={busy}
