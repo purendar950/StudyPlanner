@@ -254,10 +254,12 @@ export function NotesTab({
   useEffect(() => {
     if (!aiJob || aiJob.videoId !== videoId || aiJob.html === lastJobHtmlRef.current) return;
     lastJobHtmlRef.current = aiJob.html;
-    if (!editorRef.current || document.activeElement === editorRef.current) return;
-    editorRef.current.innerHTML = aiJob.html;
-    editorRef.current.scrollTop = editorRef.current.scrollHeight;
-    setStarted(aiJob.html.replace(/<[^>]*>/g, "").trim().length > 0);
+    if (aiJob.html.replace(/<[^>]*>/g, "").trim().length > 0) setStarted(true);
+    setHtmlState(aiJob.html);
+    if (editorRef.current && document.activeElement !== editorRef.current) {
+      editorRef.current.innerHTML = aiJob.html;
+      editorRef.current.scrollTop = editorRef.current.scrollHeight;
+    }
   }, [aiJob, videoId]);
 
   useEffect(() => {
@@ -359,18 +361,20 @@ export function NotesTab({
 
   if (!started) {
     return (
-      <div
-        style={{
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 24,
-          textAlign: "center",
-          gap: 16,
-        }}
-      >
+      <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0 }}>
+        {aiJob && <AiJobBanner job={aiJob} videoId={videoId} />}
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 24,
+            textAlign: "center",
+            gap: 16,
+          }}
+        >
         {/* SyncStudy-style pinned yellow/blue sticky note illustration */}
         <svg width="76" height="76" viewBox="0 0 76 76" fill="none" aria-hidden="true">
           <rect x="10" y="18" width="44" height="46" rx="8" transform="rotate(-7 10 18)" fill="#38BDF8" />
@@ -435,6 +439,7 @@ export function NotesTab({
               {aiNotesBusy ? "Writing Complete Notes..." : "AI Full Color Notes"}
             </button>
           )}
+        </div>
         </div>
       </div>
     );
@@ -824,106 +829,7 @@ export function NotesTab({
         </div>
       </div>
 
-      {aiJob &&
-        (() => {
-          const pct = Math.min(100, Math.round((aiJob.done / Math.max(1, aiJob.total)) * 100));
-          const agoSec = Math.max(0, Math.round((Date.now() - aiJob.lastActivityAt) / 1000));
-          const elapsedSec = Math.max(0, Math.round((Date.now() - aiJob.startedAt) / 1000));
-          const running = aiJob.status === "running" || aiJob.status === "stopping";
-          const accent =
-            aiJob.status === "error" ? "#f87171" : aiJob.status === "stopped" ? "var(--muted)" : "#34d399";
-          const fmt = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`);
-          return (
-            <div
-              style={{
-                padding: "7px 12px",
-                borderBottom: "1px solid var(--border)",
-                background: aiJob.status === "error" ? "rgba(239,68,68,0.10)" : "rgba(16,185,129,0.08)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 5,
-                flexShrink: 0,
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, fontWeight: 700, color: accent }}>
-                {running ? (
-                  <Loader2 size={12} className="animate-spin" />
-                ) : aiJob.status === "error" ? (
-                  <AlertTriangle size={12} />
-                ) : aiJob.status === "done" ? (
-                  <Check size={12} />
-                ) : (
-                  <Square size={9} fill="currentColor" />
-                )}
-                <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {aiJob.label}
-                  {aiJob.videoId !== videoId ? " · other video" : ""}
-                </span>
-                <span style={{ marginLeft: "auto", flexShrink: 0 }}>{running ? `${pct}%` : ""}</span>
-                {running ? (
-                  <button
-                    type="button"
-                    onClick={stopNotesJob}
-                    title="Stop generating"
-                    style={{
-                      flexShrink: 0,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                      padding: "3px 8px",
-                      borderRadius: 7,
-                      border: "1px solid rgba(239,68,68,0.4)",
-                      background: "rgba(239,68,68,0.14)",
-                      color: "#f87171",
-                      fontSize: 10.5,
-                      fontWeight: 800,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <Square size={8} fill="currentColor" /> Stop
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={dismissNotesJob}
-                    title="Dismiss"
-                    style={{ flexShrink: 0, border: 0, background: "transparent", color: "var(--muted)", cursor: "pointer", padding: 2 }}
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-              <div style={{ height: 4, borderRadius: 999, background: "rgba(16,185,129,0.18)", overflow: "hidden" }}>
-                <div
-                  style={{
-                    height: "100%",
-                    width: `${Math.max(6, pct)}%`,
-                    background: aiJob.status === "error" ? "#ef4444" : "linear-gradient(90deg, #10b981, #38bdf8)",
-                    transition: "width 0.3s ease",
-                  }}
-                />
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 4, fontSize: 10.5, color: "var(--muted)" }}>
-                <span
-                  style={{
-                    fontWeight: 600,
-                    color: aiJob.transcript === "missing" ? "#fbbf24" : aiJob.transcript === "received" ? "#34d399" : "var(--muted)",
-                  }}
-                >
-                  {aiJob.transcript === "checking"
-                    ? "⏳ Checking transcript…"
-                    : aiJob.transcript === "received"
-                      ? `✓ Transcript received · ${aiJob.transcriptChars.toLocaleString()} chars`
-                      : "⚠ No local transcript · server will use video context"}
-                </span>
-                {running && <span>· {aiJob.streamChars.toLocaleString()} chars streamed</span>}
-                {running && <span>· active {fmt(agoSec)} ago</span>}
-                {running && <span>· elapsed {fmt(elapsedSec)}</span>}
-                {aiJob.status === "error" && aiJob.error && <span style={{ color: "#f87171" }}>· {aiJob.error}</span>}
-              </div>
-            </div>
-          );
-        })()}
+      {aiJob && <AiJobBanner job={aiJob} videoId={videoId} />}
 
       <div
         ref={editorRef}
@@ -947,6 +853,105 @@ export function NotesTab({
           wordBreak: "break-word",
         }}
       />
+    </div>
+  );
+}
+
+function AiJobBanner({ job: aiJob, videoId }: { job: NotesJob; videoId: string }) {
+  const pct = Math.min(100, Math.round((aiJob.done / Math.max(1, aiJob.total)) * 100));
+  const agoSec = Math.max(0, Math.round((Date.now() - aiJob.lastActivityAt) / 1000));
+  const elapsedSec = Math.max(0, Math.round((Date.now() - aiJob.startedAt) / 1000));
+  const running = aiJob.status === "running" || aiJob.status === "stopping";
+  const accent = aiJob.status === "error" ? "#f87171" : aiJob.status === "stopped" ? "var(--muted)" : "#34d399";
+  const fmt = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`);
+  return (
+    <div
+      style={{
+        padding: "7px 12px",
+        borderBottom: "1px solid var(--border)",
+        background: aiJob.status === "error" ? "rgba(239,68,68,0.10)" : "rgba(16,185,129,0.08)",
+        display: "flex",
+        flexDirection: "column",
+        gap: 5,
+        flexShrink: 0,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, fontWeight: 700, color: accent }}>
+        {running ? (
+          <Loader2 size={12} className="animate-spin" />
+        ) : aiJob.status === "error" ? (
+          <AlertTriangle size={12} />
+        ) : aiJob.status === "done" ? (
+          <Check size={12} />
+        ) : (
+          <Square size={9} fill="currentColor" />
+        )}
+        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {aiJob.label}
+          {aiJob.videoId !== videoId ? " · other video" : ""}
+        </span>
+        <span style={{ marginLeft: "auto", flexShrink: 0 }}>{running ? `${pct}%` : ""}</span>
+        {running ? (
+          <button
+            type="button"
+            onClick={stopNotesJob}
+            title="Stop generating"
+            style={{
+              flexShrink: 0,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              padding: "3px 8px",
+              borderRadius: 7,
+              border: "1px solid rgba(239,68,68,0.4)",
+              background: "rgba(239,68,68,0.14)",
+              color: "#f87171",
+              fontSize: 10.5,
+              fontWeight: 800,
+              cursor: "pointer",
+            }}
+          >
+            <Square size={8} fill="currentColor" /> Stop
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={dismissNotesJob}
+            title="Dismiss"
+            style={{ flexShrink: 0, border: 0, background: "transparent", color: "var(--muted)", cursor: "pointer", padding: 2 }}
+          >
+            <X size={12} />
+          </button>
+        )}
+      </div>
+      <div style={{ height: 4, borderRadius: 999, background: "rgba(16,185,129,0.18)", overflow: "hidden" }}>
+        <div
+          style={{
+            height: "100%",
+            width: `${Math.max(6, pct)}%`,
+            background: aiJob.status === "error" ? "#ef4444" : "linear-gradient(90deg, #10b981, #38bdf8)",
+            transition: "width 0.3s ease",
+          }}
+        />
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, fontSize: 10.5, color: "var(--muted)" }}>
+        <span
+          style={{
+            fontWeight: 600,
+            color: aiJob.transcript === "missing" ? "#fbbf24" : aiJob.transcript === "received" ? "#34d399" : "var(--muted)",
+          }}
+        >
+          {aiJob.transcript === "checking"
+            ? "⏳ Checking transcript…"
+            : aiJob.transcript === "received"
+              ? `✓ Transcript received · ${aiJob.transcriptChars.toLocaleString()} chars`
+              : "⚠ No local transcript · server will use video context"}
+        </span>
+        {running && <span>· {aiJob.streamChars.toLocaleString()} chars streamed</span>}
+        {running && <span>· active {fmt(agoSec)} ago</span>}
+        {running && <span>· elapsed {fmt(elapsedSec)}</span>}
+        {aiJob.status === "error" && aiJob.error && <span style={{ color: "#f87171" }}>· {aiJob.error}</span>}
+      </div>
     </div>
   );
 }
