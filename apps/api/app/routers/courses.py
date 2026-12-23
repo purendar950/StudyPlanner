@@ -1130,6 +1130,40 @@ async def generate_complete_video_notes(
         if note_rows:
             existing_html = str(note_rows[0].get("content_html") or "")
 
+    # Idempotent retries: if the client lost the response after this chunk was
+    # already saved, do not append it (or the summary) a second time.
+    if existing_html:
+        if body.finalize and "sp-note-summary" in existing_html:
+            return {
+                "ok": True,
+                "contentHtml": existing_html,
+                "chunkHtml": "",
+                "chunkIndex": body.chunkIndex,
+                "nextChunkIndex": None,
+                "totalChunks": total_chunks,
+                "coverageLabel": "",
+                "nextSectionNumber": body.sectionOffset,
+                "hasTranscript": total_chunks > 0,
+                "updatedAt": datetime.now(timezone.utc).isoformat(),
+                "alreadySaved": True,
+            }
+        if body.chunkIndex > 0:
+            saved_nums = [int(n) for n in re.findall(r'class="sp-note-num"[^>]*>(\d+)<', existing_html)]
+            if saved_nums and max(saved_nums) >= body.sectionOffset:
+                return {
+                    "ok": True,
+                    "contentHtml": existing_html,
+                    "chunkHtml": "",
+                    "chunkIndex": body.chunkIndex,
+                    "nextChunkIndex": body.chunkIndex + 1 if body.chunkIndex + 1 < total_chunks else None,
+                    "totalChunks": total_chunks,
+                    "coverageLabel": "",
+                    "nextSectionNumber": max(saved_nums) + 1,
+                    "hasTranscript": total_chunks > 0,
+                    "updatedAt": datetime.now(timezone.utc).isoformat(),
+                    "alreadySaved": True,
+                }
+
     coverage_label = ""
     next_chunk_index: int | None = None
     header_html = ""

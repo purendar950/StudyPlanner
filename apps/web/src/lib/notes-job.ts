@@ -44,6 +44,7 @@ const listeners = new Set<Listener>();
 let job: NotesJob | null = null;
 let cancelRequested = false;
 let abortCtl: AbortController | null = null;
+let stalledAbort = false;
 let lastEmit = 0;
 let titleBefore = "";
 
@@ -139,6 +140,35 @@ export interface StartNotesOptions {
   cleanHtml?: (raw: string) => string;
 }
 
+const MAX_CHUNK_RETRIES = 6;
+
+function sleep(ms: number) {
+  return new Promise<void>((r) => setTimeout(r, ms));
+}
+
+/** On Android the page is frozen in the background: wait until the app is visible again. */
+async function pauseWhileHidden() {
+  if (typeof document === "undefined") return;
+  while (document.visibilityState === "hidden" && !cancelRequested) {
+    await new Promise<void>((resolve) => {
+      const onVis = () => {
+        document.removeEventListener("visibilitychange", onVis);
+        resolve();
+      };
+      document.addEventListener("visibilitychange", onVis);
+    });
+  }
+}
+
+function isRetryableError(err: unknown): boolean {
+  if (cancelRequested) return false;
+  const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+  if (/abort/i.test(msg)) return false;
+  const http = msg.match(/HTTP (\d{3})/);
+  if (http) return http[1] === "429" || http[1].startsWith("5");
+  return true; // network drops, stream resets, timeouts
+}
+
 export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
   const key = `${opts.enrollmentId}:${opts.videoId}`;
   if (job && (job.status === "running" || job.status === "stopping")) {
@@ -204,28 +234,76 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
       );
       setTitle(totalChunks > 0 ? `⏳ Notes ${chunkIndex + 1}/${totalChunks} · StudyPlanner` : "⏳ Writing notes · StudyPlanner");
 
-      let live = latestHtml;
-      let painted = 0;
-      const res = await new Promise<Awaited<ReturnType<typeof generateCompleteVideoNotes>>>((resolve, reject) => {
-        generateCompleteVideoNotesStream(
-          opts.enrollmentId,
-          opts.videoId,
-          { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, signal: abortCtl?.signal },
-          {
-            onDelta: (d) => {
-              live += d;
-              painted += d.length;
-              if (!job) return;
-              job.streamChars += d.length;
-              job.lastActivityAt = Date.now();
-              if (painted < 32) return; // batch tiny repaints
-              painted = 0;
-              patch({ html: sanitizeHtml(live) });
-            },
-            onDone: (final) => resolve(final),
-          }
-        ).catch(reject);
-      });
+      const runChunk = () =>
+        new Promise<Awaited<ReturnType<typeof generateCompleteVideoNotes>>>((resolve, reject) => {
+          let live = latestHtml;
+          let painted = 0;
+          let settled = false;
+          let stallTimer: number | null = null;
+          const settle = () => {
+            settled = true;
+            if (stallTimer) window.clearTimeout(stallTimer);
+          };
+          // A stream frozen by Android backgrounding never errors on its own: abort it.
+          const armStall = () => {
+            if (stallTimer) window.clearTimeout(stallTimer);
+            stallTimer = window.setTimeout(() => {
+              if (settled) return;
+              stalledAbort = true;
+              try {
+                abortCtl?.abort();
+              } catch {}
+            }, 90000);
+          };
+          armStall();
+          generateCompleteVideoNotesStream(
+            opts.enrollmentId,
+            opts.videoId,
+            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, signal: abortCtl?.signal },
+            {
+              onDelta: (d) => {
+                armStall();
+                live += d;
+                painted += d.length;
+                if (!job) return;
+                job.streamChars += d.length;
+                job.lastActivityAt = Date.now();
+                if (painted < 32) return; // batch tiny repaints
+                painted = 0;
+                patch({ html: sanitizeHtml(live) });
+              },
+              onDone: (final) => {
+                settle();
+                resolve(final);
+              },
+            }
+          ).catch((e) => {
+            settle();
+            reject(e);
+          });
+        });
+
+      let res: Awaited<ReturnType<typeof generateCompleteVideoNotes>> | null = null;
+      let retries = 0;
+      while (!res) {
+        if (cancelRequested) break;
+        try {
+          res = await runChunk();
+        } catch (err) {
+          const retryable = stalledAbort || isRetryableError(err);
+          stalledAbort = false;
+          if (!retryable || retries >= MAX_CHUNK_RETRIES) throw err;
+          retries += 1;
+          abortCtl = new AbortController();
+          patch(
+            { label: `Connection lost · retrying (${retries}/${MAX_CHUNK_RETRIES})…`, lastActivityAt: Date.now() },
+            true
+          );
+          await pauseWhileHidden();
+          await sleep(Math.min(30000, 2000 * 2 ** (retries - 1)));
+        }
+      }
+      if (!res) break;
 
       latestHtml = clean(res.contentHtml || latestHtml);
       hasTranscript = Boolean(res.hasTranscript);
@@ -252,15 +330,30 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
         true
       );
       setTitle("⏳ Adding exam summary · StudyPlanner");
-      const fin = await generateCompleteVideoNotes(opts.enrollmentId, opts.videoId, {
-        chunkIndex: totalChunks,
-        sectionOffset,
-        finalize: true,
-        transcript: localTx || undefined,
-      });
-      const finalHtml = clean(fin.contentHtml || latestHtml);
-      patch({ html: finalHtml, lastActivityAt: Date.now() }, true);
-      notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, finalHtml);
+      let fin: Awaited<ReturnType<typeof generateCompleteVideoNotes>> | null = null;
+      let finRetries = 0;
+      while (!fin) {
+        if (cancelRequested) break;
+        try {
+          fin = await generateCompleteVideoNotes(opts.enrollmentId, opts.videoId, {
+            chunkIndex: totalChunks,
+            sectionOffset,
+            finalize: true,
+            transcript: localTx || undefined,
+          });
+        } catch (err) {
+          if (!isRetryableError(err) || finRetries >= MAX_CHUNK_RETRIES) throw err;
+          finRetries += 1;
+          patch({ label: `Connection lost · retrying summary (${finRetries}/${MAX_CHUNK_RETRIES})…`, lastActivityAt: Date.now() }, true);
+          await pauseWhileHidden();
+          await sleep(Math.min(30000, 2000 * 2 ** (finRetries - 1)));
+        }
+      }
+      if (fin) {
+        const finalHtml = clean(fin.contentHtml || latestHtml);
+        patch({ html: finalHtml, lastActivityAt: Date.now() }, true);
+        notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, finalHtml);
+      }
     }
 
     finish(cancelRequested ? "stopped" : "done");
