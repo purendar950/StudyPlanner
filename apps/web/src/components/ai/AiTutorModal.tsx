@@ -38,6 +38,8 @@ interface RelatedPyqItem {
 
 type TutorMsg = ChatMsg & {
   relatedItems?: RelatedPyqItem[];
+  provider?: string;
+  model?: string;
 };
 
 const LETTERS = ["A", "B", "C", "D"];
@@ -193,7 +195,7 @@ export function AiTutorModal({
       ];
       const res = await callAiChat(apiMsgs);
       setProviderLabel(getActiveProviderLabel());
-      setMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
+      setMessages((prev) => [...prev, { role: "assistant", content: res.reply, provider: res.provider, model: res.model }]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "AI request failed";
       setMessages((prev) => [
@@ -249,7 +251,7 @@ export function AiTutorModal({
           { role: "user", content: pill.prompt },
         ];
         const res = await callAiChat(apiMsgs);
-        setMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
+        setMessages((prev) => [...prev, { role: "assistant", content: res.reply, provider: res.provider, model: res.model }]);
       } catch (err) {
         const msg = err instanceof Error ? err.message : "AI request failed";
         setMessages((prev) => [...prev, { role: "assistant", content: `⚠️ **Error:** ${msg}` }]);
@@ -338,6 +340,11 @@ export function AiTutorModal({
                   ) : (
                     <>
                       <MathText className="ai-md-body" html={formatAiMarkdown(m.content)} />
+                      {m.model && (
+                        <div className="ai-pop-model-tag">
+                          ✨ via <b>{m.provider || "AI"}</b> · {m.model}
+                        </div>
+                      )}
                       {m.relatedItems && m.relatedItems.length > 0 && (
                         <div className="ai-pyq-list">
                           {m.relatedItems.map((it, i) => (
@@ -352,7 +359,7 @@ export function AiTutorModal({
 
               {busy && (
                 <div className="ai-pop-msg is-bot">
-                  <span className="ai-typing">Thinking with StudyPlanner AI...</span>
+                  <span className="ai-typing">Thinking · {providerLabel}…</span>
                 </div>
               )}
             </div>
