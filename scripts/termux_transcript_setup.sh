@@ -82,6 +82,23 @@ TUNNEL_URL=""
 #   mkdir -p ~/.tailscale
 #   nohup tailscaled --tun=userspace-networking --state=$HOME/.tailscale/tailscaled.state --socket=$HOME/.tailscale/tailscaled.sock > ~/tailscaled.log 2>&1 &
 #   tailscale --socket=$HOME/.tailscale/tailscaled.sock up --hostname=studyplanner
+# Tailscale is not in Termux repos: fetch the official static binary once.
+if ! command -v tailscale >/dev/null 2>&1; then
+  for d in "$HOME"/tailscale_*_arm64; do
+    [ -d "$d" ] && export PATH="$d:$PATH" && break
+  done
+fi
+if ! command -v tailscale >/dev/null 2>&1; then
+  echo "==> Downloading Tailscale (arm64)..."
+  ( cd "$HOME" \
+    && curl -fsSL -o ts.tgz "https://pkgs.tailscale.com/stable/tailscale_1.106.6_arm64.tgz" \
+    && tar xzf ts.tgz \
+    && rm -f ts.tgz ) || true
+  for d in "$HOME"/tailscale_*_arm64; do
+    [ -d "$d" ] && export PATH="$d:$PATH" && break
+  done
+fi
+
 TS_CMD=""
 if command -v tailscale >/dev/null 2>&1; then
   for sock in "$HOME/.tailscale/tailscaled.sock" /var/run/tailscale/tailscaled.sock; do
