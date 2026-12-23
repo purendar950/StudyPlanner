@@ -192,4 +192,13 @@ PYEOF
   fi
 fi
 
+# Auto-register this tunnel URL with the backend (no manual Vercel edits needed).
+if [ -n "$TUNNEL_URL" ]; then
+  REG_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -X POST \
+    "https://study-planner-sepia.vercel.app/api/courses/transcript/register" \
+    -H 'Content-Type: application/json' -H "X-Register-Key: $SECRET" \
+    -d "{\"url\":\"$TUNNEL_URL\"}" || true)"
+  echo "==> Registered tunnel URL with StudyPlanner (HTTP $REG_CODE)"
+fi
+
 say_done

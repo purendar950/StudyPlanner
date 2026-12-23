@@ -51,3 +51,39 @@ class TranscriptServiceTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(youtube_course, "get_settings", lambda: NoSettings()):
             self.assertEqual(await youtube_course._fetch_transcript_via_service("x"*11, client2), "")
             self.assertEqual(client2.calls, [])
+
+
+class RegisterEndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def test_register_rejects_wrong_key(self):
+        from app.routers import courses as courses_router
+
+        class S:
+            transcript_service_key = "sekret"
+
+        with patch.object(courses_router, "get_settings", lambda: S()):
+            with self.assertRaises(Exception) as cm:
+                await courses_router.register_transcript_service(
+                    courses_router.TranscriptRegisterReq(url="https://x.trycloudflare.com"),
+                    x_register_key="wrong",
+                )
+        self.assertEqual(getattr(cm.exception, "status_code", None), 401)
+
+    async def test_register_stores_url(self):
+        from app.routers import courses as courses_router
+
+        saved = {}
+
+        async def fake_save(url):
+            saved["url"] = url
+
+        class S:
+            transcript_service_key = "sekret"
+
+        with patch.object(courses_router, "get_settings", lambda: S()), \
+             patch.object(courses_router.youtube_course, "save_transcript_service_base", fake_save):
+            out = await courses_router.register_transcript_service(
+                courses_router.TranscriptRegisterReq(url="https://abc.trycloudflare.com/"),
+                x_register_key="sekret",
+            )
+        self.assertTrue(out["ok"])
+        self.assertEqual(saved["url"], "https://abc.trycloudflare.com")

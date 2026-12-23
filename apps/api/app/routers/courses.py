@@ -8,11 +8,12 @@ import json
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
+from app.core.config import get_settings
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
@@ -930,6 +931,27 @@ async def course_ai_stream(body: CourseChatReq, user: AuthUser = Depends(require
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+class TranscriptRegisterReq(BaseModel):
+    url: str = Field(min_length=8, max_length=300)
+
+
+@router.post("/transcript/register")
+async def register_transcript_service(body: TranscriptRegisterReq, x_register_key: str = Header(default="")) -> dict[str, Any]:
+    """Termux helper announces its current tunnel URL here (auto-detection)."""
+    import hmac
+
+    expected = (get_settings().transcript_service_key or "").strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail="Transcript service registration is not configured.")
+    if not hmac.compare_digest(x_register_key.strip(), expected):
+        raise HTTPException(status_code=401, detail="Invalid register key.")
+    url = (body.url or "").strip().rstrip("/")
+    if not url.startswith("https://") or any(c.isspace() for c in url):
+        raise HTTPException(status_code=400, detail="url must be an https URL without spaces.")
+    await youtube_course.save_transcript_service_base(url)
+    return {"ok": True, "url": url}
 
 
 @router.get("/transcript-snippet")
