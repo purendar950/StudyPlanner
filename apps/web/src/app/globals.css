@@ -9942,3 +9942,8 @@ html.dark-mode .sp-ld-status {
 /* Model that produced an AI reply */
 .ai-pop-model-tag { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 10.8px; color: var(--muted); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .ai-pop-model-tag b { color: color-mix(in srgb, var(--primary) 75%, var(--text)); font-weight: 700; }
+
+/* Keep the phone topbar compact: AI stays reachable from the drawer, like before */
+@media (max-width: 560px) {
+  .sp-topbar .aiq-trigger { display: none; }
+}

@@ -36,6 +36,7 @@ import { clearLocalAiConfig, syncAiConfigFromAccount } from "@/lib/ai-client";
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
 import { AiSettingsModal } from "./ai/AiSettingsModal";
+import { AiQuickMenu } from "./ai/AiQuickMenu";
 import { NotificationCenter } from "./NotificationCenter";
 import { OnboardingModal } from "./OnboardingModal";
 import { useAiShortLabel } from "./ai/FreeAiProviderStrip";
@@ -382,15 +383,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="sp-topbar-right">
-          <button
-            type="button"
-            className="sp-btn sp-topbar-ai-btn"
-            onClick={() => setAiSettingsOpen(true)}
-            title={`AI Provider: ${aiShortLabel}`}
-          >
-            <Sparkles size={14} />
-            <span className="sp-hide-xs">AI · {aiShortLabel}</span>
-          </button>
+          <AiQuickMenu onManage={() => setAiSettingsOpen(true)} />
 
           <button
             type="button"
