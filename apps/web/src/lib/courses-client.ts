@@ -381,6 +381,7 @@ export type CompleteNotesChunkResult = {
   coverageLabel?: string;
   nextSectionNumber?: number;
   hasTranscript?: boolean;
+  webResearchUsed?: boolean;
   updatedAt: string;
   provider?: string | null;
   model?: string | null;
@@ -389,7 +390,7 @@ export type CompleteNotesChunkResult = {
 export async function generateCompleteVideoNotes(
   enrollmentId: string,
   videoId: string,
-  opts?: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string; existingHtml?: string; language?: string }
+  opts?: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string; existingHtml?: string; language?: string; useWebResearch?: boolean }
 ): Promise<CompleteNotesChunkResult> {
   return apiJson(
     `/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}/generate`,
@@ -406,6 +407,7 @@ export async function generateCompleteVideoNotes(
         finalize: Boolean(opts?.finalize),
         transcript: opts?.transcript ?? "",
         language: opts?.language ?? "english",
+        useWebResearch: Boolean(opts?.useWebResearch),
         provider: activeProviderPayload(),
       }),
     }
@@ -424,6 +426,7 @@ export async function generateCompleteVideoNotesStream(
     existingHtml?: string;
     language?: string;
     expectedChunks?: number;
+    useWebResearch?: boolean;
     signal?: AbortSignal;
   },
   handlers: { onDelta: (text: string) => void; onDone: (res: CompleteNotesChunkResult) => void; onReset?: () => void }
@@ -445,6 +448,7 @@ export async function generateCompleteVideoNotesStream(
         transcript: opts.transcript ?? "",
         language: opts.language ?? "english",
         expectedChunks: opts.expectedChunks,
+        useWebResearch: Boolean(opts.useWebResearch),
         provider: activeProviderPayload(),
       }),
     }

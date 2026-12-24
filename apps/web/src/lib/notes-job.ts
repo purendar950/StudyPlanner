@@ -167,6 +167,8 @@ export interface StartNotesOptions {
   allowNoTranscript?: boolean;
   /** Continue an unfinished run; existingHtml must then hold only its finished parts. */
   resume?: NotesCheckpoint;
+  /** Keenable web fact-checking for this generation run (device toggle). */
+  useWebResearch?: boolean;
 }
 
 const MAX_CHUNK_RETRIES = 6;
@@ -333,7 +335,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
           generateCompleteVideoNotesStream(
             opts.enrollmentId,
             opts.videoId,
-            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, existingHtml: latestHtml, language: opts.language, expectedChunks: hasTranscript ? totalChunks : undefined, signal: myAbort.signal },
+            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, existingHtml: latestHtml, language: opts.language, expectedChunks: hasTranscript ? totalChunks : undefined, useWebResearch: Boolean(opts.useWebResearch), signal: myAbort.signal },
             {
               onDelta: (d) => {
                 armStall();

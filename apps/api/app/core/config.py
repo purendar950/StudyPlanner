@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     ai_model: str = "openai"
     youtube_api_key: str = ""
 
+    # Optional Keenable MCP lookup for AI note fact-checking (no-op when unset)
+    keenable_api_key: str = ""
+    keenable_url: str = "https://api.keenable.ai/mcp"
+
     # MMH Sync: only the cron secret and MMH's public auth config live in env.
     # The admin's MMH password is never stored; its session token lives in B2.
     cron_secret: str = ""

@@ -19,6 +19,7 @@ dist/
 !.env.example
 .vercel
 .env*
+.mcp.json
 
 # Generated catalog copy (single source of truth is b2-seed/public/catalog/v2)
 apps/web/src/data/v2/

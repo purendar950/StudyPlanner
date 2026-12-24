@@ -28,7 +28,7 @@ from app.routers.ai import (
 )
 from app.routers.builder import _expand_topic_terms, _get_catalog_index, _user_has_entry_access
 from app.routers.mistakes import _load_manifest_for_quiz
-from app.services import planner_schedule, youtube_course
+from app.services import note_research, planner_schedule, youtube_course
 
 router = APIRouter(prefix="/api/courses", tags=["courses"])
 
@@ -506,6 +506,9 @@ class CourseNotesGenReq(BaseModel):
     # different parts, so continuing by index would skip or repeat the lecture.
     expectedChunks: int | None = Field(default=None, ge=1, le=1000)
     language: Literal["english", "hindi", "hinglish"] = "english"
+    # Optional Keenable web lookup for fact-checking unclear names/numbers/formulas.
+    # Off by default; the UI exposes a toggle beside the generate button.
+    useWebResearch: bool = False
     provider: CustomProviderConfig | None = None
 
 
@@ -1417,10 +1420,13 @@ async def generate_complete_video_notes(
     coverage_label = ""
     next_chunk_index: int | None = None
     header_html = ""
+    web_context = ""
 
     language_rule = _NOTE_LANGUAGE_RULES[body.language]
 
-    def _make_segment_req(seg_label: str, seg_text: str, sec_offset: int, prior_html: str) -> AiChatRequest:
+    def _make_segment_req(
+        seg_label: str, seg_text: str, sec_offset: int, prior_html: str, web_context: str = ""
+    ) -> AiChatRequest:
         previous_notes = _previous_notes_context(prior_html)
         seg_prompt = (
             f"Write COMPLETE, strictly SEQUENTIAL, exam-ready HTML study notes for PART {body.chunkIndex + 1} of {total_chunks} "
@@ -1484,7 +1490,7 @@ async def generate_complete_video_notes(
                         "Include every examinable fact taught; skip greetings, promotion, and filler."
                     ),
                 ),
-                ChatMessage(role="user", content=seg_prompt),
+                ChatMessage(role="user", content=note_research.append_web_context(seg_prompt, web_context)),
             ],
             provider=body.provider,
             temperature=0.2,
@@ -1544,7 +1550,17 @@ async def generate_complete_video_notes(
                 f'<div class="sp-note-meta">{dur_chip}{parts_chip}<span class="sp-note-chip">🧭 Chronological Exam Notes</span></div>'
                 f'</div>'
             )
-        ai_req = _make_segment_req(coverage_label, str(active_win["text"]), body.sectionOffset, existing_html)
+        if body.useWebResearch:
+            web_context = await note_research.note_web_context(
+                title, coverage_label, str(active_win["text"]), enabled=True
+            )
+            if web_context and header_html:
+                header_html = header_html.replace(
+                    "</div>", '<span class="sp-note-chip">🌐 Web Checked</span></div>', 1
+                )
+        ai_req = _make_segment_req(
+            coverage_label, str(active_win["text"]), body.sectionOffset, existing_html, web_context
+        )
     else:
         coverage_label = f"00:00 - {_format_hms(dur_sec)}" if dur_sec else "Chapters & Description"
         dur_chip = f'<span class="sp-note-chip">⏱ {_format_hms(dur_sec)}</span>' if dur_sec else ""
@@ -1568,6 +1584,15 @@ async def generate_complete_video_notes(
             "- End with <section class=\"sp-note-summary\"> Quick Revision Checklist.\n"
             "- Use REAL Unicode symbols (≈, −, →, ×, °, ≤, ≥, ±) and <sub>/<sup>."
         )
+        if body.useWebResearch:
+            web_context = await note_research.note_web_context(
+                title, coverage_label, f"{chap_lines}\n{desc[:1500]}", enabled=True
+            )
+            if web_context and header_html:
+                header_html = header_html.replace(
+                    "</div>", '<span class="sp-note-chip">🌐 Web Checked</span></div>', 1
+                )
+            prompt = note_research.append_web_context(prompt, web_context)
         max_toks = 3400
 
     if active_win is None:
@@ -1656,6 +1681,7 @@ async def generate_complete_video_notes(
             "coverageLabel": coverage_label,
             "nextSectionNumber": next_section_number,
             "hasTranscript": has_transcript,
+            "webResearchUsed": bool(web_context),
             "updatedAt": now_iso,
             "provider": provider,
             "model": model,
@@ -1672,8 +1698,9 @@ async def generate_complete_video_notes(
         state: dict[str, Any],
         prior_html: str,
         depth: int = 0,
+        web_context: str = "",
     ):
-        seg_req = _make_segment_req(str(seg["label"]), str(seg["text"]), sec_offset, prior_html)
+        seg_req = _make_segment_req(str(seg["label"]), str(seg["text"]), sec_offset, prior_html, web_context)
         acc: list[str] = []
         used_provider: str | None = None
         used_model: str | None = None
@@ -1707,7 +1734,7 @@ async def generate_complete_video_notes(
                 for sub_seg in halves:
                     sub_state: dict[str, Any] = {}
                     async for sub_sse in _stream_segment(
-                        sub_seg, cur_offset, sub_state, prior_html + "".join(combined_parts), depth + 1
+                        sub_seg, cur_offset, sub_state, prior_html + "".join(combined_parts), depth + 1, web_context
                     ):
                         yield sub_sse
                     if sub_state.get("error"):
@@ -1740,8 +1767,9 @@ async def generate_complete_video_notes(
         sec_offset: int,
         prior_html: str,
         depth: int = 0,
+        web_context: str = "",
     ) -> tuple[str, int, str | None, str | None]:
-        seg_req = _make_segment_req(str(seg["label"]), str(seg["text"]), sec_offset, prior_html)
+        seg_req = _make_segment_req(str(seg["label"]), str(seg["text"]), sec_offset, prior_html, web_context)
         ai_res = await ai_chat(seg_req, user=user)
         if ai_res.get("finish_reason") == "length" and depth < 2:
             halves = _split_segment_in_half(str(seg["text"]), int(seg["startSec"]), int(seg["endSec"]))
@@ -1752,7 +1780,7 @@ async def generate_complete_video_notes(
                 last_m: str | None = None
                 for sub_seg in halves:
                     sub_html, cur_offset, p, m = await _run_segment(
-                        sub_seg, cur_offset, prior_html + "".join(combined_parts), depth + 1
+                        sub_seg, cur_offset, prior_html + "".join(combined_parts), depth + 1, web_context
                     )
                     combined_parts.append(sub_html)
                     if p:
@@ -1781,7 +1809,9 @@ async def generate_complete_video_notes(
         async def _events():
             if active_win is not None:
                 seg_state: dict[str, Any] = {}
-                async for sse in _stream_segment(active_win, body.sectionOffset, seg_state, existing_html):
+                async for sse in _stream_segment(
+                    active_win, body.sectionOffset, seg_state, existing_html, web_context=web_context
+                ):
                     yield sse
                 if seg_state.get("error"):
                     return
@@ -1831,7 +1861,9 @@ async def generate_complete_video_notes(
         )
 
     if active_win is not None:
-        seg_html, _, used_p, used_m = await _run_segment(active_win, body.sectionOffset, existing_html)
+        seg_html, _, used_p, used_m = await _run_segment(
+            active_win, body.sectionOffset, existing_html, web_context=web_context
+        )
         return await _finish(seg_html, used_p, used_m, pre_normalized=True)
 
     ai_res = await ai_chat(ai_req, user=user)

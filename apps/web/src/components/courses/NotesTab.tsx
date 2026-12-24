@@ -10,6 +10,7 @@ import {
   Clock,
   Copy,
   Eraser,
+  Globe,
   Heading2,
   Italic,
   List,
@@ -26,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { getActiveProviderLabel } from "@/lib/ai-client";
+import { loadWebResearchEnabled, saveWebResearchEnabled } from "@/lib/web-research";
 import {
   backupNote,
   hasNoteBackup,
@@ -207,6 +209,18 @@ export function NotesTab({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [recoveredDraft, setRecoveredDraft] = useState("");
   const [noteLocalOnly, setNoteLocalOnly] = useState(false);
+  // Device-local toggle: let AI notes fact-check unclear details via Keenable web search.
+  const [webResearch, setWebResearch] = useState(false);
+  useEffect(() => {
+    setWebResearch(loadWebResearchEnabled());
+  }, []);
+  const toggleWebResearch = useCallback(() => {
+    setWebResearch((cur) => {
+      const next = !cur;
+      saveWebResearchEnabled(next);
+      return next;
+    });
+  }, []);
   const localOnlyRef = useRef(false);
   const setLocalOnly = useCallback((v: boolean) => {
     localOnlyRef.current = v;
@@ -466,6 +480,7 @@ export function NotesTab({
       language,
       cleanHtml: cleanLoadedNoteHtml,
       ...opts,
+      useWebResearch: webResearch,
     });
   };
 
@@ -717,6 +732,35 @@ export function NotesTab({
           >
             <NotebookPen size={15} /> Start Taking Notes
           </button>
+          {isPaid && (
+            <button
+              type="button"
+              disabled={aiNotesBusy || status === "loading"}
+              aria-pressed={webResearch}
+              onClick={toggleWebResearch}
+              title={
+                webResearch
+                  ? "Web fact-check is ON: Keenable helps verify unclear names, dates and formulas. Click to turn off."
+                  : "Web fact-check is OFF. Click to turn ON Keenable web verification for note generation."
+              }
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "10px 12px",
+                borderRadius: 10,
+                border: webResearch ? "1px solid rgba(96,165,250,0.6)" : "1px solid rgba(148,163,184,0.35)",
+                background: webResearch ? "rgba(37,99,235,0.2)" : "rgba(148,163,184,0.1)",
+                color: webResearch ? "#93c5fd" : "var(--muted)",
+                fontWeight: 700,
+                fontSize: 12,
+                cursor: aiNotesBusy ? "not-allowed" : "pointer",
+                opacity: aiNotesBusy ? 0.6 : 1,
+              }}
+            >
+              <Globe size={14} /> Web Check: {webResearch ? "On" : "Off"}
+            </button>
+          )}
           {isPaid && (
             <button
               type="button"
@@ -1039,6 +1083,32 @@ export function NotesTab({
             {status === "saved" && (noteLocalOnly ? "Saved locally" : "Saved")}
             {status === "error" && "Saved locally"}
           </span>
+          {isPaid && (
+            <button
+              type="button"
+              disabled={aiNotesBusy}
+              aria-pressed={webResearch}
+              onClick={toggleWebResearch}
+              title={webResearch ? "Web fact-check ON (click to turn off)" : "Web fact-check OFF (click to turn on)"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                padding: "4px 7px",
+                borderRadius: 8,
+                border: webResearch ? "1px solid rgba(96,165,250,0.55)" : "1px solid rgba(148,163,184,0.3)",
+                background: webResearch ? "rgba(37,99,235,0.2)" : "rgba(148,163,184,0.08)",
+                color: webResearch ? "#93c5fd" : "var(--muted)",
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: aiNotesBusy ? "not-allowed" : "pointer",
+                opacity: aiNotesBusy ? 0.5 : 1,
+                whiteSpace: "nowrap",
+              }}
+            >
+              <Globe size={11} /> Web {webResearch ? "On" : "Off"}
+            </button>
+          )}
           {isPaid && !aiNotesBusy && (
             <button
               type="button"

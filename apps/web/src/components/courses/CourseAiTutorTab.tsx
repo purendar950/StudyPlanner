@@ -35,6 +35,7 @@ import {
   type CoursePyqItem,
   type TutorMode,
 } from "@/lib/courses-client";
+import { loadWebResearchEnabled } from "@/lib/web-research";
 
 interface ChatItem {
   role: "user" | "assistant";
@@ -433,6 +434,8 @@ export function CourseAiTutorTab({
       return;
     }
     setNotesBusy(true);
+    const useWebResearch = loadWebResearchEnabled();
+    let webChecked = false;
     try {
       let current = parseStoredCourseNote(localStorage.getItem(courseNoteCacheKey(enrollmentId, videoId)));
       if (!current.html) current = { html: (await getCourseNote(enrollmentId, videoId)).contentHtml || "", ts: Date.now() };
@@ -450,7 +453,9 @@ export function CourseAiTutorTab({
           sectionOffset,
           existingHtml: lastRes?.contentHtml || "",
           language,
+          useWebResearch,
         });
+        webChecked = webChecked || Boolean(res.webResearchUsed);
         lastRes = res;
         clearCheckpoint(enrollmentId, videoId);
         hasTranscript = Boolean(res.hasTranscript);
@@ -481,7 +486,7 @@ export function CourseAiTutorTab({
         ...cur,
         {
           role: "assistant",
-          content: `Generated **complete, strictly sequential, structured notes**${partTxt} with clickable timestamps and revision summary for **${videoTitle || "this lecture"}** and saved them **on this device only** in your **Notes** tab.`,
+          content: `Generated **complete, strictly sequential, structured notes**${partTxt} with clickable timestamps and revision summary for **${videoTitle || "this lecture"}**${webChecked ? " (web fact-checked with Keenable)" : ""} and saved them **on this device only** in your **Notes** tab.`,
           providerLabel: lastRes?.model || lastRes?.provider || "",
         },
       ]);
