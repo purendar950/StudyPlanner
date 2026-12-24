@@ -71,4 +71,5 @@ def test_ai_chat_failover_between_keys(monkeypatch):
 
     res = asyncio.run(ai_router.ai_chat(req, user=user))
     assert res["reply"] == "Failover succeeded!"
+    assert "finish_reason" in res
     assert calls == ["Bearer key_bad", "Bearer key_good"]

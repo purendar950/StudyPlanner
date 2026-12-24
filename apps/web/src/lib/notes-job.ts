@@ -12,10 +12,12 @@
 import { sanitizeHtml } from "./sanitize-html";
 import {
   clearCourseNoteDraft,
+  clearNoteModels,
   generateCompleteVideoNotes,
   generateCompleteVideoNotesStream,
   notifyCourseNoteUpdated,
   writeCourseNoteDraft,
+  writeNoteModels,
 } from "./courses-client";
 
 export type NotesJobPhase = "transcript" | "writing" | "summary";
@@ -214,6 +216,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
   // A fresh generation supersedes any recovered streaming draft for this video
   // (its content, if kept, is already in existingHtml/editor above).
   clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
+  clearNoteModels(opts.enrollmentId, opts.videoId);
   emit(true);
 
   try {
@@ -238,6 +241,12 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
     let totalChunks = 0;
     let hasTranscript = false;
     let latestHtml = job?.html || "";
+    const models: string[] = [];
+    const recordModel = (meta: { provider?: string | null; model?: string | null }) => {
+      const used = [meta.provider, meta.model].filter(Boolean).join(" · ");
+      if (used && !models.includes(used)) models.push(used);
+      writeNoteModels(opts.enrollmentId, opts.videoId, models);
+    };
 
     while (chunkIndex !== null) {
       if (!isCurrent()) return;
@@ -297,6 +306,12 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
                 painted = 0;
                 patchMine({ html: sanitizeHtml(live) });
               },
+              onReset: () => {
+                armStall();
+                live = latestHtml;
+                painted = 0;
+                patchMine({ html: sanitizeHtml(live) });
+              },
               onDone: (final) => {
                 settle();
                 resolve(final);
@@ -351,6 +366,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
         ts: res.updatedAt ? Date.parse(res.updatedAt) : undefined,
         localOnly: true,
       });
+      recordModel(res);
       clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
       chunkIndex = typeof nextIdx === "number" ? nextIdx : null;
     }
@@ -389,6 +405,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
           ts: fin.updatedAt ? Date.parse(fin.updatedAt) : undefined,
           localOnly: true,
         });
+        recordModel(fin);
         clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
       }
     }

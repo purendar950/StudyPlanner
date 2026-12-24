@@ -432,14 +432,16 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
                     raw = await res.aread()
                     data = json.loads(raw.decode("utf-8", errors="replace"))
                     txt = fix_mojibake(_extract_reply_text(data))
+                    finish_reason = ((data.get("choices") or [{}])[0]).get("finish_reason")
                     if txt:
                         yield f"data: {json.dumps({'delta': txt})}\n\n"
-                        yield f"data: {json.dumps({'done': True, 'provider': prov_label, 'model': model})}\n\n"
+                        yield f"data: {json.dumps({'done': True, 'provider': prov_label, 'model': model, 'finish_reason': finish_reason})}\n\n"
                         return
                     last_err = "AI returned an empty response."
                     continue
 
                 emitted = False
+                finish_reason: str | None = None
                 async for line in res.aiter_lines():
                     if not line or not line.startswith("data:"):
                         continue
@@ -448,7 +450,10 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
                         break
                     try:
                         obj = json.loads(chunk)
-                        delta = fix_mojibake(((obj.get("choices") or [{}])[0].get("delta") or {}).get("content") or "")
+                        choice0 = (obj.get("choices") or [{}])[0]
+                        if choice0.get("finish_reason"):
+                            finish_reason = str(choice0["finish_reason"])
+                        delta = fix_mojibake((choice0.get("delta") or {}).get("content") or "")
                         if delta:
                             emitted = True
                             yield f"data: {json.dumps({'delta': delta})}\n\n"
@@ -456,7 +461,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
                         continue
 
                 if emitted:
-                    yield f"data: {json.dumps({'done': True, 'provider': prov_label, 'model': model})}\n\n"
+                    yield f"data: {json.dumps({'done': True, 'provider': prov_label, 'model': model, 'finish_reason': finish_reason})}\n\n"
                     return
                 last_err = "AI stream returned no tokens."
         except Exception as exc:
@@ -467,7 +472,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
     try:
         fallback = await ai_chat(req, user=user)
         yield f"data: {json.dumps({'delta': fallback['reply']})}\n\n"
-        yield f"data: {json.dumps({'done': True, 'provider': fallback['provider'], 'model': fallback['model']})}\n\n"
+        yield f"data: {json.dumps({'done': True, 'provider': fallback['provider'], 'model': fallback['model'], 'finish_reason': fallback.get('finish_reason')})}\n\n"
     except HTTPException as exc:
         yield f"data: {json.dumps({'error': str(exc.detail or last_err)})}\n\n"
 
@@ -545,11 +550,12 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
 
         data = json.loads(res.content.decode("utf-8", errors="replace"))
         reply = fix_mojibake(_extract_reply_text(data))
+        finish_reason = ((data.get("choices") or [{}])[0]).get("finish_reason")
         if not reply:
             last_exc = HTTPException(status_code=502, detail="AI returned an empty response.")
             continue
 
-        return {"reply": reply.strip(), "provider": prov_label, "model": model}
+        return {"reply": reply.strip(), "provider": prov_label, "model": model, "finish_reason": finish_reason}
 
     if prov_label == "Pollinations AI (Free)":
         try:

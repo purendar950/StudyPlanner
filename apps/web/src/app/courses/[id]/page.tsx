@@ -42,7 +42,6 @@ import { CourseContentTab } from "@/components/courses/CourseContentTab";
 import { NotesTab } from "@/components/courses/NotesTab";
 import { CourseAiTutorTab } from "@/components/courses/CourseAiTutorTab";
 import { CourseQuizTab } from "@/components/courses/CourseQuizTab";
-import { CoursePomodoro } from "@/components/courses/CoursePomodoro";
 
 type TabKey = "content" | "notes" | "ai" | "quiz";
 type LeftMode = "videos" | "calendar";
@@ -538,7 +537,7 @@ function CourseWorkspaceInner() {
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {notesFocus && (
             <button
               type="button"
@@ -576,7 +575,7 @@ function CourseWorkspaceInner() {
           display: grid;
           gap: 16px;
           align-items: start;
-          grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+          grid-template-columns: minmax(0, 1.35fr) minmax(380px, 1fr);
         }
         .sp-course-split--focus {
           grid-template-columns: 1fr;
@@ -640,7 +639,7 @@ function CourseWorkspaceInner() {
           padding: 0 !important;
           overflow: hidden;
         }
-        @media (max-width: 960px) {
+        @media (max-width: 1100px) {
           .sp-course-split {
             grid-template-columns: 1fr;
           }
@@ -1047,8 +1046,6 @@ function CourseWorkspaceInner() {
           </div>
         )}
       </div>
-
-      <CoursePomodoro />
     </div>
   );
 }

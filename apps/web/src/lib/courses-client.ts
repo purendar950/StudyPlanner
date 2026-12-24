@@ -364,8 +364,8 @@ export type CompleteNotesChunkResult = {
   nextSectionNumber?: number;
   hasTranscript?: boolean;
   updatedAt: string;
-  provider?: string;
-  model?: string;
+  provider?: string | null;
+  model?: string | null;
 };
 
 export async function generateCompleteVideoNotes(
@@ -405,7 +405,7 @@ export async function generateCompleteVideoNotesStream(
     existingHtml?: string;
     signal?: AbortSignal;
   },
-  handlers: { onDelta: (text: string) => void; onDone: (res: CompleteNotesChunkResult) => void }
+  handlers: { onDelta: (text: string) => void; onDone: (res: CompleteNotesChunkResult) => void; onReset?: () => void }
 ): Promise<void> {
   const res = await apiFetch(
     `/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}/generate`,
@@ -446,6 +446,7 @@ export async function generateCompleteVideoNotesStream(
         let ev: Record<string, unknown>;
         try { ev = JSON.parse(line.slice(6)); } catch { continue; }
         if (ev.delta) handlers.onDelta(String(ev.delta));
+        else if (ev.reset) handlers.onReset?.();
         else if (ev.error) throw new Error(String(ev.error));
         else if (ev.done) handlers.onDone(ev as unknown as CompleteNotesChunkResult);
       }
@@ -547,6 +548,26 @@ export function readCourseNoteDraft(
 export function clearCourseNoteDraft(enrollmentId: string, videoId: string, store?: CourseNoteStorage): void {
   try {
     resolveNoteStorage(store)?.removeItem(courseNoteDraftKey(enrollmentId, videoId));
+  } catch {}
+}
+const modelKey = (e: string, v: string) => `sp_course_note_model_v1:${e}:${v}`;
+export function readNoteModels(e: string, v: string, store?: CourseNoteStorage): string[] {
+  try {
+    const storage = resolveNoteStorage(store);
+    const parsed = JSON.parse((storage ? storage.getItem(modelKey(e, v)) : null) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+export function writeNoteModels(e: string, v: string, models: string[], store?: CourseNoteStorage): void {
+  try {
+    resolveNoteStorage(store)?.setItem(modelKey(e, v), JSON.stringify(models));
+  } catch {}
+}
+export function clearNoteModels(e: string, v: string, store?: CourseNoteStorage): void {
+  try {
+    resolveNoteStorage(store)?.removeItem(modelKey(e, v));
   } catch {}
 }
 /** Last played position per lecture, saved locally as playback advances so a

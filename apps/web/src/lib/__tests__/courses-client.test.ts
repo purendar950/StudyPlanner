@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   clearCourseNoteDraft,
   clearCoursePosition,
+  clearNoteModels,
   courseNoteDraftKey,
   coursePositionKey,
   extractOutlineTopics,
@@ -12,9 +13,11 @@ import {
   readCachedVideoMetaMap,
   readCourseNoteDraft,
   readCoursePosition,
+  readNoteModels,
   writeCachedVideoMeta,
   writeCourseNoteDraft,
   writeCoursePosition,
+  writeNoteModels,
 } from "../courses-client";
 
 function createMemoryStorage() {
@@ -183,5 +186,19 @@ describe("course note local cache (timestamped)", () => {
     expect(readCoursePosition("e1", "v1", store)?.sec).toBe(754);
     clearCoursePosition("e1", "v1", store);
     expect(readCoursePosition("e1", "v1", store)).toBeNull();
+  });
+
+  it("round-trips and clears saved note model attribution", () => {
+    const mem = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    };
+    expect(readNoteModels("e1", "v1", store)).toEqual([]);
+    writeNoteModels("e1", "v1", ["Groq · llama-3.3-70b-versatile"], store);
+    expect(readNoteModels("e1", "v1", store)).toEqual(["Groq · llama-3.3-70b-versatile"]);
+    clearNoteModels("e1", "v1", store);
+    expect(readNoteModels("e1", "v1", store)).toEqual([]);
   });
 });

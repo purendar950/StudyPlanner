@@ -258,31 +258,38 @@ export const YouTubeCoursePlayer = React.forwardRef<
     <div
       ref={wrapRef}
       style={{
-        position: "relative",
+        display: "flex",
+        flexDirection: "column",
         borderRadius: isFullscreen ? 0 : 16,
         overflow: "hidden",
         border: isFullscreen ? "none" : "1px solid var(--border)",
         background: "#000",
-        aspectRatio: isFullscreen ? undefined : "16/9",
         width: "100%",
         height: isFullscreen ? "100%" : undefined,
       }}
     >
-      <div ref={hostRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
-
-      {/* SyncStudy-style sleek overlaid control bar along the bottom edge */}
       <div
         style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: 10,
+          position: "relative",
+          width: "100%",
+          aspectRatio: isFullscreen ? undefined : "16/9",
+          flex: isFullscreen ? 1 : undefined,
+          minHeight: isFullscreen ? 0 : undefined,
+          background: "#000",
+        }}
+      >
+        <div ref={hostRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
+      </div>
+
+      {/* Control bar placed below the video so it never overlaps YouTube's "More videos" panel or lecture captions */}
+      <div
+        style={{
           display: "flex",
           flexDirection: "column",
           gap: 6,
-          padding: "18px 12px 10px",
-          background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.92) 100%)",
+          padding: "8px 12px 10px",
+          background: "rgba(10, 15, 30, 0.96)",
+          borderTop: "1px solid rgba(255,255,255,0.08)",
         }}
       >
         <input

@@ -94,6 +94,34 @@ class YouTubeCourseParserTests(unittest.TestCase):
         self.assertIn("mass ≈ 1 amu", norm)
         self.assertNotIn("```", norm)
 
+    def test_normalize_note_html_rejects_out_of_range_timestamps_and_wraps_tables(self):
+        raw = (
+            '<section class="sp-note-section">'
+            '<div class="sp-note-sec-head"><span class="sp-note-num">4</span>'
+            '<h3 class="sp-note-sec-title">Awards</h3>'
+            '<strong data-timestamp="[00:03]" class="sp-note-ts">[00:03]</strong></div>'
+            '<p>Discussed at [16:20] and bogus [35:00].</p>'
+            '<table><thead><tr><th>Award</th><th>Winner</th><th>Year</th></tr></thead>'
+            '<tbody><tr><td>Abel</td><td>X</td><td>2025</td></tr></tbody></table>'
+            '</section>'
+        )
+        norm = courses_router._normalize_generated_note_html(raw, min_ts=900, max_ts=1800)
+        self.assertNotIn("00:03", norm)
+        self.assertNotIn("35:00", norm)
+        self.assertIn('data-timestamp="[16:20]"', norm)
+        self.assertIn('<div class="sp-note-table-wrap"><table', norm)
+
+    def test_split_segment_in_half(self):
+        seg = "[10:00] First line\n[12:00] Second line\n[14:00] Third line\n[16:00] Fourth line"
+        halves = courses_router._split_segment_in_half(seg, 600, 960)
+        self.assertIsNotNone(halves)
+        assert halves is not None
+        self.assertEqual(len(halves), 2)
+        self.assertEqual(halves[0]["startSec"], 600)
+        self.assertEqual(halves[0]["endSec"], 720)
+        self.assertEqual(halves[1]["startSec"], 840)
+        self.assertEqual(halves[1]["endSec"], 960)
+
     def test_extract_json_array_and_paid_gate(self):
         raw = '```json\n[{"timeStr":"04:15","question":"Q1?","options":["A","B","C","D"],"correctAnswer":2,"explanation":"Because"}]\n```'
         qs = courses_router._extract_json_array(raw)

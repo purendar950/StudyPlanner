@@ -14,6 +14,7 @@ import {
   List,
   ListOrdered,
   Loader2,
+  MoreHorizontal,
   NotebookPen,
   RotateCcw,
   Save,
@@ -23,8 +24,10 @@ import {
   Underline,
   X,
 } from "lucide-react";
+import { getActiveProviderLabel } from "@/lib/ai-client";
 import {
   clearCourseNoteDraft,
+  clearNoteModels,
   courseNoteCacheKey,
   formatStoredCourseNote,
   getCourseNote,
@@ -32,6 +35,7 @@ import {
   parseStoredCourseNote,
   pickLoadedCourseNote,
   readCourseNoteDraft,
+  readNoteModels,
   saveCourseNote,
   type StoredCourseNote,
 } from "@/lib/courses-client";
@@ -87,7 +91,21 @@ function cleanLoadedNoteHtml(raw: string): string {
     .replace(/>\s*\r?\n\s*</g, "><")
     .replace(/<p>\s*(?:&nbsp;|<br\s*\/?>)?\s*<\/p>/gi, "")
     .trim();
-  return sanitizeHtml(tidied);
+  const sanitized = sanitizeHtml(tidied);
+  if (typeof window === "undefined" || !sanitized.includes("<table")) return sanitized;
+  try {
+    const doc = new DOMParser().parseFromString(sanitized, "text/html");
+    for (const tbl of Array.from(doc.querySelectorAll("table"))) {
+      if (tbl.closest(".sp-note-table-wrap")) continue;
+      const wrap = doc.createElement("div");
+      wrap.className = "sp-note-table-wrap";
+      tbl.parentNode?.insertBefore(wrap, tbl);
+      wrap.appendChild(tbl);
+    }
+    return doc.body.innerHTML;
+  } catch {
+    return sanitized;
+  }
 }
 
 function parseTimestampSec(raw: string): number | null {
@@ -160,6 +178,8 @@ export function NotesTab({
   const [aiJob, setAiJob] = useState<NotesJob | null>(null);
   const [, setJobTick] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const [recoveredDraft, setRecoveredDraft] = useState("");
   const [noteLocalOnly, setNoteLocalOnly] = useState(false);
   const localOnlyRef = useRef(false);
@@ -301,6 +321,18 @@ export function NotesTab({
   }, [enrollmentId, videoId]);
 
   useEffect(() => subscribeNotesJob(setAiJob), []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+        setConfirmClear(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [menuOpen]);
 
   const aiBusy = aiJob?.status === "running" || aiJob?.status === "stopping";
   const aiNotesBusy = Boolean(aiBusy);
@@ -599,6 +631,8 @@ export function NotesTab({
           background: rgba(148,163,184,0.04);
           padding: 10px 12px;
           margin-bottom: 10px;
+          max-width: 100%;
+          min-width: 0;
         }
         .sp-notes-editor .sp-note-section:nth-of-type(4n+2) { border-left-color: #10b981; }
         .sp-notes-editor .sp-note-section:nth-of-type(4n+3) { border-left-color: #a855f7; }
@@ -683,8 +717,21 @@ export function NotesTab({
           margin: 10px 0 6px;
         }
         .sp-notes-editor .sp-note-summary .sp-note-callout-title { color: #34d399; font-size: 11.5px; margin-bottom: 5px; }
-        .sp-notes-editor .sp-note-table-wrap { overflow-x: auto; margin: 7px 0; border-radius: 8px; border: 1px solid var(--border); }
-        .sp-notes-editor table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.4; }
+        .sp-notes-editor .sp-note-table-wrap {
+          overflow-x: auto;
+          max-width: 100%;
+          -webkit-overflow-scrolling: touch;
+          margin: 7px 0;
+          border-radius: 8px;
+          border: 1px solid var(--border);
+        }
+        .sp-notes-editor table {
+          width: max-content;
+          min-width: 100%;
+          border-collapse: collapse;
+          font-size: 12px;
+          line-height: 1.4;
+        }
         .sp-notes-editor th {
           text-align: left;
           font-weight: 800;
@@ -693,11 +740,15 @@ export function NotesTab({
           color: var(--text);
           border-bottom: 1px solid var(--border);
           white-space: nowrap;
+          word-break: normal;
         }
         .sp-notes-editor td {
           padding: 5px 8px;
           border-top: 1px solid rgba(148,163,184,0.16);
           vertical-align: top;
+          word-break: normal;
+          overflow-wrap: break-word;
+          max-width: 260px;
         }
         .sp-notes-editor tr:nth-child(even) td { background: rgba(148,163,184,0.04); }
         .sp-notes-editor .sp-note-footer {
@@ -719,35 +770,44 @@ export function NotesTab({
           alignItems: "center",
           justifyContent: "space-between",
           gap: 6,
-          padding: "8px 10px",
+          padding: "7px 10px",
           borderBottom: "1px solid var(--border)",
-          flexWrap: "wrap",
+          flexWrap: "nowrap",
           flexShrink: 0,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
-          <button type="button" onClick={() => execFmt("formatBlock", "H3")} title="Heading" style={tbBtnStyle}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 2,
+            minWidth: 0,
+            overflowX: "auto",
+            scrollbarWidth: "none",
+          }}
+        >
+          <button type="button" onClick={() => execFmt("formatBlock", "H3")} title="Heading" style={{ ...tbBtnStyle, flexShrink: 0 }}>
             <Heading2 size={14} />
           </button>
-          <button type="button" onClick={() => execFmt("bold")} title="Bold" style={tbBtnStyle}>
+          <button type="button" onClick={() => execFmt("bold")} title="Bold" style={{ ...tbBtnStyle, flexShrink: 0 }}>
             <Bold size={14} />
           </button>
-          <button type="button" onClick={() => execFmt("italic")} title="Italic" style={tbBtnStyle}>
+          <button type="button" onClick={() => execFmt("italic")} title="Italic" style={{ ...tbBtnStyle, flexShrink: 0 }}>
             <Italic size={14} />
           </button>
-          <button type="button" onClick={() => execFmt("underline")} title="Underline" style={tbBtnStyle}>
+          <button type="button" onClick={() => execFmt("underline")} title="Underline" style={{ ...tbBtnStyle, flexShrink: 0 }}>
             <Underline size={14} />
           </button>
-          <button type="button" onClick={() => execFmt("insertUnorderedList")} title="Bullet List" style={tbBtnStyle}>
+          <button type="button" onClick={() => execFmt("insertUnorderedList")} title="Bullet List" style={{ ...tbBtnStyle, flexShrink: 0 }}>
             <List size={14} />
           </button>
-          <button type="button" onClick={() => execFmt("insertOrderedList")} title="Numbered List" style={tbBtnStyle}>
+          <button type="button" onClick={() => execFmt("insertOrderedList")} title="Numbered List" style={{ ...tbBtnStyle, flexShrink: 0 }}>
             <ListOrdered size={14} />
           </button>
-          <button type="button" onClick={() => execFmt("removeFormat")} title="Clear Formatting" style={tbBtnStyle}>
+          <button type="button" onClick={() => execFmt("removeFormat")} title="Clear Formatting" style={{ ...tbBtnStyle, flexShrink: 0 }}>
             <Eraser size={14} />
           </button>
-          <span style={{ width: 1, height: 16, background: "var(--border)", margin: "0 3px" }} />
+          <span style={{ width: 1, height: 16, background: "var(--border)", margin: "0 3px", flexShrink: 0 }} />
           {["#f87171", "#fbbf24", "#34d399", "#e2e8f0"].map((c) => (
             <button
               key={c}
@@ -761,18 +821,19 @@ export function NotesTab({
                 border: "1px solid rgba(255,255,255,0.22)",
                 background: c,
                 cursor: "pointer",
+                flexShrink: 0,
               }}
             />
           ))}
-          <span style={{ width: 1, height: 16, background: "var(--border)", margin: "0 3px" }} />
+          <span style={{ width: 1, height: 16, background: "var(--border)", margin: "0 3px", flexShrink: 0 }} />
           <button
             type="button"
             onClick={insertTimestamp}
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: 5,
-              padding: "4px 9px",
+              gap: 4,
+              padding: "4px 8px",
               borderRadius: 8,
               border: "1px solid rgba(16,185,129,0.35)",
               background: "rgba(16,185,129,0.14)",
@@ -780,14 +841,16 @@ export function NotesTab({
               fontSize: 11,
               fontWeight: 700,
               cursor: "pointer",
+              whiteSpace: "nowrap",
+              flexShrink: 0,
             }}
           >
             <Clock size={12} /> Timestamp
           </button>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ fontSize: 11, color: status === "error" ? "#f87171" : status === "saved" ? "#34d399" : "var(--muted)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+          <span style={{ fontSize: 11, whiteSpace: "nowrap", color: status === "error" ? "#f87171" : status === "saved" ? "#34d399" : "var(--muted)" }}>
             {status === "loading" && <Loader2 size={12} className="animate-spin" />}
             {status === "saving" && "Saving..."}
             {status === "saved" && (noteLocalOnly ? "Saved locally" : "Saved")}
@@ -814,6 +877,7 @@ export function NotesTab({
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: "pointer",
+                whiteSpace: "nowrap",
               }}
             >
               {htmlState.replace(/<[^>]*>/g, "").trim().length > 0 ? (
@@ -825,57 +889,6 @@ export function NotesTab({
                   <Sparkles size={11} /> AI Full Notes
                 </>
               )}
-            </button>
-          )}
-          {!aiNotesBusy && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!confirmClear) {
-                  setConfirmClear(true);
-                  window.setTimeout(() => setConfirmClear(false), 3000);
-                  return;
-                }
-                setConfirmClear(false);
-                if (saveTimerRef.current) {
-                  window.clearTimeout(saveTimerRef.current);
-                  saveTimerRef.current = null;
-                }
-                dirtyRef.current = false;
-                setHtmlState("");
-                setStarted(false);
-                dismissNotesJob();
-                if (editorRef.current) editorRef.current.innerHTML = "";
-                if (localOnlyRef.current) {
-                  // Local-only note: clear locally only (newer empty entry
-                  // supersedes any older server copy on load) and drop the flag.
-                  notifyCourseNoteUpdated(enrollmentId, videoId, "", { ts: Date.now() });
-                  clearCourseNoteDraft(enrollmentId, videoId);
-                  setLocalOnly(false);
-                } else {
-                  notifyCourseNoteUpdated(enrollmentId, videoId, "");
-                  clearCourseNoteDraft(enrollmentId, videoId);
-                  void saveCourseNote(enrollmentId, videoId, "")
-                    .then((saved) => {
-                      const savedTs = saved.updatedAt ? Date.parse(saved.updatedAt) : NaN;
-                      if (Number.isFinite(savedTs)) notifyCourseNoteUpdated(enrollmentId, videoId, "", { ts: savedTs });
-                    })
-                    .catch(() => {});
-                }
-              }}
-              title={confirmClear ? "Tap again to clear notes" : "Clear notes"}
-              style={{
-                ...tbBtnStyle,
-                width: confirmClear ? "auto" : 26,
-                padding: confirmClear ? "0 7px" : 0,
-                fontSize: 10.5,
-                fontWeight: 700,
-                color: confirmClear ? "#f87171" : "var(--muted)",
-                background: confirmClear ? "rgba(239,68,68,0.14)" : "transparent",
-                border: confirmClear ? "1px solid rgba(239,68,68,0.35)" : "none",
-              }}
-            >
-              {confirmClear ? "Clear?" : <Trash2 size={13} />}
             </button>
           )}
           {aiNotesBusy && (
@@ -895,19 +908,12 @@ export function NotesTab({
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: "pointer",
+                whiteSpace: "nowrap",
               }}
             >
               <Square size={10} fill="currentColor" /> Stop
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => void copyNotesText()}
-            title="Copy notes text"
-            style={tbBtnStyle}
-          >
-            {copied ? <Check size={13} style={{ color: "#34d399" }} /> : <Copy size={13} />}
-          </button>
           <button
             type="button"
             onClick={() => editorRef.current && void persistNow(editorRef.current.innerHTML)}
@@ -923,12 +929,189 @@ export function NotesTab({
               fontSize: 11,
               fontWeight: 700,
               cursor: "pointer",
+              whiteSpace: "nowrap",
             }}
           >
             <Save size={12} /> Save
           </button>
+          <div ref={menuRef} style={{ position: "relative" }}>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen((o) => !o);
+                setConfirmClear(false);
+              }}
+              title="More note actions"
+              aria-label="More note actions"
+              style={{
+                ...tbBtnStyle,
+                border: menuOpen ? "1px solid var(--border)" : "1px solid transparent",
+                background: menuOpen ? "var(--surface-2)" : "transparent",
+              }}
+            >
+              <MoreHorizontal size={14} />
+            </button>
+            {menuOpen && (
+              <div
+                style={{
+                  position: "absolute",
+                  right: 0,
+                  top: "calc(100% + 6px)",
+                  zIndex: 60,
+                  minWidth: 160,
+                  padding: 4,
+                  borderRadius: 10,
+                  border: "1px solid var(--border)",
+                  background: "var(--surface)",
+                  boxShadow: "0 12px 28px rgba(0,0,0,0.45)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2,
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    void copyNotesText();
+                    setMenuOpen(false);
+                  }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "7px 10px",
+                    borderRadius: 7,
+                    border: "none",
+                    background: "transparent",
+                    color: copied ? "#34d399" : "var(--text)",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    textAlign: "left",
+                  }}
+                >
+                  {copied ? <Check size={13} style={{ color: "#34d399" }} /> : <Copy size={13} />}
+                  <span>{copied ? "Copied" : "Copy notes"}</span>
+                </button>
+                {!aiNotesBusy && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!confirmClear) {
+                        setConfirmClear(true);
+                        window.setTimeout(() => setConfirmClear(false), 3000);
+                        return;
+                      }
+                      setConfirmClear(false);
+                      setMenuOpen(false);
+                      if (saveTimerRef.current) {
+                        window.clearTimeout(saveTimerRef.current);
+                        saveTimerRef.current = null;
+                      }
+                      dirtyRef.current = false;
+                      setHtmlState("");
+                      setStarted(false);
+                      dismissNotesJob();
+                      clearNoteModels(enrollmentId, videoId);
+                      if (editorRef.current) editorRef.current.innerHTML = "";
+                      if (localOnlyRef.current) {
+                        // Local-only note: clear locally only (newer empty entry
+                        // supersedes any older server copy on load) and drop the flag.
+                        notifyCourseNoteUpdated(enrollmentId, videoId, "", { ts: Date.now() });
+                        clearCourseNoteDraft(enrollmentId, videoId);
+                        setLocalOnly(false);
+                      } else {
+                        notifyCourseNoteUpdated(enrollmentId, videoId, "");
+                        clearCourseNoteDraft(enrollmentId, videoId);
+                        void saveCourseNote(enrollmentId, videoId, "")
+                          .then((saved) => {
+                            const savedTs = saved.updatedAt ? Date.parse(saved.updatedAt) : NaN;
+                            if (Number.isFinite(savedTs)) notifyCourseNoteUpdated(enrollmentId, videoId, "", { ts: savedTs });
+                          })
+                          .catch(() => {});
+                      }
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "7px 10px",
+                      borderRadius: 7,
+                      border: "none",
+                      background: confirmClear ? "rgba(239,68,68,0.14)" : "transparent",
+                      color: confirmClear ? "#f87171" : "#f87171",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      textAlign: "left",
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    <span>{confirmClear ? "Tap again to delete" : "Delete notes"}</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
+
+      {(() => {
+        const models = readNoteModels(enrollmentId, videoId);
+        const hasContent = htmlState.replace(/<[^>]*>/g, "").trim().length > 0;
+        if (!aiNotesBusy && models.length === 0 && !(noteLocalOnly && hasContent)) return null;
+        return (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              flexWrap: "wrap",
+              padding: "4px 12px",
+              fontSize: 11,
+              color: "var(--muted)",
+              overflowWrap: "anywhere",
+              borderBottom: "1px solid var(--border)",
+              flexShrink: 0,
+            }}
+          >
+            <span>
+              {aiNotesBusy
+                ? `Writing with: ${getActiveProviderLabel()}`
+                : models.length > 0
+                  ? `Generated by: ${models.join(", ")}`
+                  : "Saved only on this device"}
+            </span>
+            {!aiNotesBusy && noteLocalOnly && hasContent && (
+              <button
+                type="button"
+                onClick={() => {
+                  const latest = editorRef.current?.innerHTML ?? htmlState;
+                  setLocalOnly(false);
+                  void persistNow(latest);
+                }}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "2px 8px",
+                  borderRadius: 6,
+                  border: "1px solid rgba(59,130,246,0.35)",
+                  background: "rgba(59,130,246,0.12)",
+                  color: "#60a5fa",
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                Save to account
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {aiJob && <AiJobBanner job={aiJob} videoId={videoId} />}
       {recoveredDraft && (
@@ -971,7 +1154,7 @@ export function NotesTab({
           minHeight: 0,
           overflowY: "auto",
           overflowX: "hidden",
-          padding: "12px 16px 20px 13px",
+          padding: "12px 16px 96px 13px",
           fontSize: 13,
           lineHeight: 1.52,
           color: "var(--text)",

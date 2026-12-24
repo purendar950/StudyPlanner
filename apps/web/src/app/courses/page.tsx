@@ -103,7 +103,7 @@ export default function CoursesPage() {
             <PlaySquare size={24} style={{ color: "#ec4899" }} /> YouTube Courses
           </h1>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>
-            Distraction-free lecture player with auto-subchapters, timestamped notes, Pomodoro, AI Tutor &amp; 5-MCQ quizzes.
+            Distraction-free lecture player with auto-subchapters, timestamped notes, AI Tutor &amp; 5-MCQ quizzes.
           </p>
         </div>
         <Link href="/planner" className="sp-btn">
