@@ -111,6 +111,33 @@ class YouTubeCourseParserTests(unittest.TestCase):
         self.assertIn('data-timestamp="[16:20]"', norm)
         self.assertIn('<div class="sp-note-table-wrap"><table', norm)
 
+    def test_normalize_note_html_snaps_and_guarantees_section_stamps(self):
+        raw = (
+            '<section class="sp-note-section"><div class="sp-note-sec-head"><span class="sp-note-num">1</span>'
+            '<h3 class="sp-note-sec-title">Forces</h3><strong data-timestamp="[12:37]" class="sp-note-ts">[12:37]</strong></div>'
+            '<ul><li><strong>Newton:</strong> F = ma.</li></ul></section>'
+            '<section class="sp-note-section"><div class="sp-note-sec-head"><span class="sp-note-num">2</span>'
+            '<h3 class="sp-note-sec-title">Energy</h3></div><ul><li><strong>KE:</strong> 1/2 m v^2.</li></ul></section>'
+        )
+        seg = "[12:00] Forces intro\n[12:20] F = ma\n[12:40] Energy\n[13:00] KE formula"
+        norm = courses_router._normalize_generated_note_html(raw, min_ts=720, max_ts=840, seg_text=seg)
+        # In-range stamp snapped to the nearest real transcript time (12:37 -> 12:40).
+        self.assertIn('data-timestamp="[12:40]"', norm)
+        # Section 2 had no stamp: an interpolated in-range pill was added.
+        self.assertEqual(norm.count('class="sp-note-ts"'), 2)
+
+    def test_normalize_note_html_drops_literal_placeholder_pills(self):
+        raw = (
+            '<section class="sp-note-section"><div class="sp-note-sec-head"><span class="sp-note-num">1</span>'
+            '<h3 class="sp-note-sec-title">Topic</h3><strong data-timestamp="[MM:SS]" class="sp-note-ts">[MM:SS]</strong></div>'
+            '<p>Seen at [MM:SS] in lecture.</p></section>'
+        )
+        norm = courses_router._normalize_generated_note_html(
+            raw, min_ts=0, max_ts=600, seg_text="[00:00] Topic\n[05:00] Wrap"
+        )
+        self.assertNotIn("[MM:SS]", norm)
+        self.assertEqual(norm.count('class="sp-note-ts"'), 1)
+
     def test_split_segment_in_half(self):
         seg = "[10:00] First line\n[12:00] Second line\n[14:00] Third line\n[16:00] Fourth line"
         halves = courses_router._split_segment_in_half(seg, 600, 960)
