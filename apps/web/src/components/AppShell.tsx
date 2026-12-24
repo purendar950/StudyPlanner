@@ -75,6 +75,7 @@ const PUBLIC_PATHS = new Set([
   "/privacy-policy",
   "/refund-policy",
   "/terms-conditions",
+  "/delete-account",
   "/reset-password",
 ]);
 

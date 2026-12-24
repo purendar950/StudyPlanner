@@ -8,6 +8,7 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronUp,
+  GripVertical,
   HelpCircle,
   ListVideo,
   Maximize2,
@@ -74,7 +75,80 @@ function CourseWorkspaceInner() {
 
   const [tab, setTab] = useState<TabKey>("content");
   const [leftMode, setLeftMode] = useState<LeftMode>("videos");
-  const [focusView, setFocusView] = useState(false);
+  // Layout modes: "none" = split (video + workbench), "video" = video-only
+  // focus (workbench hidden), "notes" = Notes Focus (workbench full-size,
+  // lecture continues in a draggable floating mini-player over it).
+  const [focusMode, setFocusMode] = useState<"none" | "video" | "notes">("none");
+  const notesFocus = focusMode === "notes";
+  const splitRef = useRef<HTMLDivElement>(null);
+  const [isSplitFullscreen, setIsSplitFullscreen] = useState(false);
+  const floatWrapRef = useRef<HTMLDivElement>(null);
+  const FLOAT_PLAYER_KEY = "sp_course_float_player";
+  const [floatPos, setFloatPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      if (typeof window === "undefined") return null;
+      const p = JSON.parse(window.localStorage.getItem(FLOAT_PLAYER_KEY) || "null");
+      return p?.pos && typeof p.pos.x === "number" && typeof p.pos.y === "number" ? p.pos : null;
+    } catch {
+      return null;
+    }
+  });
+  const [floatWidth, setFloatWidth] = useState<number>(() => {
+    try {
+      if (typeof window === "undefined") return 360;
+      const p = JSON.parse(window.localStorage.getItem(FLOAT_PLAYER_KEY) || "null");
+      const w = Number(p?.w);
+      return Number.isFinite(w) && w >= 240 && w <= 560 ? w : 360;
+    } catch {
+      return 360;
+    }
+  });
+  const persistFloatPlayer = useCallback((pos: { x: number; y: number } | null, w: number) => {
+    try {
+      window.localStorage.setItem(FLOAT_PLAYER_KEY, JSON.stringify({ pos, w }));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    const onFs = () => setIsSplitFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+  const enterNotesFocus = useCallback(() => {
+    setFocusMode("notes");
+    setTab((t) => (t === "content" ? "notes" : t));
+  }, []);
+  const toggleSplitFullscreen = useCallback(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+      return;
+    }
+    splitRef.current?.requestFullscreen?.().catch(() => {});
+  }, []);
+  const startFloatDrag = useCallback(
+    (e: React.PointerEvent) => {
+      if ((e.target as HTMLElement).closest("button")) return;
+      const el = floatWrapRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const offX = e.clientX - rect.left;
+      const offY = e.clientY - rect.top;
+      let last = { x: rect.left, y: rect.top };
+      const onMove = (ev: PointerEvent) => {
+        const x = Math.min(Math.max(8, ev.clientX - offX), window.innerWidth - el.offsetWidth - 8);
+        const y = Math.min(Math.max(8, ev.clientY - offY), window.innerHeight - el.offsetHeight - 8);
+        last = { x, y };
+        setFloatPos(last);
+      };
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        persistFloatPlayer(last, floatWidth);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    },
+    [floatWidth, persistFloatPlayer]
+  );
   const [showDesc, setShowDesc] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -401,15 +475,36 @@ function CourseWorkspaceInner() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setFocusView((f) => !f)}
-          className="sp-btn"
-          style={{ padding: "6px 12px", fontSize: 12 }}
-        >
-          {focusView ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          {focusView ? "Exit Focus View" : "Focus View"}
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {notesFocus && (
+            <button
+              type="button"
+              onClick={toggleSplitFullscreen}
+              className="sp-btn"
+              style={{ padding: "6px 12px", fontSize: 12 }}
+              title="Fullscreen: notes with the floating lecture player"
+            >
+              {isSplitFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              {isSplitFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => (notesFocus ? setFocusMode("none") : enterNotesFocus())}
+            className="sp-btn"
+            style={{ padding: "6px 12px", fontSize: 12 }}
+            title={
+              focusMode === "video"
+                ? "Switch to Notes Focus (notes full-size, video floating)"
+                : notesFocus
+                  ? "Exit Notes Focus"
+                  : "Notes full-size with the lecture floating over it"
+            }
+          >
+            {notesFocus ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            {notesFocus ? "Exit Notes Focus" : "Notes Focus"}
+          </button>
+        </div>
       </div>
 
       {/* Main Split Workspace */}
@@ -422,6 +517,54 @@ function CourseWorkspaceInner() {
         }
         .sp-course-split--focus {
           grid-template-columns: 1fr;
+        }
+        .sp-course-split--notes-focus .sp-course-workbench {
+          height: calc(100dvh - 104px);
+          max-height: none;
+        }
+        .sp-course-split:fullscreen {
+          padding: 12px;
+          background: var(--bg);
+          overflow: auto;
+        }
+        .sp-course-split:fullscreen .sp-course-workbench {
+          position: static;
+          height: calc(100dvh - 24px);
+          max-height: none;
+        }
+        .sp-course-player-float {
+          box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+          border-radius: 12px;
+          background: #000;
+        }
+        .sp-course-player-floatbar {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 5px 8px;
+          background: var(--surface-2);
+          border: 1px solid var(--border);
+          border-bottom: none;
+          border-radius: 12px 12px 0 0;
+          cursor: grab;
+          user-select: none;
+          touch-action: none;
+          font-size: 11px;
+          font-weight: 700;
+          color: var(--muted);
+        }
+        .sp-course-player-floatbar:active {
+          cursor: grabbing;
+        }
+        .sp-course-player-floatbtn {
+          padding: 2px 8px;
+          border-radius: 6px;
+          border: 1px solid var(--border);
+          background: rgba(255, 255, 255, 0.06);
+          color: var(--text);
+          font-size: 10.5px;
+          font-weight: 700;
+          cursor: pointer;
         }
         .sp-course-workbench {
           position: sticky;
@@ -444,24 +587,103 @@ function CourseWorkspaceInner() {
             min-height: 460px;
             max-height: none;
           }
+          .sp-course-split--notes-focus .sp-course-workbench {
+            height: calc(100dvh - 90px);
+          }
         }
       `}</style>
-      <div className={focusView ? "sp-course-split sp-course-split--focus" : "sp-course-split"}>
+      <div
+        ref={splitRef}
+        className={
+          focusMode === "notes"
+            ? "sp-course-split sp-course-split--focus sp-course-split--notes-focus"
+            : focusMode === "video"
+              ? "sp-course-split sp-course-split--focus"
+              : "sp-course-split"
+        }
+      >
         {/* LEFT COLUMN */}
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
           {leftMode === "videos" && currentVideo ? (
             <>
-              <YouTubeCoursePlayer
-                ref={playerRef}
-                videoId={currentVideo.youtube_video_id}
-                initialSeconds={
-                  seekOverride?.videoId === currentVideo.youtube_video_id
-                    ? seekOverride.sec
-                    : currentVideo.watched_sec || 0
+              {/*
+                The player wrapper stays mounted at this exact tree position in
+                every layout mode — only its style changes (inline ↔ floating).
+                Moving the YouTube iframe to a different parent would reload it
+                and lose playback position, so never reparent it conditionally.
+              */}
+              <div
+                ref={floatWrapRef}
+                className={notesFocus ? "sp-course-player-float" : undefined}
+                style={
+                  notesFocus
+                    ? {
+                        position: "fixed",
+                        zIndex: 80,
+                        width: floatWidth,
+                        maxWidth: "calc(100vw - 24px)",
+                        ...(floatPos
+                          ? { left: floatPos.x, top: floatPos.y }
+                          : { right: 16, bottom: 16 }),
+                      }
+                    : undefined
                 }
-                onTimeUpdate={(sec) => setCurrentTimeSec(sec)}
-                onEnded={() => void handleToggleComplete(currentVideo.youtube_video_id, true)}
-              />
+              >
+                {notesFocus && (
+                  <div
+                    className="sp-course-player-floatbar"
+                    onPointerDown={startFloatDrag}
+                    title="Drag to move the lecture player"
+                  >
+                    <GripVertical size={13} style={{ flexShrink: 0 }} />
+                    <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      Lecture · floating
+                    </span>
+                    {[
+                      { label: "S", w: 290 },
+                      { label: "M", w: 360 },
+                      { label: "L", w: 480 },
+                    ].map(({ label, w }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        className="sp-course-player-floatbtn"
+                        onClick={() => {
+                          setFloatWidth(w);
+                          persistFloatPlayer(floatPos, w);
+                        }}
+                        style={floatWidth === w ? { background: "rgba(16,185,129,0.25)", borderColor: "#10b981" } : undefined}
+                        title={`Player width ${w}px`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="sp-course-player-floatbtn"
+                      onClick={() => {
+                        setFocusMode("none");
+                        if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+                      }}
+                      title="Dock the lecture back beside the notes"
+                    >
+                      Dock
+                    </button>
+                  </div>
+                )}
+                <YouTubeCoursePlayer
+                  ref={playerRef}
+                  videoId={currentVideo.youtube_video_id}
+                  initialSeconds={
+                    seekOverride?.videoId === currentVideo.youtube_video_id
+                      ? seekOverride.sec
+                      : currentVideo.watched_sec || 0
+                  }
+                  onTimeUpdate={(sec) => setCurrentTimeSec(sec)}
+                  onEnded={() => void handleToggleComplete(currentVideo.youtube_video_id, true)}
+                />
+              </div>
+              {!notesFocus && (
 
               <div className="sp-card" style={{ padding: 14 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
@@ -547,6 +769,7 @@ function CourseWorkspaceInner() {
                   </div>
                 )}
               </div>
+              )}
             </>
           ) : (
             <div className="sp-card" style={{ padding: 18 }}>
@@ -627,8 +850,8 @@ function CourseWorkspaceInner() {
           )}
         </div>
 
-        {/* RIGHT WORKBENCH */}
-        {!focusView && (
+        {/* RIGHT WORKBENCH — hidden only in video-focus; full-size in notes-focus */}
+        {focusMode !== "video" && (
           <div className="sp-card sp-course-workbench">
             <div style={{ padding: 8, borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
               {(
@@ -679,9 +902,9 @@ function CourseWorkspaceInner() {
               })}
               <button
                 type="button"
-                onClick={() => setFocusView(true)}
-                title="Collapse sidebar (Focus View)"
-                aria-label="Collapse right panel"
+                onClick={() => setFocusMode(notesFocus ? "none" : "video")}
+                title={notesFocus ? "Dock panel (exit Notes Focus)" : "Collapse sidebar (Focus View)"}
+                aria-label={notesFocus ? "Dock panel" : "Collapse right panel"}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",

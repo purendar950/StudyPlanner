@@ -360,6 +360,12 @@ class CourseNotesGenReq(BaseModel):
     chunkIndex: int = Field(default=0, ge=0, le=200)
     sectionOffset: int = Field(default=1, ge=1, le=500)
     finalize: bool = False
+    # Local-only generation: the accumulated note never touches the
+    # course_notes table. The client sends its accumulated HTML with each
+    # chunk (existingHtml) as the merge base instead of the server reading
+    # its DB copy, and the first chunk deletes any pre-existing server copy.
+    localOnly: bool = False
+    existingHtml: str = Field(default="", max_length=3_000_000)
     provider: CustomProviderConfig | None = None
 
 
@@ -1117,18 +1123,22 @@ async def generate_complete_video_notes(
 
     existing_html = ""
     if body.chunkIndex > 0 or body.finalize:
-        note_rows, _ = await db.select(
-            "course_notes",
-            select="content_html",
-            filters={
-                "user_id": f"eq.{user.id}",
-                "enrollment_id": f"eq.{enrollment_id}",
-                "video_id": f"eq.{video_id}",
-            },
-            limit=1,
-        )
-        if note_rows:
-            existing_html = str(note_rows[0].get("content_html") or "")
+        if body.localOnly:
+            # Client is the system of record: merge onto what it sent back.
+            existing_html = body.existingHtml or ""
+        else:
+            note_rows, _ = await db.select(
+                "course_notes",
+                select="content_html",
+                filters={
+                    "user_id": f"eq.{user.id}",
+                    "enrollment_id": f"eq.{enrollment_id}",
+                    "video_id": f"eq.{video_id}",
+                },
+                limit=1,
+            )
+            if note_rows:
+                existing_html = str(note_rows[0].get("content_html") or "")
 
     # Idempotent retries: if the client lost the response after this chunk was
     # already saved, do not append it (or the summary) a second time.
@@ -1313,20 +1323,37 @@ async def generate_complete_video_notes(
             merged_html = sanitize_note_html(f"{existing_html}{chunk_html}")
 
         now_iso = datetime.now(timezone.utc).isoformat()
-        client = await db.get_client()
-        res = await client.post(
-            db._rest_url("course_notes"),
-            headers=db._headers("resolution=merge-duplicates,return=representation"),
-            params={"on_conflict": "user_id,enrollment_id,video_id"},
-            json={
-                "user_id": user.id,
-                "enrollment_id": enrollment_id,
-                "video_id": video_id,
-                "content_html": merged_html,
-                "updated_at": now_iso,
-            },
-        )
-        res.raise_for_status()
+        if body.localOnly:
+            # Never persist generated notes server-side. On the first chunk,
+            # also drop any pre-existing server copy so the note truly exists
+            # only on this client (best effort — the local note wins anyway).
+            if body.chunkIndex == 0 and not body.finalize:
+                try:
+                    await db.delete(
+                        "course_notes",
+                        {
+                            "user_id": f"eq.{user.id}",
+                            "enrollment_id": f"eq.{enrollment_id}",
+                            "video_id": f"eq.{video_id}",
+                        },
+                    )
+                except Exception:
+                    pass
+        else:
+            client = await db.get_client()
+            res = await client.post(
+                db._rest_url("course_notes"),
+                headers=db._headers("resolution=merge-duplicates,return=representation"),
+                params={"on_conflict": "user_id,enrollment_id,video_id"},
+                json={
+                    "user_id": user.id,
+                    "enrollment_id": enrollment_id,
+                    "video_id": video_id,
+                    "content_html": merged_html,
+                    "updated_at": now_iso,
+                },
+            )
+            res.raise_for_status()
         return {
             "ok": True,
             "contentHtml": merged_html,

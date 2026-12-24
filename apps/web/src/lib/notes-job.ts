@@ -11,9 +11,11 @@
 
 import { sanitizeHtml } from "./sanitize-html";
 import {
+  clearCourseNoteDraft,
   generateCompleteVideoNotes,
   generateCompleteVideoNotesStream,
   notifyCourseNoteUpdated,
+  writeCourseNoteDraft,
 } from "./courses-client";
 
 export type NotesJobPhase = "transcript" | "writing" | "summary";
@@ -209,6 +211,9 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
     startedAt: Date.now(),
     html: opts.existingHtml || "",
   };
+  // A fresh generation supersedes any recovered streaming draft for this video
+  // (its content, if kept, is already in existingHtml/editor above).
+  clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
   emit(true);
 
   try {
@@ -251,6 +256,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
         new Promise<Awaited<ReturnType<typeof generateCompleteVideoNotes>>>((resolve, reject) => {
           let live = latestHtml;
           let painted = 0;
+          let lastDraftAt = 0;
           let settled = false;
           let stallTimer: number | null = null;
           const settle = () => {
@@ -272,7 +278,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
           generateCompleteVideoNotesStream(
             opts.enrollmentId,
             opts.videoId,
-            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, signal: myAbort.signal },
+            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, existingHtml: latestHtml, signal: myAbort.signal },
             {
               onDelta: (d) => {
                 armStall();
@@ -281,6 +287,12 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
                 if (!job || !isCurrent()) return;
                 job.streamChars += d.length;
                 job.lastActivityAt = Date.now();
+                // Persist the streaming partial locally (throttled) so an app
+                // kill mid-chunk can recover it; cleared once the chunk saves.
+                if (Date.now() - lastDraftAt >= 1000) {
+                  lastDraftAt = Date.now();
+                  writeCourseNoteDraft(opts.enrollmentId, opts.videoId, sanitizeHtml(live));
+                }
                 if (painted < 32) return; // batch tiny repaints
                 painted = 0;
                 patchMine({ html: sanitizeHtml(live) });
@@ -335,7 +347,11 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
         },
         true
       );
-      notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, latestHtml);
+      notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, latestHtml, {
+        ts: res.updatedAt ? Date.parse(res.updatedAt) : undefined,
+        localOnly: true,
+      });
+      clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
       chunkIndex = typeof nextIdx === "number" ? nextIdx : null;
     }
 
@@ -356,6 +372,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
             sectionOffset,
             finalize: true,
             transcript: localTx || undefined,
+            existingHtml: latestHtml,
           });
         } catch (err) {
           if (!isRetryableError(err) || finRetries >= MAX_CHUNK_RETRIES) throw err;
@@ -368,7 +385,11 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
       if (fin) {
         const finalHtml = clean(fin.contentHtml || latestHtml);
         patchMine({ html: finalHtml, lastActivityAt: Date.now() }, true);
-        notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, finalHtml);
+        notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, finalHtml, {
+          ts: fin.updatedAt ? Date.parse(fin.updatedAt) : undefined,
+          localOnly: true,
+        });
+        clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
       }
     }
 

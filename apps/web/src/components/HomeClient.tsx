@@ -35,7 +35,7 @@ const DEFAULT_FEATURED: FeaturedCardItem[] = [
   {
     id: "vocab-matrix",
     title: "VOCAB MATRIX (SSC 2025–26)",
-    subtitle: "5,445 A–Z Words · Flashcards · High-Freq 4×+ · Word AI Tutor · 2,903 PYQs",
+    subtitle: "4,991 A–Z Words · Flashcards · High-Freq 4×+ · Word AI Tutor · 2,903 PYQs",
     icon: "book-open",
     badge: "NEW",
     href: "/vocab",

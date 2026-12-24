@@ -370,7 +370,7 @@ export type CompleteNotesChunkResult = {
 export async function generateCompleteVideoNotes(
   enrollmentId: string,
   videoId: string,
-  opts?: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string }
+  opts?: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string; existingHtml?: string }
 ): Promise<CompleteNotesChunkResult> {
   return apiJson(
     `/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}/generate`,
@@ -378,6 +378,10 @@ export async function generateCompleteVideoNotes(
       method: "POST",
       body: JSON.stringify({
         style: "complete",
+        // AI-generated notes live only on this device (never server-saved);
+        // the accumulated HTML travels with each chunk as the merge base.
+        localOnly: true,
+        existingHtml: opts?.existingHtml ?? "",
         chunkIndex: opts?.chunkIndex ?? 0,
         sectionOffset: opts?.sectionOffset ?? 1,
         finalize: Boolean(opts?.finalize),
@@ -392,7 +396,14 @@ export async function generateCompleteVideoNotes(
 export async function generateCompleteVideoNotesStream(
   enrollmentId: string,
   videoId: string,
-  opts: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string; signal?: AbortSignal },
+  opts: {
+    chunkIndex?: number;
+    sectionOffset?: number;
+    finalize?: boolean;
+    transcript?: string;
+    existingHtml?: string;
+    signal?: AbortSignal;
+  },
   handlers: { onDelta: (text: string) => void; onDone: (res: CompleteNotesChunkResult) => void }
 ): Promise<void> {
   const res = await apiFetch(
@@ -403,6 +414,9 @@ export async function generateCompleteVideoNotesStream(
       body: JSON.stringify({
         style: "complete",
         stream: true,
+        // Local-only AI notes: see generateCompleteVideoNotes.
+        localOnly: true,
+        existingHtml: opts.existingHtml ?? "",
         chunkIndex: opts.chunkIndex ?? 0,
         sectionOffset: opts.sectionOffset ?? 1,
         finalize: Boolean(opts.finalize),
@@ -438,10 +452,118 @@ export async function generateCompleteVideoNotesStream(
   }
 }
 
-export function notifyCourseNoteUpdated(enrollmentId: string, videoId: string, contentHtml: string): void {
+/** One lecture note in localStorage: HTML plus the time it was written.
+ * Generated notes are saved server-side after every chunk (Supabase
+ * course_notes is the source of truth); this cache makes reloads instant
+ * and keeps offline edits safe — see pickLoadedCourseNote. */
+export interface StoredCourseNote {
+  html: string;
+  ts: number;
+  /** True for AI-generated notes kept only on this device: they never sync
+   * to the server, and on load they always win over any server copy. */
+  localOnly?: boolean;
+}
+export function courseNoteCacheKey(enrollmentId: string, videoId: string): string {
+  return `sp_course_note_v1:${enrollmentId}:${videoId}`;
+}
+export function formatStoredCourseNote(html: string, ts: number, localOnly = false): string {
+  return JSON.stringify({ v: 1, ts, html, ...(localOnly ? { localOnly: true } : {}) });
+}
+export function parseStoredCourseNote(raw: string | null): StoredCourseNote {
+  if (!raw) return { html: "", ts: 0 };
+  try {
+    const p = JSON.parse(raw) as { v?: number; ts?: unknown; html?: unknown; localOnly?: unknown };
+    if (p && typeof p === "object" && p.v === 1 && typeof p.html === "string") {
+      const ts = typeof p.ts === "number" && Number.isFinite(p.ts) ? p.ts : 0;
+      return p.localOnly === true ? { html: p.html, ts, localOnly: true } : { html: p.html, ts };
+    }
+  } catch {}
+  // Legacy plain-HTML entries (written before timestamps existed): oldest.
+  return { html: raw, ts: 0 };
+}
+/**
+ * Decide which copy of a note wins after load: the local cache or the server.
+ * A strictly newer local copy wins (e.g. an edit saved offline whose server
+ * PUT failed) and the caller re-saves it; otherwise the server copy wins —
+ * including an empty server copy (note was cleared on another device).
+ */
+export function pickLoadedCourseNote(
+  local: StoredCourseNote,
+  remoteHtml: string,
+  remoteUpdatedAt: string | null
+): { html: string; source: "local" | "remote" } {
+  // Local-only AI notes are this device's master copy: they intentionally
+  // never reach the server, so they always win over any server copy.
+  if (local.localOnly && local.html) return { html: local.html, source: "local" };
+  const remoteTs = remoteUpdatedAt ? Date.parse(remoteUpdatedAt) : NaN;
+  const hasRemoteTs = Number.isFinite(remoteTs);
+  if (local.html !== remoteHtml && (!hasRemoteTs ? Boolean(local.html) : local.ts > remoteTs)) {
+    return { html: local.html, source: "local" };
+  }
+  if (hasRemoteTs || remoteHtml) return { html: remoteHtml, source: "remote" };
+  return { html: local.html, source: "local" };
+}
+export type CourseNoteStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+function resolveNoteStorage(store?: CourseNoteStorage): CourseNoteStorage | null {
+  if (store) return store;
+  try {
+    return typeof window !== "undefined" && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+/** Separate localStorage slot for the in-progress streaming chunk of an AI
+ * generation. Written (throttled) as tokens arrive so an app kill mid-chunk
+ * doesn't lose the partial; cleared as soon as a chunk is saved server-side.
+ * Kept apart from the main note cache so a draft can never overwrite the
+ * last completed (server-saved) note by timestamp precedence. */
+export function courseNoteDraftKey(enrollmentId: string, videoId: string): string {
+  return `sp_course_note_draft_v1:${enrollmentId}:${videoId}`;
+}
+export function writeCourseNoteDraft(
+  enrollmentId: string,
+  videoId: string,
+  html: string,
+  ts: number = Date.now(),
+  store?: CourseNoteStorage
+): void {
+  try {
+    resolveNoteStorage(store)?.setItem(courseNoteDraftKey(enrollmentId, videoId), formatStoredCourseNote(html, ts));
+  } catch {}
+}
+export function readCourseNoteDraft(
+  enrollmentId: string,
+  videoId: string,
+  store?: CourseNoteStorage
+): StoredCourseNote {
+  try {
+    const storage = resolveNoteStorage(store);
+    return parseStoredCourseNote(storage ? storage.getItem(courseNoteDraftKey(enrollmentId, videoId)) : null);
+  } catch {
+    return { html: "", ts: 0 };
+  }
+}
+export function clearCourseNoteDraft(enrollmentId: string, videoId: string, store?: CourseNoteStorage): void {
+  try {
+    resolveNoteStorage(store)?.removeItem(courseNoteDraftKey(enrollmentId, videoId));
+  } catch {}
+}
+export function notifyCourseNoteUpdated(
+  enrollmentId: string,
+  videoId: string,
+  contentHtml: string,
+  opts?: { ts?: number; localOnly?: boolean }
+): void {
   try {
     if (typeof window !== "undefined") {
-      localStorage.setItem(`sp_course_note_v1:${enrollmentId}:${videoId}`, contentHtml);
+      localStorage.setItem(
+        courseNoteCacheKey(enrollmentId, videoId),
+        formatStoredCourseNote(
+          contentHtml,
+          opts?.ts !== undefined && Number.isFinite(opts.ts) ? opts.ts : Date.now(),
+          opts?.localOnly === true
+        )
+      );
       window.dispatchEvent(
         new CustomEvent("sp-course-note-updated", { detail: { enrollmentId, videoId, contentHtml } })
       );

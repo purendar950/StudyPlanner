@@ -18,9 +18,11 @@ import {
 } from "lucide-react";
 import { MathText } from "@/components/MathText";
 import {
+  courseNoteCacheKey,
   generateCourseQuiz,
   getCourseNote,
   notifyCourseNoteUpdated,
+  parseStoredCourseNote,
   saveCourseNote,
   type CourseQuizQuestion,
   type QuizMode,
@@ -277,16 +279,27 @@ export function CourseQuizTab({
       .join("");
     try {
       let existingHtml = "";
+      let localOnlyNote = false;
       try {
-        existingHtml = localStorage.getItem(`sp_course_note_v1:${enrollmentId}:${videoId}`) || "";
+        const stored = parseStoredCourseNote(
+          localStorage.getItem(courseNoteCacheKey(enrollmentId, videoId))
+        );
+        existingHtml = stored.html;
+        localOnlyNote = stored.localOnly === true;
       } catch {}
-      if (!existingHtml) {
+      if (!existingHtml && !localOnlyNote) {
         const remote = await getCourseNote(enrollmentId, videoId).catch(() => ({ contentHtml: "" }));
         existingHtml = remote.contentHtml || "";
       }
       const nextHtml = `${existingHtml}${rowsHtml}<p></p>`;
-      const saved = await saveCourseNote(enrollmentId, videoId, nextHtml);
-      notifyCourseNoteUpdated(enrollmentId, videoId, saved.contentHtml || nextHtml);
+      if (localOnlyNote) {
+        notifyCourseNoteUpdated(enrollmentId, videoId, nextHtml, { localOnly: true });
+      } else {
+        const saved = await saveCourseNote(enrollmentId, videoId, nextHtml);
+        notifyCourseNoteUpdated(enrollmentId, videoId, saved.contentHtml || nextHtml, {
+          ts: saved.updatedAt ? Date.parse(saved.updatedAt) : undefined,
+        });
+      }
       setSavedNotesDone(true);
     } catch {}
   };
