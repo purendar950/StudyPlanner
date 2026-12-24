@@ -405,6 +405,7 @@ export async function generateCompleteVideoNotesStream(
     transcript?: string;
     existingHtml?: string;
     language?: string;
+    expectedChunks?: number;
     signal?: AbortSignal;
   },
   handlers: { onDelta: (text: string) => void; onDone: (res: CompleteNotesChunkResult) => void; onReset?: () => void }
@@ -425,13 +426,14 @@ export async function generateCompleteVideoNotesStream(
         finalize: Boolean(opts.finalize),
         transcript: opts.transcript ?? "",
         language: opts.language ?? "english",
+        expectedChunks: opts.expectedChunks,
         provider: activeProviderPayload(),
       }),
     }
   );
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => ({}));
-    throw new Error((data && (data.detail || data.error)) || `HTTP ${res.status}`);
+    throw Object.assign(new Error((data && (data.detail || data.error)) || `HTTP ${res.status}`), { status: res.status });
   }
   const reader = res.body.getReader();
   const dec = new TextDecoder();

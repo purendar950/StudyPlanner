@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { clearCheckpoint } from "@/lib/notes-resume";
 import {
   BookmarkPlus,
   BookOpenCheck,
@@ -451,6 +452,7 @@ export function CourseAiTutorTab({
           language,
         });
         lastRes = res;
+        clearCheckpoint(enrollmentId, videoId);
         hasTranscript = Boolean(res.hasTranscript);
         totalChunks = Number(res.totalChunks || 1);
         sectionOffset = Number(res.nextSectionNumber || sectionOffset + 1);
