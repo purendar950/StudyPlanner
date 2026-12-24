@@ -327,5 +327,86 @@ class AsyncTranscriptCascadeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any("fmt=json3" in u for _, u in fake.calls))
 
 
+class CompleteNotesPromptTests(unittest.IsolatedAsyncioTestCase):
+    TRANSCRIPT = "[00:00] Article 14 is equality before law\n[16:00] Article 21 is right to life"
+    PART_ONE = (
+        '<section class="sp-note-section"><div class="sp-note-sec-head"><span class="sp-note-num">1</span>'
+        '<h3 class="sp-note-sec-title">Article 14</h3></div>'
+        "<ul><li>Equality before law, 10<sup>2</sup> cases</li></ul></section>"
+    )
+
+    async def _generate(self, replies, **req):
+        requests = []
+
+        async def fake_chat(ai_req, user):
+            requests.append(ai_req)
+            return replies[len(requests) - 1]
+
+        self.delete = AsyncMock()
+        with (
+            patch.object(courses_router, "_require_paid_pass"),
+            patch.object(courses_router, "_ensure_course_owner", AsyncMock()),
+            patch.object(courses_router, "enforce_rate_limit", AsyncMock()),
+            patch.object(courses_router.db, "select", AsyncMock(return_value=([], 0))),
+            patch.object(courses_router.db, "delete", self.delete),
+            patch.object(
+                youtube_course,
+                "fetch_video_metadata",
+                AsyncMock(return_value={"title": "Polity", "description": "PROMO TEXT", "durationSec": 1800}),
+            ),
+            patch.object(courses_router, "ai_chat", fake_chat),
+        ):
+            res = await courses_router.generate_complete_video_notes(
+                "enr",
+                "AbCdEfGhIjK",
+                courses_router.CourseNotesGenReq(transcript=self.TRANSCRIPT, localOnly=True, **req),
+                user=SimpleNamespace(id="u1"),
+            )
+        return res, [r.messages[-1].content for r in requests]
+
+    async def test_summary_uses_full_notes_and_not_description(self):
+        res, prompts = await self._generate(
+            [{"reply": '<section class="sp-note-summary"><ul><li>Equality</li></ul></section>'}],
+            chunkIndex=2, sectionOffset=2, finalize=True, existingHtml=self.PART_ONE,
+        )
+        self.assertIn("- Equality before law, 10^2 cases", prompts[0])
+        self.assertNotIn("PROMO TEXT", prompts[0])
+        self.assertIn("sp-note-summary", res["contentHtml"])
+
+    async def test_later_part_sees_previous_sections_and_language(self):
+        _, prompts = await self._generate(
+            [{"reply": self.PART_ONE}],
+            chunkIndex=1, sectionOffset=2, existingHtml=self.PART_ONE, language="hindi",
+        )
+        self.assertIn("Sections Already Written:\n- Article 14", prompts[0])
+        self.assertIn("Equality before law", prompts[0])
+        self.assertIn("Devanagari", prompts[0])
+
+    async def test_first_part_keeps_account_copy_and_wraps_loose_html(self):
+        res, prompts = await self._generate([{"reply": "<h3>Article 14</h3><ul><li>Equality</li></ul>"}])
+        self.delete.assert_not_awaited()
+        self.assertNotIn("Already Written", prompts[0])
+        self.assertIn('<section class="sp-note-section"><h3>', res["contentHtml"])
+
+    async def test_split_segment_passes_first_half_to_second(self):
+        tx = "[00:00] Article 14 is equality\n[00:30] Article 21 is life"
+        _, prompts = await self._generate_with(tx)
+        self.assertEqual(len(prompts), 3)
+        self.assertNotIn("Already Written", prompts[1])
+        self.assertIn("Sections Already Written:\n- Article 14", prompts[2])
+
+    async def _generate_with(self, transcript):
+        with patch.object(self, "TRANSCRIPT", transcript):
+            return await self._generate(
+                [{"reply": "x", "finish_reason": "length"}, {"reply": self.PART_ONE}, {"reply": self.PART_ONE}]
+            )
+
+    def test_note_text_budget_covers_late_sections(self):
+        html_in = "".join(f"<section><h3>Topic {i}</h3><p>{'word ' * 500}</p></section>" for i in range(10))
+        text = courses_router._note_html_to_text(html_in, 2000)
+        self.assertLessEqual(len(text), 2100)
+        self.assertIn("Topic 9", text)
+
+
 if __name__ == "__main__":
     unittest.main()

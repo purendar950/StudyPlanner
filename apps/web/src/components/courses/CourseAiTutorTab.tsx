@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { MathText } from "@/components/MathText";
 import { formatAiMarkdown } from "@/lib/ai-client";
+import { backupNote, extractOwnNotes, readNotesLanguage } from "@/lib/course-note-versions";
 import {
   courseAiChatStream,
   courseNoteCacheKey,
@@ -432,6 +433,11 @@ export function CourseAiTutorTab({
     }
     setNotesBusy(true);
     try {
+      let current = parseStoredCourseNote(localStorage.getItem(courseNoteCacheKey(enrollmentId, videoId)));
+      if (!current.html) current = { html: (await getCourseNote(enrollmentId, videoId)).contentHtml || "", ts: Date.now() };
+      backupNote(enrollmentId, videoId, current);
+      const ownHtml = extractOwnNotes(current.html);
+      const language = readNotesLanguage();
       let chunkIndex: number | null = 0;
       let sectionOffset = 1;
       let totalChunks = 0;
@@ -442,12 +448,13 @@ export function CourseAiTutorTab({
           chunkIndex,
           sectionOffset,
           existingHtml: lastRes?.contentHtml || "",
+          language,
         });
         lastRes = res;
         hasTranscript = Boolean(res.hasTranscript);
         totalChunks = Number(res.totalChunks || 1);
         sectionOffset = Number(res.nextSectionNumber || sectionOffset + 1);
-        notifyCourseNoteUpdated(enrollmentId, videoId, res.contentHtml, {
+        notifyCourseNoteUpdated(enrollmentId, videoId, ownHtml + res.contentHtml, {
           ts: res.updatedAt ? Date.parse(res.updatedAt) : undefined,
           localOnly: true,
         });
@@ -459,9 +466,10 @@ export function CourseAiTutorTab({
           sectionOffset,
           finalize: true,
           existingHtml: lastRes?.contentHtml || "",
+          language,
         });
         lastRes = fin;
-        notifyCourseNoteUpdated(enrollmentId, videoId, fin.contentHtml, {
+        notifyCourseNoteUpdated(enrollmentId, videoId, ownHtml + fin.contentHtml, {
           ts: fin.updatedAt ? Date.parse(fin.updatedAt) : undefined,
           localOnly: true,
         });
