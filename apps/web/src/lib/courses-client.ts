@@ -438,10 +438,54 @@ export async function generateCompleteVideoNotesStream(
   }
 }
 
+/** One lecture note in localStorage: HTML plus the time it was written.
+ * Generated notes are saved server-side after every chunk (Supabase
+ * course_notes is the source of truth); this cache makes reloads instant
+ * and keeps offline edits safe — see pickLoadedCourseNote. */
+export interface StoredCourseNote {
+  html: string;
+  ts: number;
+}
+export function courseNoteCacheKey(enrollmentId: string, videoId: string): string {
+  return `sp_course_note_v1:${enrollmentId}:${videoId}`;
+}
+export function formatStoredCourseNote(html: string, ts: number): string {
+  return JSON.stringify({ v: 1, ts, html });
+}
+export function parseStoredCourseNote(raw: string | null): StoredCourseNote {
+  if (!raw) return { html: "", ts: 0 };
+  try {
+    const p = JSON.parse(raw) as { v?: number; ts?: unknown; html?: unknown };
+    if (p && typeof p === "object" && p.v === 1 && typeof p.html === "string") {
+      return { html: p.html, ts: typeof p.ts === "number" && Number.isFinite(p.ts) ? p.ts : 0 };
+    }
+  } catch {}
+  // Legacy plain-HTML entries (written before timestamps existed): oldest.
+  return { html: raw, ts: 0 };
+}
+/**
+ * Decide which copy of a note wins after load: the local cache or the server.
+ * A strictly newer local copy wins (e.g. an edit saved offline whose server
+ * PUT failed) and the caller re-saves it; otherwise the server copy wins —
+ * including an empty server copy (note was cleared on another device).
+ */
+export function pickLoadedCourseNote(
+  local: StoredCourseNote,
+  remoteHtml: string,
+  remoteUpdatedAt: string | null
+): { html: string; source: "local" | "remote" } {
+  const remoteTs = remoteUpdatedAt ? Date.parse(remoteUpdatedAt) : NaN;
+  const hasRemoteTs = Number.isFinite(remoteTs);
+  if (local.html !== remoteHtml && (!hasRemoteTs ? Boolean(local.html) : local.ts > remoteTs)) {
+    return { html: local.html, source: "local" };
+  }
+  if (hasRemoteTs || remoteHtml) return { html: remoteHtml, source: "remote" };
+  return { html: local.html, source: "local" };
+}
 export function notifyCourseNoteUpdated(enrollmentId: string, videoId: string, contentHtml: string): void {
   try {
     if (typeof window !== "undefined") {
-      localStorage.setItem(`sp_course_note_v1:${enrollmentId}:${videoId}`, contentHtml);
+      localStorage.setItem(courseNoteCacheKey(enrollmentId, videoId), formatStoredCourseNote(contentHtml, Date.now()));
       window.dispatchEvent(
         new CustomEvent("sp-course-note-updated", { detail: { enrollmentId, videoId, contentHtml } })
       );

@@ -24,9 +24,14 @@ import {
   X,
 } from "lucide-react";
 import {
+  courseNoteCacheKey,
+  formatStoredCourseNote,
   getCourseNote,
   notifyCourseNoteUpdated,
+  parseStoredCourseNote,
+  pickLoadedCourseNote,
   saveCourseNote,
+  type StoredCourseNote,
 } from "@/lib/courses-client";
 import {
   dismissNotesJob,
@@ -102,22 +107,20 @@ function fmtTag(secTotal: number): string {
     : `[${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}]`;
 }
 
-function noteCacheKey(enrollmentId: string, videoId: string): string {
-  return `sp_course_note_v1:${enrollmentId}:${videoId}`;
-}
-
-function readLocalNote(enrollmentId: string, videoId: string): string {
+function readLocalNote(enrollmentId: string, videoId: string): StoredCourseNote {
   try {
-    return typeof window !== "undefined" ? localStorage.getItem(noteCacheKey(enrollmentId, videoId)) || "" : "";
+    return typeof window !== "undefined"
+      ? parseStoredCourseNote(localStorage.getItem(courseNoteCacheKey(enrollmentId, videoId)))
+      : { html: "", ts: 0 };
   } catch {
-    return "";
+    return { html: "", ts: 0 };
   }
 }
 
-function writeLocalNote(enrollmentId: string, videoId: string, html: string): void {
+function writeLocalNote(enrollmentId: string, videoId: string, html: string, ts: number = Date.now()): void {
   try {
     if (typeof window !== "undefined") {
-      localStorage.setItem(noteCacheKey(enrollmentId, videoId), html);
+      localStorage.setItem(courseNoteCacheKey(enrollmentId, videoId), formatStoredCourseNote(html, ts));
     }
   } catch {}
 }
@@ -171,7 +174,8 @@ export function NotesTab({
     loadedRef.current = false;
     dirtyRef.current = false;
 
-    const cached = cleanLoadedNoteHtml(readLocalNote(enrollmentId, videoId));
+    const localNote = readLocalNote(enrollmentId, videoId);
+    const cached = cleanLoadedNoteHtml(localNote.html);
     const hasCachedText = cached.replace(/<[^>]*>/g, "").trim().length > 0;
     if (hasCachedText) {
       setHtmlState(cached);
@@ -187,12 +191,21 @@ export function NotesTab({
       .then((res) => {
         if (!alive) return;
         const remote = cleanLoadedNoteHtml(res.contentHtml || "");
-        const hasRemote = remote.replace(/<[^>]*>/g, "").trim().length > 0;
-        const finalHtml = dirtyRef.current ? (editorRef.current?.innerHTML || cached) : (hasRemote ? remote : cached);
+        // Newer local copy wins over a stale server copy (offline edits) and is
+        // re-saved below; otherwise the server copy wins and refreshes the cache.
+        const picked = dirtyRef.current
+          ? { html: editorRef.current?.innerHTML || cached, source: "local" as const }
+          : pickLoadedCourseNote({ html: cached, ts: localNote.ts }, remote, res.updatedAt);
+        const finalHtml = picked.html;
         const hasFinal = finalHtml.replace(/<[^>]*>/g, "").trim().length > 0;
         setHtmlState(finalHtml);
         setStarted(hasFinal);
-        if (hasRemote) writeLocalNote(enrollmentId, videoId, remote);
+        if (picked.source === "remote") {
+          const remoteTs = res.updatedAt ? Date.parse(res.updatedAt) : NaN;
+          writeLocalNote(enrollmentId, videoId, remote, Number.isFinite(remoteTs) ? remoteTs : Date.now());
+        } else if (!dirtyRef.current && finalHtml !== remote) {
+          void persistNow(finalHtml);
+        }
         if (editorRef.current && !dirtyRef.current) {
           editorRef.current.innerHTML = finalHtml;
         }
@@ -217,7 +230,7 @@ export function NotesTab({
         void saveCourseNote(enrollmentId, videoId, latest).catch(() => {});
       }
     };
-  }, [enrollmentId, videoId]);
+  }, [enrollmentId, videoId, persistNow]);
 
   useEffect(() => {
     if (started && editorRef.current && editorRef.current.innerHTML !== htmlState) {
