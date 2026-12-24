@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   clearCourseNoteDraft,
+  clearCoursePosition,
   courseNoteDraftKey,
+  coursePositionKey,
   extractOutlineTopics,
   formatStoredCourseNote,
   getActiveChapter,
@@ -9,8 +11,10 @@ import {
   pickLoadedCourseNote,
   readCachedVideoMetaMap,
   readCourseNoteDraft,
+  readCoursePosition,
   writeCachedVideoMeta,
   writeCourseNoteDraft,
+  writeCoursePosition,
 } from "../courses-client";
 
 function createMemoryStorage() {
@@ -158,5 +162,26 @@ describe("course note local cache (timestamped)", () => {
     expect(readCourseNoteDraft("e1", "v2", store)).toEqual({ html: "", ts: 0 });
     clearCourseNoteDraft("e1", "v1", store);
     expect(readCourseNoteDraft("e1", "v1", store)).toEqual({ html: "", ts: 0 });
+  });
+
+  it("round-trips the playback resume position and clears it on completion", () => {
+    const mem = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    };
+    expect(readCoursePosition("e1", "v1", store)).toBeNull();
+    writeCoursePosition("e1", "v1", 754.9, store);
+    const saved = readCoursePosition("e1", "v1", store);
+    expect(saved?.sec).toBe(754);
+    expect(saved?.ts).toBeGreaterThan(0);
+    expect(mem.has(coursePositionKey("e1", "v1"))).toBe(true);
+    // Positions are per-video independent.
+    expect(readCoursePosition("e1", "v2", store)).toBeNull();
+    writeCoursePosition("e1", "v1", -5, store);
+    expect(readCoursePosition("e1", "v1", store)?.sec).toBe(754);
+    clearCoursePosition("e1", "v1", store);
+    expect(readCoursePosition("e1", "v1", store)).toBeNull();
   });
 });
