@@ -1,6 +1,10 @@
 """Unit tests for YouTube course parsing, transcript cascade, note HTML sanitization, and paid gating."""
+import importlib.util
 import json
+import re
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -137,6 +141,43 @@ class YouTubeCourseParserTests(unittest.TestCase):
         )
         self.assertNotIn("[MM:SS]", norm)
         self.assertEqual(norm.count('class="sp-note-ts"'), 1)
+
+    def test_missing_section_stamp_lies_between_neighbours(self):
+        sec = '<section class="sp-note-section"><h3>T</h3>{}<p>x</p></section>'
+        pill = '<strong data-timestamp="[{0}]" class="sp-note-ts">[{0}]</strong>'
+        raw = sec.format(pill.format("10:00")) + sec.format("") + sec.format(pill.format("12:00"))
+        seg = "\n".join(f"[{m:02d}:00] line" for m in range(0, 15))
+        norm = courses_router._normalize_generated_note_html(raw, min_ts=0, max_ts=840, seg_text=seg)
+        self.assertEqual(re.findall(r'data-timestamp="\[([^\]]+)', norm), ["10:00", "11:00", "12:00"])
+
+    def test_no_transcript_keeps_only_chapter_times(self):
+        raw = (
+            '<section class="sp-note-section"><h3>A</h3><strong data-timestamp="[05:00]">[05:00]</strong></section>'
+            '<section class="sp-note-section"><h3>B</h3><strong data-timestamp="[07:13]">[07:13]</strong></section>'
+        )
+        norm = courses_router._normalize_generated_note_html(raw, allowed_secs={0, 300}, fill_missing=False)
+        self.assertEqual(re.findall(r'data-timestamp="\[([^\]]+)', norm), ["05:00"])
+
+    def test_repair_hour_minute_stamps(self):
+        old_helper = "\n".join(f"[{m // 60:02d}:{m % 60:02d}] line {m} {i}" for m in range(90) for i in range(3))
+        for duration in (5400, 0):
+            fixed = youtube_course.repair_hour_minute_stamps(old_helper, duration)
+            self.assertIn("[12:20] line 12 1", fixed)
+            self.assertIn("[1:15:40] line 75 2", fixed)
+
+    def test_repair_leaves_real_minute_second_stamps_alone(self):
+        for step, duration in ((20, 3000), (20, 0), (1, 60), (30, 50)):
+            tx = youtube_course.format_transcript_segments([(s, f"w{s}") for s in range(0, duration or 3000, step)])
+            self.assertEqual(youtube_course.repair_hour_minute_stamps(tx, duration), tx)
+
+    def test_phone_helper_writes_minutes_and_seconds(self):
+        path = Path(__file__).resolve().parents[3] / "scripts" / "transcript_server.py"
+        spec = importlib.util.spec_from_file_location("transcript_server", path)
+        helper = importlib.util.module_from_spec(spec)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"TRANSCRIPT_CACHE": tmp}):
+            spec.loader.exec_module(helper)
+        vtt = "WEBVTT\n\n00:12:34.000 --> 00:12:36.000\nfirst\n\n01:02:03.000 --> 01:02:05.000\nsecond\n"
+        self.assertEqual(helper.parse_vtt(vtt), "[12:34] first\n[1:02:03] second")
 
     def test_split_segment_in_half(self):
         seg = "[10:00] First line\n[12:00] Second line\n[14:00] Third line\n[16:00] Fourth line"
@@ -381,6 +422,14 @@ class CompleteNotesPromptTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Sections Already Written:\n- Article 14", prompts[0])
         self.assertIn("Equality before law", prompts[0])
         self.assertIn("Devanagari", prompts[0])
+
+    async def test_old_phone_transcript_gives_real_lecture_times(self):
+        tx = "\n".join(f"[00:{m:02d}] minute {m}" for m in range(30) for _ in range(3))
+        reply = self.PART_ONE.replace("</h3>", '</h3><strong data-timestamp="[12:00]">[12:00]</strong>')
+        with patch.object(self, "TRANSCRIPT", tx):
+            res, prompts = await self._generate([{"reply": reply}])
+        self.assertIn("[12:00] minute 12", prompts[0])
+        self.assertIn('data-timestamp="[12:00]"', res["contentHtml"])
 
     async def test_first_part_keeps_account_copy_and_wraps_loose_html(self):
         res, prompts = await self._generate([{"reply": "<h3>Article 14</h3><ul><li>Equality</li></ul>"}])

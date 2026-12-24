@@ -182,12 +182,16 @@ def _normalize_generated_note_html(
     min_ts: int | None = None,
     max_ts: int | None = None,
     seg_text: str = "",
+    allowed_secs: set[int] | None = None,
+    fill_missing: bool = True,
 ) -> str:
     """Repair mojibake, strip fences, linkify valid [MM:SS] tags, and sanitize AI note HTML.
 
     Timestamp hygiene: literal [MM:SS] placeholders are dropped, surviving
     in-range stamps are snapped to real transcript times of the segment, and
-    every section is guaranteed one in-range pill (interpolated when missing).
+    every section is guaranteed one in-range pill (estimated from its neighbours
+    when missing). Without a transcript, pass allowed_secs (the only trustworthy
+    times) and fill_missing=False so no time is ever made up.
     """
     text = fix_mojibake(str(raw or "")).strip()
     fence = re.search(r"```(?:html)?\s*([\s\S]*?)```", text, re.I)
@@ -260,6 +264,8 @@ def _normalize_generated_note_html(
         sec = _parse_stamp_sec(m.group(2))
         if sec is None:
             return m.group(0)
+        if allowed_secs is not None and sec not in allowed_secs:
+            return ""
         snapped = sec
         if line_secs:
             snapped = min(line_secs, key=lambda t: abs(t - sec))
@@ -274,13 +280,27 @@ def _normalize_generated_note_html(
         flags=re.I,
     )
     chunks = re.split(r'(?=<section\b)', text)
-    total_sections = sum(1 for c in chunks if c.startswith("<section"))
-    sec_idx = 0
-    for ci, c in enumerate(chunks):
-        if not c.startswith("<section"):
-            continue
-        if "data-timestamp" not in c:
-            pill = _stamp_pill(lo + (hi - lo) * sec_idx // max(1, total_sections))
+    section_idxs = [i for i, c in enumerate(chunks) if c.startswith("<section")] if fill_missing else []
+    starts: list[int | None] = []
+    for ci in section_idxs:
+        stamp = _TS_ATTR_RE.search(chunks[ci])
+        starts.append(_parse_stamp_sec(stamp.group(1)) if stamp else None)
+    for pos, ci in enumerate(section_idxs):
+        c = chunks[ci]
+        if starts[pos] is None:
+            # Sections follow lecture order, so a missing time lies between its neighbours.
+            later = next((j for j in range(pos + 1, len(starts)) if starts[j] is not None), None)
+            before = starts[pos - 1] if pos else None
+            after = starts[later] if later is not None else hi
+            if before is None:
+                est = lo
+            else:
+                gaps = (later if later is not None else len(starts)) - pos + 1
+                est = before + max(0, (after or 0) - before) // gaps
+            if line_secs:
+                est = min(line_secs, key=lambda t, est=est: abs(t - est))
+            starts[pos] = est
+            pill = _stamp_pill(est)
             if "sp-note-sec-head" in c:
                 c = c.replace("</div>", pill + "</div>", 1)
             elif "<h3" in c:
@@ -288,7 +308,6 @@ def _normalize_generated_note_html(
             else:
                 c = re.sub(r"(<section\b[^>]*>)", lambda m, pill=pill: m.group(1) + pill, c, count=1)
             chunks[ci] = c
-        sec_idx += 1
     text = "".join(chunks)
     normalized = _wrap_bare_tables(text)
     return sanitize_note_html(normalized)
@@ -1313,8 +1332,12 @@ async def generate_complete_video_notes(
     desc = str(meta.get("description") or db_row.get("description") or "").strip()
     dur_sec = int(meta.get("durationSec") or db_row.get("duration_sec") or 0)
     chapters = meta.get("chapters") or db_row.get("chapters_json") or []
-    full_tx = supplied_tx or str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "").strip()
+    full_tx = (
+        youtube_course.repair_hour_minute_stamps(supplied_tx, dur_sec)
+        or str(meta.get("transcriptFull") or meta.get("transcriptPreview") or "").strip()
+    )
     chap_lines = "\n".join(f"[{c.get('timeStr')}] {c.get('title')}" for c in chapters[:60] if isinstance(c, dict))
+    chap_titles = "\n".join(f"- {c.get('title')}" for c in chapters[:60] if isinstance(c, dict))
 
     windows = (
         youtube_course.split_transcript_into_windows(full_tx, window_sec=900, max_window_chars=9000)
@@ -1390,7 +1413,7 @@ async def generate_complete_video_notes(
             f"({seg_label}) of this lecture.\n"
             f"Lecture Title: {title}\n"
             f"Start section numbering strictly at: {sec_offset}\n"
-            + (f"Lecture Chapters (for topic names only, not a source of facts):\n{chap_lines}\n\n" if chap_lines else "")
+            + (f"Lecture Chapters (for topic names only, not a source of facts):\n{chap_titles}\n\n" if chap_titles else "")
             + previous_notes
             + f"Timestamped Transcript Segment ({seg_label}):\n{seg_text}\n\n"
             "STRICT CONTENT RULES:\n"
@@ -1407,8 +1430,8 @@ async def generate_complete_video_notes(
             "- For awards, give winner, year, field, awarding body and first recipient, only if taught.\n"
             "- Mark unclear names or numbers \"[verify]\". Never guess.\n"
             "- Create a new section only when the topic changes.\n"
-            "- Replace every [MM:SS] placeholder with the real timestamp of the moment that topic is "
-            "discussed, picked from this segment's transcript line stamps.\n"
+            "- Replace every [MM:SS] placeholder with the stamp copied exactly from the transcript line where the "
+            "teacher STARTS that topic or question. Never estimate a time or reuse an earlier topic's stamp.\n"
             f"- Use ONLY timestamps within this segment ({seg_label}).\n"
             "- Keep STRICT lecture-order chronology (exact order taught by the teacher).\n"
             "- ONE crisp, scannable fact per <li> bullet (short, bold key term at start).\n"
@@ -1519,6 +1542,7 @@ async def generate_complete_video_notes(
             + f"\nLANGUAGE: {language_rule}\n"
             + "\nHTML RULES (HTML ONLY, no markdown fences ```, no <html>/<body>):\n"
             "- Number sections sequentially using <section class=\"sp-note-section\"> with <div class=\"sp-note-sec-head\"><span class=\"sp-note-num\">1</span><h3 class=\"sp-note-sec-title\">Title</h3><strong data-timestamp=\"[MM:SS]\" class=\"sp-note-ts\">[MM:SS]</strong></div>.\n"
+            "- Use only times listed in the chapter breakdown. If a topic has no listed time, leave out its timestamp tag.\n"
             "- One crisp fact per <li> bullet. Use <table class=\"sp-note-table\"> only to compare 3+ items.\n"
             "- Use callout boxes: sp-note-formula, sp-note-trap, sp-note-exception, sp-note-mnemonic.\n"
             "- End with <section class=\"sp-note-summary\"> Quick Revision Checklist.\n"
@@ -1553,13 +1577,15 @@ async def generate_complete_video_notes(
         if pre_normalized:
             chunk_html = sanitize_note_html(reply)
         else:
-            min_ts = 0 if dur_sec > 0 else None
-            max_ts = dur_sec if dur_sec > 0 else None
+            if body.finalize:
+                known_secs = {_parse_stamp_sec(t) or 0 for t in _TS_ATTR_RE.findall(existing_html)}
+            else:
+                known_secs = {int(c.get("time") or 0) for c in chapters if isinstance(c, dict)}
             chunk_html = _normalize_generated_note_html(
                 str(reply or ""),
                 title=title if body.chunkIndex == 0 else "",
-                min_ts=min_ts,
-                max_ts=max_ts,
+                allowed_secs=known_secs,
+                fill_missing=False,
             )
         if not chunk_html.replace(" ", ""):
             raise HTTPException(status_code=502, detail="Could not generate structured notes — please retry.")

@@ -513,6 +513,42 @@ def format_transcript_segments(segments: list[tuple[int, str]], max_chars: int =
     return "\n".join(lines)[:max_chars]
 
 
+def repair_hour_minute_stamps(transcript: str, duration_sec: int = 0) -> str:
+    """Fix transcripts from older phone helpers, which stamped lines [HH:MM] instead of [MM:SS].
+
+    Seconds were never recorded, so lines sharing a minute are spread evenly across it.
+    """
+    lines = [ln.strip() for ln in str(transcript or "").splitlines() if ln.strip()]
+    parsed: list[tuple[int, str]] = []
+    for ln in lines:
+        m = re.match(r"^\[(\d{2}):([0-5]\d)\]\s*(.*)$", ln)
+        if not m:
+            return transcript
+        parsed.append((int(m.group(1)) * 60 + int(m.group(2)), m.group(3)))
+    if len(parsed) < 10:  # too little evidence to tell the two formats apart
+        return transcript
+    per_minute: dict[int, int] = {}
+    for minute, _ in parsed:
+        per_minute[minute] = per_minute.get(minute, 0) + 1
+    last_sec = max(per_minute) * 60
+    if duration_sec:
+        # Read as MM:SS, such a transcript would end within the first 1/60th of the video.
+        is_hour_minute = last_sec <= duration_sec + 60 and (
+            last_sec >= duration_sec // 2 or len(parsed) >= 2 * len(per_minute)
+        )
+    else:
+        is_hour_minute = len(parsed) >= 3 * len(per_minute)
+    if not is_hour_minute:
+        return transcript
+    seen: dict[int, int] = {}
+    segs: list[tuple[int, str]] = []
+    for minute, txt in parsed:
+        idx = seen.get(minute, 0)
+        seen[minute] = idx + 1
+        segs.append((minute * 60 + 60 * idx // per_minute[minute], txt))
+    return format_transcript_segments(segs)
+
+
 def parse_json3_transcript(raw_json: str, max_chars: int = 450000) -> str:
     """Parse YouTube &fmt=json3 caption payload into grouped timestamped transcript lines."""
     try:
@@ -1232,7 +1268,7 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
 
     # Fallback 4: the user's own Termux transcript server (residential IP)
     if include_transcript and not transcript_full:
-        transcript_full = await _fetch_transcript_via_service(vid, client)
+        transcript_full = repair_hour_minute_stamps(await _fetch_transcript_via_service(vid, client), duration_sec)
 
     # Fallback 5: yt-dlp subtitle extraction (keeps up with YouTube client changes)
     if include_transcript and not transcript_full:

@@ -22,7 +22,7 @@ Endpoints:
     GET /transcript?video=<id>        -> {"video": id, "lang": "hi", "chars": N, "transcript": "..."}
                                          (header X-Api-Key required if TRANSCRIPT_SECRET is set)
 
-Results are cached on disk (~/.cache/transcript_server/<id>.json), so repeat
+Results are cached on disk (~/.cache/transcript_server/<id>.v2.json), so repeat
 requests are instant and cost no YouTube traffic.
 """
 from __future__ import annotations
@@ -86,7 +86,9 @@ def parse_vtt(raw: str, max_chars: int = 450000) -> str:
     out: list[str] = []
     total = 0
     for sec, txt in segs:
-        line = f"[{sec // 3600:02d}:{(sec % 3600) // 60:02d}] {txt}"
+        hours, mins, secs = sec // 3600, (sec % 3600) // 60, sec % 60
+        stamp = f"{hours}:{mins:02d}:{secs:02d}" if hours else f"{mins:02d}:{secs:02d}"
+        line = f"[{stamp}] {txt}"
         out.append(line)
         total += len(line) + 1
         if total >= max_chars:
@@ -185,7 +187,8 @@ class Handler(BaseHTTPRequestHandler):
         if not vid or not re.fullmatch(r"[A-Za-z0-9_-]{11}", vid):
             return self._json(400, {"error": "valid 11-char video id required"})
 
-        cache_file = CACHE_DIR / f"{vid}.json"
+        # v2: older cache files hold hour:minute stamps without seconds.
+        cache_file = CACHE_DIR / f"{vid}.v2.json"
         if cache_file.is_file():
             try:
                 data = json.loads(cache_file.read_text(encoding="utf-8"))
