@@ -450,6 +450,23 @@ class CompleteNotesPromptTests(unittest.IsolatedAsyncioTestCase):
                 [{"reply": "x", "finish_reason": "length"}, {"reply": self.PART_ONE}, {"reply": self.PART_ONE}]
             )
 
+    async def test_transcript_without_times_never_gets_timestamps(self):
+        reply = self.PART_ONE.replace("</h3>", '</h3><strong data-timestamp="[00:00]">[00:00]</strong>')
+        with patch.object(self, "TRANSCRIPT", "Article 14 is equality before law\nArticle 21 is right to life"):
+            res, prompts = await self._generate([{"reply": reply}])
+        self.assertIn("This transcript has no times", prompts[0])
+        self.assertNotIn("data-timestamp", res["contentHtml"])
+        self.assertEqual(res["coverageLabel"], "Part 1 of 1")
+
+    async def test_resume_refuses_a_different_or_missing_transcript(self):
+        part = {"chunkIndex": 1, "sectionOffset": 2, "existingHtml": self.PART_ONE}
+        res, _ = await self._generate([{"reply": self.PART_ONE}], expectedChunks=2, **part)
+        self.assertTrue(res["ok"])
+        for transcript, status in (("[00:00] Something else", 409), ("", 503)):
+            with patch.object(self, "TRANSCRIPT", transcript), self.assertRaises(HTTPException) as ctx:
+                await self._generate([], expectedChunks=2, **part)
+            self.assertEqual(ctx.exception.status_code, status)
+
     def test_note_text_budget_covers_late_sections(self):
         html_in = "".join(f"<section><h3>Topic {i}</h3><p>{'word ' * 500}</p></section>" for i in range(10))
         text = courses_router._note_html_to_text(html_in, 2000)

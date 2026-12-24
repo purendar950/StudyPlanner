@@ -501,6 +501,9 @@ class CourseNotesGenReq(BaseModel):
     # its DB copy. Any note already saved to the account is left untouched.
     localOnly: bool = False
     existingHtml: str = Field(default="", max_length=3_000_000)
+    # Part count of the run being continued. A different transcript splits into
+    # different parts, so continuing by index would skip or repeat the lecture.
+    expectedChunks: int | None = Field(default=None, ge=1, le=1000)
     language: Literal["english", "hindi", "hinglish"] = "english"
     provider: CustomProviderConfig | None = None
 
@@ -1346,6 +1349,16 @@ async def generate_complete_video_notes(
     )
     total_chunks = len(windows)
     has_transcript = total_chunks > 0
+    has_stamps = bool(re.search(r"^\[(?:\d+:)?\d{1,2}:\d{2}\]", full_tx, re.M))
+    if body.expectedChunks is not None and body.expectedChunks != total_chunks:
+        if not has_transcript:
+            raise HTTPException(
+                status_code=503, detail="The lecture transcript is not available right now. Please try again shortly."
+            )
+        raise HTTPException(
+            status_code=409,
+            detail="The transcript for this lecture has changed, so these notes cannot be continued. Please regenerate them.",
+        )
 
     existing_html = ""
     if body.chunkIndex > 0 or body.finalize:
@@ -1415,7 +1428,7 @@ async def generate_complete_video_notes(
             f"Start section numbering strictly at: {sec_offset}\n"
             + (f"Lecture Chapters (for topic names only, not a source of facts):\n{chap_titles}\n\n" if chap_titles else "")
             + previous_notes
-            + f"Timestamped Transcript Segment ({seg_label}):\n{seg_text}\n\n"
+            + f"{'Timestamped ' if has_stamps else ''}Transcript Segment ({seg_label}):\n{seg_text}\n\n"
             "STRICT CONTENT RULES:\n"
             f"- {language_rule}\n"
             + (
@@ -1430,10 +1443,14 @@ async def generate_complete_video_notes(
             "- For awards, give winner, year, field, awarding body and first recipient, only if taught.\n"
             "- Mark unclear names or numbers \"[verify]\". Never guess.\n"
             "- Create a new section only when the topic changes.\n"
-            "- Replace every [MM:SS] placeholder with the stamp copied exactly from the transcript line where the "
-            "teacher STARTS that topic or question. Never estimate a time or reuse an earlier topic's stamp.\n"
-            f"- Use ONLY timestamps within this segment ({seg_label}).\n"
-            "- Keep STRICT lecture-order chronology (exact order taught by the teacher).\n"
+            + (
+                "- Replace every [MM:SS] placeholder with the stamp copied exactly from the transcript line where the "
+                "teacher STARTS that topic or question. Never estimate a time or reuse an earlier topic's stamp.\n"
+                f"- Use ONLY timestamps within this segment ({seg_label}).\n"
+                if has_stamps
+                else "- This transcript has no times. Leave out every timestamp tag and never write a time.\n"
+            )
+            + "- Keep STRICT lecture-order chronology (exact order taught by the teacher).\n"
             "- ONE crisp, scannable fact per <li> bullet (short, bold key term at start).\n"
             "- DO NOT write a summary/conclusion section yet (only at the very end of the lecture).\n"
             "- Use REAL Unicode symbols (≈, −, →, ×, ÷, °, ≤, ≥, ±) and <sub>/<sup> for formulas (e.g. H<sub>2</sub>O, SO<sub>4</sub><sup>2−</sup>).\n\n"
@@ -1513,6 +1530,8 @@ async def generate_complete_video_notes(
                 "updatedAt": datetime.now(timezone.utc).isoformat(),
             }
         active_win = windows[body.chunkIndex]
+        if not has_stamps:
+            active_win = {**active_win, "label": f"Part {body.chunkIndex + 1} of {total_chunks}"}
         coverage_label = str(active_win["label"])
         next_chunk_index = body.chunkIndex + 1 if (body.chunkIndex + 1) < total_chunks else None
         if body.chunkIndex == 0:
@@ -1641,6 +1660,11 @@ async def generate_complete_video_notes(
             "model": model,
         }
 
+    def _stamp_rules(seg: dict[str, Any]) -> dict[str, Any]:
+        if not has_stamps:
+            return {"allowed_secs": set(), "fill_missing": False}
+        return {"min_ts": int(seg["startSec"]), "max_ts": int(seg["endSec"]), "seg_text": str(seg["text"])}
+
     async def _stream_segment(
         seg: dict[str, Any],
         sec_offset: int,
@@ -1703,9 +1727,7 @@ async def generate_complete_video_notes(
         norm_html = _normalize_generated_note_html(
             "".join(acc),
             title=title if (body.chunkIndex == 0 and sec_offset == body.sectionOffset) else "",
-            min_ts=int(seg["startSec"]),
-            max_ts=int(seg["endSec"]),
-            seg_text=str(seg["text"]),
+            **_stamp_rules(seg),
         )
         state["html"] = norm_html
         state["next_sec"] = sec_offset + _count_sections(norm_html, is_finalize=False)
@@ -1745,9 +1767,7 @@ async def generate_complete_video_notes(
         norm_html = _normalize_generated_note_html(
             str(ai_res.get("reply") or ""),
             title=title if (body.chunkIndex == 0 and sec_offset == body.sectionOffset) else "",
-            min_ts=int(seg["startSec"]),
-            max_ts=int(seg["endSec"]),
-            seg_text=str(seg["text"]),
+            **_stamp_rules(seg),
         )
         return (
             norm_html,

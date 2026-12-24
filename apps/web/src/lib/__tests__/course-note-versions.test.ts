@@ -45,6 +45,7 @@ describe("regenerating notes", () => {
     const stream = vi.spyOn(client, "generateCompleteVideoNotesStream").mockImplementation(async (_e, _v, _o, h) => {
       h.onDone({ ok: true, contentHtml: NEW_AI, nextChunkIndex: null, totalChunks: 1, hasTranscript: false, updatedAt: "" });
     });
+    vi.spyOn(client, "getTranscriptSnippet").mockResolvedValue({ videoId: "v", timestamp: 0, timeStr: "", snippet: "hi" });
     await startNotesJob({ enrollmentId: "e", videoId: "v", existingHtml: OWN + OLD_AI, language: "hinglish" });
     expect(stream.mock.calls[0][2]).toMatchObject({ existingHtml: "", language: "hinglish" });
     const saved = client.parseStoredCourseNote(localStorage.getItem(client.courseNoteCacheKey("e", "v")));

@@ -18,6 +18,7 @@ beforeEach(() => {
     contentHtml: OWN,
     updatedAt: "2026-01-01T00:00:00Z",
   } as Awaited<ReturnType<typeof client.getCourseNote>>);
+  vi.spyOn(client, "getTranscriptSnippet").mockResolvedValue({ videoId: "v", timestamp: 0, timeStr: "", snippet: "hi" });
   vi.spyOn(client, "saveCourseNote").mockResolvedValue({
     contentHtml: OWN,
     updatedAt: "2026-01-02T00:00:00Z",
@@ -132,5 +133,80 @@ describe("NotesTab following the video", () => {
     await waitFor(() => expect(editorHtml()).toBe(html));
     view.rerender(tab(60));
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
+
+describe("NotesTab unfinished notes", () => {
+  const part = (n: number, text = `part ${n}`) =>
+    `<section class="sp-note-section"><span class="sp-note-num">${n}</span><p>${text}</p></section>`;
+  const summary = '<section class="sp-note-summary"><p>sum</p></section>';
+  type Stream = typeof client.generateCompleteVideoNotesStream;
+  const writePart: Stream = async (_e, _v, o, h) => {
+    const n = (o.chunkIndex ?? 0) + 1;
+    h.onDone({
+      ok: true, contentHtml: (o.existingHtml || "") + part(n), nextChunkIndex: n < 3 ? n : null, totalChunks: 3,
+      nextSectionNumber: n + 1, hasTranscript: true, updatedAt: "",
+    });
+  };
+
+  it("resumes at the part that was cut off, keeping edits to finished parts", async () => {
+    const stream = vi.spyOn(client, "generateCompleteVideoNotesStream").mockImplementation(async (e, v, o, h) => {
+      if (o.chunkIndex !== 2) return writePart(e, v, o, h);
+      h.onDelta(part(3, "cut off here and not finished"));
+      throw Object.assign(new Error("Daily limit"), { status: 403 });
+    });
+    const finalize = vi.spyOn(client, "generateCompleteVideoNotes").mockImplementation(async (_e, _v, o) => ({
+      ok: true, contentHtml: (o?.existingHtml || "") + summary, updatedAt: "", hasTranscript: true,
+    }));
+    await openAndConfirm();
+    await waitFor(() => expect(screen.getByText(/2 of 3 parts are written/)).toBeTruthy());
+    expect(editorHtml()).toBe(OWN + part(1) + part(2));
+    cleanup();
+    dismissNotesJob();
+
+    const edited = OWN + part(1, "my edit") + part(2) + part(3, "cut off");
+    localStorage.setItem(client.courseNoteCacheKey("e", "v"), client.formatStoredCourseNote(edited, Date.now(), true));
+    stream.mockClear().mockImplementation(writePart);
+    render(<NotesTab enrollmentId="e" videoId="v" isPaid onGetTimestamp={() => 0} onSeekTo={() => {}} />);
+    fireEvent.click(await screen.findByText("Resume"));
+    await waitFor(() => expect(editorHtml()).toBe(OWN + part(1, "my edit") + part(2) + part(3) + summary));
+    expect(stream).toHaveBeenCalledTimes(1);
+    expect(stream.mock.calls[0][2]).toMatchObject({ chunkIndex: 2, sectionOffset: 3, expectedChunks: 3, language: "hindi" });
+    expect(finalize).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByText("Resume")).toBeNull());
+  });
+
+  it("asks for a transcript before writing when none is found", async () => {
+    vi.mocked(client.getTranscriptSnippet).mockResolvedValue({ videoId: "v", timestamp: 0, timeStr: "", snippet: "" });
+    const stream = vi.spyOn(client, "generateCompleteVideoNotesStream").mockImplementation(writePart);
+    vi.spyOn(client, "generateCompleteVideoNotes").mockResolvedValue({ ok: true, contentHtml: AI, updatedAt: "" });
+    await openAndConfirm();
+    const box = await screen.findByLabelText("Lecture transcript");
+    expect(stream).not.toHaveBeenCalled();
+    expect(editorHtml()).toBe(OWN);
+
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(screen.queryByLabelText("Lecture transcript")).toBeNull();
+    expect(box.isConnected).toBe(false);
+
+    fireEvent.click(screen.getByText("Regenerate"));
+    fireEvent.click(screen.getAllByText("Regenerate")[1]);
+    const text = "word ".repeat(60).trim();
+    fireEvent.change(await screen.findByLabelText("Lecture transcript"), { target: { value: `0:00\nhello\n1:00\n${text}` } });
+    fireEvent.click(screen.getByText("Use this transcript"));
+    await waitFor(() => expect(stream).toHaveBeenCalledTimes(3));
+    expect(stream.mock.calls[0][2].transcript).toBe(`[00:00] hello\n[01:00] ${text}`);
+  });
+
+  it("can continue without a transcript", async () => {
+    vi.mocked(client.getTranscriptSnippet).mockResolvedValue({ videoId: "v", timestamp: 0, timeStr: "", snippet: "" });
+    const stream = vi.spyOn(client, "generateCompleteVideoNotesStream").mockImplementation(async (_e, _v, _o, h) => {
+      h.onDone({ ok: true, contentHtml: AI, nextChunkIndex: null, totalChunks: 0, hasTranscript: false, updatedAt: "" });
+    });
+    await openAndConfirm();
+    fireEvent.click(await screen.findByText("Continue without transcript"));
+    await waitFor(() => expect(editorHtml()).toBe(OWN + AI));
+    expect(stream).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Resume")).toBeNull();
   });
 });

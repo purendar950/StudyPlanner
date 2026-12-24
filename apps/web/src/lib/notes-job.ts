@@ -10,19 +10,28 @@
  */
 
 import { extractOwnNotes, hasNoteText, type NotesLanguage } from "./course-note-versions";
+import {
+  clearCheckpoint,
+  loadTranscript,
+  storeTranscript,
+  writeCheckpoint,
+  type NotesCheckpoint,
+} from "./notes-resume";
 import { sanitizeHtml } from "./sanitize-html";
 import {
   clearCourseNoteDraft,
   clearNoteModels,
   generateCompleteVideoNotes,
   generateCompleteVideoNotesStream,
+  getTranscriptSnippet,
   notifyCourseNoteUpdated,
+  readNoteModels,
   writeCourseNoteDraft,
   writeNoteModels,
 } from "./courses-client";
 
 export type NotesJobPhase = "transcript" | "writing" | "summary";
-export type NotesJobStatus = "running" | "stopping" | "stopped" | "done" | "error";
+export type NotesJobStatus = "running" | "stopping" | "stopped" | "done" | "error" | "needs-transcript";
 export type NotesTranscriptStatus = "checking" | "received" | "missing";
 
 export interface NotesJob {
@@ -90,7 +99,9 @@ function finish(status: NotesJobStatus, error?: string, generation?: number, ctl
         ? "Stopped · partial notes saved"
         : status === "error"
           ? "Note generation failed"
-          : job.label;
+          : status === "needs-transcript"
+            ? "No transcript found for this video"
+            : job.label;
   job = { ...job, status, error, label };
   emit(true);
   cancelRequested = false;
@@ -150,6 +161,12 @@ export interface StartNotesOptions {
   existingHtml?: string;
   language?: NotesLanguage;
   cleanHtml?: (raw: string) => string;
+  /** Transcript pasted by the student. */
+  transcript?: string;
+  /** Write from the video's title, chapters and description when there is no transcript. */
+  allowNoTranscript?: boolean;
+  /** Continue an unfinished run; existingHtml must then hold only its finished parts. */
+  resume?: NotesCheckpoint;
 }
 
 const MAX_CHUNK_RETRIES = 6;
@@ -176,6 +193,8 @@ function isRetryableError(err: unknown): boolean {
   if (cancelRequested) return false;
   const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
   if (/abort/i.test(msg)) return false;
+  const status = (err as { status?: number } | null)?.status;
+  if (status) return status === 429 || status >= 500;
   const http = msg.match(/HTTP (\d{3})/);
   if (http) return http[1] === "429" || http[1].startsWith("5");
   return true; // network drops, stream resets, timeouts
@@ -191,8 +210,8 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
   const clean = opts.cleanHtml || ((h: string) => h);
   const previousHtml = opts.existingHtml || "";
   // The student's own notes stay on top; only the AI blocks are regenerated.
-  const ownHtml = extractOwnNotes(previousHtml);
-  let savedAnyPart = false;
+  const ownHtml = opts.resume ? "" : extractOwnNotes(previousHtml);
+  let savedHtml = previousHtml;
   const generation = ++jobGeneration;
   let myAbort = new AbortController();
   const isCurrent = () => generation === jobGeneration;
@@ -220,38 +239,55 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
     html: previousHtml,
   };
   const finishRun = (status: NotesJobStatus, error?: string) => {
-    if (!savedAnyPart && hasNoteText(previousHtml)) patchMine({ html: previousHtml }, true);
+    if (status !== "done" && hasNoteText(savedHtml)) {
+      patchMine({ html: savedHtml }, true);
+      // Resuming rewrites the part that was cut off, so its draft is not worth recovering.
+      if (isCurrent() && (opts.resume || savedHtml !== previousHtml)) clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
+    }
     finish(status, error, generation, myAbort);
   };
-  // A fresh generation supersedes any recovered streaming draft for this video
-  // (its content, if kept, is already in existingHtml/editor above).
-  clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
-  clearNoteModels(opts.enrollmentId, opts.videoId);
   emit(true);
 
   try {
-    const localTx = await fetchLocalTranscript(opts.videoId);
+    let localTx = opts.transcript || "";
+    if (!localTx && opts.resume?.ownTranscript) localTx = await loadTranscript(opts.enrollmentId, opts.videoId);
+    if (!localTx && (!opts.resume || opts.resume.ownTranscript)) localTx = await fetchLocalTranscript(opts.videoId);
+    let found = Boolean(localTx || opts.resume);
+    if (!found && !opts.allowNoTranscript && isCurrent() && !cancelRequested) {
+      found = Boolean((await getTranscriptSnippet(opts.videoId, 0)).snippet);
+    }
+    if (!isCurrent()) return;
     if (cancelRequested) {
       finishRun("stopped");
       return;
     }
+    if (!found && !opts.allowNoTranscript) {
+      patchMine({ transcript: "missing" });
+      finishRun("needs-transcript");
+      return;
+    }
+    // This run supersedes any recovered streaming draft for this video
+    // (its content, if kept, is already in existingHtml/editor above).
+    clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
+    if (!opts.resume) clearNoteModels(opts.enrollmentId, opts.videoId);
     patchMine(
       {
-        transcript: localTx ? "received" : "missing",
+        transcript: found ? "received" : "missing",
         transcriptChars: localTx.length,
         phase: "writing",
-        label: localTx ? "Transcript received · writing notes…" : "No transcript found · writing from video context…",
+        label: found ? "Transcript received · writing notes…" : "No transcript found · writing from video context…",
         lastActivityAt: Date.now(),
       },
       true
     );
 
-    let chunkIndex: number | null = 0;
-    let sectionOffset = 1;
-    let totalChunks = 0;
-    let hasTranscript = false;
-    let latestHtml = "";
-    const models: string[] = [];
+    const resume = opts.resume;
+    let chunkIndex: number | null = resume ? (resume.nextChunk < resume.totalChunks ? resume.nextChunk : null) : 0;
+    let sectionOffset = resume?.sectionOffset ?? 1;
+    let totalChunks = resume?.totalChunks ?? 0;
+    let hasTranscript = Boolean(resume);
+    let latestHtml = resume ? previousHtml : "";
+    const models: string[] = resume ? readNoteModels(opts.enrollmentId, opts.videoId) : [];
     const recordModel = (meta: { provider?: string | null; model?: string | null }) => {
       const used = [meta.provider, meta.model].filter(Boolean).join(" · ");
       if (used && !models.includes(used)) models.push(used);
@@ -297,7 +333,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
           generateCompleteVideoNotesStream(
             opts.enrollmentId,
             opts.videoId,
-            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, existingHtml: latestHtml, language: opts.language, signal: myAbort.signal },
+            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, existingHtml: latestHtml, language: opts.language, expectedChunks: hasTranscript ? totalChunks : undefined, signal: myAbort.signal },
             {
               onDelta: (d) => {
                 armStall();
@@ -376,7 +412,20 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
         ts: res.updatedAt ? Date.parse(res.updatedAt) : undefined,
         localOnly: true,
       });
-      savedAnyPart = true;
+      const firstSave = savedHtml === previousHtml;
+      savedHtml = ownHtml + latestHtml;
+      if (hasTranscript) {
+        if (firstSave && !resume) await storeTranscript(opts.enrollmentId, opts.videoId, localTx || null);
+        writeCheckpoint(opts.enrollmentId, opts.videoId, {
+          nextChunk: typeof nextIdx === "number" ? nextIdx : totalChunks,
+          totalChunks,
+          sectionOffset,
+          language: opts.language ?? "english",
+          ownTranscript: Boolean(localTx),
+        });
+      } else {
+        clearCheckpoint(opts.enrollmentId, opts.videoId);
+      }
       recordModel(res);
       clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
       chunkIndex = typeof nextIdx === "number" ? nextIdx : null;
@@ -418,6 +467,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
           localOnly: true,
         });
         recordModel(fin);
+        clearCheckpoint(opts.enrollmentId, opts.videoId);
         clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
       }
     }

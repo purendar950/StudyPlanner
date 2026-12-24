@@ -1,7 +1,7 @@
 "use client";
 
 import { sanitizeHtml } from "@/lib/sanitize-html";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownUp,
@@ -59,10 +59,13 @@ import {
   readFollowVideo,
   writeFollowVideo,
 } from "@/lib/notes-follow";
+import { parsePastedTranscript } from "@/lib/pasted-transcript";
+import { clearCheckpoint, readCheckpoint, resumableNote } from "@/lib/notes-resume";
 import {
   dismissNotesJob,
   NotesJob,
   startNotesJob,
+  type StartNotesOptions,
   stopNotesJob,
   subscribeNotesJob,
 } from "@/lib/notes-job";
@@ -387,7 +390,7 @@ export function NotesTab({
 
   useEffect(() => {
     if (!aiJob || aiJob.videoId !== videoId) return;
-    if (aiJob.status === "done" || aiJob.status === "stopped" || aiJob.status === "error") {
+    if (aiJob.status === "done" || aiJob.status === "stopped" || aiJob.status === "error" || aiJob.status === "needs-transcript") {
       // A run that saved nothing leaves the previous note, and its sync mode, in place.
       setLocalOnly(readLocalNote(enrollmentId, videoId).localOnly === true);
     }
@@ -441,16 +444,7 @@ export function NotesTab({
     if (next) resumeFollow();
   };
 
-  const handleGenerateFullNotes = async () => {
-    if (aiNotesBusy || startingRef.current || status === "loading") return;
-    const current = editorRef.current?.innerHTML ?? htmlState;
-    setGenerateError("");
-    try {
-      backupNote(enrollmentId, videoId, { html: current, ts: Date.now(), localOnly: localOnlyRef.current });
-    } catch (err) {
-      setGenerateError(err instanceof Error ? err.message : "Could not back up your current notes.");
-      return;
-    }
+  const beginJob = async (current: string, opts: Partial<StartNotesOptions>) => {
     setConfirmGenerate(false);
     if (saveTimerRef.current) {
       window.clearTimeout(saveTimerRef.current);
@@ -471,8 +465,45 @@ export function NotesTab({
       existingHtml: current,
       language,
       cleanHtml: cleanLoadedNoteHtml,
+      ...opts,
     });
   };
+
+  const handleGenerateFullNotes = async (opts: Pick<StartNotesOptions, "transcript" | "allowNoTranscript"> = {}) => {
+    if (aiNotesBusy || startingRef.current || status === "loading") return;
+    const current = editorRef.current?.innerHTML ?? htmlState;
+    setGenerateError("");
+    try {
+      backupNote(enrollmentId, videoId, { html: current, ts: Date.now(), localOnly: localOnlyRef.current });
+    } catch (err) {
+      setGenerateError(err instanceof Error ? err.message : "Could not back up your current notes.");
+      return;
+    }
+    await beginJob(current, opts);
+  };
+
+  const checkpoint = isPaid && !aiNotesBusy && status !== "loading" ? readCheckpoint(enrollmentId, videoId) : null;
+  const canResume = useMemo(
+    () => Boolean(checkpoint && !recoveredDraft && resumableNote(htmlState, checkpoint) !== null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [htmlState, recoveredDraft, checkpoint?.nextChunk, checkpoint?.sectionOffset]
+  );
+
+  const handleResume = async () => {
+    if (aiNotesBusy || startingRef.current || !checkpoint) return;
+    const finished = resumableNote(editorRef.current?.innerHTML ?? htmlState, checkpoint);
+    if (finished === null) return;
+    setGenerateError("");
+    await beginJob(finished, { resume: checkpoint, language: checkpoint.language });
+  };
+
+  const needsTranscript = aiJob?.status === "needs-transcript" && aiJob.videoId === videoId && (
+    <TranscriptPrompt
+      onUse={(transcript) => void handleGenerateFullNotes({ transcript })}
+      onSkip={() => void handleGenerateFullNotes({ allowNoTranscript: true })}
+      onCancel={dismissNotesJob}
+    />
+  );
 
   const restorePreviousVersion = () => {
     const current = { html: editorRef.current?.innerHTML ?? htmlState, ts: Date.now(), localOnly: localOnlyRef.current };
@@ -491,6 +522,7 @@ export function NotesTab({
     dismissNotesJob();
     clearCourseNoteDraft(enrollmentId, videoId);
     clearNoteModels(enrollmentId, videoId);
+    clearCheckpoint(enrollmentId, videoId);
     setRecoveredDraft("");
     setLocalOnly(previous.localOnly === true);
     setHtmlState(html);
@@ -631,6 +663,7 @@ export function NotesTab({
     return (
       <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0 }}>
         {aiJob && <AiJobBanner job={aiJob} videoId={videoId} />}
+        {needsTranscript}
         <div
           style={{
             flex: 1,
@@ -1214,6 +1247,7 @@ export function NotesTab({
                       setHtmlState("");
                       setStarted(false);
                       dismissNotesJob();
+                      clearCheckpoint(enrollmentId, videoId);
                       clearNoteModels(enrollmentId, videoId);
                       if (editorRef.current) editorRef.current.innerHTML = "";
                       if (localOnlyRef.current) {
@@ -1322,6 +1356,19 @@ export function NotesTab({
       })()}
 
       {aiJob && <AiJobBanner job={aiJob} videoId={videoId} />}
+      {needsTranscript}
+      {canResume && checkpoint && !confirmGenerate && !needsTranscript && (
+        <div style={{ ...noticeStyle, background: "rgba(59,130,246,0.10)", borderBottom: "1px solid rgba(59,130,246,0.35)" }}>
+          <span style={{ flex: "1 1 220px" }}>
+            {checkpoint.nextChunk < checkpoint.totalChunks
+              ? `These AI notes are unfinished: ${checkpoint.nextChunk} of ${checkpoint.totalChunks} parts are written.`
+              : "These AI notes are unfinished: only the exam summary is missing."}
+          </span>
+          <button type="button" onClick={() => void handleResume()} className="sp-btn" style={{ padding: "3px 9px", fontSize: 11 }}>
+            Resume
+          </button>
+        </div>
+      )}
       {confirmGenerate && !aiNotesBusy && (
         <div
           style={{
@@ -1445,7 +1492,7 @@ function AiJobBanner({ job: aiJob, videoId }: { job: NotesJob; videoId: string }
   const agoSec = Math.max(0, Math.round((Date.now() - aiJob.lastActivityAt) / 1000));
   const elapsedSec = Math.max(0, Math.round((Date.now() - aiJob.startedAt) / 1000));
   const running = aiJob.status === "running" || aiJob.status === "stopping";
-  const accent = aiJob.status === "error" ? "#f87171" : aiJob.status === "stopped" ? "var(--muted)" : "#34d399";
+  const accent = aiJob.status === "error" ? "#f87171" : aiJob.status === "stopped" ? "var(--muted)" : aiJob.status === "needs-transcript" ? "#fbbf24" : "#34d399";
   const fmt = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`);
   return (
     <div
@@ -1462,7 +1509,7 @@ function AiJobBanner({ job: aiJob, videoId }: { job: NotesJob; videoId: string }
       <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, fontWeight: 700, color: accent }}>
         {running ? (
           <Loader2 size={12} className="animate-spin" />
-        ) : aiJob.status === "error" ? (
+        ) : aiJob.status === "error" || aiJob.status === "needs-transcript" ? (
           <AlertTriangle size={12} />
         ) : aiJob.status === "done" ? (
           <Check size={12} />
@@ -1507,37 +1554,121 @@ function AiJobBanner({ job: aiJob, videoId }: { job: NotesJob; videoId: string }
           </button>
         )}
       </div>
-      <div style={{ height: 4, borderRadius: 999, background: "rgba(16,185,129,0.18)", overflow: "hidden" }}>
-        <div
-          style={{
-            height: "100%",
-            width: `${Math.max(6, pct)}%`,
-            background: aiJob.status === "error" ? "#ef4444" : "linear-gradient(90deg, #10b981, #38bdf8)",
-            transition: "width 0.3s ease",
-          }}
-        />
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, fontSize: 10.5, color: "var(--muted)" }}>
-        <span
-          style={{
-            fontWeight: 600,
-            color: aiJob.transcript === "missing" ? "#fbbf24" : aiJob.transcript === "received" ? "#34d399" : "var(--muted)",
-          }}
-        >
-          {aiJob.transcript === "checking"
-            ? "⏳ Checking transcript…"
-            : aiJob.transcript === "received"
-              ? `✓ Transcript received · ${aiJob.transcriptChars.toLocaleString()} chars`
-              : "⚠ No local transcript · server will use video context"}
-        </span>
-        {running && <span>· {aiJob.streamChars.toLocaleString()} chars streamed</span>}
-        {running && <span>· active {fmt(agoSec)} ago</span>}
-        {running && <span>· elapsed {fmt(elapsedSec)}</span>}
-        {aiJob.status === "error" && aiJob.error && <span style={{ color: "#f87171" }}>· {aiJob.error}</span>}
-      </div>
+      {aiJob.status !== "needs-transcript" && (
+        <>
+          <div style={{ height: 4, borderRadius: 999, background: "rgba(16,185,129,0.18)", overflow: "hidden" }}>
+            <div
+              style={{
+                height: "100%",
+                width: `${Math.max(6, pct)}%`,
+                background: aiJob.status === "error" ? "#ef4444" : "linear-gradient(90deg, #10b981, #38bdf8)",
+                transition: "width 0.3s ease",
+              }}
+            />
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, fontSize: 10.5, color: "var(--muted)" }}>
+            <span
+              style={{
+                fontWeight: 600,
+                color: aiJob.transcript === "missing" ? "#fbbf24" : aiJob.transcript === "received" ? "#34d399" : "var(--muted)",
+              }}
+            >
+              {aiJob.transcript === "checking"
+                ? "⏳ Checking transcript…"
+                : aiJob.transcript === "received"
+                  ? `✓ Transcript received${aiJob.transcriptChars ? ` · ${aiJob.transcriptChars.toLocaleString()} chars` : ""}`
+                  : "⚠ No transcript · only the video's title, chapters and description"}
+            </span>
+            {running && <span>· {aiJob.streamChars.toLocaleString()} chars streamed</span>}
+            {running && <span>· active {fmt(agoSec)} ago</span>}
+            {running && <span>· elapsed {fmt(elapsedSec)}</span>}
+            {aiJob.status === "error" && aiJob.error && <span style={{ color: "#f87171" }}>· {aiJob.error}</span>}
+          </div>
+        </>
+      )}
     </div>
   );
 }
+
+function TranscriptPrompt({
+  onUse,
+  onSkip,
+  onCancel,
+}: {
+  onUse: (transcript: string) => void;
+  onSkip: () => void;
+  onCancel: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const [untimed, setUntimed] = useState("");
+  const submit = () => {
+    try {
+      const parsed = parsePastedTranscript(text);
+      if (parsed.hasTimes || untimed) onUse(parsed.text);
+      else setUntimed(parsed.text);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read this transcript.");
+    }
+  };
+  const btn = { padding: "4px 10px", fontSize: 11.5 };
+  return (
+    <div style={{ ...noticeStyle, background: "rgba(245,158,11,0.10)", borderBottom: "1px solid rgba(245,158,11,0.35)", textAlign: "left" }}>
+      <span style={{ flex: "1 1 100%", lineHeight: 1.5 }}>
+        Paste the transcript for complete notes. On YouTube in a computer browser, open the video description, click{" "}
+        <b>Show transcript</b>, then copy all the text with its times. Without it, notes use only the video&apos;s title,
+        chapters and description, so they may miss a lot.
+      </span>
+      <textarea
+        aria-label="Lecture transcript"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setError("");
+          setUntimed("");
+        }}
+        placeholder="Paste the transcript here"
+        rows={5}
+        style={{
+          flex: "1 1 100%",
+          minWidth: 0,
+          padding: 8,
+          borderRadius: 8,
+          border: "1px solid var(--border)",
+          background: "var(--surface)",
+          color: "var(--text)",
+          fontSize: 12,
+          resize: "vertical",
+        }}
+      />
+      {(error || untimed) && (
+        <span role="alert" style={{ flex: "1 1 100%", color: error ? "#f87171" : "#fbbf24" }}>
+          {error || "This text has no times, so the notes will have no clickable timestamps and cannot follow the video."}
+        </span>
+      )}
+      <button type="button" disabled={!text.trim()} onClick={submit} className="sp-btn" style={btn}>
+        {untimed ? "Use it without times" : "Use this transcript"}
+      </button>
+      <button type="button" onClick={onSkip} className="sp-btn" style={btn}>
+        Continue without transcript
+      </button>
+      <button type="button" onClick={onCancel} className="sp-btn" style={btn}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+const noticeStyle: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 8,
+  padding: "8px 10px",
+  fontSize: 12,
+  color: "var(--text)",
+  flexShrink: 0,
+};
 
 const tbBtnStyle: React.CSSProperties = {
   display: "inline-flex",
