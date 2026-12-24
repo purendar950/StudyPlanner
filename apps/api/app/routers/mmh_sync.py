@@ -6,6 +6,7 @@ See docs/superpowers/specs/2026-12-20-mmh-admin-sync-design.md
 """
 from __future__ import annotations
 
+import hmac
 import time
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -78,7 +79,7 @@ async def mmh_logout(user: AuthUser = Depends(require_admin)) -> dict:
 def require_cron_secret(authorization: str = Header(default="")) -> None:
     """Cron guard: Bearer <CRON_SECRET>. An unset secret always rejects."""
     secret = get_settings().cron_secret
-    if not secret or authorization != f"Bearer {secret}":
+    if not secret or not hmac.compare_digest(authorization, f"Bearer {secret}"):
         raise HTTPException(status_code=401, detail="Invalid cron secret")
 
 

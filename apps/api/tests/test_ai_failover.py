@@ -42,7 +42,7 @@ def test_ai_chat_failover_between_keys(monkeypatch):
             return json.loads(self._body)
 
     class FakeClient:
-        async def post(self, endpoint, headers=None, json=None, timeout=45.0, follow_redirects=False):
+        async def post(self, endpoint, headers=None, json=None, timeout=45.0, follow_redirects=False, extensions=None, **kwargs):
             auth = (headers or {}).get("Authorization", "")
             calls.append(auth)
             if "key_bad" in auth:
@@ -56,6 +56,8 @@ def test_ai_chat_failover_between_keys(monkeypatch):
     monkeypatch.setattr(ai_router.b2_storage, "get_json", fake_b2)
     monkeypatch.setattr(ai_router.db, "get_client", fake_get_client)
     monkeypatch.setattr(ai_router, "_validate_public_https", lambda u: u.rstrip("/"))
+    # Skip real DNS pinning in unit tests; pinning itself is covered in test_ai_dns_pinning.py.
+    monkeypatch.setattr(ai_router, "_pin_public_https_url", lambda u: (u, {}, {}))
 
     req = ai_router.AiChatRequest(
         messages=[ai_router.ChatMessage(role="user", content="Hi")],

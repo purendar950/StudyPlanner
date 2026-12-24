@@ -114,7 +114,9 @@ end;
 $$;
 
 revoke execute on function public.check_availability(text, text, text) from anon, public;
-grant execute on function public.check_availability(text, text, text) to authenticated, service_role;
+-- service_role only: granting to authenticated let any signed-in user probe
+-- registered emails/mobiles via PostgREST, bypassing signup rate limits.
+grant execute on function public.check_availability(text, text, text) to service_role;
 revoke execute on function public.get_login_email(text) from anon, authenticated, public;
 grant execute on function public.get_login_email(text) to service_role;
 

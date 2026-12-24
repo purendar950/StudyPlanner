@@ -24,7 +24,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { apiJson } from "@/lib/api";
+import { apiJson, getAccessToken } from "@/lib/api";
 import type { AdminCatalogTestRow, ServerBoardSummary } from "@/lib/catalog-server";
 import { AdminCardsTab, type AdminCardsPayload } from "@/components/AdminCardsTab";
 import { AdminBillingTab } from "@/components/AdminBillingTab";
@@ -359,7 +359,13 @@ export function AdminClient({
         // Catalog index is large (~3.4 MB) so it is fetched only after the
         // role check instead of shipping with the page.
         if (res.user.role === "admin" || res.user.role === "owner") {
-          fetch("/admin/catalog")
+          // /admin/catalog re-verifies the JWT server-side; send it explicitly.
+          getAccessToken()
+            .then((token) =>
+              fetch("/admin/catalog", {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+              })
+            )
             .then((r) => (r.ok ? r.json() : []))
             .then((rows: AdminCatalogTestRow[]) => setCatalogTests(Array.isArray(rows) ? rows : []))
             .catch(() => undefined);
