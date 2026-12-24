@@ -85,6 +85,11 @@ describe("courses-client localStorage subchapter cache & parsers", () => {
 describe("course note local cache (timestamped)", () => {
   it("round-trips the wrapped format and reads legacy plain HTML as oldest", () => {
     expect(parseStoredCourseNote(formatStoredCourseNote("<p>hi</p>", 1234))).toEqual({ html: "<p>hi</p>", ts: 1234 });
+    expect(parseStoredCourseNote(formatStoredCourseNote("<p>ai</p>", 99, true))).toEqual({
+      html: "<p>ai</p>",
+      ts: 99,
+      localOnly: true,
+    });
     expect(parseStoredCourseNote("<p>legacy</p>")).toEqual({ html: "<p>legacy</p>", ts: 0 });
     expect(parseStoredCourseNote(null)).toEqual({ html: "", ts: 0 });
     expect(parseStoredCourseNote("{not json")).toEqual({ html: "{not json", ts: 0 });
@@ -116,6 +121,18 @@ describe("course note local cache (timestamped)", () => {
       source: "local",
     });
     expect(pickLoadedCourseNote({ html: "", ts: 1 }, "<p>old</p>", remoteAt).html).toBe("<p>old</p>");
+  });
+
+  it("local-only notes always win over the server, even a newer server copy", () => {
+    const local = { html: "<p>ai local</p>", ts: 1, localOnly: true };
+    expect(pickLoadedCourseNote(local, "<p>server newer</p>", "2999-01-01T00:00:00Z")).toEqual({
+      html: "<p>ai local</p>",
+      source: "local",
+    });
+    // A cleared local-only note (empty) falls back to timestamp precedence.
+    expect(
+      pickLoadedCourseNote({ html: "", ts: Date.parse("2026-12-24T10:00:00Z"), localOnly: true }, "<p>old</p>", "2026-12-24T09:00:00Z")
+    ).toEqual({ html: "", source: "local" });
   });
 
   it("uses the local copy when the server has no note yet", () => {

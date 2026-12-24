@@ -119,10 +119,16 @@ function readLocalNote(enrollmentId: string, videoId: string): StoredCourseNote 
   }
 }
 
-function writeLocalNote(enrollmentId: string, videoId: string, html: string, ts: number = Date.now()): void {
+function writeLocalNote(
+  enrollmentId: string,
+  videoId: string,
+  html: string,
+  ts: number = Date.now(),
+  localOnly = false
+): void {
   try {
     if (typeof window !== "undefined") {
-      localStorage.setItem(courseNoteCacheKey(enrollmentId, videoId), formatStoredCourseNote(html, ts));
+      localStorage.setItem(courseNoteCacheKey(enrollmentId, videoId), formatStoredCourseNote(html, ts, localOnly));
     }
   } catch {}
 }
@@ -155,10 +161,24 @@ export function NotesTab({
   const [, setJobTick] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
   const [recoveredDraft, setRecoveredDraft] = useState("");
+  const [noteLocalOnly, setNoteLocalOnly] = useState(false);
+  const localOnlyRef = useRef(false);
+  const setLocalOnly = useCallback((v: boolean) => {
+    localOnlyRef.current = v;
+    setNoteLocalOnly(v);
+  }, []);
   const baseLoadedHtmlRef = useRef("");
 
   const persistNow = useCallback(
     async (html: string, eid = enrollmentId, vid = videoId) => {
+      // Local-only (AI-generated) notes never touch the server.
+      if (localOnlyRef.current && eid === enrollmentId && vid === videoId) {
+        writeLocalNote(eid, vid, html, Date.now(), true);
+        dirtyRef.current = false;
+        setStatus("saved");
+        window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2000);
+        return;
+      }
       writeLocalNote(eid, vid, html);
       setStatus("saving");
       try {
@@ -183,6 +203,8 @@ export function NotesTab({
     dirtyRef.current = false;
 
     const localNote = readLocalNote(enrollmentId, videoId);
+    setLocalOnly(localNote.localOnly === true);
+    setRecoveredDraft("");
     const cached = cleanLoadedNoteHtml(localNote.html);
     const hasCachedText = cached.replace(/<[^>]*>/g, "").trim().length > 0;
     if (hasCachedText) {
@@ -252,11 +274,11 @@ export function NotesTab({
       }
       if (dirtyRef.current && editorRef.current) {
         const latest = editorRef.current.innerHTML;
-        writeLocalNote(enrollmentId, videoId, latest);
-        void saveCourseNote(enrollmentId, videoId, latest).catch(() => {});
+        writeLocalNote(enrollmentId, videoId, latest, Date.now(), localOnlyRef.current);
+        if (!localOnlyRef.current) void saveCourseNote(enrollmentId, videoId, latest).catch(() => {});
       }
     };
-  }, [enrollmentId, videoId, persistNow]);
+  }, [enrollmentId, videoId, persistNow, setLocalOnly]);
 
   useEffect(() => {
     if (started && editorRef.current && editorRef.current.innerHTML !== htmlState) {
@@ -313,6 +335,8 @@ export function NotesTab({
 
   const handleGenerateFullNotes = () => {
     if (aiNotesBusy) return;
+    // AI-generated notes are kept only on this device (never server-saved).
+    setLocalOnly(true);
     void startNotesJob({
       enrollmentId,
       videoId,
@@ -327,7 +351,7 @@ export function NotesTab({
     // A manual edit supersedes any recovered streaming draft.
     clearCourseNoteDraft(enrollmentId, videoId);
     setRecoveredDraft("");
-    writeLocalNote(enrollmentId, videoId, html);
+    writeLocalNote(enrollmentId, videoId, html, Date.now(), localOnlyRef.current);
     if (!loadedRef.current) return;
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
@@ -347,7 +371,14 @@ export function NotesTab({
     const html = recoveredDraft;
     clearCourseNoteDraft(enrollmentId, videoId);
     setRecoveredDraft("");
-    if (html) void persistNow(html);
+    // Drafts come from AI generation, which is local-only: keep on device.
+    setLocalOnly(true);
+    if (html) {
+      writeLocalNote(enrollmentId, videoId, html, Date.now(), true);
+      dirtyRef.current = false;
+      setStatus("saved");
+      window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2000);
+    }
   };
   const execFmt = (cmd: string, val?: string) => {
     editorRef.current?.focus();
@@ -759,7 +790,7 @@ export function NotesTab({
           <span style={{ fontSize: 11, color: status === "error" ? "#f87171" : status === "saved" ? "#34d399" : "var(--muted)" }}>
             {status === "loading" && <Loader2 size={12} className="animate-spin" />}
             {status === "saving" && "Saving..."}
-            {status === "saved" && "Saved"}
+            {status === "saved" && (noteLocalOnly ? "Saved locally" : "Saved")}
             {status === "error" && "Saved locally"}
           </span>
           {isPaid && !aiNotesBusy && (
@@ -815,14 +846,22 @@ export function NotesTab({
                 setStarted(false);
                 dismissNotesJob();
                 if (editorRef.current) editorRef.current.innerHTML = "";
-                notifyCourseNoteUpdated(enrollmentId, videoId, "");
-                clearCourseNoteDraft(enrollmentId, videoId);
-                void saveCourseNote(enrollmentId, videoId, "")
-                  .then((saved) => {
-                    const savedTs = saved.updatedAt ? Date.parse(saved.updatedAt) : NaN;
-                    if (Number.isFinite(savedTs)) notifyCourseNoteUpdated(enrollmentId, videoId, "", savedTs);
-                  })
-                  .catch(() => {});
+                if (localOnlyRef.current) {
+                  // Local-only note: clear locally only (newer empty entry
+                  // supersedes any older server copy on load) and drop the flag.
+                  notifyCourseNoteUpdated(enrollmentId, videoId, "", { ts: Date.now() });
+                  clearCourseNoteDraft(enrollmentId, videoId);
+                  setLocalOnly(false);
+                } else {
+                  notifyCourseNoteUpdated(enrollmentId, videoId, "");
+                  clearCourseNoteDraft(enrollmentId, videoId);
+                  void saveCourseNote(enrollmentId, videoId, "")
+                    .then((saved) => {
+                      const savedTs = saved.updatedAt ? Date.parse(saved.updatedAt) : NaN;
+                      if (Number.isFinite(savedTs)) notifyCourseNoteUpdated(enrollmentId, videoId, "", { ts: savedTs });
+                    })
+                    .catch(() => {});
+                }
               }}
               title={confirmClear ? "Tap again to clear notes" : "Clear notes"}
               style={{
@@ -907,8 +946,8 @@ export function NotesTab({
           }}
         >
           <span style={{ flex: 1 }}>
-            Recovered an unsaved streaming draft from an interrupted generation. It is <b>not</b> saved to the server
-            yet.
+            Recovered an unsaved streaming draft from an interrupted generation. It is <b>not</b> in your saved
+            notes yet.
           </span>
           <button type="button" onClick={keepRecoveredDraft} className="sp-btn" style={{ padding: "3px 9px", fontSize: 11 }}>
             Keep &amp; save

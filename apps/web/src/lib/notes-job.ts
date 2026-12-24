@@ -278,7 +278,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
           generateCompleteVideoNotesStream(
             opts.enrollmentId,
             opts.videoId,
-            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, signal: myAbort.signal },
+            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, existingHtml: latestHtml, signal: myAbort.signal },
             {
               onDelta: (d) => {
                 armStall();
@@ -347,7 +347,10 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
         },
         true
       );
-      notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, latestHtml, res.updatedAt ? Date.parse(res.updatedAt) : undefined);
+      notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, latestHtml, {
+        ts: res.updatedAt ? Date.parse(res.updatedAt) : undefined,
+        localOnly: true,
+      });
       clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
       chunkIndex = typeof nextIdx === "number" ? nextIdx : null;
     }
@@ -369,6 +372,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
             sectionOffset,
             finalize: true,
             transcript: localTx || undefined,
+            existingHtml: latestHtml,
           });
         } catch (err) {
           if (!isRetryableError(err) || finRetries >= MAX_CHUNK_RETRIES) throw err;
@@ -381,7 +385,10 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
       if (fin) {
         const finalHtml = clean(fin.contentHtml || latestHtml);
         patchMine({ html: finalHtml, lastActivityAt: Date.now() }, true);
-        notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, finalHtml, fin.updatedAt ? Date.parse(fin.updatedAt) : undefined);
+        notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, finalHtml, {
+          ts: fin.updatedAt ? Date.parse(fin.updatedAt) : undefined,
+          localOnly: true,
+        });
         clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
       }
     }

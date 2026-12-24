@@ -21,12 +21,14 @@ import { MathText } from "@/components/MathText";
 import { formatAiMarkdown } from "@/lib/ai-client";
 import {
   courseAiChatStream,
+  courseNoteCacheKey,
   findCoursePyqs,
   formatHms,
   generateCompleteVideoNotes,
   getCourseNote,
   getTranscriptSnippet,
   notifyCourseNoteUpdated,
+  parseStoredCourseNote,
   saveCourseNote,
   type CoursePyqItem,
   type TutorMode,
@@ -439,12 +441,16 @@ export function CourseAiTutorTab({
         const res = await generateCompleteVideoNotes(enrollmentId, videoId, {
           chunkIndex,
           sectionOffset,
+          existingHtml: lastRes?.contentHtml || "",
         });
         lastRes = res;
         hasTranscript = Boolean(res.hasTranscript);
         totalChunks = Number(res.totalChunks || 1);
         sectionOffset = Number(res.nextSectionNumber || sectionOffset + 1);
-        notifyCourseNoteUpdated(enrollmentId, videoId, res.contentHtml);
+        notifyCourseNoteUpdated(enrollmentId, videoId, res.contentHtml, {
+          ts: res.updatedAt ? Date.parse(res.updatedAt) : undefined,
+          localOnly: true,
+        });
         chunkIndex = typeof res.nextChunkIndex === "number" ? res.nextChunkIndex : null;
       }
       if (hasTranscript) {
@@ -452,16 +458,20 @@ export function CourseAiTutorTab({
           chunkIndex: totalChunks,
           sectionOffset,
           finalize: true,
+          existingHtml: lastRes?.contentHtml || "",
         });
         lastRes = fin;
-        notifyCourseNoteUpdated(enrollmentId, videoId, fin.contentHtml);
+        notifyCourseNoteUpdated(enrollmentId, videoId, fin.contentHtml, {
+          ts: fin.updatedAt ? Date.parse(fin.updatedAt) : undefined,
+          localOnly: true,
+        });
       }
       const partTxt = hasTranscript ? ` across all **${totalChunks}/${totalChunks} transcript segments**` : "";
       setMessages((cur) => [
         ...cur,
         {
           role: "assistant",
-          content: `Generated **complete, strictly sequential, structured notes**${partTxt} with clickable timestamps and revision summary for **${videoTitle || "this lecture"}** and saved them to your **Notes** tab.`,
+          content: `Generated **complete, strictly sequential, structured notes**${partTxt} with clickable timestamps and revision summary for **${videoTitle || "this lecture"}** and saved them **on this device only** in your **Notes** tab.`,
           providerLabel: lastRes?.model || lastRes?.provider || "",
         },
       ]);
@@ -478,16 +488,27 @@ export function CourseAiTutorTab({
     const snippetHtml = `<blockquote style="border-left:3px solid #34d399;background-color:rgba(16,185,129,0.08);padding:10px 12px;border-radius:10px"><p><strong data-timestamp="${tag}" style="color:#34d399">${tag}</strong> <strong style="color:#60a5fa">${(activeChapter || "AI Tutor Insight").replace(/</g, "&lt;")}</strong></p>${formatAiMarkdown(content)}</blockquote><p></p>`;
     try {
       let existingHtml = "";
+      let localOnlyNote = false;
       try {
-        existingHtml = localStorage.getItem(`sp_course_note_v1:${enrollmentId}:${videoId}`) || "";
+        const stored = parseStoredCourseNote(
+          localStorage.getItem(courseNoteCacheKey(enrollmentId, videoId))
+        );
+        existingHtml = stored.html;
+        localOnlyNote = stored.localOnly === true;
       } catch {}
-      if (!existingHtml) {
+      if (!existingHtml && !localOnlyNote) {
         const remote = await getCourseNote(enrollmentId, videoId).catch(() => ({ contentHtml: "" }));
         existingHtml = remote.contentHtml || "";
       }
       const nextHtml = `${existingHtml}${snippetHtml}`;
-      const saved = await saveCourseNote(enrollmentId, videoId, nextHtml);
-      notifyCourseNoteUpdated(enrollmentId, videoId, saved.contentHtml || nextHtml);
+      if (localOnlyNote) {
+        notifyCourseNoteUpdated(enrollmentId, videoId, nextHtml, { localOnly: true });
+      } else {
+        const saved = await saveCourseNote(enrollmentId, videoId, nextHtml);
+        notifyCourseNoteUpdated(enrollmentId, videoId, saved.contentHtml || nextHtml, {
+          ts: saved.updatedAt ? Date.parse(saved.updatedAt) : undefined,
+        });
+      }
       setMessages((cur) => cur.map((m, i) => (i === msgIdx ? { ...m, savedToNotes: true } : m)));
     } catch {}
   };

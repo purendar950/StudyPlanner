@@ -370,7 +370,7 @@ export type CompleteNotesChunkResult = {
 export async function generateCompleteVideoNotes(
   enrollmentId: string,
   videoId: string,
-  opts?: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string }
+  opts?: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string; existingHtml?: string }
 ): Promise<CompleteNotesChunkResult> {
   return apiJson(
     `/courses/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(videoId)}/generate`,
@@ -378,6 +378,10 @@ export async function generateCompleteVideoNotes(
       method: "POST",
       body: JSON.stringify({
         style: "complete",
+        // AI-generated notes live only on this device (never server-saved);
+        // the accumulated HTML travels with each chunk as the merge base.
+        localOnly: true,
+        existingHtml: opts?.existingHtml ?? "",
         chunkIndex: opts?.chunkIndex ?? 0,
         sectionOffset: opts?.sectionOffset ?? 1,
         finalize: Boolean(opts?.finalize),
@@ -392,7 +396,14 @@ export async function generateCompleteVideoNotes(
 export async function generateCompleteVideoNotesStream(
   enrollmentId: string,
   videoId: string,
-  opts: { chunkIndex?: number; sectionOffset?: number; finalize?: boolean; transcript?: string; signal?: AbortSignal },
+  opts: {
+    chunkIndex?: number;
+    sectionOffset?: number;
+    finalize?: boolean;
+    transcript?: string;
+    existingHtml?: string;
+    signal?: AbortSignal;
+  },
   handlers: { onDelta: (text: string) => void; onDone: (res: CompleteNotesChunkResult) => void }
 ): Promise<void> {
   const res = await apiFetch(
@@ -403,6 +414,9 @@ export async function generateCompleteVideoNotesStream(
       body: JSON.stringify({
         style: "complete",
         stream: true,
+        // Local-only AI notes: see generateCompleteVideoNotes.
+        localOnly: true,
+        existingHtml: opts.existingHtml ?? "",
         chunkIndex: opts.chunkIndex ?? 0,
         sectionOffset: opts.sectionOffset ?? 1,
         finalize: Boolean(opts.finalize),
@@ -445,19 +459,23 @@ export async function generateCompleteVideoNotesStream(
 export interface StoredCourseNote {
   html: string;
   ts: number;
+  /** True for AI-generated notes kept only on this device: they never sync
+   * to the server, and on load they always win over any server copy. */
+  localOnly?: boolean;
 }
 export function courseNoteCacheKey(enrollmentId: string, videoId: string): string {
   return `sp_course_note_v1:${enrollmentId}:${videoId}`;
 }
-export function formatStoredCourseNote(html: string, ts: number): string {
-  return JSON.stringify({ v: 1, ts, html });
+export function formatStoredCourseNote(html: string, ts: number, localOnly = false): string {
+  return JSON.stringify({ v: 1, ts, html, ...(localOnly ? { localOnly: true } : {}) });
 }
 export function parseStoredCourseNote(raw: string | null): StoredCourseNote {
   if (!raw) return { html: "", ts: 0 };
   try {
-    const p = JSON.parse(raw) as { v?: number; ts?: unknown; html?: unknown };
+    const p = JSON.parse(raw) as { v?: number; ts?: unknown; html?: unknown; localOnly?: unknown };
     if (p && typeof p === "object" && p.v === 1 && typeof p.html === "string") {
-      return { html: p.html, ts: typeof p.ts === "number" && Number.isFinite(p.ts) ? p.ts : 0 };
+      const ts = typeof p.ts === "number" && Number.isFinite(p.ts) ? p.ts : 0;
+      return p.localOnly === true ? { html: p.html, ts, localOnly: true } : { html: p.html, ts };
     }
   } catch {}
   // Legacy plain-HTML entries (written before timestamps existed): oldest.
@@ -474,6 +492,9 @@ export function pickLoadedCourseNote(
   remoteHtml: string,
   remoteUpdatedAt: string | null
 ): { html: string; source: "local" | "remote" } {
+  // Local-only AI notes are this device's master copy: they intentionally
+  // never reach the server, so they always win over any server copy.
+  if (local.localOnly && local.html) return { html: local.html, source: "local" };
   const remoteTs = remoteUpdatedAt ? Date.parse(remoteUpdatedAt) : NaN;
   const hasRemoteTs = Number.isFinite(remoteTs);
   if (local.html !== remoteHtml && (!hasRemoteTs ? Boolean(local.html) : local.ts > remoteTs)) {
@@ -531,13 +552,17 @@ export function notifyCourseNoteUpdated(
   enrollmentId: string,
   videoId: string,
   contentHtml: string,
-  ts?: number
+  opts?: { ts?: number; localOnly?: boolean }
 ): void {
   try {
     if (typeof window !== "undefined") {
       localStorage.setItem(
         courseNoteCacheKey(enrollmentId, videoId),
-        formatStoredCourseNote(contentHtml, ts !== undefined && Number.isFinite(ts) ? ts : Date.now())
+        formatStoredCourseNote(
+          contentHtml,
+          opts?.ts !== undefined && Number.isFinite(opts.ts) ? opts.ts : Date.now(),
+          opts?.localOnly === true
+        )
       );
       window.dispatchEvent(
         new CustomEvent("sp-course-note-updated", { detail: { enrollmentId, videoId, contentHtml } })
