@@ -24,12 +24,14 @@ import {
   X,
 } from "lucide-react";
 import {
+  clearCourseNoteDraft,
   courseNoteCacheKey,
   formatStoredCourseNote,
   getCourseNote,
   notifyCourseNoteUpdated,
   parseStoredCourseNote,
   pickLoadedCourseNote,
+  readCourseNoteDraft,
   saveCourseNote,
   type StoredCourseNote,
 } from "@/lib/courses-client";
@@ -152,14 +154,20 @@ export function NotesTab({
   const [aiJob, setAiJob] = useState<NotesJob | null>(null);
   const [, setJobTick] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [recoveredDraft, setRecoveredDraft] = useState("");
+  const baseLoadedHtmlRef = useRef("");
 
   const persistNow = useCallback(
     async (html: string, eid = enrollmentId, vid = videoId) => {
       writeLocalNote(eid, vid, html);
       setStatus("saving");
       try {
-        await saveCourseNote(eid, vid, html);
+        const saved = await saveCourseNote(eid, vid, html);
         dirtyRef.current = false;
+        // Align the local timestamp to the server's updated_at so later
+        // local-vs-server precedence compares the same clock.
+        const savedTs = saved.updatedAt ? Date.parse(saved.updatedAt) : NaN;
+        if (Number.isFinite(savedTs)) writeLocalNote(eid, vid, html, savedTs);
         setStatus("saved");
         window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2000);
       } catch {
@@ -208,6 +216,24 @@ export function NotesTab({
         }
         if (editorRef.current && !dirtyRef.current) {
           editorRef.current.innerHTML = finalHtml;
+        }
+        // Recover a streaming draft left by an interrupted generation (app
+        // killed mid-chunk). Shown for review but NOT auto-saved — it may
+        // end mid-sentence; Keep & save / Discard / editing decides its fate.
+        if (!dirtyRef.current) {
+          const draft = readCourseNoteDraft(enrollmentId, videoId);
+          const draftHtml = cleanLoadedNoteHtml(draft.html);
+          const remoteTs = res.updatedAt ? Date.parse(res.updatedAt) : NaN;
+          const threshold = Math.max(localNote.ts, Number.isFinite(remoteTs) ? remoteTs : 0);
+          const draftTextLen = draftHtml.replace(/<[^>]*>/g, "").trim().length;
+          const finalTextLen = finalHtml.replace(/<[^>]*>/g, "").trim().length;
+          if (draft.html && draft.ts > threshold && draftHtml !== finalHtml && draftTextLen > finalTextLen) {
+            baseLoadedHtmlRef.current = finalHtml;
+            setRecoveredDraft(draftHtml);
+            setHtmlState(draftHtml);
+            setStarted(true);
+            if (editorRef.current) editorRef.current.innerHTML = draftHtml;
+          }
         }
         loadedRef.current = true;
         setStatus("idle");
@@ -298,6 +324,9 @@ export function NotesTab({
   const scheduleSave = (html: string) => {
     setHtmlState(html);
     dirtyRef.current = true;
+    // A manual edit supersedes any recovered streaming draft.
+    clearCourseNoteDraft(enrollmentId, videoId);
+    setRecoveredDraft("");
     writeLocalNote(enrollmentId, videoId, html);
     if (!loadedRef.current) return;
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
@@ -306,6 +335,20 @@ export function NotesTab({
     }, 1000);
   };
 
+  const discardRecoveredDraft = () => {
+    clearCourseNoteDraft(enrollmentId, videoId);
+    setRecoveredDraft("");
+    const base = baseLoadedHtmlRef.current;
+    setHtmlState(base);
+    setStarted(base.replace(/<[^>]*>/g, "").trim().length > 0);
+    if (editorRef.current) editorRef.current.innerHTML = base;
+  };
+  const keepRecoveredDraft = () => {
+    const html = recoveredDraft;
+    clearCourseNoteDraft(enrollmentId, videoId);
+    setRecoveredDraft("");
+    if (html) void persistNow(html);
+  };
   const execFmt = (cmd: string, val?: string) => {
     editorRef.current?.focus();
     try {
@@ -773,7 +816,13 @@ export function NotesTab({
                 dismissNotesJob();
                 if (editorRef.current) editorRef.current.innerHTML = "";
                 notifyCourseNoteUpdated(enrollmentId, videoId, "");
-                void saveCourseNote(enrollmentId, videoId, "").catch(() => {});
+                clearCourseNoteDraft(enrollmentId, videoId);
+                void saveCourseNote(enrollmentId, videoId, "")
+                  .then((saved) => {
+                    const savedTs = saved.updatedAt ? Date.parse(saved.updatedAt) : NaN;
+                    if (Number.isFinite(savedTs)) notifyCourseNoteUpdated(enrollmentId, videoId, "", savedTs);
+                  })
+                  .catch(() => {});
               }}
               title={confirmClear ? "Tap again to clear notes" : "Clear notes"}
               style={{
@@ -843,6 +892,32 @@ export function NotesTab({
       </div>
 
       {aiJob && <AiJobBanner job={aiJob} videoId={videoId} />}
+      {recoveredDraft && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "7px 10px",
+            background: "rgba(245,158,11,0.12)",
+            borderBottom: "1px solid rgba(245,158,11,0.35)",
+            fontSize: 12,
+            color: "var(--text)",
+            flexShrink: 0,
+          }}
+        >
+          <span style={{ flex: 1 }}>
+            Recovered an unsaved streaming draft from an interrupted generation. It is <b>not</b> saved to the server
+            yet.
+          </span>
+          <button type="button" onClick={keepRecoveredDraft} className="sp-btn" style={{ padding: "3px 9px", fontSize: 11 }}>
+            Keep &amp; save
+          </button>
+          <button type="button" onClick={discardRecoveredDraft} className="sp-btn" style={{ padding: "3px 9px", fontSize: 11 }}>
+            Discard
+          </button>
+        </div>
+      )}
 
       <div
         ref={editorRef}

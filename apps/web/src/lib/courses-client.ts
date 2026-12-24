@@ -482,10 +482,63 @@ export function pickLoadedCourseNote(
   if (hasRemoteTs || remoteHtml) return { html: remoteHtml, source: "remote" };
   return { html: local.html, source: "local" };
 }
-export function notifyCourseNoteUpdated(enrollmentId: string, videoId: string, contentHtml: string): void {
+export type CourseNoteStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+function resolveNoteStorage(store?: CourseNoteStorage): CourseNoteStorage | null {
+  if (store) return store;
+  try {
+    return typeof window !== "undefined" && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+/** Separate localStorage slot for the in-progress streaming chunk of an AI
+ * generation. Written (throttled) as tokens arrive so an app kill mid-chunk
+ * doesn't lose the partial; cleared as soon as a chunk is saved server-side.
+ * Kept apart from the main note cache so a draft can never overwrite the
+ * last completed (server-saved) note by timestamp precedence. */
+export function courseNoteDraftKey(enrollmentId: string, videoId: string): string {
+  return `sp_course_note_draft_v1:${enrollmentId}:${videoId}`;
+}
+export function writeCourseNoteDraft(
+  enrollmentId: string,
+  videoId: string,
+  html: string,
+  ts: number = Date.now(),
+  store?: CourseNoteStorage
+): void {
+  try {
+    resolveNoteStorage(store)?.setItem(courseNoteDraftKey(enrollmentId, videoId), formatStoredCourseNote(html, ts));
+  } catch {}
+}
+export function readCourseNoteDraft(
+  enrollmentId: string,
+  videoId: string,
+  store?: CourseNoteStorage
+): StoredCourseNote {
+  try {
+    const storage = resolveNoteStorage(store);
+    return parseStoredCourseNote(storage ? storage.getItem(courseNoteDraftKey(enrollmentId, videoId)) : null);
+  } catch {
+    return { html: "", ts: 0 };
+  }
+}
+export function clearCourseNoteDraft(enrollmentId: string, videoId: string, store?: CourseNoteStorage): void {
+  try {
+    resolveNoteStorage(store)?.removeItem(courseNoteDraftKey(enrollmentId, videoId));
+  } catch {}
+}
+export function notifyCourseNoteUpdated(
+  enrollmentId: string,
+  videoId: string,
+  contentHtml: string,
+  ts?: number
+): void {
   try {
     if (typeof window !== "undefined") {
-      localStorage.setItem(courseNoteCacheKey(enrollmentId, videoId), formatStoredCourseNote(contentHtml, Date.now()));
+      localStorage.setItem(
+        courseNoteCacheKey(enrollmentId, videoId),
+        formatStoredCourseNote(contentHtml, ts !== undefined && Number.isFinite(ts) ? ts : Date.now())
+      );
       window.dispatchEvent(
         new CustomEvent("sp-course-note-updated", { detail: { enrollmentId, videoId, contentHtml } })
       );

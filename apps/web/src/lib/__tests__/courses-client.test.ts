@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  clearCourseNoteDraft,
+  courseNoteDraftKey,
   extractOutlineTopics,
   formatStoredCourseNote,
   getActiveChapter,
   parseStoredCourseNote,
   pickLoadedCourseNote,
   readCachedVideoMetaMap,
+  readCourseNoteDraft,
   writeCachedVideoMeta,
+  writeCourseNoteDraft,
 } from "../courses-client";
 
 function createMemoryStorage() {
@@ -120,5 +124,22 @@ describe("course note local cache (timestamped)", () => {
       source: "local",
     });
     expect(pickLoadedCourseNote({ html: "", ts: 0 }, "", null)).toEqual({ html: "", source: "local" });
+  });
+
+  it("round-trips a streaming draft in its own key without touching the main note", () => {
+    const mem = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    };
+    expect(readCourseNoteDraft("e1", "v1", store)).toEqual({ html: "", ts: 0 });
+    writeCourseNoteDraft("e1", "v1", "<p>partial chunk…</p>", 777, store);
+    expect(mem.has(courseNoteDraftKey("e1", "v1"))).toBe(true);
+    expect(readCourseNoteDraft("e1", "v1", store)).toEqual({ html: "<p>partial chunk…</p>", ts: 777 });
+    // A different video's draft is independent.
+    expect(readCourseNoteDraft("e1", "v2", store)).toEqual({ html: "", ts: 0 });
+    clearCourseNoteDraft("e1", "v1", store);
+    expect(readCourseNoteDraft("e1", "v1", store)).toEqual({ html: "", ts: 0 });
   });
 });
