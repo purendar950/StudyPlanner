@@ -81,3 +81,56 @@ describe("NotesTab regeneration", () => {
     expect(client.saveCourseNote).not.toHaveBeenCalledWith("e", "v", "");
   });
 });
+
+describe("NotesTab following the video", () => {
+  const section = (n: number, stamp: string) =>
+    `<section class="sp-note-section"><h3>T${n}</h3><strong data-timestamp="${stamp}">${stamp}</strong></section>`;
+  const html = section(0, "[00:00]") + section(1, "[01:00]") + section(2, "[02:00]");
+  const scrollTo = vi.fn();
+  const tab = (sec: number) => (
+    <NotesTab enrollmentId="e" videoId="v" currentTimeSec={sec} onGetTimestamp={() => sec} onSeekTo={() => {}} />
+  );
+  const editor = () => document.querySelector(".sp-notes-editor") as HTMLElement;
+
+  beforeEach(() => {
+    localStorage.setItem(client.courseNoteCacheKey("e", "v"), client.formatStoredCourseNote(html, Date.now(), true));
+    scrollTo.mockClear();
+    HTMLElement.prototype.scrollTo = scrollTo as typeof HTMLElement.prototype.scrollTo;
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(500);
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(3000);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const top = { "[01:00]": 1000, "[02:00]": 2000 }[this.dataset.timestamp || ""] ?? 0;
+      return { top } as DOMRect;
+    });
+  });
+
+  it("scrolls smoothly, stops when the student scrolls, and resumes on request", async () => {
+    const view = render(tab(0));
+    await waitFor(() => expect(editorHtml()).toBe(html));
+    view.rerender(tab(60));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 900, behavior: "smooth" });
+
+    fireEvent.wheel(editor());
+    scrollTo.mockClear();
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+    view.rerender(tab(120));
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("Back to current topic"));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 1900, behavior: "smooth" });
+    expect(screen.queryByText("Back to current topic")).toBeNull();
+  });
+
+  it("can be turned off and stays off", async () => {
+    render(tab(0));
+    await waitFor(() => expect(editorHtml()).toBe(html));
+    fireEvent.click(screen.getByLabelText("More note actions"));
+    fireEvent.click(screen.getByText("Follow video: On"));
+    cleanup();
+
+    const view = render(tab(0));
+    await waitFor(() => expect(editorHtml()).toBe(html));
+    view.rerender(tab(60));
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
