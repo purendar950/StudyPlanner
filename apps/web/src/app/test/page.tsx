@@ -420,7 +420,7 @@ function TestEngineInner() {
         let resumedFromCloud = false;
 
         if (!savedRaw && !(isReattempt && !isResume) && hasServerMeta) {
-          const shouldFetchCloud = xAttempt !== "0" && (!localStateParsed || xStatus === "in_progress" || isResume);
+          const shouldFetchCloud = xAttempt !== "0" && (!localStateParsed || xStatus === "in_progress" || isResume || isAnalysisView);
           if (shouldFetchCloud) {
             interface CloudResumeState {
               sessionId?: string;
@@ -450,7 +450,7 @@ function TestEngineInner() {
               createdAt?: string;
             }
             const cloud = await apiJson<CloudAttemptResponse>(
-              `/attempts/latest?quiz_id=${encodeURIComponent(effectiveQuizId)}`
+              `/attempts/latest?quiz_id=${encodeURIComponent(effectiveQuizId)}${isAnalysisView ? "&completed_only=true" : ""}`
             ).catch((): CloudAttemptResponse => ({ found: false }));
 
             if (cloud.found && cloud.status === "in_progress") {
@@ -519,7 +519,7 @@ function TestEngineInner() {
                 }
                 resumedFromCloud = true;
               }
-            } else if (cloud.found && cloud.responseStream && !localStateParsed && !isPracticeBoot) {
+            } else if (cloud.found && cloud.responseStream && (!localStateParsed || isAnalysisView) && !isPracticeBoot) {
               map = await fetchFullSolutions(map);
               if (!active) return;
               setSections(map);
@@ -623,7 +623,15 @@ function TestEngineInner() {
             }
           }
           setResultRecord(parsed);
-          setViewMode("result");
+          if (isAnalysisView) {
+            setPaletteScope(null);
+            setSolFilter("all");
+            setActiveSection(effNames[0] || "");
+            setQIdx(0);
+            setViewMode("solution");
+          } else {
+            setViewMode("result");
+          }
           loadAttemptList();
           if (quizId !== "saved-custom") {
             apiJson<RankSummary & { toppers: TopperEntry[]; questionStats?: StoredResultRecord["questionStats"] }>(
