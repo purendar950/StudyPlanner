@@ -42,6 +42,10 @@ type Listener = (job: NotesJob | null) => void;
 
 const listeners = new Set<Listener>();
 let job: NotesJob | null = null;
+/** Incremented on every startNotesJob call. A superseded run must not mutate
+ * the newer job's global state (finish/patch/title/abortCtl) when its
+ * in-flight chunk finally settles — see startNotesJob. */
+let jobGeneration = 0;
 let cancelRequested = false;
 let abortCtl: AbortController | null = null;
 let stalledAbort = false;
@@ -70,8 +74,10 @@ function setTitle(text: string | null) {
   document.title = text;
 }
 
-function finish(status: NotesJobStatus, error?: string) {
+function finish(status: NotesJobStatus, error?: string, generation?: number, ctl?: AbortController | null) {
   if (!job) return;
+  // A stale run finishing late must not overwrite the current job's state.
+  if (generation !== undefined && generation !== jobGeneration) return;
   const label =
     status === "done"
       ? "Notes complete ✓"
@@ -83,7 +89,7 @@ function finish(status: NotesJobStatus, error?: string) {
   job = { ...job, status, error, label };
   emit(true);
   cancelRequested = false;
-  abortCtl = null;
+  if (!ctl || abortCtl === ctl) abortCtl = null;
   setTitle(null);
 }
 
@@ -177,8 +183,14 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
   }
 
   const clean = opts.cleanHtml || ((h: string) => h);
+  const generation = ++jobGeneration;
+  let myAbort = new AbortController();
+  const isCurrent = () => generation === jobGeneration;
+  const patchMine: typeof patch = (partial, force) => {
+    if (isCurrent()) patch(partial, force);
+  };
   cancelRequested = false;
-  abortCtl = new AbortController();
+  abortCtl = myAbort;
   const currentTitle = typeof document !== "undefined" ? document.title : "";
   if (currentTitle && !currentTitle.startsWith("⏳")) titleBefore = currentTitle;
   job = {
@@ -202,10 +214,10 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
   try {
     const localTx = await fetchLocalTranscript(opts.videoId);
     if (cancelRequested) {
-      finish("stopped");
+      finish("stopped", undefined, generation, myAbort);
       return;
     }
-    patch(
+    patchMine(
       {
         transcript: localTx ? "received" : "missing",
         transcriptChars: localTx.length,
@@ -223,8 +235,9 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
     let latestHtml = job?.html || "";
 
     while (chunkIndex !== null) {
+      if (!isCurrent()) return;
       if (cancelRequested) break;
-      patch(
+      patchMine(
         {
           label: totalChunks > 0 ? `Writing part ${chunkIndex + 1} / ${totalChunks}…` : "Writing part 1…",
           done: chunkIndex,
@@ -251,7 +264,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
               if (settled) return;
               stalledAbort = true;
               try {
-                abortCtl?.abort();
+                myAbort.abort();
               } catch {}
             }, 90000);
           };
@@ -259,18 +272,18 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
           generateCompleteVideoNotesStream(
             opts.enrollmentId,
             opts.videoId,
-            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, signal: abortCtl?.signal },
+            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, signal: myAbort.signal },
             {
               onDelta: (d) => {
                 armStall();
                 live += d;
                 painted += d.length;
-                if (!job) return;
+                if (!job || !isCurrent()) return;
                 job.streamChars += d.length;
                 job.lastActivityAt = Date.now();
                 if (painted < 32) return; // batch tiny repaints
                 painted = 0;
-                patch({ html: sanitizeHtml(live) });
+                patchMine({ html: sanitizeHtml(live) });
               },
               onDone: (final) => {
                 settle();
@@ -286,6 +299,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
       let res: Awaited<ReturnType<typeof generateCompleteVideoNotes>> | null = null;
       let retries = 0;
       while (!res) {
+        if (!isCurrent()) return;
         if (cancelRequested) break;
         try {
           res = await runChunk();
@@ -294,8 +308,9 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
           stalledAbort = false;
           if (!retryable || retries >= MAX_CHUNK_RETRIES) throw err;
           retries += 1;
-          abortCtl = new AbortController();
-          patch(
+          myAbort = new AbortController();
+          abortCtl = myAbort;
+          patchMine(
             { label: `Connection lost · retrying (${retries}/${MAX_CHUNK_RETRIES})…`, lastActivityAt: Date.now() },
             true
           );
@@ -310,7 +325,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
       totalChunks = Number(res.totalChunks || 1);
       sectionOffset = Number(res.nextSectionNumber || sectionOffset + 1);
       const nextIdx = res.nextChunkIndex;
-      patch(
+      patchMine(
         {
           html: latestHtml,
           done: nextIdx === null || nextIdx === undefined ? totalChunks : nextIdx,
@@ -325,7 +340,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
     }
 
     if (!cancelRequested && hasTranscript && latestHtml) {
-      patch(
+      patchMine(
         { phase: "summary", label: "Adding Quick Revision & Exam Summary…", done: totalChunks, total: totalChunks + 1 },
         true
       );
@@ -333,6 +348,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
       let fin: Awaited<ReturnType<typeof generateCompleteVideoNotes>> | null = null;
       let finRetries = 0;
       while (!fin) {
+        if (!isCurrent()) return;
         if (cancelRequested) break;
         try {
           fin = await generateCompleteVideoNotes(opts.enrollmentId, opts.videoId, {
@@ -344,25 +360,25 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
         } catch (err) {
           if (!isRetryableError(err) || finRetries >= MAX_CHUNK_RETRIES) throw err;
           finRetries += 1;
-          patch({ label: `Connection lost · retrying summary (${finRetries}/${MAX_CHUNK_RETRIES})…`, lastActivityAt: Date.now() }, true);
+          patchMine({ label: `Connection lost · retrying summary (${finRetries}/${MAX_CHUNK_RETRIES})…`, lastActivityAt: Date.now() }, true);
           await pauseWhileHidden();
           await sleep(Math.min(30000, 2000 * 2 ** (finRetries - 1)));
         }
       }
       if (fin) {
         const finalHtml = clean(fin.contentHtml || latestHtml);
-        patch({ html: finalHtml, lastActivityAt: Date.now() }, true);
+        patchMine({ html: finalHtml, lastActivityAt: Date.now() }, true);
         notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, finalHtml);
       }
     }
 
-    finish(cancelRequested ? "stopped" : "done");
+    finish(cancelRequested ? "stopped" : "done", undefined, generation, myAbort);
   } catch (err) {
     const aborted =
       cancelRequested ||
       (err instanceof DOMException && err.name === "AbortError") ||
       (err instanceof Error && /abort/i.test(`${err.name} ${err.message}`));
-    if (aborted) finish("stopped");
-    else finish("error", err instanceof Error ? err.message : "Could not generate AI lecture notes.");
+    if (aborted) finish("stopped", undefined, generation, myAbort);
+    else finish("error", err instanceof Error ? err.message : "Could not generate AI lecture notes.", generation, myAbort);
   }
 }

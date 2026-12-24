@@ -6,7 +6,7 @@ import re
 import socket
 from collections.abc import AsyncIterator
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -161,12 +161,13 @@ def _apply_cf_account(base_url: str, account_id: str) -> str:
     )
 
 
-def _validate_public_https(raw_url: str) -> str:
-    url = raw_url.strip().rstrip("/")
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.hostname:
-        raise HTTPException(status_code=400, detail="Custom AI Base URL must use HTTPS.")
-    host = parsed.hostname.lower()
+def _validated_public_ips(host: str) -> list[str]:
+    """Resolve `host` and return its IPs, rejecting any non-public address.
+
+    Raises HTTPException(400) for localhost/.local names, IP literals, hosts
+    that fail to resolve, or hosts with any non-global/reserved/multicast IP.
+    """
+    host = host.lower()
     if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local"):
         raise HTTPException(status_code=400, detail="Localhost/private URLs are not allowed.")
     try:
@@ -177,17 +178,55 @@ def _validate_public_https(raw_url: str) -> str:
         raise
     except ValueError:
         pass
+    ips: list[str] = []
     try:
         for res in socket.getaddrinfo(host, None):
             ip_str = res[4][0]
             ip = ipaddress.ip_address(ip_str)
             if not ip.is_global or ip.is_multicast or ip.is_reserved:
                 raise HTTPException(status_code=400, detail="Private IP endpoints are not allowed.")
+            if ip_str not in ips:
+                ips.append(ip_str)
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Could not resolve provider host: {host}") from exc
+    if not ips:
+        raise HTTPException(status_code=400, detail=f"Could not resolve provider host: {host}")
+    return ips
+def _validate_public_https(raw_url: str) -> str:
+    url = raw_url.strip().rstrip("/")
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise HTTPException(status_code=400, detail="Custom AI Base URL must use HTTPS.")
+    _validated_public_ips(parsed.hostname)
     return url
+def _pin_public_https_url(endpoint: str) -> tuple[str, dict[str, str], dict[str, str]]:
+    """Replace the endpoint hostname with a validated public IP (DNS pinning).
+
+    Prevents DNS-rebinding between `_validate_public_https` and the actual
+    connect: httpx would otherwise resolve the name again at request time.
+    TLS SNI/certificate verification still uses the original hostname via
+    httpx's `sni_hostname` extension, and the Host header preserves virtual
+    hosting behind CDNs. Returns (url, extra_headers, extensions); IP-literal
+    URLs are returned unchanged. Raises HTTPException(400) on private hosts.
+    """
+    parsed = urlparse(endpoint)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or not host:
+        raise HTTPException(status_code=400, detail="Custom AI Base URL must use HTTPS.")
+    try:
+        ipaddress.ip_address(host)
+        return endpoint, {}, {}
+    except ValueError:
+        pass
+    ip = _validated_public_ips(host)[0]
+    netloc = f"[{ip}]" if ":" in ip else ip
+    if parsed.port:
+        netloc = f"{netloc}:{parsed.port}"
+    pinned = urlunparse(parsed._replace(netloc=netloc))
+    host_header = host if not parsed.port or parsed.port == 443 else f"{host}:{parsed.port}"
+    return pinned, {"Host": host_header}, {"sni_hostname": host}
 
 
 def _chat_endpoint(base_url: str, append_chat: bool = True) -> str:
@@ -295,12 +334,17 @@ async def _call_ai_horde(req: AiChatRequest, api_key: str, model: str) -> dict:
     raise HTTPException(status_code=504, detail="AI Horde queue timed out (45s) — try Pollinations or retry.")
 
 
-def _resolve_provider(req: AiChatRequest) -> tuple[bool, str, list[tuple[str, str]], str, str, bool]:
-    """Return (is_horde, base_url, [(api_key, account_id)], model, prov_label, append_chat)."""
+def _resolve_provider(req: AiChatRequest) -> tuple[bool, str, list[tuple[str, str]], str, str, bool, bool]:
+    """Return (is_horde, base_url, [(api_key, account_id)], model, prov_label, append_chat, pin_dns).
+
+    pin_dns is True only for user-supplied custom provider URLs: their host
+    must be pinned to the validated IP at connect time (DNS-rebinding guard).
+    Operator-configured server/default providers are trusted as-is.
+    """
     settings = get_settings()
     custom = req.provider
     if custom and (custom.mode.lower() == "horde" or "aihorde.net" in custom.baseUrl.lower()):
-        return True, "", _candidate_key_pairs(custom.apiKey, custom.apiKeys, custom.accountIds), custom.model, "AI Horde Free", False
+        return True, "", _candidate_key_pairs(custom.apiKey, custom.apiKeys, custom.accountIds), custom.model, "AI Horde Free", False, False
     if custom and custom.baseUrl.strip():
         base_url = _validate_public_https(custom.baseUrl)
         return (
@@ -310,6 +354,7 @@ def _resolve_provider(req: AiChatRequest) -> tuple[bool, str, list[tuple[str, st
             custom.model.strip() or "gpt-4o-mini",
             urlparse(base_url).hostname or "Custom",
             custom.appendChat,
+            True,
         )
     if settings.ai_api_key:
         return (
@@ -319,8 +364,9 @@ def _resolve_provider(req: AiChatRequest) -> tuple[bool, str, list[tuple[str, st
             settings.ai_model.strip() or "openai",
             "Server AI",
             True,
+            False,
         )
-    return False, "https://text.pollinations.ai/openai", [("", "")], "openai-fast", "Pollinations AI (Free)", True
+    return False, "https://text.pollinations.ai/openai", [("", "")], "openai-fast", "Pollinations AI (Free)", True, False
 
 
 async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIterator[str]:
@@ -340,7 +386,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
     except Exception:
         pass
 
-    is_horde, base_url, key_pairs, model, prov_label, append_chat = _resolve_provider(req)
+    is_horde, base_url, key_pairs, model, prov_label, append_chat, pin_dns = _resolve_provider(req)
     if is_horde:
         try:
             res = await _call_ai_horde(req, key_pairs[0][0], model)
@@ -370,8 +416,12 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
         headers = dict(base_headers)
         if key:
             headers["Authorization"] = f"Bearer {key}"
+        # Pin user-supplied hosts to their validated IP (see _pin_public_https_url);
+        # CF account substitution above runs on the hostname URL first, so it still applies.
+        pin_endpoint, pin_headers, pin_ext = _pin_public_https_url(endpoint) if pin_dns else (endpoint, {}, {})
+        headers.update(pin_headers)
         try:
-            async with client.stream("POST", endpoint, headers=headers, json=payload, timeout=55.0) as res:
+            async with client.stream("POST", pin_endpoint, headers=headers, json=payload, timeout=55.0, extensions=pin_ext) as res:
                 if res.status_code >= 400:
                     raw_err = await res.aread()
                     last_err = f"{prov_label} ({res.status_code}): {raw_err.decode('utf-8', errors='replace')[:180]}"
@@ -440,7 +490,7 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
     except Exception:
         pass
 
-    is_horde, base_url, key_pairs, model, prov_label, append_chat = _resolve_provider(req)
+    is_horde, base_url, key_pairs, model, prov_label, append_chat, pin_dns = _resolve_provider(req)
     if is_horde:
         return await _call_ai_horde(req, key_pairs[0][0], model)
 
@@ -463,13 +513,18 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
         headers = dict(base_headers)
         if key:
             headers["Authorization"] = f"Bearer {key}"
+        # Pin user-supplied hosts to their validated IP (see _pin_public_https_url);
+        # CF account substitution above runs on the hostname URL first, so it still applies.
+        pin_endpoint, pin_headers, pin_ext = _pin_public_https_url(endpoint) if pin_dns else (endpoint, {}, {})
+        headers.update(pin_headers)
         try:
             res = await client.post(
-                endpoint,
+                pin_endpoint,
                 headers=headers,
                 json=payload,
                 timeout=45.0,
                 follow_redirects=False,
+                extensions=pin_ext,
             )
         except httpx.TimeoutException:
             last_exc = HTTPException(status_code=504, detail="AI provider timed out — please retry or switch provider.")
@@ -531,7 +586,16 @@ async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(re
             headers["Authorization"] = f"Bearer {key}"
         for endpoint in endpoints:
             try:
-                res = await client.get(endpoint, headers=headers, timeout=15.0, follow_redirects=False)
+                # Pin the validated host IP (see _pin_public_https_url); CF
+                # endpoint construction above runs on the hostname URL first.
+                pin_endpoint, pin_headers, pin_ext = _pin_public_https_url(endpoint)
+                res = await client.get(
+                    pin_endpoint,
+                    headers={**headers, **pin_headers},
+                    timeout=15.0,
+                    follow_redirects=False,
+                    extensions=pin_ext,
+                )
             except Exception as exc:
                 last_err = f"Failed to contact provider: {exc}"
                 continue

@@ -117,6 +117,13 @@ describe("history", () => {
     const hist = p.recurring.find((r) => r.topic === "History");
     expect(hist).toMatchObject({ weakIn: 3, of: 3 });
   });
+  it("counts a recurring topic against the mocks it actually appeared in", () => {
+    const noHistory: MockSummary = { ...mk(4, 4), topics: { Geography: [0, 5, 0] } };
+    const p = buildProgress([mk(1, 1), mk(2, 2), mk(3, 3), noHistory], fam);
+    const hist = p.recurring.find((r) => r.topic === "History");
+    // History appears (weak) in 3 of the 4 recent mocks — "of" must be 3, not 4.
+    expect(hist).toMatchObject({ weakIn: 3, of: 3 });
+  });
   it("stores the target score per exam family", () => {
     const st = memStore();
     expect(loadTarget(fam, st)).toBeNull();

@@ -444,7 +444,7 @@ export function buildProgress(all: MockSummary[], family: string, window = 8): P
   }
   const recurring = Array.from(counts.entries())
     .filter(([, c]) => c.weakIn >= 2)
-    .map(([topic, c]) => ({ topic, weakIn: c.weakIn, of: recent.length }))
+    .map(([topic, c]) => ({ topic, weakIn: c.weakIn, of: c.of }))
     .sort((a, b) => b.weakIn - a.weakIn || a.topic.localeCompare(b.topic));
   return {
     mocks,

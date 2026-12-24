@@ -113,3 +113,8 @@ $$;
 
 revoke execute on function public.increment_question_stats(jsonb) from anon, authenticated, public;
 grant execute on function public.increment_question_stats(jsonb) to service_role;
+
+-- 5. check_availability must not be callable by signed-in browsers: any
+-- authenticated user could enumerate registered emails/mobiles through it.
+-- The frontend does not call this RPC directly; service_role (backend) only.
+revoke execute on function public.check_availability(text, text, text) from anon, authenticated, public;

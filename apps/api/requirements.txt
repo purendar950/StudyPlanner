@@ -1,9 +1,11 @@
-fastapi>=0.115.0
-uvicorn[standard]>=0.30.0
-pydantic-settings>=2.4.0
-httpx>=0.27.0
-boto3>=1.35.0
-PyJWT>=2.9.0
-python-multipart>=0.0.12
-python-dotenv>=1.0.1
-yt-dlp>=2025.1.0
+# Bounded ranges (next-major caps) so builds are reproducible within a major
+# release line. Generate exact pins (pip freeze / uv lock) in CI when convenient.
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.30.0,<1.0.0
+pydantic-settings>=2.4.0,<3.0.0
+httpx>=0.27.0,<1.0.0
+boto3>=1.35.0,<2.0.0
+PyJWT>=2.9.0,<3.0.0
+python-multipart>=0.0.12,<1.0.0
+python-dotenv>=1.0.1,<2.0.0
+yt-dlp>=2025.1.0,<2027.0.0
