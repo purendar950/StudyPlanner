@@ -48,6 +48,46 @@
        "kind": "full",
        "items": [
         {
+         "id": "6964dbea0b4c0851e65639a2",
+         "title": "Full Test - 12 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "6964db6b0b4c0851e65570c8",
+         "title": "Full Test - 10 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "6964db1fe3f2d41e8a07d607",
+         "title": "Full Test - 09 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
+         "id": "6964dae688abd8be7c618aa0",
+         "title": "Full Test - 08 : UP Police Computer Operator",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
+        {
          "id": "6964daa888abd8be7c612f06",
          "title": "Full Test - 07 : UP Police Computer Operator",
          "type": "free",
