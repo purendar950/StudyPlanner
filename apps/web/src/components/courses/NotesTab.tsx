@@ -4,6 +4,7 @@ import { sanitizeHtml } from "@/lib/sanitize-html";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDownUp,
   Bold,
   Check,
   Clock,
@@ -49,6 +50,15 @@ import {
   saveCourseNote,
   type StoredCourseNote,
 } from "@/lib/courses-client";
+import { parseTimestampSec } from "@/lib/note-timestamp";
+import {
+  collectNoteStamps,
+  followScrollTop,
+  isOffsetVisible,
+  noteOffsetAt,
+  readFollowVideo,
+  writeFollowVideo,
+} from "@/lib/notes-follow";
 import {
   dismissNotesJob,
   NotesJob,
@@ -56,6 +66,8 @@ import {
   stopNotesJob,
   subscribeNotesJob,
 } from "@/lib/notes-job";
+
+const FOLLOW_QUIET_MS = 5000;
 
 const CP1252_EXTRA: Record<string, number> = {
   "\u20ac": 0x80, "\u201a": 0x82, "\u0192": 0x83, "\u201e": 0x84, "\u2026": 0x85,
@@ -118,15 +130,6 @@ function cleanLoadedNoteHtml(raw: string): string {
   }
 }
 
-function parseTimestampSec(raw: string): number | null {
-  const clean = raw.replace(/[\[\]]/g, "").trim();
-  const parts = clean.split(":").map(Number);
-  if (parts.some((n) => !Number.isFinite(n))) return null;
-  if (parts.length === 2) return parts[0] * 60 + parts[1];
-  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  return null;
-}
-
 function fmtTag(secTotal: number): string {
   const t = Math.max(0, Math.floor(secTotal || 0));
   const h = Math.floor(t / 3600);
@@ -166,12 +169,14 @@ export function NotesTab({
   enrollmentId,
   videoId,
   isPaid = false,
+  currentTimeSec = 0,
   onGetTimestamp,
   onSeekTo,
 }: {
   enrollmentId: string;
   videoId: string;
   isPaid?: boolean;
+  currentTimeSec?: number;
   onGetTimestamp: () => number;
   onSeekTo: (seconds: number) => void;
 }) {
@@ -180,6 +185,9 @@ export function NotesTab({
   const dirtyRef = useRef(false);
   const loadedRef = useRef(false);
   const lastJobHtmlRef = useRef("");
+  const lastTouchedRef = useRef(0);
+  const [followVideo, setFollowVideo] = useState(true);
+  const [followPaused, setFollowPaused] = useState(false);
 
   const [status, setStatus] = useState<"loading" | "idle" | "saving" | "saved" | "error">("loading");
   const [started, setStarted] = useState(false);
@@ -338,6 +346,8 @@ export function NotesTab({
   }, [enrollmentId, videoId, setLocalOnly]);
 
   useEffect(() => setLanguage(readNotesLanguage()), []);
+  useEffect(() => setFollowVideo(readFollowVideo()), []);
+  useEffect(() => setFollowPaused(false), [videoId]);
 
   useEffect(() => subscribeNotesJob(setAiJob), []);
 
@@ -388,6 +398,48 @@ export function NotesTab({
       setStatus("error");
     }
   }, [aiJob, enrollmentId, videoId, setLocalOnly]);
+
+  const followTo = useCallback((sec: number) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const offset = noteOffsetAt(collectNoteStamps(editor), sec);
+    if (offset === null) return;
+    const top = followScrollTop(offset, editor.scrollTop, editor.clientHeight, editor.scrollHeight);
+    if (top === null) return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    editor.scrollTo?.({ top, behavior: reduceMotion ? "auto" : "smooth" });
+  }, []);
+
+  // Keep the part being taught in view. Once the student scrolls or types, wait until that part is on screen again.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!followVideo || !started || writingThisNote || !editor) return;
+    if (Date.now() - lastTouchedRef.current < FOLLOW_QUIET_MS) return;
+    if (followPaused) {
+      const offset = noteOffsetAt(collectNoteStamps(editor), currentTimeSec);
+      if (offset === null || !isOffsetVisible(offset, editor.scrollTop, editor.clientHeight)) return;
+      setFollowPaused(false);
+    }
+    followTo(currentTimeSec);
+  }, [currentTimeSec, followVideo, followPaused, started, writingThisNote, followTo]);
+
+  const pauseFollow = () => {
+    lastTouchedRef.current = Date.now();
+    if (followVideo) setFollowPaused(true);
+  };
+
+  const resumeFollow = () => {
+    lastTouchedRef.current = 0;
+    setFollowPaused(false);
+    followTo(onGetTimestamp());
+  };
+
+  const toggleFollow = () => {
+    const next = !followVideo;
+    setFollowVideo(next);
+    writeFollowVideo(next);
+    if (next) resumeFollow();
+  };
 
   const handleGenerateFullNotes = async () => {
     if (aiNotesBusy || startingRef.current || status === "loading") return;
@@ -560,6 +612,7 @@ export function NotesTab({
     const sec = parseTimestampSec(raw);
     if (sec !== null) {
       e.preventDefault();
+      setFollowPaused(false);
       onSeekTo(sec);
     }
   };
@@ -662,7 +715,7 @@ export function NotesTab({
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+    <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <style>{`
         .sp-notes-editor:empty::before {
           content: attr(data-placeholder);
@@ -1091,6 +1144,31 @@ export function NotesTab({
                   {copied ? <Check size={13} style={{ color: "#34d399" }} /> : <Copy size={13} />}
                   <span>{copied ? "Copied" : "Copy notes"}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleFollow();
+                    setMenuOpen(false);
+                  }}
+                  aria-pressed={followVideo}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "7px 10px",
+                    borderRadius: 7,
+                    border: "none",
+                    background: "transparent",
+                    color: "var(--text)",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    textAlign: "left",
+                  }}
+                >
+                  <ArrowDownUp size={13} />
+                  <span>Follow video: {followVideo ? "On" : "Off"}</span>
+                </button>
                 {!aiNotesBusy && hasNoteBackup(enrollmentId, videoId) && (
                   <button
                     type="button"
@@ -1312,6 +1390,10 @@ export function NotesTab({
         suppressContentEditableWarning
         onInput={(e) => scheduleSave((e.currentTarget as HTMLDivElement).innerHTML)}
         onClick={handleEditorClick}
+        onWheel={pauseFollow}
+        onTouchMove={pauseFollow}
+        onPointerDown={pauseFollow}
+        onKeyDown={pauseFollow}
         data-placeholder="Type lecture notes here... Click [Timestamp] to insert a clickable video jump link."
         style={{
           flex: 1,
@@ -1327,6 +1409,33 @@ export function NotesTab({
           wordBreak: "break-word",
         }}
       />
+      {followVideo && followPaused && !writingThisNote && htmlState.includes("data-timestamp") && (
+        <button
+          type="button"
+          onClick={resumeFollow}
+          style={{
+            position: "absolute",
+            bottom: 14,
+            left: "50%",
+            transform: "translateX(-50%)",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            padding: "6px 12px",
+            borderRadius: 999,
+            border: "1px solid rgba(59,130,246,0.45)",
+            background: "var(--surface-2)",
+            color: "#60a5fa",
+            fontSize: 11.5,
+            fontWeight: 700,
+            cursor: "pointer",
+            whiteSpace: "nowrap",
+            boxShadow: "0 4px 14px rgba(0,0,0,0.3)",
+          }}
+        >
+          <ArrowDownUp size={12} /> Back to current topic
+        </button>
+      )}
     </div>
   );
 }

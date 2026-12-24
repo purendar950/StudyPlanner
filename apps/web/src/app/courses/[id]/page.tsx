@@ -1013,6 +1013,7 @@ function CourseWorkspaceInner() {
                   enrollmentId={enrollmentId}
                   videoId={currentVideo.youtube_video_id}
                   isPaid={isPaid}
+                  currentTimeSec={currentTimeSec}
                   onGetTimestamp={() => playerRef.current?.getCurrentTime() || currentTimeSec}
                   onSeekTo={(sec) => playerRef.current?.seekTo(sec)}
                 />
