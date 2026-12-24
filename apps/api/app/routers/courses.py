@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 import html
 import json
 import re
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -253,7 +253,7 @@ def _normalize_generated_note_html(
     line_secs: list[int] = []
     for m in re.finditer(r"\[((?:\d+:)?\d{1,2}:\d{2})\]", seg_text or ""):
         v = _parse_stamp_sec(m.group(1))
-        if v is not None and lo <= v <= hi:
+        if v is not None and _ts_in_range(m.group(0), min_ts, max_ts):
             line_secs.append(v)
 
     def _snap_pill(m: re.Match[str]) -> str:
@@ -263,7 +263,9 @@ def _normalize_generated_note_html(
         snapped = sec
         if line_secs:
             snapped = min(line_secs, key=lambda t: abs(t - sec))
-        return _stamp_pill(max(lo, min(hi, snapped)))
+        if max_ts is not None:
+            snapped = min(max_ts, snapped)
+        return _stamp_pill(max(lo, snapped))
 
     text = re.sub(
         r'<(strong|span)\b[^>]*data-timestamp\s*=\s*"(\[(?:\d{1,2}:)?\d{2}:\d{2}\])"[^>]*>[\s\S]*?</\1>',
@@ -282,9 +284,9 @@ def _normalize_generated_note_html(
             if "sp-note-sec-head" in c:
                 c = c.replace("</div>", pill + "</div>", 1)
             elif "<h3" in c:
-                c = re.sub(r"(<h3[^>]*>[\s\S]*?</h3>)", lambda m: m.group(1) + pill, c, count=1)
+                c = re.sub(r"(<h3[^>]*>[\s\S]*?</h3>)", lambda m, pill=pill: m.group(1) + pill, c, count=1)
             else:
-                c = re.sub(r"(<section\b[^>]*>)", lambda m: m.group(1) + pill, c, count=1)
+                c = re.sub(r"(<section\b[^>]*>)", lambda m, pill=pill: m.group(1) + pill, c, count=1)
             chunks[ci] = c
         sec_idx += 1
     text = "".join(chunks)
@@ -477,9 +479,10 @@ class CourseNotesGenReq(BaseModel):
     # Local-only generation: the accumulated note never touches the
     # course_notes table. The client sends its accumulated HTML with each
     # chunk (existingHtml) as the merge base instead of the server reading
-    # its DB copy, and the first chunk deletes any pre-existing server copy.
+    # its DB copy. Any note already saved to the account is left untouched.
     localOnly: bool = False
     existingHtml: str = Field(default="", max_length=3_000_000)
+    language: Literal["english", "hindi", "hinglish"] = "english"
     provider: CustomProviderConfig | None = None
 
 
@@ -1215,6 +1218,60 @@ def _split_segment_in_half(seg_text: str, start_sec: int, end_sec: int) -> list[
     return halves
 
 
+_NOTE_LANGUAGE_RULES = {
+    "english": "Write the notes in clear, simple English, translating the lecture when it is in another language.",
+    "hindi": (
+        "Write the notes in simple Hindi (Devanagari script), whatever language the lecture is in. "
+        "Keep standard English technical terms, names and formulas in brackets where exams use them."
+    ),
+    "hinglish": (
+        "Write the notes in natural Hinglish (Hindi in Roman script with English technical terms), "
+        "whatever language the lecture is in. Do not use Devanagari script."
+    ),
+}
+
+
+def _note_html_to_text(note_html: str, max_chars: int) -> str:
+    """Flatten note HTML to plain lines, sharing max_chars across sections so late ones are not cut off."""
+    sections = [s for s in re.split(r"(?=<section\b)", note_html or "") if s.startswith("<section")]
+    texts: list[str] = []
+    for sec in sections or [note_html or ""]:
+        txt = re.sub(r"<li\b[^>]*>", "\n- ", sec, flags=re.I)
+        txt = re.sub(r"</t[dh]>", " | ", txt, flags=re.I)
+        txt = re.sub(r"<br\s*/?>|</(?:p|div|h[2-5]|tr|ul|ol|blockquote|section)>", "\n", txt, flags=re.I)
+        # Keep sub/superscripts readable: 10<sup>2</sup> must not become "102".
+        txt = re.sub(r"<sup\b[^>]*>", "^", txt, flags=re.I)
+        txt = re.sub(r"<sub\b[^>]*>", "_", txt, flags=re.I)
+        txt = html.unescape(re.sub(r"<[^>]+>", "", txt))
+        txt = "\n".join(re.sub(r"\s+", " ", ln).strip() for ln in txt.splitlines() if ln.strip())
+        if txt:
+            texts.append(txt)
+    budget = max_chars
+    kept: dict[int, str] = {}
+    # Shortest first, so space unused by short sections goes to longer ones.
+    for pos, i in enumerate(sorted(range(len(texts)), key=lambda k: len(texts[k]))):
+        share = budget // (len(texts) - pos)
+        kept[i] = texts[i][:share]
+        budget -= len(kept[i])
+    return "\n\n".join(kept[i] for i in range(len(texts)))
+
+
+def _previous_notes_context(note_html: str) -> str:
+    """Earlier section titles plus the last section's text, so a new part can continue without repeating."""
+    titles = [
+        html.unescape(re.sub(r"<[^>]+>", "", t)).strip()
+        for t in re.findall(r"<h3\b[^>]*>([\s\S]*?)</h3>", note_html or "", re.I)
+    ]
+    if not titles:
+        return ""
+    last_section = re.split(r"(?=<section\b)", note_html)[-1]
+    return (
+        "Sections Already Written:\n"
+        + "\n".join(f"- {t}" for t in titles[-40:])
+        + f"\n\nLast Section Already Written:\n{_note_html_to_text(last_section, 1500)}\n\n"
+    )
+
+
 def _count_sections(chunk_html: str, is_finalize: bool) -> int:
     sec_added = len(re.findall(r'class="sp-note-section"', chunk_html))
     if sec_added == 0 and not is_finalize:
@@ -1324,15 +1381,27 @@ async def generate_complete_video_notes(
     next_chunk_index: int | None = None
     header_html = ""
 
-    def _make_segment_req(seg_label: str, seg_text: str, sec_offset: int) -> AiChatRequest:
+    language_rule = _NOTE_LANGUAGE_RULES[body.language]
+
+    def _make_segment_req(seg_label: str, seg_text: str, sec_offset: int, prior_html: str) -> AiChatRequest:
+        previous_notes = _previous_notes_context(prior_html)
         seg_prompt = (
             f"Write COMPLETE, strictly SEQUENTIAL, exam-ready HTML study notes for PART {body.chunkIndex + 1} of {total_chunks} "
             f"({seg_label}) of this lecture.\n"
             f"Lecture Title: {title}\n"
             f"Start section numbering strictly at: {sec_offset}\n"
-            f"Timestamped Transcript Segment ({seg_label}):\n{seg_text}\n\n"
+            + (f"Lecture Chapters (for topic names only, not a source of facts):\n{chap_lines}\n\n" if chap_lines else "")
+            + previous_notes
+            + f"Timestamped Transcript Segment ({seg_label}):\n{seg_text}\n\n"
             "STRICT CONTENT RULES:\n"
-            "- Cover every examinable fact taught in this segment.\n"
+            f"- {language_rule}\n"
+            + (
+                "- Do not repeat facts from the sections already written. If this segment continues the last topic, "
+                "reuse its title with \"(continued)\" and add only what is new.\n"
+                if previous_notes
+                else ""
+            )
+            + "- Cover every examinable fact taught in this segment.\n"
             "- Skip greetings, promotion, class roadmaps and \"will be covered\" statements.\n"
             "- Use a table only to compare 3+ items, and never repeat bullets in it.\n"
             "- For awards, give winner, year, field, awarding body and first recipient, only if taught.\n"
@@ -1383,22 +1452,23 @@ async def generate_complete_video_notes(
 
     active_win: dict[str, Any] | None = None
     if body.finalize:
-        # Build quick-revision summary strictly at the very end using chapter outline + existing section titles
-        sec_titles = [
-            re.sub(r"<[^>]+>", "", m).strip()
-            for m in re.findall(r'<h3[^>]*class="sp-note-sec-title"[^>]*>([\s\S]*?)</h3>', existing_html, re.I)
-        ]
-        outline_hint = "\n".join(f"- {t}" for t in sec_titles[:50] if t) or chap_lines
+        notes_text = _note_html_to_text(existing_html, 18000)
+        if not notes_text:
+            raise HTTPException(status_code=400, detail="There are no notes to summarize yet.")
         prompt = (
             "Write ONLY the END-OF-LECTURE QUICK REVISION SUMMARY section in clean HTML for these completed notes.\n"
             f"Lecture Title: {title}\n"
             f"Duration: {_format_hms(dur_sec) if dur_sec else 'Full lecture'}\n"
-            + (f"Sections Covered (in order):\n{outline_hint}\n" if outline_hint else "")
-            + (f"Description:\n{desc[:1500]}\n" if desc else "")
-            + "\nHTML RULES (strict, no markdown fences ```, no <html>/<body>):\n"
+            f"Completed Notes:\n{notes_text}\n\n"
+            "CONTENT RULES:\n"
+            f"- {language_rule}\n"
+            "- Use ONLY facts stated in the completed notes above. Never add outside facts.\n"
+            "- Cover the whole lecture, not only its beginning.\n"
+            "- Keep any \"[verify]\" mark next to the fact it belongs to.\n"
+            "\nHTML RULES (strict, no markdown fences ```, no <html>/<body>):\n"
             '<section class="sp-note-summary">'
             '<div class="sp-note-callout-title">⚡ Quick Revision &amp; Exam Summary</div>'
-            "<ul><li>One crisp high-yield fact/formula/takeaway per bullet (8–14 items).</li></ul>"
+            "<ul><li>One crisp high-yield fact/formula/takeaway per bullet (up to 14 items, fewer if the notes are short).</li></ul>"
             '<div class="sp-note-table-wrap"><table class="sp-note-table"><thead><tr><th>Concept / Term</th><th>Key Fact / Formula</th></tr></thead>'
             "<tbody><tr><td>...</td><td>...</td></tr></tbody></table></div>"
             "</section>\n"
@@ -1431,7 +1501,7 @@ async def generate_complete_video_notes(
                 f'<div class="sp-note-meta">{dur_chip}{parts_chip}<span class="sp-note-chip">🧭 Chronological Exam Notes</span></div>'
                 f'</div>'
             )
-        ai_req = _make_segment_req(coverage_label, str(active_win["text"]), body.sectionOffset)
+        ai_req = _make_segment_req(coverage_label, str(active_win["text"]), body.sectionOffset, existing_html)
     else:
         coverage_label = f"00:00 - {_format_hms(dur_sec)}" if dur_sec else "Chapters & Description"
         dur_chip = f'<span class="sp-note-chip">⏱ {_format_hms(dur_sec)}</span>' if dur_sec else ""
@@ -1446,6 +1516,7 @@ async def generate_complete_video_notes(
             f"Lecture Title: {title}\n"
             + (f"Chapter Breakdown:\n{chap_lines}\n" if chap_lines else "")
             + (f"Description:\n{desc[:3500]}\n" if desc else "")
+            + f"\nLANGUAGE: {language_rule}\n"
             + "\nHTML RULES (HTML ONLY, no markdown fences ```, no <html>/<body>):\n"
             "- Number sections sequentially using <section class=\"sp-note-section\"> with <div class=\"sp-note-sec-head\"><span class=\"sp-note-num\">1</span><h3 class=\"sp-note-sec-title\">Title</h3><strong data-timestamp=\"[MM:SS]\" class=\"sp-note-ts\">[MM:SS]</strong></div>.\n"
             "- One crisp fact per <li> bullet. Use <table class=\"sp-note-table\"> only to compare 3+ items.\n"
@@ -1493,6 +1564,11 @@ async def generate_complete_video_notes(
         if not chunk_html.replace(" ", ""):
             raise HTTPException(status_code=502, detail="Could not generate structured notes — please retry.")
 
+        # Clients tell AI blocks from the student's own notes by their wrapper class.
+        if not re.search(r"<section\b", chunk_html):
+            wrapper = "sp-note-summary" if body.finalize else "sp-note-section"
+            chunk_html = f'<section class="{wrapper}">{chunk_html}</section>'
+
         next_section_number = body.sectionOffset + _count_sections(chunk_html, is_finalize=body.finalize)
 
         if body.finalize:
@@ -1509,23 +1585,7 @@ async def generate_complete_video_notes(
             merged_html = sanitize_note_html(f"{existing_html}{chunk_html}")
 
         now_iso = datetime.now(timezone.utc).isoformat()
-        if body.localOnly:
-            # Never persist generated notes server-side. On the first chunk,
-            # also drop any pre-existing server copy so the note truly exists
-            # only on this client (best effort — the local note wins anyway).
-            if body.chunkIndex == 0 and not body.finalize:
-                try:
-                    await db.delete(
-                        "course_notes",
-                        {
-                            "user_id": f"eq.{user.id}",
-                            "enrollment_id": f"eq.{enrollment_id}",
-                            "video_id": f"eq.{video_id}",
-                        },
-                    )
-                except Exception:
-                    pass
-        else:
+        if not body.localOnly:
             client = await db.get_client()
             res = await client.post(
                 db._rest_url("course_notes"),
@@ -1559,9 +1619,10 @@ async def generate_complete_video_notes(
         seg: dict[str, Any],
         sec_offset: int,
         state: dict[str, Any],
+        prior_html: str,
         depth: int = 0,
     ):
-        seg_req = _make_segment_req(str(seg["label"]), str(seg["text"]), sec_offset)
+        seg_req = _make_segment_req(str(seg["label"]), str(seg["text"]), sec_offset, prior_html)
         acc: list[str] = []
         used_provider: str | None = None
         used_model: str | None = None
@@ -1594,7 +1655,9 @@ async def generate_complete_video_notes(
                 cur_offset = sec_offset
                 for sub_seg in halves:
                     sub_state: dict[str, Any] = {}
-                    async for sub_sse in _stream_segment(sub_seg, cur_offset, sub_state, depth + 1):
+                    async for sub_sse in _stream_segment(
+                        sub_seg, cur_offset, sub_state, prior_html + "".join(combined_parts), depth + 1
+                    ):
                         yield sub_sse
                     if sub_state.get("error"):
                         state["error"] = True
@@ -1626,9 +1689,10 @@ async def generate_complete_video_notes(
     async def _run_segment(
         seg: dict[str, Any],
         sec_offset: int,
+        prior_html: str,
         depth: int = 0,
     ) -> tuple[str, int, str | None, str | None]:
-        seg_req = _make_segment_req(str(seg["label"]), str(seg["text"]), sec_offset)
+        seg_req = _make_segment_req(str(seg["label"]), str(seg["text"]), sec_offset, prior_html)
         ai_res = await ai_chat(seg_req, user=user)
         if ai_res.get("finish_reason") == "length" and depth < 2:
             halves = _split_segment_in_half(str(seg["text"]), int(seg["startSec"]), int(seg["endSec"]))
@@ -1638,7 +1702,9 @@ async def generate_complete_video_notes(
                 last_p: str | None = None
                 last_m: str | None = None
                 for sub_seg in halves:
-                    sub_html, cur_offset, p, m = await _run_segment(sub_seg, cur_offset, depth + 1)
+                    sub_html, cur_offset, p, m = await _run_segment(
+                        sub_seg, cur_offset, prior_html + "".join(combined_parts), depth + 1
+                    )
                     combined_parts.append(sub_html)
                     if p:
                         last_p = p
@@ -1668,7 +1734,7 @@ async def generate_complete_video_notes(
         async def _events():
             if active_win is not None:
                 seg_state: dict[str, Any] = {}
-                async for sse in _stream_segment(active_win, body.sectionOffset, seg_state):
+                async for sse in _stream_segment(active_win, body.sectionOffset, seg_state, existing_html):
                     yield sse
                 if seg_state.get("error"):
                     return
@@ -1718,7 +1784,7 @@ async def generate_complete_video_notes(
         )
 
     if active_win is not None:
-        seg_html, _, used_p, used_m = await _run_segment(active_win, body.sectionOffset)
+        seg_html, _, used_p, used_m = await _run_segment(active_win, body.sectionOffset, existing_html)
         return await _finish(seg_html, used_p, used_m, pre_normalized=True)
 
     ai_res = await ai_chat(ai_req, user=user)

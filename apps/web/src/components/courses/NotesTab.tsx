@@ -26,6 +26,16 @@ import {
 } from "lucide-react";
 import { getActiveProviderLabel } from "@/lib/ai-client";
 import {
+  backupNote,
+  hasNoteBackup,
+  hasNoteText,
+  NOTES_LANGUAGES,
+  readNotesLanguage,
+  restoreNoteBackup,
+  writeNotesLanguage,
+  type NotesLanguage,
+} from "@/lib/course-note-versions";
+import {
   clearCourseNoteDraft,
   clearNoteModels,
   courseNoteCacheKey,
@@ -179,6 +189,10 @@ export function NotesTab({
   const [, setJobTick] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmGenerate, setConfirmGenerate] = useState(false);
+  const [generateError, setGenerateError] = useState("");
+  const [language, setLanguage] = useState<NotesLanguage>("english");
+  const startingRef = useRef(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [recoveredDraft, setRecoveredDraft] = useState("");
   const [noteLocalOnly, setNoteLocalOnly] = useState(false);
@@ -225,6 +239,8 @@ export function NotesTab({
     const localNote = readLocalNote(enrollmentId, videoId);
     setLocalOnly(localNote.localOnly === true);
     setRecoveredDraft("");
+    setConfirmGenerate(false);
+    setGenerateError("");
     const cached = cleanLoadedNoteHtml(localNote.html);
     const hasCachedText = cached.replace(/<[^>]*>/g, "").trim().length > 0;
     if (hasCachedText) {
@@ -311,6 +327,7 @@ export function NotesTab({
       const detail = (ev as CustomEvent<{ enrollmentId: string; videoId: string; contentHtml: string }>).detail;
       if (!detail || detail.enrollmentId !== enrollmentId || detail.videoId !== videoId) return;
       const next = cleanLoadedNoteHtml(detail.contentHtml || "");
+      setLocalOnly(readLocalNote(enrollmentId, videoId).localOnly === true);
       setHtmlState(next);
       setStarted(next.replace(/<[^>]*>/g, "").trim().length > 0);
       dirtyRef.current = false;
@@ -318,7 +335,9 @@ export function NotesTab({
     };
     window.addEventListener("sp-course-note-updated", onExternalUpdate);
     return () => window.removeEventListener("sp-course-note-updated", onExternalUpdate);
-  }, [enrollmentId, videoId]);
+  }, [enrollmentId, videoId, setLocalOnly]);
+
+  useEffect(() => setLanguage(readNotesLanguage()), []);
 
   useEffect(() => subscribeNotesJob(setAiJob), []);
 
@@ -336,6 +355,7 @@ export function NotesTab({
 
   const aiBusy = aiJob?.status === "running" || aiJob?.status === "stopping";
   const aiNotesBusy = Boolean(aiBusy);
+  const writingThisNote = aiNotesBusy && aiJob?.videoId === videoId;
 
   useEffect(() => {
     if (!aiBusy) return;
@@ -357,25 +377,100 @@ export function NotesTab({
 
   useEffect(() => {
     if (!aiJob || aiJob.videoId !== videoId) return;
+    if (aiJob.status === "done" || aiJob.status === "stopped" || aiJob.status === "error") {
+      // A run that saved nothing leaves the previous note, and its sync mode, in place.
+      setLocalOnly(readLocalNote(enrollmentId, videoId).localOnly === true);
+    }
     if (aiJob.status === "done") {
       setStatus("saved");
       window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2200);
     } else if (aiJob.status === "error") {
       setStatus("error");
     }
-  }, [aiJob, videoId]);
+  }, [aiJob, enrollmentId, videoId, setLocalOnly]);
 
-  const handleGenerateFullNotes = () => {
-    if (aiNotesBusy) return;
+  const handleGenerateFullNotes = async () => {
+    if (aiNotesBusy || startingRef.current || status === "loading") return;
+    const current = editorRef.current?.innerHTML ?? htmlState;
+    setGenerateError("");
+    try {
+      backupNote(enrollmentId, videoId, { html: current, ts: Date.now(), localOnly: localOnlyRef.current });
+    } catch (err) {
+      setGenerateError(err instanceof Error ? err.message : "Could not back up your current notes.");
+      return;
+    }
+    setConfirmGenerate(false);
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    if (dirtyRef.current) {
+      startingRef.current = true;
+      await persistNow(current);
+      startingRef.current = false;
+    }
+    dirtyRef.current = false;
+    setRecoveredDraft("");
     // AI-generated notes are kept only on this device (never server-saved).
     setLocalOnly(true);
     void startNotesJob({
       enrollmentId,
       videoId,
-      existingHtml: htmlState,
+      existingHtml: current,
+      language,
       cleanHtml: cleanLoadedNoteHtml,
     });
   };
+
+  const restorePreviousVersion = () => {
+    const current = { html: editorRef.current?.innerHTML ?? htmlState, ts: Date.now(), localOnly: localOnlyRef.current };
+    let previous: StoredCourseNote | null = null;
+    try {
+      previous = restoreNoteBackup(enrollmentId, videoId, current);
+    } catch {
+      setGenerateError("Could not restore the previous version because browser storage is full. Nothing was changed.");
+    }
+    if (!previous) return;
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const html = cleanLoadedNoteHtml(previous.html);
+    dismissNotesJob();
+    clearCourseNoteDraft(enrollmentId, videoId);
+    clearNoteModels(enrollmentId, videoId);
+    setRecoveredDraft("");
+    setLocalOnly(previous.localOnly === true);
+    setHtmlState(html);
+    if (editorRef.current) editorRef.current.innerHTML = html;
+    void persistNow(html);
+  };
+
+  const languageSelect = (
+    <select
+      aria-label="AI notes language"
+      value={language}
+      onChange={(e) => {
+        const next = e.target.value as NotesLanguage;
+        setLanguage(next);
+        writeNotesLanguage(next);
+      }}
+      style={{
+        padding: "5px 8px",
+        borderRadius: 8,
+        border: "1px solid var(--border)",
+        background: "var(--surface-2)",
+        color: "var(--text)",
+        fontSize: 12,
+      }}
+    >
+      {NOTES_LANGUAGES.map((l) => (
+        <option key={l.id} value={l.id}>
+          {l.label}
+        </option>
+      ))}
+    </select>
+  );
 
   const scheduleSave = (html: string) => {
     setHtmlState(html);
@@ -413,6 +508,7 @@ export function NotesTab({
     }
   };
   const execFmt = (cmd: string, val?: string) => {
+    if (writingThisNote) return;
     editorRef.current?.focus();
     try {
       document.execCommand(cmd, false, val);
@@ -423,7 +519,7 @@ export function NotesTab({
   const insertTimestamp = () => {
     const tag = fmtTag(onGetTimestamp());
     const editor = editorRef.current;
-    if (!editor) return;
+    if (!editor || writingThisNote) return;
     editor.focus();
 
     const tsNode = document.createElement("strong");
@@ -538,7 +634,7 @@ export function NotesTab({
           {isPaid && (
             <button
               type="button"
-              disabled={aiNotesBusy}
+              disabled={aiNotesBusy || status === "loading"}
               onClick={() => void handleGenerateFullNotes()}
               style={{
                 display: "inline-flex",
@@ -558,6 +654,7 @@ export function NotesTab({
               {aiNotesBusy ? "Writing Complete Notes..." : "AI Full Color Notes"}
             </button>
           )}
+          {isPaid && !aiNotesBusy && languageSelect}
         </div>
         </div>
       </div>
@@ -859,10 +956,10 @@ export function NotesTab({
           {isPaid && !aiNotesBusy && (
             <button
               type="button"
-              onClick={() => void handleGenerateFullNotes()}
+              onClick={() => setConfirmGenerate((o) => !o)}
               title={
                 htmlState.replace(/<[^>]*>/g, "").trim().length > 0
-                  ? "Replace and regenerate complete sequential lecture notes across full transcript"
+                  ? "Regenerate complete sequential lecture notes across full transcript"
                   : "Generate complete sequential color-coded lecture notes across full transcript"
               }
               style={{
@@ -916,6 +1013,7 @@ export function NotesTab({
           )}
           <button
             type="button"
+            disabled={writingThisNote}
             onClick={() => editorRef.current && void persistNow(editorRef.current.innerHTML)}
             style={{
               display: "inline-flex",
@@ -993,6 +1091,32 @@ export function NotesTab({
                   {copied ? <Check size={13} style={{ color: "#34d399" }} /> : <Copy size={13} />}
                   <span>{copied ? "Copied" : "Copy notes"}</span>
                 </button>
+                {!aiNotesBusy && hasNoteBackup(enrollmentId, videoId) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      restorePreviousVersion();
+                      setMenuOpen(false);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "7px 10px",
+                      borderRadius: 7,
+                      border: "none",
+                      background: "transparent",
+                      color: "var(--text)",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      textAlign: "left",
+                    }}
+                  >
+                    <RotateCcw size={13} />
+                    <span>Restore previous version</span>
+                  </button>
+                )}
                 {!aiNotesBusy && (
                   <button
                     type="button"
@@ -1015,11 +1139,17 @@ export function NotesTab({
                       clearNoteModels(enrollmentId, videoId);
                       if (editorRef.current) editorRef.current.innerHTML = "";
                       if (localOnlyRef.current) {
-                        // Local-only note: clear locally only (newer empty entry
-                        // supersedes any older server copy on load) and drop the flag.
-                        notifyCourseNoteUpdated(enrollmentId, videoId, "", { ts: Date.now() });
+                        // Local-only note: clear this device's copy and show the
+                        // account copy again. ts 0 lets that copy win on the next load.
+                        notifyCourseNoteUpdated(enrollmentId, videoId, "", { ts: 0 });
                         clearCourseNoteDraft(enrollmentId, videoId);
-                        setLocalOnly(false);
+                        void getCourseNote(enrollmentId, videoId)
+                          .then((res) => {
+                            if (dirtyRef.current || !res.contentHtml) return;
+                            const ts = res.updatedAt ? Date.parse(res.updatedAt) : 0;
+                            notifyCourseNoteUpdated(enrollmentId, videoId, res.contentHtml, { ts });
+                          })
+                          .catch(() => {});
                       } else {
                         notifyCourseNoteUpdated(enrollmentId, videoId, "");
                         clearCourseNoteDraft(enrollmentId, videoId);
@@ -1114,6 +1244,40 @@ export function NotesTab({
       })()}
 
       {aiJob && <AiJobBanner job={aiJob} videoId={videoId} />}
+      {confirmGenerate && !aiNotesBusy && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 8,
+            padding: "8px 10px",
+            background: "rgba(16,185,129,0.10)",
+            borderBottom: "1px solid rgba(16,185,129,0.35)",
+            fontSize: 12,
+            color: "var(--text)",
+            flexShrink: 0,
+          }}
+        >
+          <span style={{ flex: "1 1 220px" }}>
+            {hasNoteText(htmlState)
+              ? "Notes you typed outside the AI sections stay at the top. AI sections are rewritten, including your edits inside them. The current version can be restored from the ⋯ menu."
+              : "Choose a language for the AI notes."}
+          </span>
+          {languageSelect}
+          <button type="button" onClick={() => void handleGenerateFullNotes()} className="sp-btn" style={{ padding: "3px 9px", fontSize: 11 }}>
+            {hasNoteText(htmlState) ? "Regenerate" : "Generate"}
+          </button>
+          <button type="button" onClick={() => setConfirmGenerate(false)} className="sp-btn" style={{ padding: "3px 9px", fontSize: 11 }}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {generateError && (
+        <div role="alert" style={{ padding: "7px 10px", fontSize: 12, color: "#f87171", flexShrink: 0 }}>
+          {generateError}
+        </div>
+      )}
       {recoveredDraft && (
         <div
           style={{
@@ -1144,7 +1308,7 @@ export function NotesTab({
       <div
         ref={editorRef}
         className="sp-notes-editor"
-        contentEditable
+        contentEditable={!writingThisNote}
         suppressContentEditableWarning
         onInput={(e) => scheduleSave((e.currentTarget as HTMLDivElement).innerHTML)}
         onClick={handleEditorClick}

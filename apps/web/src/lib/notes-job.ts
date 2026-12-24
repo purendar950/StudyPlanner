@@ -9,6 +9,7 @@
  * updating the editor cache and the course note in localStorage.
  */
 
+import { extractOwnNotes, hasNoteText, type NotesLanguage } from "./course-note-versions";
 import { sanitizeHtml } from "./sanitize-html";
 import {
   clearCourseNoteDraft,
@@ -147,6 +148,7 @@ export interface StartNotesOptions {
   enrollmentId: string;
   videoId: string;
   existingHtml?: string;
+  language?: NotesLanguage;
   cleanHtml?: (raw: string) => string;
 }
 
@@ -187,6 +189,10 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
   }
 
   const clean = opts.cleanHtml || ((h: string) => h);
+  const previousHtml = opts.existingHtml || "";
+  // The student's own notes stay on top; only the AI blocks are regenerated.
+  const ownHtml = extractOwnNotes(previousHtml);
+  let savedAnyPart = false;
   const generation = ++jobGeneration;
   let myAbort = new AbortController();
   const isCurrent = () => generation === jobGeneration;
@@ -211,7 +217,11 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
     streamChars: 0,
     lastActivityAt: Date.now(),
     startedAt: Date.now(),
-    html: opts.existingHtml || "",
+    html: previousHtml,
+  };
+  const finishRun = (status: NotesJobStatus, error?: string) => {
+    if (!savedAnyPart && hasNoteText(previousHtml)) patchMine({ html: previousHtml }, true);
+    finish(status, error, generation, myAbort);
   };
   // A fresh generation supersedes any recovered streaming draft for this video
   // (its content, if kept, is already in existingHtml/editor above).
@@ -222,7 +232,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
   try {
     const localTx = await fetchLocalTranscript(opts.videoId);
     if (cancelRequested) {
-      finish("stopped", undefined, generation, myAbort);
+      finishRun("stopped");
       return;
     }
     patchMine(
@@ -240,7 +250,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
     let sectionOffset = 1;
     let totalChunks = 0;
     let hasTranscript = false;
-    let latestHtml = job?.html || "";
+    let latestHtml = "";
     const models: string[] = [];
     const recordModel = (meta: { provider?: string | null; model?: string | null }) => {
       const used = [meta.provider, meta.model].filter(Boolean).join(" · ");
@@ -287,7 +297,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
           generateCompleteVideoNotesStream(
             opts.enrollmentId,
             opts.videoId,
-            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, existingHtml: latestHtml, signal: myAbort.signal },
+            { chunkIndex: chunkIndex ?? 0, sectionOffset, transcript: localTx || undefined, existingHtml: latestHtml, language: opts.language, signal: myAbort.signal },
             {
               onDelta: (d) => {
                 armStall();
@@ -300,17 +310,17 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
                 // kill mid-chunk can recover it; cleared once the chunk saves.
                 if (Date.now() - lastDraftAt >= 1000) {
                   lastDraftAt = Date.now();
-                  writeCourseNoteDraft(opts.enrollmentId, opts.videoId, sanitizeHtml(live));
+                  writeCourseNoteDraft(opts.enrollmentId, opts.videoId, sanitizeHtml(ownHtml + live));
                 }
                 if (painted < 32) return; // batch tiny repaints
                 painted = 0;
-                patchMine({ html: sanitizeHtml(live) });
+                patchMine({ html: sanitizeHtml(ownHtml + live) });
               },
               onReset: () => {
                 armStall();
                 live = latestHtml;
                 painted = 0;
-                patchMine({ html: sanitizeHtml(live) });
+                patchMine({ html: sanitizeHtml(ownHtml + live) });
               },
               onDone: (final) => {
                 settle();
@@ -354,7 +364,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
       const nextIdx = res.nextChunkIndex;
       patchMine(
         {
-          html: latestHtml,
+          html: ownHtml + latestHtml,
           done: nextIdx === null || nextIdx === undefined ? totalChunks : nextIdx,
           total: totalChunks,
           label: res.coverageLabel ? `Covered ${res.coverageLabel}` : `Part ${chunkIndex + 1} done`,
@@ -362,10 +372,11 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
         },
         true
       );
-      notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, latestHtml, {
+      notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, ownHtml + latestHtml, {
         ts: res.updatedAt ? Date.parse(res.updatedAt) : undefined,
         localOnly: true,
       });
+      savedAnyPart = true;
       recordModel(res);
       clearCourseNoteDraft(opts.enrollmentId, opts.videoId);
       chunkIndex = typeof nextIdx === "number" ? nextIdx : null;
@@ -389,6 +400,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
             finalize: true,
             transcript: localTx || undefined,
             existingHtml: latestHtml,
+            language: opts.language,
           });
         } catch (err) {
           if (!isRetryableError(err) || finRetries >= MAX_CHUNK_RETRIES) throw err;
@@ -399,7 +411,7 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
         }
       }
       if (fin) {
-        const finalHtml = clean(fin.contentHtml || latestHtml);
+        const finalHtml = ownHtml + clean(fin.contentHtml || latestHtml);
         patchMine({ html: finalHtml, lastActivityAt: Date.now() }, true);
         notifyCourseNoteUpdated(opts.enrollmentId, opts.videoId, finalHtml, {
           ts: fin.updatedAt ? Date.parse(fin.updatedAt) : undefined,
@@ -410,13 +422,13 @@ export async function startNotesJob(opts: StartNotesOptions): Promise<void> {
       }
     }
 
-    finish(cancelRequested ? "stopped" : "done", undefined, generation, myAbort);
+    finishRun(cancelRequested ? "stopped" : "done");
   } catch (err) {
     const aborted =
       cancelRequested ||
       (err instanceof DOMException && err.name === "AbortError") ||
       (err instanceof Error && /abort/i.test(`${err.name} ${err.message}`));
-    if (aborted) finish("stopped", undefined, generation, myAbort);
-    else finish("error", err instanceof Error ? err.message : "Could not generate AI lecture notes.", generation, myAbort);
+    if (aborted) finishRun("stopped");
+    else finishRun("error", err instanceof Error ? err.message : "Could not generate AI lecture notes.");
   }
 }
