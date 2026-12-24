@@ -173,6 +173,14 @@ class SupabaseClient:
         res = await client.delete(self._rest_url(table), headers=self._headers(), params=filters)
         res.raise_for_status()
 
+    async def fetch_jwks(self) -> list[dict[str, Any]]:
+        """Public keys Supabase signs user sessions with."""
+        settings = get_settings()
+        client = await self.get_client()
+        res = await client.get(f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json", timeout=5.0)
+        res.raise_for_status()
+        return res.json().get("keys") or []
+
     async def verify_token_remote(self, token: str) -> dict[str, Any] | None:
         settings = get_settings()
         if not settings.supabase_url or not settings.supabase_anon_key:

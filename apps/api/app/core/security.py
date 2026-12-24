@@ -10,6 +10,10 @@ from app.core.supabase_db import db
 
 ENTITLEMENT_CACHE_TTL_SECONDS = 30.0
 _MAX_CACHE_ENTRIES = 2000
+JWKS_TTL_SECONDS = 600.0
+_JWKS_ALGS = {"ES256", "RS256"}
+_jwks: dict[str, jwt.PyJWK] = {}
+_jwks_fetched_at = float("-inf")
 _user_cache: OrderedDict[str, tuple[float, "AuthUser"]] = OrderedDict()
 
 
@@ -40,6 +44,20 @@ def _parse_ts(val: str | None) -> int:
         return 0
 
 
+async def _signing_key(kid: str) -> jwt.PyJWK | None:
+    """Supabase public key for kid, or None when it is unknown or the keys cannot be fetched."""
+    global _jwks, _jwks_fetched_at
+    now = time.monotonic()
+    if now - _jwks_fetched_at > JWKS_TTL_SECONDS:
+        _jwks_fetched_at = now
+        try:
+            keys = await db.fetch_jwks()
+            _jwks = {k["kid"]: jwt.PyJWK(k) for k in keys if k.get("kid") and k.get("alg") in _JWKS_ALGS}
+        except Exception:
+            _jwks = {}
+    return _jwks.get(kid)
+
+
 async def _decode_supabase_jwt(token: str) -> str:
     settings = get_settings()
     try:
@@ -61,6 +79,23 @@ async def _decode_supabase_jwt(token: str) -> str:
                 return str(sub)
         except jwt.PyJWTError as exc:
             raise HTTPException(status_code=401, detail="Invalid or expired session") from exc
+
+    if alg in _JWKS_ALGS and header.get("kid"):
+        key = await _signing_key(str(header["kid"]))
+        if key is not None and key.algorithm_name == alg:
+            try:
+                payload = jwt.decode(
+                    token,
+                    key,
+                    algorithms=[alg],
+                    audience="authenticated",
+                    issuer=f"{settings.supabase_url.rstrip('/')}/auth/v1",
+                    leeway=10,
+                    options={"require": ["exp", "sub"]},
+                )
+                return str(payload["sub"])
+            except jwt.PyJWTError as exc:
+                raise HTTPException(status_code=401, detail="Invalid or expired session") from exc
 
     user_obj = await db.verify_token_remote(token)
     if not user_obj or not user_obj.get("id"):

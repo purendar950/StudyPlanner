@@ -8,6 +8,7 @@ import json
 import re
 from typing import Any, Literal
 
+import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -631,23 +632,23 @@ async def _schedule_videos_in_planner(
 @router.get("")
 async def list_courses(user: AuthUser = Depends(require_user)) -> list[dict[str, Any]]:
     try:
-        enrollments, _ = await db.select(
-            "course_enrollments",
-            filters={"user_id": f"eq.{user.id}"},
-            order="updated_at.desc",
-            limit=100,
+        (enrollments, _), (videos, _) = await asyncio.gather(
+            db.select(
+                "course_enrollments",
+                filters={"user_id": f"eq.{user.id}"},
+                order="updated_at.desc",
+                limit=100,
+            ),
+            db.select(
+                "course_videos",
+                select="enrollment_id,youtube_video_id,duration_sec,completed",
+                filters={"user_id": f"eq.{user.id}"},
+                order="position.asc",
+                limit=5000,
+            ),
         )
-    except Exception:
-        return []
-    if not enrollments:
-        return []
-    videos, _ = await db.select(
-        "course_videos",
-        select="enrollment_id,youtube_video_id,title,duration_sec,completed,position",
-        filters={"user_id": f"eq.{user.id}"},
-        order="position.asc",
-        limit=5000,
-    )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail="Could not load your courses. Please try again.") from exc
     by_enroll: dict[str, list[dict[str, Any]]] = {}
     for v in videos:
         by_enroll.setdefault(str(v.get("enrollment_id") or ""), []).append(v)

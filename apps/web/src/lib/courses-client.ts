@@ -147,6 +147,24 @@ export async function listCourses(): Promise<CourseEnrollment[]> {
   return apiJson<CourseEnrollment[]>("/courses");
 }
 
+const courseListKey = (userId: string) => `sp_course_list_v1:${userId}`;
+
+/** Last course list seen on this device, shown while the current one loads. */
+export function readCachedCourses(userId: string): CourseEnrollment[] {
+  try {
+    const rows = JSON.parse(localStorage.getItem(courseListKey(userId)) || "[]");
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeCachedCourses(userId: string, courses: CourseEnrollment[]): void {
+  try {
+    localStorage.setItem(courseListKey(userId), JSON.stringify(courses));
+  } catch {}
+}
+
 export async function importCourse(body: {
   url: string;
   targetDate?: string;

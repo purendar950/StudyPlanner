@@ -2,12 +2,16 @@ import asyncio
 import base64
 from copy import deepcopy
 import json as _json
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
 
 from fastapi import BackgroundTasks, HTTPException
+from cryptography.hazmat.primitives.asymmetric import ec
 import httpx
+import jwt
+from jwt.algorithms import ECAlgorithm
 from pydantic import ValidationError
 
 from app.core.rate_limit import enforce_rate_limit, is_key_marked, mark_key_ttl
@@ -656,6 +660,33 @@ class BillingUpiTests(unittest.IsolatedAsyncioTestCase):
         ):
             uid = await _decode_supabase_jwt(fake_es_token)
             self.assertEqual(uid, "u-es-remote")
+
+    async def test_session_is_verified_with_public_key_without_remote_call(self):
+        key = ec.generate_private_key(ec.SECP256R1())
+        jwk = {**_json.loads(ECAlgorithm.to_jwk(key.public_key())), "kid": "k1", "alg": "ES256"}
+        claims = {"sub": "u-1", "aud": "authenticated", "iss": "https://p.supabase.co/auth/v1", "exp": time.time() + 60}
+
+        def sign(signer=key, **over):
+            return jwt.encode({**claims, **over}, signer, algorithm="ES256", headers={"kid": "k1"})
+
+        remote = AsyncMock(return_value=None)
+        jwks = AsyncMock(return_value=[jwk])
+        settings = SimpleNamespace(supabase_jwt_secret="", supabase_url="https://p.supabase.co")
+        with (
+            patch("app.core.security.get_settings", return_value=settings),
+            patch("app.core.security._jwks", {}),
+            patch("app.core.security._jwks_fetched_at", float("-inf")),
+            patch("app.core.security.db.fetch_jwks", jwks),
+            patch("app.core.security.db.verify_token_remote", remote),
+        ):
+            self.assertEqual(await _decode_supabase_jwt(sign()), "u-1")
+            other_key = ec.generate_private_key(ec.SECP256R1())
+            for bad in (sign(exp=time.time() - 60), sign(iss="https://evil"), sign(aud="anon"), sign(other_key)):
+                with self.assertRaises(HTTPException) as ctx:
+                    await _decode_supabase_jwt(bad)
+                self.assertEqual(ctx.exception.status_code, 401)
+            jwks.assert_awaited_once()
+            remote.assert_not_awaited()
 
     async def test_practice_check_locks_first_ranked_slot(self):
         user = _make_user(uid="u-farm-1", is_paid=True, active_pkgs=["all"])

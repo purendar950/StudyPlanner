@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from fastapi import HTTPException
+import httpx
 
 from app.routers import courses as courses_router
 from app.services import youtube_course
@@ -366,6 +367,27 @@ class AsyncTranscriptCascadeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("[00:02] Welcome students", meta["transcriptPreview"])
         self.assertIn("[00:30] CP and SP formula", meta["transcriptFull"])
         self.assertTrue(any("fmt=json3" in u for _, u in fake.calls))
+
+
+class CourseListTests(unittest.IsolatedAsyncioTestCase):
+    async def test_progress_and_next_lecture(self):
+        rows = {
+            "course_enrollments": [{"id": "e1", "title": "Polity"}, {"id": "e2", "title": "Empty"}],
+            "course_videos": [
+                {"enrollment_id": "e1", "youtube_video_id": "a", "duration_sec": 60, "completed": True},
+                {"enrollment_id": "e1", "youtube_video_id": "b", "duration_sec": 30, "completed": False},
+            ],
+        }
+        with patch.object(courses_router.db, "select", AsyncMock(side_effect=lambda table, **_: (rows[table], None))):
+            out = await courses_router.list_courses(user=SimpleNamespace(id="u1"))
+        self.assertEqual([c["progressPct"] for c in out], [50, 0])
+        self.assertEqual(out[0]["nextVideoId"], "b")
+
+    async def test_database_failure_is_not_an_empty_list(self):
+        failing = AsyncMock(side_effect=httpx.ConnectError("down"))
+        with patch.object(courses_router.db, "select", failing), self.assertRaises(HTTPException) as ctx:
+            await courses_router.list_courses(user=SimpleNamespace(id="u1"))
+        self.assertEqual(ctx.exception.status_code, 503)
 
 
 class CompleteNotesPromptTests(unittest.IsolatedAsyncioTestCase):
