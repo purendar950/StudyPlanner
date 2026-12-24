@@ -9,6 +9,8 @@ import {
   formatShortDur,
   importCourse,
   listCourses,
+  readCachedCourses,
+  writeCachedCourses,
   type CourseEnrollment,
 } from "@/lib/courses-client";
 import { scoreTargetExamMatch } from "@/lib/exam-personalization";
@@ -22,6 +24,7 @@ export default function CoursesPage() {
   const [targetDate, setTargetDate] = useState("");
   const [perDay, setPerDay] = useState(1);
   const [syncPlanner, setSyncPlanner] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
   const [targetExam, setTargetExam] = useState("");
@@ -34,7 +37,11 @@ export default function CoursesPage() {
   }, []);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const userId = getLocalProfile()?.id || "";
+    const cached = userId ? readCachedCourses(userId) : [];
+    if (cached.length) setCourses(cached);
+    setLoading(!cached.length);
+    setLoadFailed(false);
     try {
       const rows = await listCourses();
       const list = Array.isArray(rows) ? rows : [];
@@ -47,8 +54,9 @@ export default function CoursesPage() {
         });
       }
       setCourses(list);
+      if (userId) writeCachedCourses(userId, list);
     } catch {
-      setCourses([]);
+      setLoadFailed(Boolean(userId));
     } finally {
       setLoading(false);
     }
@@ -90,6 +98,8 @@ export default function CoursesPage() {
     setCourses((cur) => cur.filter((c) => c.id !== id));
     try {
       await deleteCourse(id);
+      const userId = getLocalProfile()?.id;
+      if (userId) writeCachedCourses(userId, readCachedCourses(userId).filter((c) => c.id !== id));
     } catch {
       void load();
     }
@@ -184,11 +194,22 @@ export default function CoursesPage() {
         {error && <p style={{ margin: "10px 0 0", fontSize: 12, color: "#f87171" }}>{error}</p>}
       </form>
 
+      {loadFailed && (
+        <div className="sp-card" role="alert" style={{ padding: 14, marginBottom: 16, display: "flex", alignItems: "center", gap: 12, fontSize: 13 }}>
+          <span style={{ flex: 1 }}>
+            {courses.length ? "Could not refresh your courses. This list may be out of date." : "Could not load your courses."}
+          </span>
+          <button type="button" className="sp-btn" onClick={() => void load()}>
+            Try again
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="sp-card" style={{ padding: 28, textAlign: "center", color: "var(--muted)" }}>
           Loading your courses...
         </div>
-      ) : courses.length === 0 ? (
+      ) : courses.length === 0 && loadFailed ? null : courses.length === 0 ? (
         <div className="sp-card" style={{ padding: 36, textAlign: "center", color: "var(--muted)" }}>
           No courses imported yet. Paste any public YouTube playlist link above to turn it into a structured study course.
         </div>
