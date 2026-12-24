@@ -33,6 +33,15 @@ type PublicWhatsNewItem = {
 
 const DEFAULT_FEATURED: FeaturedCardItem[] = [
   {
+    id: "current-affairs-2026-tool",
+    title: "CURRENT AFFAIRS 2026 (5 QUIZZES)",
+    subtitle: "317 MCQs with Detailed Solutions · Awards · Sports · Summits, Reports & Days · Defence & Appointments · Space, Missiles & Tech",
+    icon: "globe",
+    badge: "NEW",
+    href: "/current-affairs",
+    tone: "emerald",
+  },
+  {
     id: "vocab-matrix",
     title: "VOCAB MATRIX (SSC 2025–26)",
     subtitle: "4,991 A–Z Words · Flashcards · High-Freq 4×+ · Word AI Tutor · 2,903 PYQs",
