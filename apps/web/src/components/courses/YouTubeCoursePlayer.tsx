@@ -234,7 +234,10 @@ export const YouTubeCoursePlayer = React.forwardRef<
   };
 
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    // Only THIS player going fullscreen changes its layout. Reacting to any
+    // fullscreen element (e.g. the Notes Focus split container) dropped the
+    // 16/9 aspect-ratio and collapsed the floating player to zero height.
+    const onFs = () => setIsFullscreen(document.fullscreenElement === wrapRef.current);
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);

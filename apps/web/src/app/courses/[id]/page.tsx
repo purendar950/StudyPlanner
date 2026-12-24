@@ -19,16 +19,19 @@ import {
   Video,
 } from "lucide-react";
 import {
+  clearCoursePosition,
   generateAiChapters,
   getActiveChapter,
   getCourse,
   getVideoMetadata,
   readCachedVideoMetaMap,
+  readCoursePosition,
   reorderCourseVideos,
   scheduleCourse,
   syncCourseChapters,
   updateVideoProgress,
   writeCachedVideoMeta,
+  writeCoursePosition,
   type CourseChapter,
   type CourseEnrollment,
   type CourseVideo,
@@ -355,9 +358,64 @@ function CourseWorkspaceInner() {
   const currentDesc = (currentVideo && (descMap[currentVideo.youtube_video_id] || currentVideo.description)) || "";
   const currentChapters = (currentVideo && (chaptersMap[currentVideo.youtube_video_id] || currentVideo.chapters_json)) || [];
   const activeChapter = getActiveChapter(currentChapters, currentTimeSec);
+  // Resume position: local save (written continuously while watching) wins
+  // over the server's watched_sec; explicit seeks (seekOverride) win over both.
+  const localResumeSec = useMemo(() => {
+    if (!currentVideo) return null;
+    const saved = readCoursePosition(enrollmentId, currentVideo.youtube_video_id);
+    return saved ? saved.sec : null;
+  }, [enrollmentId, currentVideo]);
+  const progressRef = useRef<{ eid: string; vid: string; sec: number }>({ eid: "", vid: "", sec: 0 });
+  const lastLocalPosRef = useRef(0);
+  const lastServerPosRef = useRef(0);
+  const flushProgress = useCallback((keepalive = false) => {
+    const p = progressRef.current;
+    if (!p.eid || !p.vid) return;
+    writeCoursePosition(p.eid, p.vid, p.sec);
+    void updateVideoProgress(p.eid, p.vid, { watchedSec: p.sec }, keepalive ? { keepalive: true } : undefined).catch(
+      () => {}
+    );
+  }, []);
+  const handlePlayerTimeUpdate = useCallback(
+    (sec: number) => {
+      const s = Math.max(0, Math.floor(sec));
+      setCurrentTimeSec(s);
+      if (!currentVideo) return;
+      progressRef.current = { eid: enrollmentId, vid: currentVideo.youtube_video_id, sec: s };
+      const now = Date.now();
+      if (now - lastLocalPosRef.current >= 2000) {
+        lastLocalPosRef.current = now;
+        writeCoursePosition(enrollmentId, currentVideo.youtube_video_id, s);
+      }
+      if (now - lastServerPosRef.current >= 15000) {
+        lastServerPosRef.current = now;
+        void updateVideoProgress(enrollmentId, currentVideo.youtube_video_id, { watchedSec: s }).catch(() => {});
+      }
+    },
+    [enrollmentId, currentVideo]
+  );
+  useEffect(() => {
+    const flush = () => flushProgress(true);
+    const onVis = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      flush();
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [flushProgress]);
 
   const handleSelectVideo = (vid: string, seekSec?: number) => {
     setLeftMode("videos");
+    // Save the outgoing lecture's position before switching away.
+    const curSec = playerRef.current?.getCurrentTime();
+    if (curSec !== undefined && Number.isFinite(curSec)) {
+      progressRef.current = { eid: enrollmentId, vid: currentVideoId, sec: Math.floor(curSec) };
+    }
+    if (progressRef.current.vid && progressRef.current.vid !== vid) flushProgress();
     if (vid === currentVideoId) {
       if (seekSec !== undefined) {
         setCurrentTimeSec(seekSec);
@@ -375,7 +433,12 @@ function CourseWorkspaceInner() {
         `/courses/${encodeURIComponent(enrollmentId)}?video=${encodeURIComponent(vid)}`
       );
     }
-    void updateVideoProgress(enrollmentId, vid, { watchedSec: seekSec || 0 }).catch(() => {});
+    // Explicit seeks persist their target; plain selection must NOT overwrite
+    // the target video's saved resume position with 0.
+    if (seekSec !== undefined) {
+      writeCoursePosition(enrollmentId, vid, seekSec);
+      void updateVideoProgress(enrollmentId, vid, { watchedSec: seekSec }).catch(() => {});
+    }
   };
 
   const handleToggleComplete = async (vid: string, nextCompleted: boolean) => {
@@ -677,10 +740,14 @@ function CourseWorkspaceInner() {
                   initialSeconds={
                     seekOverride?.videoId === currentVideo.youtube_video_id
                       ? seekOverride.sec
-                      : currentVideo.watched_sec || 0
+                      : localResumeSec ?? currentVideo.watched_sec ?? 0
                   }
-                  onTimeUpdate={(sec) => setCurrentTimeSec(sec)}
-                  onEnded={() => void handleToggleComplete(currentVideo.youtube_video_id, true)}
+                  onTimeUpdate={handlePlayerTimeUpdate}
+                  onEnded={() => {
+                    clearCoursePosition(enrollmentId, currentVideo.youtube_video_id);
+                    progressRef.current = { eid: enrollmentId, vid: currentVideo.youtube_video_id, sec: 0 };
+                    void handleToggleComplete(currentVideo.youtube_video_id, true);
+                  }}
                 />
               </div>
               {!notesFocus && (

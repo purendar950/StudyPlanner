@@ -182,11 +182,12 @@ export async function getVideoMetadata(
 export async function updateVideoProgress(
   enrollmentId: string,
   videoId: string,
-  body: { completed?: boolean; watchedSec?: number }
+  body: { completed?: boolean; watchedSec?: number },
+  init?: RequestInit
 ): Promise<void> {
   await apiJson(
     `/courses/${encodeURIComponent(enrollmentId)}/videos/${encodeURIComponent(videoId)}/progress`,
-    { method: "PATCH", body: JSON.stringify(body) }
+    { method: "PATCH", body: JSON.stringify(body), ...init }
   );
 }
 
@@ -546,6 +547,53 @@ export function readCourseNoteDraft(
 export function clearCourseNoteDraft(enrollmentId: string, videoId: string, store?: CourseNoteStorage): void {
   try {
     resolveNoteStorage(store)?.removeItem(courseNoteDraftKey(enrollmentId, videoId));
+  } catch {}
+}
+/** Last played position per lecture, saved locally as playback advances so a
+ * refresh / app kill / leave-and-return resumes at the same second even if
+ * the periodic server save hasn't happened yet. */
+export interface CoursePlaybackPosition {
+  sec: number;
+  ts: number;
+}
+export function coursePositionKey(enrollmentId: string, videoId: string): string {
+  return `sp_course_pos_v1:${enrollmentId}:${videoId}`;
+}
+export function writeCoursePosition(
+  enrollmentId: string,
+  videoId: string,
+  sec: number,
+  store?: CourseNoteStorage
+): void {
+  const clean = Math.floor(sec);
+  if (!Number.isFinite(clean) || clean < 0) return;
+  try {
+    resolveNoteStorage(store)?.setItem(
+      coursePositionKey(enrollmentId, videoId),
+      JSON.stringify({ sec: clean, ts: Date.now() })
+    );
+  } catch {}
+}
+export function readCoursePosition(
+  enrollmentId: string,
+  videoId: string,
+  store?: CourseNoteStorage
+): CoursePlaybackPosition | null {
+  try {
+    const storage = resolveNoteStorage(store);
+    const raw = storage ? storage.getItem(coursePositionKey(enrollmentId, videoId)) : null;
+    if (!raw) return null;
+    const p = JSON.parse(raw) as { sec?: unknown; ts?: unknown };
+    const sec = typeof p?.sec === "number" && Number.isFinite(p.sec) && p.sec >= 0 ? Math.floor(p.sec) : NaN;
+    if (!Number.isFinite(sec)) return null;
+    return { sec, ts: typeof p.ts === "number" && Number.isFinite(p.ts) ? p.ts : 0 };
+  } catch {
+    return null;
+  }
+}
+export function clearCoursePosition(enrollmentId: string, videoId: string, store?: CourseNoteStorage): void {
+  try {
+    resolveNoteStorage(store)?.removeItem(coursePositionKey(enrollmentId, videoId));
   } catch {}
 }
 export function notifyCourseNoteUpdated(
