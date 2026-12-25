@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { NovemberActions } from "./NovemberArchive";
+import { OpenCredit } from "./OpenCredit";
 import { BLACKBOOK, newsMonths } from "./blackbook-links";
 import { useEditionCutoff } from "./useEditionCutoff";
-import { archive } from "@/data/current-affairs/monthly";
+import { archive } from "@/data/current-affairs/archive";
 import { CurrentAffairsDateStrip, type EditionDay } from "./CurrentAffairsDateStrip";
 import {
   DEFAULT_STYLE,
@@ -548,22 +548,13 @@ export function MonthlyCurrentAffairsClient({
           <div style={{ marginTop: 16 }}>
             {months.map(({ key, label }) => {
               const m = MONTH_CATALOG.find(entry => entry.key === key);
-              if (!m && key === "november-2026") return (
-                <div className="spca-mcard" key={key}>
-                  <div className="top">
-                    <h2><Link href="/current-affairs/november-2026">{label}</Link></h2>
-                    <span className="rd">233 updates · Blackbook</span>
-                  </div>
-                  <div className="btns" style={{ marginTop: 14 }}><NovemberActions /></div>
-                </div>
-              );
               if (!m) return (
                 <div className="spca-mcard" key={key}>
                   <div className="top">
                     <h2>{label}</h2>
                     <a className="spca-btn" href={BLACKBOOK + "/" + key} target="_blank" rel="noopener noreferrer">
                       Read on Blackbook ↗
-                    </a>
+                    </a>}
                   </div>
                 </div>
               );
@@ -606,10 +597,10 @@ export function MonthlyCurrentAffairsClient({
                     >
                       Day by day
                     </button>
-                    <a className="spca-btn" href={BLACKBOOK + "/" + m.key} target="_blank" rel="noopener noreferrer">
+                    {!m.data.license && <a className="spca-btn" href={BLACKBOOK + "/" + m.key} target="_blank" rel="noopener noreferrer">
                       Blackbook ↗
-                    </a>
-                    <div className="spca-pdfwrap">
+                    </a>}
+                    {pdfs.length > 0 && <div className="spca-pdfwrap">
                       <button
                         type="button"
                         className="spca-btn"
@@ -628,7 +619,7 @@ export function MonthlyCurrentAffairsClient({
                           ))}
                         </div>
                       )}
-                    </div>
+                    </div>}
                   </div>
                 </div>
               );
@@ -638,6 +629,7 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── MONTH VIEW (Detailed + One-liner) ───────────────────────────── */}
+      {view !== "hub" && currentCatalog.data.license && <OpenCredit />}
       {view === "month" && (
         <div>
           <div className="spca-crumb">
@@ -892,7 +884,7 @@ export function MonthlyCurrentAffairsClient({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Source: blackbook.co.in ↗
+                      Source · {activeEntry.item.uid ? "Wikipedia" : "Blackbook"} ↗
                     </a>
                   )}
                 </div>

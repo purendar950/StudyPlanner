@@ -12,7 +12,7 @@ export type EditionDay = {
   part?: boolean;
 };
 
-/** Mirrors Blackbook's stripN() / stripEnd() / stripHtml() from /ca-data/index.json */
+
 export function CurrentAffairsDateStrip({
   days,
   selected,
@@ -23,31 +23,40 @@ export function CurrentAffairsDateStrip({
   onSelect: (date: string) => void;
 }) {
   const strip = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(1200);
-  const [end, setEnd] = useState<number | null>(null);
+  const [edges, setEdges] = useState({ first: true, last: true });
   const [calOpen, setCalOpen] = useState(false);
+  const drag = useRef<{ x: number; left: number; pointerId: number } | null>(null);
+  const moved = useRef(false);
+  const selectedIndex = days.findIndex(d => d.date === selected);
+
+  function measure() {
+    const el = strip.current;
+    if (!el) return;
+    const first = el.scrollLeft <= 1;
+    const last = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+    setEdges(old => old.first === first && old.last === last ? old : { first, last });
+  }
 
   useEffect(() => {
+    setCalMonth(selected.slice(0, 7));
     const el = strip.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    if (!el) return;
+    function center() {
+      const chip = el?.children[selectedIndex] as HTMLElement | undefined;
+      if (el && chip) el.scrollLeft = chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2;
+      measure();
+    }
+    center();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(center);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [selected, selectedIndex, days.length]);
 
-  useEffect(() => {
-    setEnd(null);
-    setCalMonth(selected.slice(0, 7));
-  }, [selected]);
-
-  const N = Math.max(1, Math.floor((width + 6) / (width < 580 ? 46 : 60)));
-  const last = days.length - 1;
-  const curIdx = days.findIndex((d) => d.date === selected);
-  // stripEnd(): sliding window end anchored near selected + N/3
-  const effectiveEnd = Math.min(Math.max(end ?? (curIdx >= 0 ? Math.min(last, curIdx + Math.floor(N / 3)) : last), Math.min(N - 1, last)), last);
-  const start = Math.max(0, effectiveEnd - N + 1);
-  const windowDays = days.slice(start, effectiveEnd + 1);
-  const shift = (delta: number) => setEnd(Math.min(Math.max(effectiveEnd + delta, Math.min(N - 1, last)), last));
+  function shift(direction: number) {
+    const el = strip.current;
+    if (el) el.scrollBy({ left: direction * Math.max(50, el.clientWidth - 56), behavior: "smooth" });
+  }
 
   // Calendar months from available days
   const months = Array.from(new Set(days.map((d) => d.date.slice(0, 7)))).sort();
@@ -60,12 +69,45 @@ export function CurrentAffairsDateStrip({
   return (
     <nav className="ca-datebar" aria-label="Edition dates">
       <button type="button" className="ca-date-arrow" aria-label="Earlier editions"
-        disabled={start <= 0} onClick={() => shift(-N)}>‹</button>
-      <div ref={strip} className="ca-date-scroll">
-        {windowDays.map((d, k) => {
+        disabled={edges.first} onClick={() => shift(-1)}>‹</button>
+      <div ref={strip} className="ca-date-scroll" onScroll={measure}
+        onDragStart={e => e.preventDefault()}
+        onPointerDown={e => {
+          moved.current = false;
+          // Mouse-only drag: touch uses native scroll, which already
+          // suppresses taps after a scroll. Track the press so a
+          // pointer-up far from where it started can be told apart.
+          if (e.pointerType === "mouse" && e.button === 0)
+            drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft, pointerId: e.pointerId };
+        }}
+        onPointerMove={e => {
+          if (!drag.current || drag.current.pointerId !== e.pointerId || !(e.buttons & 1)) return;
+          const delta = e.clientX - drag.current.x;
+          if (Math.abs(delta) < 5) return;
+          if (!moved.current) e.currentTarget.setPointerCapture(e.pointerId);
+          moved.current = true;
+          e.currentTarget.scrollLeft = drag.current.left - delta;
+        }}
+        onPointerUp={e => {
+          if (drag.current?.pointerId === e.pointerId) drag.current = null;
+        }}
+        onPointerCancel={e => {
+          if (drag.current?.pointerId === e.pointerId) drag.current = null;
+        }}
+        onClickCapture={e => {
+          // Suppress exactly one click following a drag (mouse or
+          // touch). onPointerUp clears drag state, so a fresh tap
+          // after the drag still works.
+          if (moved.current) {
+            moved.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}>
+        {days.map((d, k) => {
           const dt = new Date(d.date + "T00:00:00");
           const num = dt.getDate();
-          const mo = num === 1 || k === 0 || windowDays[k - 1].date.slice(0, 7) !== d.date.slice(0, 7);
+          const mo = num === 1 || k === 0 || days[k - 1].date.slice(0, 7) !== d.date.slice(0, 7);
           const label = d.today ? "Today" : mo ? dt.toLocaleString("en-US", { month: "short" }) : d.weekday;
           if (d.externalUrl) return (
             <a key={d.date} className="ca-date-item ca-source-day" href={d.externalUrl}
@@ -87,7 +129,7 @@ export function CurrentAffairsDateStrip({
         })}
       </div>
       <button type="button" className="ca-date-arrow" aria-label="Later editions"
-        disabled={effectiveEnd >= last} onClick={() => shift(N)}>›</button>
+        disabled={edges.last} onClick={() => shift(1)}>›</button>
       <button type="button" className="ca-date-cal" aria-label="Pick an edition date"
         aria-expanded={calOpen} onClick={() => setCalOpen((v) => !v)}>📅</button>
       {calOpen && (

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import MonthPage from "@/app/current-affairs/[month]/page";
+
 import { CurrentAffairsHubClient } from "../current-affairs/CurrentAffairsHubClient";
 import { editionCalendar, editionCutoff, editionLink, newsMonths } from "../current-affairs/blackbook-links";
 
 // Keep a known gap even after the actual archive gains new months.
-vi.mock("@/data/current-affairs/monthly", async importOriginal => {
-  const { archive } = await importOriginal<typeof import("@/data/current-affairs/monthly")>();
+vi.mock("@/data/current-affairs/archive", async importOriginal => {
+  const { archive } = await importOriginal<typeof import("@/data/current-affairs/archive")>();
   return { archive: archive.filter(m => ["october-2026", "december-2026"].includes(m.key)) };
 });
 
@@ -42,16 +42,6 @@ it("offers direct publisher links without replacing imported articles or marking
   expect(screen.getByText("Remember for the exam")).toBeTruthy();
   expect(location.search).toContain("2026-11-01");
   fireEvent.click(screen.getByText("Monthly"));
-  expect(screen.getByText("November 2026").getAttribute("href")).toBe("/current-affairs/november-2026");
+  expect(screen.getByText("Read on Blackbook ↗").getAttribute("href")).toContain("november-2026");
   expect(screen.getByText("December 2026").getAttribute("href")).toBe("/current-affairs/december-2026");
-});
-
-it("opens November in StudyPlanner and links all topics and edition dates", async () => {
-  render(await MonthPage({ params: Promise.resolve({ month: "november-2026" }), searchParams: Promise.resolve({}) }));
-  const topics = within(screen.getByLabelText("November topics")).getAllByRole("link");
-  expect(topics.length).toBe(14);
-  expect(topics.reduce((n, a) => n + parseInt(a.querySelector("small")!.textContent!), 0)).toBe(233);
-  const days = within(screen.getByLabelText("November editions")).getAllByRole("link");
-  expect(days.length).toBe(30);
-  expect(days[29].getAttribute("href")).toBe("https://blackbook.co.in/current-affairs/1-december-2026");
 });

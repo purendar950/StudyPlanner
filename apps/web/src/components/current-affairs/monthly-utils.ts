@@ -1,4 +1,5 @@
 export type RawMonthItem = {
+  uid?: string;
   weight?: number;
   date: string;
   summary: string;
@@ -19,6 +20,7 @@ export type RawMonthPdf = {
 };
 
 export type RawMonthData = {
+  license?: string;
   month: string;
   total: number;
   topics: RawMonthTopic[];
@@ -325,7 +327,7 @@ export function headlineOf(summary: string): string {
 
 export function itemIdOf(monthKey: string, topicSlug: string, item: RawMonthItem, idxInTopic: number): string {
   const tail = item.url ? item.url.split("/").pop() : "";
-  return `${monthKey}:${topicSlug}:${tail || idxInTopic}`;
+  return `${monthKey}:${topicSlug}:${item.uid || tail || idxInTopic}`;
 }
 
 export type ReadingStyle = {

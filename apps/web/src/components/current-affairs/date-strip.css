@@ -1,9 +1,9 @@
 /* Blackbook-style date strip — StudyPlanner theme tokens (light + html.dark-mode) */
 .ca-datebar{display:flex;align-items:stretch;gap:4px;overflow:visible;border:1px solid var(--border);
   border-radius:12px;background:var(--surface);padding:6px;margin:12px 0 18px}
-.ca-date-scroll{display:flex;gap:6px;min-width:0;flex:1;scrollbar-width:none}
+.ca-date-scroll{position:relative;overflow-x:auto;overscroll-behavior-x:contain;user-select:none;cursor:grab;display:flex;gap:6px;min-width:0;flex:1;scrollbar-width:none}
 .ca-date-scroll::-webkit-scrollbar{display:none}
-.ca-date-item{min-width:0;flex:1 1 0;border:1px solid var(--border);border-radius:10px;
+.ca-date-item{min-width:0;flex:1 0 54px;box-sizing:border-box;border:1px solid var(--border);border-radius:10px;
   background:var(--surface-2);color:var(--text);display:flex;flex-direction:column;align-items:center;
   justify-content:center;padding:7px 6px;cursor:pointer;font-family:inherit;transition:border-color .15s}
 .ca-date-item b{font-size:15px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -44,3 +44,6 @@ html.dark-mode :is(.ca-cal-grid a,.ca-cal-note) {color:var(--emerald)}
 .ca-cal-grid a:hover {background:var(--emerald-soft)}
 .ca-cal-grid sup {font-size:8px;line-height:0}
 .ca-cal-note {display:block;margin-top:6px;text-align:center}
+
+.ca-date-scroll:active {cursor:grabbing}
+@media(max-width:640px){.ca-date-item{flex-basis:44px;padding-inline:2px}}

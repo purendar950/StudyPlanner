@@ -2,7 +2,7 @@
 import { render, cleanup } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import MonthPage from "@/app/current-affairs/[month]/page";
-import { archive } from "@/data/current-affairs/monthly";
+import { archive } from "@/data/current-affairs/archive";
 import { editions } from "../current-affairs/daily-editions";
 
 const params = Promise.resolve({ month: "december-2026" });

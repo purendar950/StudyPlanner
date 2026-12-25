@@ -1,4 +1,4 @@
-import { archive } from "@/data/current-affairs/monthly";
+import { archive } from "@/data/current-affairs/archive";
 import { getTopicMeta, importanceOf, itemIdOf, normalizeTopicSlug, parseEditionDate, toIsoDate, type RawMonthItem } from "./monthly-utils";
 
 // Revision weights supplied with the 9 December edition, keyed by article ID.
