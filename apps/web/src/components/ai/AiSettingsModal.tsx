@@ -53,6 +53,7 @@ export function AiSettingsModal({
   const [statusOk, setStatusOk] = useState(true);
   const [syncNote, setSyncNote] = useState("");
   const probeRef = useRef<AbortController | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -70,6 +71,51 @@ export function AiSettingsModal({
       probeRef.current.abort();
       probeRef.current = null;
     }
+  }, [open]);
+
+  // Dialog focus management: move focus into the overlay when opened,
+  // trap Tab/Shift+Tab within the overlay's focusable elements, close
+  // on Escape, and restore focus to the previously focused element.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const getFocusable = (): HTMLElement[] => {
+      if (!overlayRef.current) return [];
+      return Array.from(
+        overlayRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+        )
+      );
+    };
+    const focusables = getFocusable();
+    if (focusables.length > 0) focusables[0].focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key === "Tab") {
+        const focusables = getFocusable();
+        if (focusables.length === 0) return;
+        const current = document.activeElement as HTMLElement | null;
+        const idx = current ? focusables.indexOf(current) : -1;
+        if (e.shiftKey) {
+          if (idx <= 0) focusables[focusables.length - 1].focus();
+        } else {
+          if (idx === focusables.length - 1) focusables[0].focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      previouslyFocused?.focus();
+    };
   }, [open]);
 
   if (!open) return null;
@@ -442,8 +488,15 @@ export function AiSettingsModal({
   const epPreview = editing ? resolveAiEndpoint(editing.baseUrl, editing.appendChat !== false) : "";
 
   return (
-    <div className="sp-auth-ov" onClick={(e) => e.target === e.currentTarget && handleClose()}>
+    <div
+      ref={overlayRef}
+      className="sp-auth-ov"
+      onClick={(e) => e.target === e.currentTarget && handleClose()}
+    >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ai-settings-modal-title"
         className="sp-card"
         style={{
           width: "100%",
@@ -457,7 +510,7 @@ export function AiSettingsModal({
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, marginBottom: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, overflowWrap: "anywhere" }}>
+            <h3 id="ai-settings-modal-title" style={{ margin: 0, fontSize: 17, fontWeight: 800, overflowWrap: "anywhere" }}>
               {editing
                 ? editing.baseUrl
                   ? `✎ Edit: ${editing.name || aiHostOf(editing.baseUrl)}`
