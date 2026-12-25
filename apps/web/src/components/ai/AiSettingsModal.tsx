@@ -22,6 +22,7 @@ import {
   syncAiConfigFromAccount,
 } from "@/lib/ai-client";
 import { getLocalProfile } from "@/lib/supabase";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 
 function modelListsOf(p: Partial<AiProviderEntry>) {
   const work = Array.from(new Set((p.workingModels || []).filter(Boolean)));
@@ -53,7 +54,7 @@ export function AiSettingsModal({
   const [statusOk, setStatusOk] = useState(true);
   const [syncNote, setSyncNote] = useState("");
   const probeRef = useRef<AbortController | null>(null);
-  const overlayRef = useRef<HTMLDivElement | null>(null);
+  const overlayRef = useFocusTrap(open, onClose);
 
   useEffect(() => {
     if (open) {
@@ -73,50 +74,6 @@ export function AiSettingsModal({
     }
   }, [open]);
 
-  // Dialog focus management: move focus into the overlay when opened,
-  // trap Tab/Shift+Tab within the overlay's focusable elements, close
-  // on Escape, and restore focus to the previously focused element.
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  useEffect(() => {
-    if (!open) return;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const getFocusable = (): HTMLElement[] => {
-      if (!overlayRef.current) return [];
-      return Array.from(
-        overlayRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
-        )
-      );
-    };
-    const focusables = getFocusable();
-    if (focusables.length > 0) focusables[0].focus();
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onCloseRef.current();
-        return;
-      }
-      if (e.key === "Tab") {
-        const focusables = getFocusable();
-        if (focusables.length === 0) return;
-        const current = document.activeElement as HTMLElement | null;
-        const idx = current ? focusables.indexOf(current) : -1;
-        if (e.shiftKey) {
-          if (idx <= 0) focusables[focusables.length - 1].focus();
-        } else {
-          if (idx === focusables.length - 1) focusables[0].focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      previouslyFocused?.focus();
-    };
-  }, [open]);
 
   if (!open) return null;
 
