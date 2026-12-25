@@ -4,10 +4,44 @@ import m202612 from "./december-2026.json";
 import m202611 from "./november-2026.json";
 import m202610 from "./october-2026.json";
 import m202609 from "./september-2026.json";
+import m202608 from "./august-2026.json";
+import m202607 from "./july-2026.json";
+import m202606 from "./june-2026.json";
+import m202605 from "./may-2026.json";
+import m202604 from "./april-2026.json";
+import m202603 from "./march-2026.json";
+import m202602 from "./february-2026.json";
+import m202601 from "./january-2026.json";
+import m202512 from "./december-2025.json";
+import m202511 from "./november-2025.json";
+import m202510 from "./october-2025.json";
+import m202509 from "./september-2025.json";
+import m202508 from "./august-2025.json";
+import m202507 from "./july-2025.json";
+import m202506 from "./june-2025.json";
+import m202505 from "./may-2025.json";
+import m202504 from "./april-2025.json";
 
 export const archive: { key: string; iso: string; data: RawMonthData }[] = [
   { key: "december-2026", iso: "2026-12", data: m202612 },
   { key: "november-2026", iso: "2026-11", data: m202611 },
   { key: "october-2026", iso: "2026-10", data: m202610 },
   { key: "september-2026", iso: "2026-09", data: m202609 },
+  { key: "august-2026", iso: "2026-08", data: m202608 },
+  { key: "july-2026", iso: "2026-07", data: m202607 },
+  { key: "june-2026", iso: "2026-06", data: m202606 },
+  { key: "may-2026", iso: "2026-05", data: m202605 },
+  { key: "april-2026", iso: "2026-04", data: m202604 },
+  { key: "march-2026", iso: "2026-03", data: m202603 },
+  { key: "february-2026", iso: "2026-02", data: m202602 },
+  { key: "january-2026", iso: "2026-01", data: m202601 },
+  { key: "december-2025", iso: "2025-12", data: m202512 },
+  { key: "november-2025", iso: "2025-11", data: m202511 },
+  { key: "october-2025", iso: "2025-10", data: m202510 },
+  { key: "september-2025", iso: "2025-09", data: m202509 },
+  { key: "august-2025", iso: "2025-08", data: m202508 },
+  { key: "july-2025", iso: "2025-07", data: m202507 },
+  { key: "june-2025", iso: "2025-06", data: m202506 },
+  { key: "may-2025", iso: "2025-05", data: m202505 },
+  { key: "april-2025", iso: "2025-04", data: m202504 },
 ];

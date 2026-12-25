@@ -14,6 +14,17 @@ These links need no feed, token or scheduled GitHub job. The date changes on
 the device clock and does not confirm publication. If an edition is later
 imported, its calendar entry automatically uses StudyPlanner's reader.
 
+## PDF archive
+
+Months from April 2025 through September 2026 were transcribed from Blackbook's
+official monthly Detailed Edition PDFs (no per-article news permalinks exist for
+them). Each item links to its page in the English detailed PDF
+(`…-english-detailed.pdf#page=N`), and its `date` is the **edition date**: one
+day after the news date printed in the PDF. Items whose PDF headline gives only
+a month (for example "Jul 2025") are dated to the last day of that month's news,
+so their edition date falls on the 1st of the next month. The PDF month label is
+still the news month, matching the October–December 2026 web archives.
+
 ## Automatic imports
 
 Use a JSON export authorized for publication in the **public** StudyPlanner

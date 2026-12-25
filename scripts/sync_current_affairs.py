@@ -19,6 +19,10 @@ ARCHIVE = Path(__file__).resolve().parents[1] / "apps/web/src/data/current-affai
 IST = timezone(timedelta(hours=5, minutes=30))
 MAX_BYTES = 32 * 1024 * 1024
 ARTICLE = re.compile(r"https://blackbook\.co\.in/current-affairs/news/[a-z0-9-]+-([a-z0-9]{6})")
+PDF_PAGE = re.compile(
+    r"https://blackbook\.co\.in/current-affairs/pdf/blackbook-current-affairs-"
+    r"([a-z]+-\d{4})-english-detailed\.pdf#page=(\d+)$"
+)
 
 
 def require(ok, message):
@@ -45,9 +49,17 @@ def label(day):
 
 
 def article_id(url):
-    match = ARTICLE.fullmatch(url or "")
-    require(match, "Expected a public Blackbook news permalink with a six-character ID")
-    return match[1]
+    url = url or ""
+    match = ARTICLE.fullmatch(url)
+    if match:
+        return match[1]
+    # Monthly archive PDFs (April 2025 onwards) carry no per-article news URLs;
+    # each item points at its own page of the official Blackbook detailed PDF.
+    page = PDF_PAGE.fullmatch(url)
+    require(page and int(page[2]) > 0,
+            "Expected a public Blackbook news permalink with a six-character ID "
+            "or a Blackbook monthly PDF page link")
+    return f"pdf-{page[1]}-p{int(page[2])}"
 
 
 def validate_total(declared, actual, name):

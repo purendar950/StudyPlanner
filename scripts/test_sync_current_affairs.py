@@ -55,6 +55,14 @@ class SyncTests(unittest.TestCase):
         self.assertFalse(self.snapshot())
         self.assertEqual(list(read_export(doc))[0][0:3], ("November 2024", "polity", "Polity"))
 
+    def test_accepts_pdf_archive_page_links(self):
+        row = {**item("2025-04-02"),
+               "url": "https://blackbook.co.in/current-affairs/pdf/blackbook-current-affairs-april-2025-english-detailed.pdf#page=2"}
+        self.assertEqual(sync(self.folder, [{"items": [row]}]), (1, 0))
+        month = json.loads((self.folder / "april-2025.json").read_text())
+        self.assertEqual(month["total"], 1)
+        self.assertEqual(month["topics"][0]["items"][0]["url"], row["url"])
+
     def test_rejects_incomplete_or_unsafe_payload_before_writing(self):
         sync(self.folder, [{"items": [item()]}])
         before = self.snapshot()
@@ -66,6 +74,7 @@ class SyncTests(unittest.TestCase):
             {"items": [item("2024-11-31")]},
             {"items": [item("2024-11-30")]},
             {"items": [{**item(), "url": "javascript:alert(1)"}]},
+            {"items": [{**item(), "url": "https://blackbook.co.in/current-affairs/pdf/blackbook-current-affairs-april-2025-english-detailed.pdf#page=0"}]},
             {"items": [{**item(), "weight": 9}]},
             {"items": [{**item(), "summary": " "}]},
         ):
