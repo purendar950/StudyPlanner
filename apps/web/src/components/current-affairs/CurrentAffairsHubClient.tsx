@@ -14,6 +14,7 @@ export function CurrentAffairsHubClient() {
   const [tab, setTab] = useState<CaTab>("Daily");
   const [date, setDate] = useState(dates[dates.length - 1]);
   const [index, setIndex] = useState(0);
+  const [oneLiner, setOneLiner] = useState(false);
   const sessionRead = useRef(new Set<string>());
   const [read, setRead] = useState(new Set<string>());
   const [today, setToday] = useState("");
@@ -25,6 +26,7 @@ export function CurrentAffairsHubClient() {
     const query = new URLSearchParams(location.search);
     const day = query.get("date") || "";
     const list = editions.get(day);
+    setOneLiner(query.get("mode") === "oneliner");
     if (list) {
       setDate(day);
       setIndex(Math.max(0, list.findIndex(a => a.id === query.get("article"))));
@@ -36,15 +38,21 @@ export function CurrentAffairsHubClient() {
   useEffect(() => {
     if (!ready || tab !== "Daily") return;
     const seen = loadReadSet();
-    sessionRead.current.add(active.id);
+    if (!oneLiner) sessionRead.current.add(active.id);
     sessionRead.current.forEach(id => seen.add(id));
     saveReadSet(seen);
     setRead(seen);
     const url = new URL(location.href);
     url.searchParams.set("date", date);
-    url.searchParams.set("article", active.id);
+    if (oneLiner) {
+      url.searchParams.set("mode", "oneliner");
+      url.searchParams.delete("article");
+    } else {
+      url.searchParams.delete("mode");
+      url.searchParams.set("article", active.id);
+    }
     history.replaceState(history.state, "", url);
-  }, [ready, tab, active, date]);
+  }, [ready, tab, active, date, oneLiner]);
 
   function select(day: string, position = 0) {
     if (!editions.has(day)) return;
@@ -66,7 +74,8 @@ export function CurrentAffairsHubClient() {
       <CurrentAffairsDateStrip days={days} selected={date} onSelect={select} />
       {tab === "Quiz" ? <CurrentAffairsQuizzesClient onOpenEdition={select} />
         : tab === "Monthly" ? <MonthlyCurrentAffairsClient embedded />
-        : <DailyReader key={date} items={items} index={index} read={read} select={select} />}
+        : <DailyReader key={date} items={items} index={index} read={read} select={select}
+            oneLiner={oneLiner} setOneLiner={setOneLiner} />}
     </div>
   );
 }

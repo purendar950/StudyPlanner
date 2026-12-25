@@ -5,6 +5,7 @@ import Link from "next/link";
 import octData from "@/data/current-affairs/monthly/october-2026.json";
 import decData from "@/data/current-affairs/monthly/december-2026.json";
 import { getDateLabels, parseEditionDate, toIsoDate, type RawMonthData } from "./monthly-utils";
+import { quizCount } from "./daily-editions";
 import "./quizzes.css";
 
 type QuizStatus = "new" | "prog" | "done";
@@ -121,7 +122,7 @@ function buildDailyQuizRows(todayIso: string): DailyQuizRow[] {
     .sort((a, b) => b[0].localeCompare(a[0]))
     .map(([isoKey, info]) => {
       const labels = getDateLabels(info.rawDate);
-      const qCount = Math.max(10, Math.min(20, info.updates >= 12 ? 15 : info.updates >= 8 ? 12 : 10));
+      const qCount = quizCount(isoKey, info.updates);
       return {
         key: isoKey,
         monthKey: info.monthKey,

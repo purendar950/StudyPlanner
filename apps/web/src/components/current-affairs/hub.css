@@ -50,3 +50,29 @@ html.dark-mode .daily {--ink:var(--emerald)}
   .daily-pair {grid-template-columns:1fr}
   .daily footer button {padding:7px}
 }
+
+.daily .daily-lines-title {
+  color:var(--ink);
+  font-size:.85em;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  margin:0 0 12px;
+}
+.daily-lines {list-style:disc;margin:0 0 16px;padding-left:1.15em}
+.daily-lines li::marker {color:var(--ink)}
+.daily .daily-lines button {
+  display:block;
+  width:100%;
+  padding:6px 4px;
+  text-align:left;
+  font:inherit;
+  line-height:1.6;
+}
+.daily .daily-lines b {font-weight:700}
+.daily-revisions {white-space:nowrap;font-size:12px;font-weight:600;color:var(--muted)}
+.daily-revisions > span {margin-right:2px}
+.daily-list .daily-seen:not([aria-current=true]) {color:var(--muted)}
+.daily-key-tip kbd {padding:1px 4px;border:1px solid var(--border);border-radius:4px}
+@media(max-width:1024px){
+  .daily-key-tip {display:none}
+}

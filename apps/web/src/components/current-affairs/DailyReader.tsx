@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { articles, dates, editions, practice, type Article } from "./daily-editions";
+import { DailyOneLiners, RevisionBadge } from "./DailyOneLiners";
+import { articles, dates, editionQuestions, editions, practice, quizCount, type Article, type PracticeQuestion } from "./daily-editions";
 import { getDateLabels, headlineOf, loadSavedEntries, saveSavedEntries } from "./monthly-utils";
 
-function Question({ item, onAnswer }: { item: Article; onAnswer?: (correct: boolean) => void }) {
+function Question({ question, onAnswer }: { question: PracticeQuestion; onAnswer?: (correct: boolean) => void }) {
   const [choice, setChoice] = useState("");
-  const { prompt, options, answer } = practice(item);
+  const { prompt, options, answer } = question;
   return <section className="daily-box daily-question">
     <h3>Practice question</h3>
     <p>{prompt}</p>
@@ -21,24 +22,32 @@ function Question({ item, onAnswer }: { item: Article; onAnswer?: (correct: bool
 }
 
 function EditionQuiz({ items, close }: { items: Article[]; close: () => void }) {
+  const [questions] = useState(() => editionQuestions(items));
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<boolean[]>([]);
   return <div>
-    <div className="daily-tools"><h2>Daily quiz · {step + 1}/{items.length}</h2>
+    <div className="daily-tools"><h2>Daily quiz · {step + 1}/{questions.length}</h2>
       <button onClick={close}>Exit quiz</button></div>
-    <Question key={step} item={items[step]} onAnswer={right => setAnswers([...answers, right])} />
+    <Question key={step} question={questions[step]} onAnswer={right => setAnswers([...answers, right])} />
     {answers.length > step && <div className="daily-tools">
       <strong>Score {answers.filter(Boolean).length}/{answers.length}</strong>
-      {answers.length === items.length ? <button onClick={close}>Finish quiz</button>
+      {answers.length === questions.length ? <button onClick={close}>Finish quiz</button>
         : <button onClick={() => setStep(step + 1)}>Next question →</button>}
     </div>}
   </div>;
 }
 
-type Props = { items: Article[]; index: number; read: Set<string>; select: (date: string, index?: number) => void };
+type Props = {
+  items: Article[];
+  index: number;
+  read: Set<string>;
+  select: (date: string, index?: number) => void;
+  oneLiner: boolean;
+  setOneLiner: (value: boolean) => void;
+};
 
-export function DailyReader({ items, index, read, select }: Props) {
-  const [mode, setMode] = useState<"Detailed" | "One-liner" | "Quiz">("Detailed");
+export function DailyReader({ items, index, read, select, oneLiner, setOneLiner }: Props) {
+  const [quizOpen, setQuizOpen] = useState(false);
   const [large, setLarge] = useState(false);
   const [notice, setNotice] = useState("");
   const [saved, setSaved] = useState(false);
@@ -47,6 +56,8 @@ export function DailyReader({ items, index, read, select }: Props) {
   const item = items[index];
   const date = item.edition;
   const day = dates.indexOf(date);
+  const labels = getDateLabels(item.date);
+  const quizLabel = "Take the " + labels.shortEdition + " quiz · " + quizCount(date, items.length) + " Q";
   const count = items.filter(a => read.has(a.id)).length;
   const earlier = articles.filter(a => a.topicSlug === item.topicSlug && a.edition < date)
     .sort((a, b) => b.edition.localeCompare(a.edition)).slice(0, 2);
@@ -90,12 +101,33 @@ export function DailyReader({ items, index, read, select }: Props) {
     select(nextDate, position < 0 ? editions.get(nextDate)!.length - 1 : position % items.length);
   }
 
+  function openArticle(position: number) {
+    setQuizOpen(false);
+    setOneLiner(false);
+    go(position);
+  }
+
+  function startQuiz() {
+    setQuizOpen(true);
+    panel.current?.scrollIntoView?.({ block: "start" });
+  }
+
+  function changeDay(delta: number) {
+    const nextDate = dates[day + delta];
+    if (!nextDate) return;
+    panel.current?.scrollIntoView?.({ block: "start" });
+    select(nextDate);
+  }
+
   useEffect(() => {
     function key(event: KeyboardEvent) {
-      if (mode === "Quiz" || event.altKey || event.ctrlKey || event.metaKey ||
+      if (quizOpen || event.defaultPrevented || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
           (event.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable]")) return;
-      if (event.key === "ArrowLeft") go(index - 1);
-      if (event.key === "ArrowRight") go(index + 1);
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const delta = event.key === "ArrowLeft" ? -1 : 1;
+      if (oneLiner) changeDay(delta);
+      else go(index + delta);
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -105,13 +137,17 @@ export function DailyReader({ items, index, read, select }: Props) {
     <header className="daily-tools">
       <div><h1>{new Date(date + "T00:00:00").toLocaleDateString("en-GB", {
         weekday: "short", day: "numeric", month: "short", year: "numeric" })} edition</h1>
-        <small>News of {getDateLabels(item.date).longNews} · {items.length} updates</small>
+        <small>News of {labels.longNews} · {items.length} updates</small>
       </div>
       <Link href={item.monthKey === "december-2026" ? "/current-affairs/december-2026" : "/current-affairs/monthly"}>Monthly overview →</Link>
     </header>
     <div className="daily-grid">
       <article ref={panel} className={large ? "daily-paper large" : "daily-paper"}>
-        {mode === "Quiz" ? <EditionQuiz items={items} close={() => setMode("Detailed")} /> : <>
+        {quizOpen ? <EditionQuiz items={items} close={() => setQuizOpen(false)} /> : oneLiner ? (
+          <DailyOneLiners items={items} open={openArticle} quizLabel={quizLabel} startQuiz={startQuiz}
+            previous={day > 0 ? () => changeDay(-1) : undefined}
+            next={day < dates.length - 1 ? () => changeDay(1) : undefined} />
+        ) : <>
           <div className="daily-tools">
             <span className="daily-tag">{item.meta.icon} {item.topic}</span>
             <div><button aria-label="Larger text" aria-pressed={large} onClick={() => setLarge(!large)}>Aa</button>
@@ -119,27 +155,25 @@ export function DailyReader({ items, index, read, select }: Props) {
               <button onClick={share}>Share ↗</button></div>
           </div>
           <div role="status">{notice}</div>
-          {mode === "Detailed" && <h2>{treaty ? "Cabinet approves India’s ratification of the UN High Seas Treaty" : headlineOf(item.summary).replace(/…$/, "") === item.summary.replace(/\.$/, "") ? item.meta.shortName + " · " + item.date : headlineOf(item.summary)}</h2>}
-          {(treaty || mode === "One-liner") && <p>{item.summary}</p>}
-          {mode === "Detailed" && <>
-            <section className="daily-box"><h3>Remember for the exam</h3>
-              <ul>{(treaty ? ["BBNJ covers marine biodiversity beyond national jurisdiction.",
-                "The agreement entered into force on 17 January 2026.",
-                "The update concerns waters beyond the 200-nautical-mile exclusive economic zone."]
-                : facts).map((fact, i) => <li key={i}>{fact}</li>)}</ul>
+          <h2>{treaty ? "Cabinet approves India’s ratification of the UN High Seas Treaty" : headlineOf(item.summary).replace(/…$/, "") === item.summary.replace(/\.$/, "") ? item.meta.shortName + " · " + item.date : headlineOf(item.summary)}</h2>
+          {treaty && <p>{item.summary}</p>}
+          <section className="daily-box"><h3>Remember for the exam</h3>
+            <ul>{(treaty ? ["BBNJ covers marine biodiversity beyond national jurisdiction.",
+              "The agreement entered into force on 17 January 2026.",
+              "The update concerns waters beyond the 200-nautical-mile exclusive economic zone."]
+              : facts).map((fact, i) => <li key={i}>{fact}</li>)}</ul>
+          </section>
+          <div className="daily-pair">
+            <section className="daily-box"><h3>{treaty ? "Background" : "Topic focus"}</h3>
+              {treaty ? "UNCLOS is the United Nations Convention on the Law of the Sea. The High Seas Treaty builds on that convention." : item.meta.defaultDesc}
             </section>
-            <div className="daily-pair">
-              <section className="daily-box"><h3>{treaty ? "Background" : "Topic focus"}</h3>
-                {treaty ? "UNCLOS is the United Nations Convention on the Law of the Sea. The High Seas Treaty builds on that convention." : item.meta.defaultDesc}
-              </section>
-              <section className="daily-box"><h3>How it could be asked</h3>
-                {treaty ? "How far from the coast does the exclusive economic zone typically extend?" : item.meta.angles[0]}
-              </section>
-            </div>
-            <Question key={item.id} item={item} />
-          </>}
+            <section className="daily-box"><h3>How it could be asked</h3>
+              {treaty ? "How far from the coast does the exclusive economic zone typically extend?" : item.meta.angles[0]}
+            </section>
+          </div>
+          <Question key={item.id} question={practice(item)} />
           <a href={item.url} target="_blank" rel="noopener noreferrer">Source · Blackbook ↗</a>
-          {mode === "Detailed" && earlier.length > 0 && <section className="daily-earlier"><h3>Earlier in {item.topic}</h3>
+          {earlier.length > 0 && <section className="daily-earlier"><h3>Earlier in {item.topic}</h3>
             {earlier.map(a => <button key={a.id} onClick={() => {
               panel.current?.scrollIntoView?.();
               select(a.edition, editions.get(a.edition)!.indexOf(a));
@@ -154,17 +188,21 @@ export function DailyReader({ items, index, read, select }: Props) {
         </>}
       </article>
       <aside>
-        <div className="daily-tools"><strong>Edition updates</strong><small>{count}/{items.length} read</small></div>
+        <div className="daily-tools"><strong>{item.date}</strong><small>{count}/{items.length} read</small></div>
         <progress value={count} max={items.length} aria-label="Edition progress" />
         <div className="daily-modes">{(["Detailed", "One-liner"] as const).map(m =>
-          <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m}</button>)}</div>
+          <button key={m} aria-pressed={!quizOpen && oneLiner === (m === "One-liner")} onClick={() => {
+            setQuizOpen(false);
+            setOneLiner(m === "One-liner");
+            panel.current?.scrollIntoView?.({ block: "start" });
+          }}>{m}</button>)}</div>
         <div ref={listRef} className="daily-list">{items.map((a, i) =>
-          <button key={a.id} aria-current={i === index} onClick={() => {
-            if (mode === "Quiz") setMode("Detailed");
-            go(i);
-          }}><span>{a.meta.icon}</span><span>{headlineOf(a.summary)}</span><b>{read.has(a.id) ? "✓" : i + 1}</b></button>)}</div>
-        <button className="daily-action" onClick={() => { setMode("Quiz"); panel.current?.scrollIntoView?.(); }}>
-          Take the daily quiz · {items.length} Q</button>
+          <button key={a.id} aria-current={!oneLiner && !quizOpen && i === index}
+            className={read.has(a.id) ? "daily-seen" : undefined} onClick={() => openArticle(i)}>
+            <span>{a.meta.icon}</span><span>{headlineOf(a.summary)}</span>
+            {oneLiner ? <RevisionBadge item={a} /> : <b>{read.has(a.id) ? "✓" : i + 1}</b>}
+          </button>)}</div>
+        {!quizOpen && <button className="daily-action" onClick={startQuiz}>{quizLabel}</button>}
       </aside>
     </div>
   </div>;
