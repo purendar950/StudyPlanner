@@ -161,12 +161,14 @@ function writeLocalNote(
   html: string,
   ts: number = Date.now(),
   localOnly = false
-): void {
+): boolean {
   try {
     if (typeof window !== "undefined") {
       localStorage.setItem(courseNoteCacheKey(enrollmentId, videoId), formatStoredCourseNote(html, ts, localOnly));
+      return true;
     }
   } catch {}
+  return false;
 }
 
 /** Transcript from the user's own Termux helper on this device (127.0.0.1). */
@@ -209,6 +211,7 @@ export function NotesTab({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [recoveredDraft, setRecoveredDraft] = useState("");
   const [noteLocalOnly, setNoteLocalOnly] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   // Device-local toggle: let AI notes fact-check unclear details via Keenable web search.
   const [webResearch, setWebResearch] = useState(false);
   useEffect(() => {
@@ -232,17 +235,24 @@ export function NotesTab({
     async (html: string, eid = enrollmentId, vid = videoId) => {
       // Local-only (AI-generated) notes never touch the server.
       if (localOnlyRef.current && eid === enrollmentId && vid === videoId) {
-        writeLocalNote(eid, vid, html, Date.now(), true);
+        if (!writeLocalNote(eid, vid, html, Date.now(), true)) {
+          setStorageError(true);
+          setStatus("error");
+          return;
+        }
+        setStorageError(false);
         dirtyRef.current = false;
         setStatus("saved");
         window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2000);
         return;
       }
-      writeLocalNote(eid, vid, html);
+      const wroteLocal = writeLocalNote(eid, vid, html);
+      setStorageError(!wroteLocal);
       setStatus("saving");
       try {
         const saved = await saveCourseNote(eid, vid, html);
         dirtyRef.current = false;
+        setStorageError(false);
         // Align the local timestamp to the server's updated_at so later
         // local-vs-server precedence compares the same clock.
         const savedTs = saved.updatedAt ? Date.parse(saved.updatedAt) : NaN;
@@ -396,9 +406,12 @@ export function NotesTab({
     lastJobHtmlRef.current = aiJob.html;
     if (aiJob.html.replace(/<[^>]*>/g, "").trim().length > 0) setStarted(true);
     setHtmlState(aiJob.html);
-    if (editorRef.current && document.activeElement !== editorRef.current) {
-      editorRef.current.innerHTML = aiJob.html;
-      editorRef.current.scrollTop = editorRef.current.scrollHeight;
+    const ed = editorRef.current;
+    if (ed && document.activeElement !== ed) {
+      const top = ed.scrollTop;
+      const atBottom = ed.scrollHeight - top - ed.clientHeight < 80;
+      ed.innerHTML = aiJob.html;
+      ed.scrollTop = atBottom ? ed.scrollHeight : top;
     }
   }, [aiJob, videoId]);
 
@@ -577,7 +590,11 @@ export function NotesTab({
     // A manual edit supersedes any recovered streaming draft.
     clearCourseNoteDraft(enrollmentId, videoId);
     setRecoveredDraft("");
-    writeLocalNote(enrollmentId, videoId, html, Date.now(), localOnlyRef.current);
+    const wroteLocal = writeLocalNote(enrollmentId, videoId, html, Date.now(), localOnlyRef.current);
+    setStorageError(!wroteLocal);
+    if (!wroteLocal && localOnlyRef.current) {
+      setStatus("error");
+    }
     if (!loadedRef.current) return;
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
@@ -600,7 +617,12 @@ export function NotesTab({
     // Drafts come from AI generation, which is local-only: keep on device.
     setLocalOnly(true);
     if (html) {
-      writeLocalNote(enrollmentId, videoId, html, Date.now(), true);
+      if (!writeLocalNote(enrollmentId, videoId, html, Date.now(), true)) {
+        setStorageError(true);
+        setStatus("error");
+        return;
+      }
+      setStorageError(false);
       dirtyRef.current = false;
       setStatus("saved");
       window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2000);
@@ -861,9 +883,6 @@ export function NotesTab({
           max-width: 100%;
           min-width: 0;
         }
-        .sp-notes-editor .sp-note-section:nth-of-type(4n+2) { border-left-color: #10b981; }
-        .sp-notes-editor .sp-note-section:nth-of-type(4n+3) { border-left-color: #a855f7; }
-        .sp-notes-editor .sp-note-section:nth-of-type(4n+4) { border-left-color: #f59e0b; }
         .sp-notes-editor .sp-note-sec-head {
           display: flex;
           align-items: center;
@@ -989,6 +1008,50 @@ export function NotesTab({
           border: 1px dashed rgba(16,185,129,0.32);
           margin-top: 8px;
         }
+        .sp-notes-editor { padding: 16px 16px 96px; font-size: 14.5px; line-height: 1.65; }
+        .sp-notes-editor h2 { font-size: 1.4em; }
+        .sp-notes-editor .sp-note-sec-title { font-size: 1.15em !important; }
+        .sp-notes-editor li { margin: 6px 0; line-height: inherit; }
+        .sp-notes-editor .sp-note-box,
+        .sp-notes-editor table { font-size: 0.94em; line-height: 1.55; }
+        .sp-notes-editor .sp-note-callout-title { font-size: 0.8em; }
+
+        /* Open sections instead of boxes inside boxes */
+        .sp-notes-editor .sp-note-section {
+          border: 0;
+          border-bottom: 1px solid var(--border);
+          border-radius: 0;
+          background: none;
+          padding: 20px 0;
+          margin: 0;
+        }
+        .sp-notes-editor .sp-note-sec-head { border-bottom: 0; }
+
+        /* Readable in both themes */
+        .sp-notes-editor .sp-note-num { color: var(--primary); }
+        .sp-notes-editor .sp-note-ts,
+        .sp-notes-editor [data-timestamp] { color: var(--emerald) !important; }
+        .sp-notes-editor .sp-note-footer,
+        .sp-notes-editor .sp-note-formula .sp-note-callout-title,
+        .sp-notes-editor .sp-note-summary .sp-note-callout-title { color: var(--emerald); }
+        .sp-notes-editor .sp-note-trap .sp-note-callout-title { color: var(--amber); }
+        .sp-notes-editor .sp-note-exception .sp-note-callout-title { color: var(--rose); }
+        .sp-notes-editor .sp-note-mnemonic .sp-note-callout-title { color: var(--purple); }
+        .sp-notes-editor .sp-note-pyq .sp-note-callout-title { color: var(--primary); }
+
+        /* Focus mode: 760px reading column, with space kept for the video */
+        .sp-course-split--notes-focus .sp-notes-editor {
+          font-size: 17px;
+          line-height: 1.75;
+          padding: 32px max(20px, calc((100% - 760px) / 2)) 45vh;
+        }
+        @media (min-width: 1200px) {
+          .sp-course-split--notes-focus .sp-notes-editor {
+            --side: max(32px, calc((100% - 800px - var(--float-w, 360px)) / 2));
+            padding-left: var(--side);
+            padding-right: calc(var(--side) + var(--float-w, 360px) + 40px);
+          }
+        }
       `}</style>
 
       <div
@@ -1081,7 +1144,7 @@ export function NotesTab({
             {status === "loading" && <Loader2 size={12} className="animate-spin" />}
             {status === "saving" && "Saving..."}
             {status === "saved" && (noteLocalOnly ? "Saved locally" : "Saved")}
-            {status === "error" && "Saved locally"}
+            {status === "error" && (storageError ? "Storage full" : "Saved locally")}
           </span>
           {isPaid && (
             <button
@@ -1517,9 +1580,6 @@ export function NotesTab({
           minHeight: 0,
           overflowY: "auto",
           overflowX: "hidden",
-          padding: "12px 16px 96px 13px",
-          fontSize: 13,
-          lineHeight: 1.52,
           color: "var(--text)",
           outline: "none",
           overflowWrap: "anywhere",

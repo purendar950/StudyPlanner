@@ -54,7 +54,7 @@ async def _signing_key(kid: str) -> jwt.PyJWK | None:
             keys = await db.fetch_jwks()
             _jwks = {k["kid"]: jwt.PyJWK(k) for k in keys if k.get("kid") and k.get("alg") in _JWKS_ALGS}
         except Exception:
-            _jwks = {}
+            _jwks_fetched_at = now - JWKS_TTL_SECONDS + 30
     return _jwks.get(kid)
 
 
