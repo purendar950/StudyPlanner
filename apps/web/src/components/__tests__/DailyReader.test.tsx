@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { CurrentAffairsHubClient } from "../current-affairs/CurrentAffairsHubClient";
 import { articles, dates, editionQuestions, editions, practice } from "../current-affairs/daily-editions";
 
+beforeEach(() => { window.localStorage?.clear(); });
 afterEach(cleanup);
 
 it("opens a dated edition, checks answers, switches modes and navigates", () => {
