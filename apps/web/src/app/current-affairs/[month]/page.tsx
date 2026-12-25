@@ -1,38 +1,53 @@
 import Link from "next/link";
-import data from "@/data/current-affairs/monthly/december-2026.json";
+import { notFound } from "next/navigation";
+import { archive } from "@/data/current-affairs/monthly";
 import { MonthlyCurrentAffairsClient } from "@/components/current-affairs/MonthlyCurrentAffairsClient";
 import { headlineOf, parseEditionDate } from "@/components/current-affairs/monthly-utils";
 import "@/components/current-affairs/monthly.css";
 
-export const metadata = { title: "December 2026 Current Affairs | StudyPlanner" };
+type Props = {
+  params: Promise<{ month: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-const path = "/current-affairs/december-2026";
+function getMonth(slug: string) {
+  const entry = archive.find(m => m.key === slug);
+  if (!entry) notFound();
+  return entry.data;
+}
+
+export async function generateMetadata({ params }: Props) {
+  return { title: getMonth((await params).month).month + " Current Affairs | StudyPlanner" };
+}
+
 // Ordered source article IDs for the December highlights.
-const featured = [
+const decemberHighlights = [
   "j0z2cc", "ebhsd7", "ub6z4k", "aq6og9", "hbqb42", "54kiy8", "bbb724", "xzd5nr",
   "qas6s4", "bz52e4", "szuk3l", "guw5rt", "e3b8kq", "z7q3di", "rt9037", "dtnvre",
   "if1trl", "04sgmc", "u18bof", "gdttdl", "8yjcam", "bkcohf", "w5vrp9", "errhb5", "phdati",
 ];
-const groups = data.topics.map(topic => ({
-  ...topic,
-  items: topic.items.map((item, index) => ({
-    ...item, index, topic: topic.id, id: item.url.split("-").pop()!,
-  })),
-}));
-const entries = groups.flatMap(group => group.items);
-const byId = new Map(entries.map(item => [item.id, item]));
-const highlights = featured.flatMap(id => byId.get(id) ?? []);
-const dates = [...new Set(entries.map(item => item.date))].sort(
-  (a, b) => Number(parseEditionDate(a)) - Number(parseEditionDate(b))
-);
+export default async function MonthPage({ params, searchParams }: Props) {
+  const { month } = await params;
+  const data = getMonth(month);
+  const path = "/current-affairs/" + month;
+  const featured = month === "december-2026" ? decemberHighlights : [];
+  const groups = data.topics.filter(t => t.items.length > 0).map(topic => ({
+    ...topic,
+    items: topic.items.map((item, index) => ({
+      ...item, index, topic: topic.id, id: item.url.split("-").pop()!,
+    })),
+  }));
+  const entries = groups.flatMap(group => group.items);
+  const byId = new Map(entries.map(item => [item.id, item]));
+  const highlights = featured.flatMap(id => byId.get(id) ?? []);
+  const dates = [...new Set(entries.map(item => item.date))].sort(
+    (a, b) => Number(parseEditionDate(a)) - Number(parseEditionDate(b))
+  );
 
-type Query = Record<string, string | string[] | undefined>;
-
-export default async function DecemberPage({ searchParams }: { searchParams: Promise<Query> }) {
   const { read, mode } = await searchParams;
   const selected = typeof read === "string" ? byId.get(read) : undefined;
   if (selected || mode === "oneliner") {
-    return <MonthlyCurrentAffairsClient key={selected?.id ?? "lines"} initialMonth="december-2026"
+    return <MonthlyCurrentAffairsClient key={selected?.id ?? "lines"} initialMonth={month}
       initialTopic={selected?.topic} initialIndex={selected?.index}
       initialMode={selected ? "detailed" : "oneliner"} />;
   }
@@ -40,10 +55,10 @@ export default async function DecemberPage({ searchParams }: { searchParams: Pro
   return (
     <div className="spca ca-digest">
       <nav className="spca-crumb"><Link href="/current-affairs">Current Affairs</Link> ›{" "}
-        <Link href="/current-affairs/monthly">Monthly</Link> › December 2026</nav>
+        <Link href="/current-affairs/monthly">Monthly</Link> › {data.month}</nav>
       <header className="spca-head">
         <div>
-          <h1>December 2026 Current Affairs</h1>
+          <h1>{data.month} Current Affairs</h1>
           <p className="spca-sub">{entries.length} updates from {dates.length} editions
             {" "}({dates[0]} – {dates[dates.length - 1]}) · {groups.length} topics</p>
         </div>
@@ -57,16 +72,16 @@ export default async function DecemberPage({ searchParams }: { searchParams: Pro
           </a>)}
         </nav>
       </section>
-      <section className="spca-mcard">
-        <h2>Most important {highlights.length} of December 2026</h2>
+      {highlights.length > 0 && <section className="spca-mcard">
+        <h2>Most important {highlights.length} of {data.month}</h2>
         <ol>{highlights.map(item => <li key={item.id}>
           <Link prefetch={false} href={path + "?read=" + item.id}>{headlineOf(item.summary)}</Link>
           <small> · {item.date}</small>
         </li>)}</ol>
-      </section>
+      </section>}
       {groups.map(group => (
         <section key={group.id} id={group.id} className="spca-mcard">
-          <h2>{group.name} · December 2026</h2>
+          <h2>{group.name} · {data.month}</h2>
           <p className="spca-sub">{group.desc}</p>
           <ul>{group.items.map(item => <li key={item.id}>
             {item.summary}{" "}

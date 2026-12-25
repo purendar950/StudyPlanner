@@ -2,10 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import octData from "@/data/current-affairs/monthly/october-2026.json";
-import decData from "@/data/current-affairs/monthly/december-2026.json";
-import { getDateLabels, parseEditionDate, toIsoDate, type RawMonthData } from "./monthly-utils";
-import { quizCount } from "./daily-editions";
+import { getDateLabels } from "./monthly-utils";
+import { dates, editions, quizCount } from "./daily-editions";
 import "./quizzes.css";
 
 type QuizStatus = "new" | "prog" | "done";
@@ -46,14 +44,7 @@ type SavedResult = {
 
 const PROGRESS_KEY = "sp_ca_quiz_results_v2";
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_FULL = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-const RAW_DEC = decData as unknown as RawMonthData;
-const RAW_OCT = octData as unknown as RawMonthData;
 
 function getIstNow(): Date {
   return new Date(Date.now() + 330 * 60000);
@@ -98,45 +89,20 @@ function loadSavedResults(): Record<string, SavedResult> {
 }
 
 function buildDailyQuizRows(todayIso: string): DailyQuizRow[] {
-  const sources: { monthKey: string; monthLabel: string; data: RawMonthData }[] = [
-    { monthKey: "2026-12", monthLabel: "December 2026", data: RAW_DEC },
-    { monthKey: "2026-10", monthLabel: "October 2026", data: RAW_OCT },
-  ];
-
-  const byEdition = new Map<string, { monthKey: string; monthLabel: string; edDate: Date; rawDate: string; updates: number }>();
-  for (const src of sources) {
-    for (const topic of src.data.topics) {
-      for (const item of topic.items) {
-        if (!item.url || !item.date) continue;
-        const ed = parseEditionDate(item.date);
-        if (!ed) continue;
-        const isoKey = toIsoDate(ed);
-        const cur = byEdition.get(isoKey);
-        if (cur) cur.updates += 1;
-        else byEdition.set(isoKey, { monthKey: src.monthKey, monthLabel: src.monthLabel, edDate: ed, rawDate: item.date, updates: 1 });
-      }
-    }
-  }
-
-  return Array.from(byEdition.entries())
-    .sort((a, b) => b[0].localeCompare(a[0]))
-    .map(([isoKey, info]) => {
-      const labels = getDateLabels(info.rawDate);
-      const qCount = quizCount(isoKey, info.updates);
-      return {
-        key: isoKey,
-        monthKey: info.monthKey,
-        monthLabel: info.monthLabel,
-        editionShort: labels.shortEdition,
-        editionFull: `${WEEKDAYS[info.edDate.getDay()]}, ${String(info.edDate.getDate()).padStart(2, "0")} ${MONTHS_SHORT[info.edDate.getMonth()]}`,
-        newsShort: labels.shortNews,
-        updates: info.updates,
-        questions: qCount,
-        minutes: qCount,
-        isToday: isoKey === todayIso,
-        ready: false,
-      };
-    });
+  return [...dates].reverse().map(key => {
+    const items = editions.get(key)!;
+    const first = items[0];
+    const labels = getDateLabels(first.date);
+    const questions = quizCount(key, items.length);
+    const edition = new Date(key + "T00:00:00");
+    return {
+      key, monthKey: first.newsMonth, monthLabel: first.monthLabel,
+      editionShort: labels.shortEdition,
+      editionFull: `${WEEKDAYS[edition.getDay()]}, ${key.slice(-2)} ${MONTHS_SHORT[edition.getMonth()]}`,
+      newsShort: labels.shortNews, updates: items.length, questions, minutes: questions,
+      isToday: key === todayIso, ready: true,
+    };
+  });
 }
 
 const WEEKLY_TESTS: ScheduledTestRow[] = [
@@ -247,7 +213,7 @@ export function CurrentAffairsQuizzesClient({
     if (r) {
       return { st: "done", text: `✓ ${r.right}/${r.total} right · ${r.score}/${r.maxScore}` };
     }
-    return { st: "new", text: "Quiz coming soon" };
+    return { st: "new", text: "Practice available" };
   };
 
   const takenCount = useMemo(
@@ -272,8 +238,7 @@ export function CurrentAffairsQuizzesClient({
     for (const row of filteredDaily) {
       let grp = groups.find((g) => g.monthKey === row.monthKey);
       if (!grp) {
-        const [yr, mo] = row.monthKey.split("-").map(Number);
-        grp = { monthKey: row.monthKey, label: `${MONTHS_FULL[mo - 1]} ${yr}`, rows: [] };
+        grp = { monthKey: row.monthKey, label: row.monthLabel, rows: [] };
         groups.push(grp);
       }
       grp.rows.push(row);
@@ -311,8 +276,7 @@ export function CurrentAffairsQuizzesClient({
       </div>
 
       <div className="spqz-notice" role="status">
-        New Current Affairs MCQ banks (daily, weekly and monthly tests) are being prepared. You can read every
-        edition directly while the new question sets are published.
+        Open an edition to read the updates or take its daily practice quiz.
       </div>
 
       <div className="spqz-grid">
@@ -378,7 +342,7 @@ export function CurrentAffairsQuizzesClient({
                             Read
                           </button>
                         ) : (
-                          <Link className="spqz-btn ghost" href="/current-affairs/monthly">
+                          <Link className="spqz-btn ghost" href={"/current-affairs?date=" + row.key}>
                             Read
                           </Link>
                         )}

@@ -1,4 +1,5 @@
 export type RawMonthItem = {
+  weight?: number;
   date: string;
   summary: string;
   url: string;

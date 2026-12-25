@@ -139,7 +139,7 @@ export function DailyReader({ items, index, read, select, oneLiner, setOneLiner 
         weekday: "short", day: "numeric", month: "short", year: "numeric" })} edition</h1>
         <small>News of {labels.longNews} · {items.length} updates</small>
       </div>
-      <Link href={item.monthKey === "december-2026" ? "/current-affairs/december-2026" : "/current-affairs/monthly"}>Monthly overview →</Link>
+      <Link href={"/current-affairs/" + item.monthKey}>Monthly overview →</Link>
     </header>
     <div className="daily-grid">
       <article ref={panel} className={large ? "daily-paper large" : "daily-paper"}>

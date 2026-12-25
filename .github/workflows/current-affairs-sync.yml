@@ -1,0 +1,64 @@
+name: Current affairs sync
+
+on:
+  schedule:
+    - cron: "47 0,6 * * *" # 06:17 and 12:17 IST
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Validate feed without publishing
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: current-affairs-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test importer and check archive
+        run: |
+          python scripts/test_sync_current_affairs.py
+          python scripts/sync_current_affairs.py --check
+      - name: Fetch authorized Blackbook export
+        env:
+          BLACKBOOK_FEED_URL: ${{ secrets.BLACKBOOK_FEED_URL }}
+          BLACKBOOK_FEED_TOKEN: ${{ secrets.BLACKBOOK_FEED_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ -z "$BLACKBOOK_FEED_URL" ]; then
+            echo "::warning::No BLACKBOOK_FEED_URL configured. Archive checked, import skipped."
+            echo "Waiting for BLACKBOOK_FEED_URL. No import performed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          args=()
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          python scripts/sync_current_affairs.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          python scripts/sync_current_affairs.py --check
+        shell: bash
+      - name: Publish changed editions
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git add -- apps/web/src/data/current-affairs/monthly
+          if git diff --cached --quiet; then
+            echo "No changes to publish."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(current-affairs): sync authorized daily editions"
+          git pull --rebase origin main
+          git push origin HEAD:main

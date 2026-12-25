@@ -31,7 +31,7 @@ it("opens a dated edition, checks answers, switches modes and navigates", () => 
   fireEvent.click(screen.getByText("UNCLOS"));
   expect(screen.getByText("Score 1/1")).toBeTruthy();
   fireEvent.click(screen.getByLabelText("Pick an edition date"));
-  fireEvent.click(document.querySelectorAll(".ca-cal-grid button")[8]);
+  fireEvent.click(within(document.querySelector(".ca-cal-grid") as HTMLElement).getByRole("button", { name: "10" }));
   expect(location.search).toContain("date=2026-12-10");
 });
 

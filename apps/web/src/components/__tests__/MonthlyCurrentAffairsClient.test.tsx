@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MonthlyCurrentAffairsClient } from "@/components/current-affairs/MonthlyCurrentAffairsClient";
+
+import dec from "@/data/current-affairs/monthly/december-2026.json";
 
 function installMemoryStorage() {
   const store = new Map<string, string>();
@@ -47,12 +49,13 @@ describe("MonthlyCurrentAffairsClient", () => {
     expect(screen.getByText("October 2026")).toBeTruthy();
 
     // Open December 2026 in Detailed mode
-    fireEvent.click(screen.getAllByText("Read by topic")[0]);
-    expect(screen.getByText(/201 updates by topic/)).toBeTruthy();
+    const card = screen.getByText("December 2026").closest(".spca-mcard") as HTMLElement;
+    fireEvent.click(within(card).getByText("Read by topic"));
+    expect(screen.getByText(new RegExp(dec.total + " updates by topic"))).toBeTruthy();
     expect(screen.getByText("Remember for the exam")).toBeTruthy();
     expect(screen.getByText("Background · Connect to static GK")).toBeTruthy();
     expect(screen.getByText("How it can be asked")).toBeTruthy();
-    expect(screen.getByText(/Update 1 of 201 this month/)).toBeTruthy();
+    expect(screen.getByText(new RegExp("Update 1 of " + dec.total + " this month"))).toBeTruthy();
 
     // Switch to One-liner mode and check table headers + rows
     fireEvent.click(screen.getByRole("button", { name: "One-liner" }));

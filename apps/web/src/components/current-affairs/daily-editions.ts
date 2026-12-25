@@ -1,6 +1,5 @@
-import dec from "@/data/current-affairs/monthly/december-2026.json";
-import oct from "@/data/current-affairs/monthly/october-2026.json";
-import { getTopicMeta, importanceOf, itemIdOf, normalizeTopicSlug, parseEditionDate, toIsoDate } from "./monthly-utils";
+import { archive } from "@/data/current-affairs/monthly";
+import { getTopicMeta, importanceOf, itemIdOf, normalizeTopicSlug, parseEditionDate, toIsoDate, type RawMonthItem } from "./monthly-utils";
 
 // Revision weights supplied with the 9 December edition, keyed by article ID.
 const revisionWeights: Record<string, 1 | 2 | 3> = {
@@ -8,13 +7,12 @@ const revisionWeights: Record<string, 1 | 2 | 3> = {
   "9jc6o2": 2, x0w5v5: 2, "6gzswf": 2, b3n1qr: 2, lfynsz: 1,
 };
 
-export const articles = [oct, dec].flatMap(month => month.topics.flatMap(topic =>
-  topic.items.map((item, idxInTopic) => {
+export const articles = archive.flatMap(({ key: monthKey, iso, data }) => data.topics.flatMap(topic =>
+  topic.items.map((item: RawMonthItem, idxInTopic) => {
     const date = toIsoDate(parseEditionDate(item.date)!);
-    const monthKey = item.date.split(" ").slice(1).join("-").toLowerCase();
     const topicSlug = normalizeTopicSlug(topic.id);
-    const weight = revisionWeights[item.url.slice(-6)];
-    return { ...item, edition: date, idxInTopic, monthKey, topicSlug, topic: topic.name,
+    const weight = item.weight ?? revisionWeights[item.url.slice(-6)];
+    return { ...item, edition: date, idxInTopic, monthKey, newsMonth: iso, monthLabel: data.month, topicSlug, topic: topic.name,
       weight, revisions: weight ?? importanceOf(item.summary).times,
       meta: getTopicMeta(topicSlug), id: itemIdOf(monthKey, topicSlug, item, idxInTopic) };
   })

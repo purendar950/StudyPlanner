@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import octData from "@/data/current-affairs/monthly/october-2026.json";
-import decData from "@/data/current-affairs/monthly/december-2026.json";
+import { archive } from "@/data/current-affairs/monthly";
 import { CurrentAffairsDateStrip, type EditionDay } from "./CurrentAffairsDateStrip";
 import {
   DEFAULT_STYLE,
@@ -32,15 +31,6 @@ import {
 } from "./monthly-utils";
 import "./monthly.css";
 
-type MonthCatalogEntry = {
-  key: string;
-  label: string;
-  total: number;
-  ready: boolean;
-  data?: RawMonthData;
-  testLabel?: string;
-};
-
 type ViewMode = "hub" | "month" | "topic" | "days" | "saved";
 type ReadMode = "detailed" | "oneliner";
 
@@ -58,33 +48,9 @@ type FlatItem = {
   headline: string;
 };
 
-const RAW_DEC = decData as unknown as RawMonthData;
-const RAW_OCT = octData as unknown as RawMonthData;
-
-const MONTH_CATALOG: MonthCatalogEntry[] = [
-  {
-    key: "december-2026",
-    label: "December 2026",
-    total: RAW_DEC.total,
-    ready: true,
-    data: RAW_DEC,
-  },
-  {
-    key: "november-2026",
-    label: "November 2026",
-    total: 233,
-    ready: false,
-    testLabel: "Monthly test · 200 Q",
-  },
-  {
-    key: "october-2026",
-    label: "October 2026",
-    total: RAW_OCT.total,
-    ready: true,
-    data: RAW_OCT,
-    testLabel: "Monthly test · 100 Q",
-  },
-];
+const MONTH_CATALOG = archive.map(({ key, data }) => ({
+  key, data: data as RawMonthData, label: data.month, total: data.total,
+}));
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -145,7 +111,7 @@ export function MonthlyCurrentAffairsClient({
   initialView?: "hub" | "month";
 }) {
   const [view, setView] = useState<ViewMode>(initialMonth ? "month" : initialView);
-  const [monthKey, setMonthKey] = useState<string>(initialMonth || "december-2026");
+  const [monthKey, setMonthKey] = useState<string>(initialMonth || MONTH_CATALOG[0].key);
   const [activeTopicSlug, setActiveTopicSlug] = useState<string>(normalizeTopicSlug(initialTopic));
   const [selectedIdx, setSelectedIdx] = useState<number>(initialIndex);
   const [mode, setMode] = useState<ReadMode>(initialMode);
@@ -241,7 +207,7 @@ export function MonthlyCurrentAffairsClient({
   const openMonth = useCallback(
     (key: string, targetView: "month" | "days" = "month", targetMode?: ReadMode) => {
       const cat = MONTH_CATALOG.find((m) => m.key === key);
-      if (!cat?.ready) return;
+      if (!cat) return;
       setMonthKey(key);
       const b = monthBundles[key];
       if (b?.topics[0]) setActiveTopicSlug(b.topics[0].slug);
@@ -398,7 +364,6 @@ export function MonthlyCurrentAffairsClient({
     const terms = q.split(/\s+/).filter(Boolean);
     const matches: FlatItem[] = [];
     for (const cat of MONTH_CATALOG) {
-      if (!cat.ready) continue;
       const b = monthBundles[cat.key];
       if (!b) continue;
       for (const entry of b.flat) {
@@ -561,7 +526,7 @@ export function MonthlyCurrentAffairsClient({
           <div className="spca-head">
             <div>
               <h1>Monthly</h1>
-              <p className="spca-sub">Every month by topic, its PDF and its test</p>
+              <p className="spca-sub">Browse by topic or edition date</p>
             </div>
             {savedList.length > 0 && (
               <div className="spca-ctrls">
@@ -582,24 +547,19 @@ export function MonthlyCurrentAffairsClient({
               return (
                 <div key={m.key} className="spca-mcard">
                   <div className="top">
-                    <h2>{m.key === "december-2026" ? (
-                      <Link href="/current-affairs/december-2026">{m.label}</Link>
-                    ) : m.label}</h2>
+                    <h2><Link href={"/current-affairs/" + m.key}>{m.label}</Link></h2>
                     <span className="rd">
-                      {m.ready ? `${mRead}/${mTotal} read` : `${mTotal} updates · Coming soon`}
+                      {mRead}/{mTotal} read
                     </span>
                   </div>
                   <div className="bar">
                     <i style={{ width: `${pct}%` }} />
                   </div>
                   <div className="btns">
-                    {m.key === "december-2026" && (
-                      <Link className="spca-btn" href="/current-affairs/december-2026">Month overview</Link>
-                    )}
+                    <Link className="spca-btn" href={"/current-affairs/" + m.key}>Month overview</Link>
                     <button
                       type="button"
                       className="spca-btn"
-                      disabled={!m.ready}
                       onClick={() => openMonth(m.key, "month", "detailed")}
                     >
                       Read by topic
@@ -607,7 +567,6 @@ export function MonthlyCurrentAffairsClient({
                     <button
                       type="button"
                       className="spca-btn"
-                      disabled={!m.ready}
                       onClick={() => openMonth(m.key, "month", "oneliner")}
                     >
                       One-liner table
@@ -615,7 +574,6 @@ export function MonthlyCurrentAffairsClient({
                     <button
                       type="button"
                       className="spca-btn"
-                      disabled={!m.ready}
                       onClick={() => openMonth(m.key, "days")}
                     >
                       Day by day
@@ -624,7 +582,7 @@ export function MonthlyCurrentAffairsClient({
                       <button
                         type="button"
                         className="spca-btn"
-                        disabled={!m.ready || !pdfs.length}
+                        disabled={!pdfs.length}
                         aria-expanded={pdfMenuMonth === m.key}
                         onClick={() => setPdfMenuMonth((cur) => (cur === m.key ? null : m.key))}
                       >
@@ -640,11 +598,6 @@ export function MonthlyCurrentAffairsClient({
                         </div>
                       )}
                     </div>
-                    {m.testLabel && (
-                      <Link className="spca-btn gold" href="/current-affairs">
-                        {m.testLabel}
-                      </Link>
-                    )}
                   </div>
                 </div>
               );
@@ -661,11 +614,9 @@ export function MonthlyCurrentAffairsClient({
               CA Home
             </button>{" "}
             › <b>{currentCatalog.label}</b>
-            {currentCatalog.key === "december-2026" && (
-              <Link className="spca-linkbtn acc" href="/current-affairs/december-2026">Month overview</Link>
-            )}
+            <Link className="spca-linkbtn acc" href={"/current-affairs/" + currentCatalog.key}>Month overview</Link>
             <span className="spca-mswitch">
-              {MONTH_CATALOG.filter((m) => m.ready).map((m) => (
+              {MONTH_CATALOG.map((m) => (
                 <button
                   key={m.key}
                   type="button"
@@ -725,11 +676,6 @@ export function MonthlyCurrentAffairsClient({
                 <a className="spca-btn" href={pdfHi.url} target="_blank" rel="noopener noreferrer">
                   ↓ PDF हिन्दी
                 </a>
-              )}
-              {currentCatalog.testLabel && (
-                <Link className="spca-btn gold" href="/current-affairs">
-                  {currentCatalog.testLabel}
-                </Link>
               )}
             </div>
           </div>
