@@ -554,7 +554,7 @@ export function MonthlyCurrentAffairsClient({
                     <h2>{label}</h2>
                     <a className="spca-btn" href={BLACKBOOK + "/" + key} target="_blank" rel="noopener noreferrer">
                       Read on Blackbook ↗
-                    </a>}
+                    </a>
                   </div>
                 </div>
               );
