@@ -84,6 +84,8 @@ function CourseWorkspaceInner() {
   const notesFocus = focusMode === "notes";
   const splitRef = useRef<HTMLDivElement>(null);
   const [isSplitFullscreen, setIsSplitFullscreen] = useState(false);
+  const [pseudoFs, setPseudoFs] = useState(false);
+  const expanded = isSplitFullscreen || pseudoFs;
   const floatWrapRef = useRef<HTMLDivElement>(null);
   const FLOAT_PLAYER_KEY = "sp_course_float_player";
   const [floatPos, setFloatPos] = useState<{ x: number; y: number } | null>(() => {
@@ -111,7 +113,8 @@ function CourseWorkspaceInner() {
     } catch {}
   }, []);
   useEffect(() => {
-    const onFs = () => setIsSplitFullscreen(Boolean(document.fullscreenElement));
+    const onFs = () =>
+      setIsSplitFullscreen(document.fullscreenElement === splitRef.current);
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
@@ -120,12 +123,40 @@ function CourseWorkspaceInner() {
     setTab((t) => (t === "content" ? "notes" : t));
   }, []);
   const toggleSplitFullscreen = useCallback(() => {
+    const el = splitRef.current;
+    if (pseudoFs) return setPseudoFs(false);
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => {});
       return;
     }
-    splitRef.current?.requestFullscreen?.().catch(() => {});
+    if (!el?.requestFullscreen) return setPseudoFs(true);
+    el.requestFullscreen().catch(() => setPseudoFs(true));
+  }, [pseudoFs]);
+  const exitNotesFocus = useCallback(() => {
+    setPseudoFs(false);
+    setFocusMode("none");
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   }, []);
+  useEffect(() => {
+    if (!notesFocus || !floatPos) return;
+    const clamp = () => {
+      const el = floatWrapRef.current;
+      const w = el?.offsetWidth || floatWidth;
+      const h = el?.offsetHeight || Math.round((w * 9) / 16) + 72;
+      const maxX = Math.max(8, window.innerWidth - w - 8);
+      const maxY = Math.max(8, window.innerHeight - h - 8);
+      const nx = Math.min(Math.max(8, floatPos.x), maxX);
+      const ny = Math.min(Math.max(8, floatPos.y), maxY);
+      if (nx !== floatPos.x || ny !== floatPos.y) {
+        const clamped = { x: nx, y: ny };
+        setFloatPos(clamped);
+        persistFloatPlayer(clamped, floatWidth);
+      }
+    };
+    clamp();
+    window.addEventListener("resize", clamp);
+    return () => window.removeEventListener("resize", clamp);
+  }, [notesFocus, floatPos, floatWidth, persistFloatPlayer]);
   const startFloatDrag = useCallback(
     (e: React.PointerEvent) => {
       if ((e.target as HTMLElement).closest("button")) return;
@@ -144,10 +175,12 @@ function CourseWorkspaceInner() {
       const onUp = () => {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
         persistFloatPlayer(last, floatWidth);
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
     },
     [floatWidth, persistFloatPlayer]
   );
@@ -546,13 +579,13 @@ function CourseWorkspaceInner() {
               style={{ padding: "6px 12px", fontSize: 12 }}
               title="Fullscreen: notes with the floating lecture player"
             >
-              {isSplitFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-              {isSplitFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              {expanded ? "Exit Fullscreen" : "Fullscreen"}
             </button>
           )}
           <button
             type="button"
-            onClick={() => (notesFocus ? setFocusMode("none") : enterNotesFocus())}
+            onClick={() => (notesFocus ? exitNotesFocus() : enterNotesFocus())}
             className="sp-btn"
             style={{ padding: "6px 12px", fontSize: 12 }}
             title={
@@ -590,6 +623,19 @@ function CourseWorkspaceInner() {
           overflow: auto;
         }
         .sp-course-split:fullscreen .sp-course-workbench {
+          position: static;
+          height: calc(100dvh - 24px);
+          max-height: none;
+        }
+        .sp-course-split.is-pseudo-fs {
+          position: fixed;
+          inset: 0;
+          z-index: 100;
+          padding: 12px;
+          background: var(--bg);
+          overflow: auto;
+        }
+        .sp-course-split.is-pseudo-fs .sp-course-workbench {
           position: static;
           height: calc(100dvh - 24px);
           max-height: none;
@@ -656,12 +702,13 @@ function CourseWorkspaceInner() {
       `}</style>
       <div
         ref={splitRef}
+        style={{ "--float-w": `${floatWidth}px` } as React.CSSProperties}
         className={
-          focusMode === "notes"
+          (focusMode === "notes"
             ? "sp-course-split sp-course-split--focus sp-course-split--notes-focus"
             : focusMode === "video"
               ? "sp-course-split sp-course-split--focus"
-              : "sp-course-split"
+              : "sp-course-split") + (pseudoFs ? " is-pseudo-fs" : "")
         }
       >
         {/* LEFT COLUMN */}
@@ -723,10 +770,7 @@ function CourseWorkspaceInner() {
                     <button
                       type="button"
                       className="sp-course-player-floatbtn"
-                      onClick={() => {
-                        setFocusMode("none");
-                        if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-                      }}
+                      onClick={exitNotesFocus}
                       title="Dock the lecture back beside the notes"
                     >
                       Dock
@@ -966,9 +1010,21 @@ function CourseWorkspaceInner() {
                   </button>
                 );
               })}
+              {notesFocus && (
+                <button
+                  type="button"
+                  className="sp-btn"
+                  onClick={toggleSplitFullscreen}
+                  aria-label={expanded ? "Exit fullscreen" : "Fullscreen"}
+                  title={expanded ? "Exit fullscreen" : "Fullscreen"}
+                  style={{ padding: "5px 8px", borderRadius: 8, flexShrink: 0 }}
+                >
+                  {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setFocusMode(notesFocus ? "none" : "video")}
+                onClick={() => (notesFocus ? exitNotesFocus() : setFocusMode("video"))}
                 title={notesFocus ? "Dock panel (exit Notes Focus)" : "Collapse sidebar (Focus View)"}
                 aria-label={notesFocus ? "Dock panel" : "Collapse right panel"}
                 style={{

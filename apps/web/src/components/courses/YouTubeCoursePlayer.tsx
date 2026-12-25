@@ -244,7 +244,7 @@ export const YouTubeCoursePlayer = React.forwardRef<
 
   const toggleFullscreen = () => {
     try {
-      if (document.fullscreenElement) {
+      if (document.fullscreenElement === wrapRef.current) {
         void document.exitFullscreen();
       } else {
         void wrapRef.current?.requestFullscreen();

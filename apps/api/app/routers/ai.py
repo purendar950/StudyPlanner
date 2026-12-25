@@ -470,22 +470,14 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
 
     # Final non-stream fallback across all configured keys (handles endpoints rejecting stream=True)
     try:
-        fallback = await ai_chat(req, user=user)
+        fallback = await _ai_chat_impl(req)
         yield f"data: {json.dumps({'delta': fallback['reply']})}\n\n"
         yield f"data: {json.dumps({'done': True, 'provider': fallback['provider'], 'model': fallback['model'], 'finish_reason': fallback.get('finish_reason')})}\n\n"
     except HTTPException as exc:
         yield f"data: {json.dumps({'error': str(exc.detail or last_err)})}\n\n"
 
 
-@router.post("/chat")
-async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
-    await enforce_rate_limit(
-        "ai_chat",
-        user.id,
-        limit=20,
-        window_sec=60.0,
-        detail="Too many AI requests. Please wait a moment and try again.",
-    )
+async def _ai_chat_impl(req: AiChatRequest):
     try:
         flags = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=600)
         if isinstance(flags, dict) and flags.get("ai", {}).get("enabled") is False:
@@ -563,6 +555,18 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
         except Exception:
             pass
     raise last_exc or HTTPException(status_code=502, detail="All configured API keys failed.")
+
+
+@router.post("/chat")
+async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
+    await enforce_rate_limit(
+        "ai_chat",
+        user.id,
+        limit=20,
+        window_sec=60.0,
+        detail="Too many AI requests. Please wait a moment and try again.",
+    )
+    return await _ai_chat_impl(req)
 
 
 @router.post("/models")

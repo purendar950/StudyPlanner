@@ -34,6 +34,7 @@ html.dark-mode {
   --rose-soft: rgba(244, 63, 94, 0.16);
   --amber: #fbbf24;
   --amber-soft: rgba(251, 191, 36, 0.14);
+  --purple: #c084fc;
 }
 
 html[data-sp-landing="1"] .sp-global-footer {
