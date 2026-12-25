@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { OpenCredit } from "./OpenCredit";
 import { DailyOneLiners, RevisionBadge } from "./DailyOneLiners";
 import { articles, dates, editionQuestions, editions, practice, quizCount, type Article, type PracticeQuestion } from "./daily-editions";
 import { getDateLabels, headlineOf, loadSavedEntries, saveSavedEntries } from "./monthly-utils";
@@ -142,7 +141,6 @@ export function DailyReader({ items, index, read, select, oneLiner, setOneLiner 
       </div>
       <Link href={"/current-affairs/" + item.monthKey}>Monthly overview →</Link>
     </header>
-    {item.uid && <OpenCredit />}
     <div className="daily-grid">
       <article ref={panel} className={large ? "daily-paper large" : "daily-paper"}>
         {quizOpen ? <EditionQuiz items={items} close={() => setQuizOpen(false)} /> : oneLiner ? (
@@ -174,7 +172,7 @@ export function DailyReader({ items, index, read, select, oneLiner, setOneLiner 
             </section>
           </div>
           <Question key={item.id} question={practice(item)} />
-          <a href={item.url} target="_blank" rel="noopener noreferrer">Source · {item.uid ? "Wikipedia" : "Blackbook"} ↗</a>
+          <a href={item.url} target="_blank" rel="noopener noreferrer">Source · Blackbook ↗</a>
           {earlier.length > 0 && <section className="daily-earlier"><h3>Earlier in {item.topic}</h3>
             {earlier.map(a => <button key={a.id} onClick={() => {
               panel.current?.scrollIntoView?.();

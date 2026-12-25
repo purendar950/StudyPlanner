@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { OpenCredit } from "@/components/current-affairs/OpenCredit";
 import { notFound, redirect } from "next/navigation";
 import { BLACKBOOK, editionCutoff, newsMonths } from "@/components/current-affairs/blackbook-links";
 import { archive } from "@/data/current-affairs/archive";
@@ -38,7 +37,7 @@ export default async function MonthPage({ params, searchParams }: Props) {
   const groups = data.topics.filter(t => t.items.length > 0).map(topic => ({
     ...topic,
     items: topic.items.map((item, index) => ({
-      ...item, index, topic: topic.id, id: item.uid ?? item.url.split("-").pop()!,
+      ...item, index, topic: topic.id, id: item.url.split("-").pop()!,
     })),
   }));
   const entries = groups.flatMap(group => group.items);
@@ -68,7 +67,6 @@ export default async function MonthPage({ params, searchParams }: Props) {
         </div>
         <Link className="spca-btn" href={path + "?mode=oneliner"}>One-liners →</Link>
       </header>
-      {data.license && <OpenCredit />}
       <section className="spca-mcard" id="topics">
         <h2>Topics</h2>
         <nav aria-label="Jump to topic">

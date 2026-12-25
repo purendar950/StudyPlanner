@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { OpenCredit } from "./OpenCredit";
 import { BLACKBOOK, newsMonths } from "./blackbook-links";
 import { useEditionCutoff } from "./useEditionCutoff";
 import { archive } from "@/data/current-affairs/archive";
@@ -597,9 +596,9 @@ export function MonthlyCurrentAffairsClient({
                     >
                       Day by day
                     </button>
-                    {!m.data.license && <a className="spca-btn" href={BLACKBOOK + "/" + m.key} target="_blank" rel="noopener noreferrer">
+                    <a className="spca-btn" href={BLACKBOOK + "/" + m.key} target="_blank" rel="noopener noreferrer">
                       Blackbook ↗
-                    </a>}
+                    </a>
                     {pdfs.length > 0 && <div className="spca-pdfwrap">
                       <button
                         type="button"
@@ -629,7 +628,6 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── MONTH VIEW (Detailed + One-liner) ───────────────────────────── */}
-      {view !== "hub" && currentCatalog.data.license && <OpenCredit />}
       {view === "month" && (
         <div>
           <div className="spca-crumb">
@@ -884,7 +882,7 @@ export function MonthlyCurrentAffairsClient({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Source · {activeEntry.item.uid ? "Wikipedia" : "Blackbook"} ↗
+                      Source · Blackbook ↗
                     </a>
                   )}
                 </div>

@@ -9,7 +9,7 @@ published on 1 December belongs to 30 November's news month.
 
 **Latest on Blackbook** opens the publisher's current edition. The calendar
 links missing days to the publisher from the first archived date through the
-scheduled 06:00 IST edition. Links marked ↗ open externally. November 2026 is an independent CC BY-SA edition in the local archive.
+scheduled 06:00 IST edition. Links marked ↗ open externally. November 2026 is archived from Blackbook in the local archive.
 These links need no feed, token or scheduled GitHub job. The date changes on
 the device clock and does not confirm publication. If an edition is later
 imported, its calendar entry automatically uses StudyPlanner's reader.
