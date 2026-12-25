@@ -34,8 +34,8 @@ type PublicWhatsNewItem = {
 const DEFAULT_FEATURED: FeaturedCardItem[] = [
   {
     id: "current-affairs-2026-tool",
-    title: "CURRENT AFFAIRS 2026 (5 QUIZZES)",
-    subtitle: "317 MCQs with Detailed Solutions · Awards · Sports · Summits, Reports & Days · Defence & Appointments · Space, Missiles & Tech",
+    title: "CURRENT AFFAIRS 2026 (DAILY · MONTHLY · QUIZ)",
+    subtitle: "352 daily & month-wise updates by topic · 14 topics · 5 quiz sets with detailed solutions",
     icon: "globe",
     badge: "NEW",
     href: "/current-affairs",

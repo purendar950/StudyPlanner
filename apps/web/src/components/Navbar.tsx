@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { subscribeThemeChange, toggleThemePreference } from "@/lib/theme";
-import { Bookmark, BookOpen, CalendarDays, ClipboardCheck, Flag, Flame, Home, Layers, LogOut, Moon, ShieldCheck, Sun, User, Wand2, X } from "lucide-react";
+import { Bookmark, BookOpen, Newspaper, CalendarDays, ClipboardCheck, Flag, Flame, Home, Layers, LogOut, Moon, ShieldCheck, Sun, User, Wand2, X } from "lucide-react";
 import { clearLocalProfile, fetchAndCacheProfile, getLocalProfile, getSupabase } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
@@ -147,6 +147,9 @@ export function Navbar() {
                 </Link>
                 <Link href="/vocab" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                   <BookOpen size={15} /> Vocab
+                </Link>
+                <Link href="/current-affairs" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <Newspaper size={15} /> Current Affairs
                 </Link>
                 <Link href="/attempts" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                   <ClipboardCheck size={15} /> My Attempts

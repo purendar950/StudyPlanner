@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { CurrentAffairsClient } from "@/components/current-affairs/CurrentAffairsClient";
-import { CURRENT_AFFAIRS_TOTAL_QUESTIONS } from "@/data/current-affairs";
+import { CurrentAffairsHubClient } from "@/components/current-affairs/CurrentAffairsHubClient";
 
 export const metadata: Metadata = {
-  title: "Current Affairs 2026 Quiz — 5 Topic Quizzes with Detailed Solutions",
-  description: `Practice ${CURRENT_AFFAIRS_TOTAL_QUESTIONS} Current Affairs 2026 MCQs with 4 options and detailed solutions: Awards 2026, Sports 2026, Summits Reports and Days, Defence and Appointments, and Space Missiles and Technology.`,
+  title: "Current Affairs 2026 — Daily, Monthly & Quizzes | StudyPlanner",
+  description:
+    "Daily editions, month-wise current affairs by topic, PDFs and 5 quiz sets — updated for SSC and Railway exams.",
 };
 
 export default function CurrentAffairsPage() {
-  return <CurrentAffairsClient />;
+  return <CurrentAffairsHubClient />;
 }

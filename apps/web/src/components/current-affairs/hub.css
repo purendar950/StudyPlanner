@@ -1,0 +1,17 @@
+.spca-hub{max-width:1280px;margin:0 auto;padding:18px 20px 60px;color:var(--text)}
+.ca-dayview{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:20px 24px}
+.ca-day-eyebrow{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}
+.ca-day-head h1{font-size:28px;font-weight:800;letter-spacing:-.02em;margin:6px 0}
+.ca-day-head p{font-size:13px;color:var(--muted);margin-bottom:12px}
+.ca-day-row{display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:14px;align-items:baseline;
+  padding:12px 4px;border-top:1px solid var(--border)}
+.ca-day-topic{font-size:11px;font-weight:700;color:var(--amber);letter-spacing:.03em;text-transform:uppercase}
+.ca-day-text{font-size:13.5px;line-height:1.55}
+.ca-day-read{font-size:12px;font-weight:700;color:var(--primary);white-space:nowrap}
+.ca-empty{padding:24px 4px;color:var(--muted);font-size:13px}
+.ca-simple h1{font-size:28px;font-weight:800;margin:6px 0}
+.ca-simple p{color:var(--muted);font-size:13px;margin-bottom:14px}
+.ca-simple-card{display:flex;justify-content:space-between;border:1px solid var(--border);border-radius:12px;
+  background:var(--surface);padding:14px 18px;margin-bottom:8px}
+.ca-simple-card span{color:var(--muted);font-size:12.5px}
+@media (max-width:760px){.ca-day-row{grid-template-columns:1fr;gap:5px}}
