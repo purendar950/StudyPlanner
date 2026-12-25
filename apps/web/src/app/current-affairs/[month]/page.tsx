@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NovemberArchive } from "@/components/current-affairs/NovemberArchive";
 import { notFound, redirect } from "next/navigation";
 import { BLACKBOOK, editionCutoff, newsMonths } from "@/components/current-affairs/blackbook-links";
 import { archive } from "@/data/current-affairs/monthly";
@@ -14,13 +15,14 @@ type Props = {
 function getMonth(slug: string) {
   const entry = archive.find(m => m.key === slug);
   if (entry) return entry.data;
+  if (slug === "november-2026") return null;
   const months = newsMonths(archive[archive.length - 1].iso, editionCutoff(Date.now()));
   if (months.some(month => month.key === slug)) redirect(BLACKBOOK + "/" + slug);
   notFound();
 }
 
 export async function generateMetadata({ params }: Props) {
-  return { title: getMonth((await params).month).month + " Current Affairs | StudyPlanner" };
+  return { title: (getMonth((await params).month)?.month ?? "November 2026") + " Current Affairs | StudyPlanner" };
 }
 
 // Ordered source article IDs for the December highlights.
@@ -32,6 +34,7 @@ const decemberHighlights = [
 export default async function MonthPage({ params, searchParams }: Props) {
   const { month } = await params;
   const data = getMonth(month);
+  if (!data) return <NovemberArchive />;
   const path = "/current-affairs/" + month;
   const featured = month === "december-2026" ? decemberHighlights : [];
   const groups = data.topics.filter(t => t.items.length > 0).map(topic => ({

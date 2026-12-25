@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { NovemberActions } from "./NovemberArchive";
 import { BLACKBOOK, newsMonths } from "./blackbook-links";
 import { useEditionCutoff } from "./useEditionCutoff";
 import { archive } from "@/data/current-affairs/monthly";
@@ -547,6 +548,15 @@ export function MonthlyCurrentAffairsClient({
           <div style={{ marginTop: 16 }}>
             {months.map(({ key, label }) => {
               const m = MONTH_CATALOG.find(entry => entry.key === key);
+              if (!m && key === "november-2026") return (
+                <div className="spca-mcard" key={key}>
+                  <div className="top">
+                    <h2><Link href="/current-affairs/november-2026">{label}</Link></h2>
+                    <span className="rd">233 updates · Blackbook</span>
+                  </div>
+                  <div className="btns" style={{ marginTop: 14 }}><NovemberActions /></div>
+                </div>
+              );
               if (!m) return (
                 <div className="spca-mcard" key={key}>
                   <div className="top">

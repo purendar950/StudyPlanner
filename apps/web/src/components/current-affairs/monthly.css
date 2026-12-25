@@ -921,3 +921,5 @@ html:not(.dark-mode) .spca-seg button.on {
   .ca-digest .spca-mcard { padding: 14px; }
   .ca-digest #topics nav { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 13px; }
 }
+.ca-edition-links {display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-top:14px}
+.ca-digest details summary {cursor:pointer;color:var(--ca-acc-text);font-weight:600}
