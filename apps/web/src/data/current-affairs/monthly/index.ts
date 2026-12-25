@@ -3,9 +3,11 @@ import type { RawMonthData } from "@/components/current-affairs/monthly-utils";
 import m202612 from "./december-2026.json";
 import m202611 from "./november-2026.json";
 import m202610 from "./october-2026.json";
+import m202609 from "./september-2026.json";
 
 export const archive: { key: string; iso: string; data: RawMonthData }[] = [
   { key: "december-2026", iso: "2026-12", data: m202612 },
   { key: "november-2026", iso: "2026-11", data: m202611 },
   { key: "october-2026", iso: "2026-10", data: m202610 },
+  { key: "september-2026", iso: "2026-09", data: m202609 },
 ];
