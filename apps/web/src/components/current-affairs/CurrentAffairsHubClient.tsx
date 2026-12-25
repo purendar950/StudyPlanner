@@ -2,16 +2,17 @@
 
 import { useMemo, useState } from "react";
 import oct from "@/data/current-affairs/monthly/october-2026.json";
+import dec from "@/data/current-affairs/monthly/december-2026.json";
 import { CurrentAffairsTabs, type CaTab } from "./CurrentAffairsTabs";
 import { CurrentAffairsDateStrip, type EditionDay } from "./CurrentAffairsDateStrip";
-import { CurrentAffairsClient } from "./CurrentAffairsClient";
+import { CurrentAffairsQuizzesClient } from "./CurrentAffairsQuizzesClient";
 import { MonthlyCurrentAffairsClient } from "./MonthlyCurrentAffairsClient";
 import "./hub.css";
 
 type Item = { date: string; summary: string; url: string };
 type Topic = { id: string; name: string; count: number; desc: string; items: Item[] };
 
-const TOPICS = oct.topics as Topic[];
+const TOPICS = [...(dec.topics as Topic[]), ...(oct.topics as Topic[])];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -40,7 +41,7 @@ const ALL_DAYS: EditionDay[] = (() => {
 
 export function CurrentAffairsHubClient() {
   const [tab, setTab] = useState<CaTab>("Daily");
-  const [selected, setSelected] = useState("2026-10-25");
+  const [selected, setSelected] = useState(() => ALL_DAYS[ALL_DAYS.length - 1]?.date || "2026-12-25");
 
   const dayItems = useMemo(() => {
     const out: { topic: string; summary: string; url: string; date: string }[] = [];
@@ -56,8 +57,14 @@ export function CurrentAffairsHubClient() {
     <div className="spca-hub">
       <CurrentAffairsTabs active={tab} onSelect={setTab} />
       <CurrentAffairsDateStrip days={ALL_DAYS} selected={selected} onSelect={(d) => { setSelected(d); setTab("Daily"); }} />
-      {tab === "Quiz" ? <CurrentAffairsClient /> :
-       tab === "Monthly" ? <MonthlyCurrentAffairsClient embedded /> : (
+      {tab === "Quiz" ? (
+        <CurrentAffairsQuizzesClient
+          onOpenEdition={(editionIso) => {
+            setSelected(editionIso);
+            setTab("Daily");
+          }}
+        />
+      ) : tab === "Monthly" ? <MonthlyCurrentAffairsClient embedded /> : (
         <section className="ca-dayview">
           <div className="ca-day-head">
             <span className="ca-day-eyebrow">Daily edition</span>

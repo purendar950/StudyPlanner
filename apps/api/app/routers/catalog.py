@@ -22,8 +22,8 @@ DEFAULT_FEATURED_CARDS = {
     "cards": [
         {
             "id": "current-affairs-2026-tool",
-            "title": "CURRENT AFFAIRS 2026 (5 QUIZZES)",
-            "subtitle": "317 MCQs with Detailed Solutions · Awards · Sports · Summits, Reports & Days · Defence & Appointments · Space, Missiles & Tech",
+            "title": "CURRENT AFFAIRS 2026 (DAILY · MONTHLY · QUIZZES)",
+            "subtitle": "Daily Editions · Month-wise Topics · PDFs · Daily, Weekly & Monthly Tests",
             "icon": "globe",
             "badge": "NEW",
             "href": "/current-affairs",

@@ -461,7 +461,7 @@ export function MonthlyCurrentAffairsClient({
             </button>
             <div className="spca-right">
               <Link href="/current-affairs" className="spca-pill">
-                Topic Quizzes · 317 Q
+                Quizzes &amp; tests
               </Link>
               <button
                 type="button"
