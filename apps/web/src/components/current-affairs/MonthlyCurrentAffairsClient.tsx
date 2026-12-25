@@ -132,17 +132,23 @@ function pickPdfButton(pdfs: RawMonthPdf[] | undefined, lang: "English" | "ह�
 export function MonthlyCurrentAffairsClient({
   embedded = false,
   initialMonth,
+  initialTopic = "polity",
+  initialIndex = 0,
+  initialMode = "detailed",
   initialView = "hub",
 }: {
   embedded?: boolean;
   initialMonth?: string;
+  initialTopic?: string;
+  initialIndex?: number;
+  initialMode?: ReadMode;
   initialView?: "hub" | "month";
 }) {
   const [view, setView] = useState<ViewMode>(initialMonth ? "month" : initialView);
   const [monthKey, setMonthKey] = useState<string>(initialMonth || "december-2026");
-  const [activeTopicSlug, setActiveTopicSlug] = useState<string>("polity");
-  const [selectedIdx, setSelectedIdx] = useState<number>(0);
-  const [mode, setMode] = useState<ReadMode>("detailed");
+  const [activeTopicSlug, setActiveTopicSlug] = useState<string>(normalizeTopicSlug(initialTopic));
+  const [selectedIdx, setSelectedIdx] = useState<number>(initialIndex);
+  const [mode, setMode] = useState<ReadMode>(initialMode);
 
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const [savedList, setSavedList] = useState<SavedEntry[]>([]);
@@ -576,7 +582,9 @@ export function MonthlyCurrentAffairsClient({
               return (
                 <div key={m.key} className="spca-mcard">
                   <div className="top">
-                    <h2>{m.label}</h2>
+                    <h2>{m.key === "december-2026" ? (
+                      <Link href="/current-affairs/december-2026">{m.label}</Link>
+                    ) : m.label}</h2>
                     <span className="rd">
                       {m.ready ? `${mRead}/${mTotal} read` : `${mTotal} updates · Coming soon`}
                     </span>
@@ -585,6 +593,9 @@ export function MonthlyCurrentAffairsClient({
                     <i style={{ width: `${pct}%` }} />
                   </div>
                   <div className="btns">
+                    {m.key === "december-2026" && (
+                      <Link className="spca-btn" href="/current-affairs/december-2026">Month overview</Link>
+                    )}
                     <button
                       type="button"
                       className="spca-btn"
@@ -650,6 +661,9 @@ export function MonthlyCurrentAffairsClient({
               CA Home
             </button>{" "}
             › <b>{currentCatalog.label}</b>
+            {currentCatalog.key === "december-2026" && (
+              <Link className="spca-linkbtn acc" href="/current-affairs/december-2026">Month overview</Link>
+            )}
             <span className="spca-mswitch">
               {MONTH_CATALOG.filter((m) => m.ready).map((m) => (
                 <button

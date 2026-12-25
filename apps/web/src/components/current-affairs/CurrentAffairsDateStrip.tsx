@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./date-strip.css";
 
 export type EditionDay = {
@@ -21,21 +21,25 @@ export function CurrentAffairsDateStrip({
   selected: string;
   onSelect: (date: string) => void;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(1200);
   const [end, setEnd] = useState<number | null>(null);
   const [calOpen, setCalOpen] = useState(false);
 
   useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth);
-    onResize();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const el = strip.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
-  // stripN(): responsive chip count — ~18 desktop, ~5 phone
-  const chip = width < 720 ? 42 : 52, gap = 5;
-  const fixed = (width < 720 ? 28 * 2 + 40 : 30 * 2 + 40) + 3 * gap;
-  const N = Math.max(3, Math.floor((width - 32 - fixed + gap) / (chip + gap)));
+  useEffect(() => {
+    setEnd(null);
+    setCalMonth(selected.slice(0, 7));
+  }, [selected]);
+
+  const N = Math.max(1, Math.floor((width + 6) / (width < 580 ? 46 : 60)));
   const last = days.length - 1;
   const curIdx = days.findIndex((d) => d.date === selected);
   // stripEnd(): sliding window end anchored near selected + N/3
@@ -56,11 +60,11 @@ export function CurrentAffairsDateStrip({
     <nav className="ca-datebar" aria-label="Edition dates">
       <button type="button" className="ca-date-arrow" aria-label="Earlier editions"
         disabled={start <= 0} onClick={() => shift(-N)}>‹</button>
-      <div className="ca-date-scroll">
+      <div ref={strip} className="ca-date-scroll">
         {windowDays.map((d, k) => {
           const dt = new Date(d.date + "T00:00:00");
           const num = dt.getDate();
-          const mo = num === 1 || k === 0;
+          const mo = num === 1 || k === 0 || windowDays[k - 1].date.slice(0, 7) !== d.date.slice(0, 7);
           const label = d.today ? "Today" : mo ? dt.toLocaleString("en-US", { month: "short" }) : d.weekday;
           return (
             <button type="button" key={d.date}

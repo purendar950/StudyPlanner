@@ -6,20 +6,20 @@
   color: var(--text);
   --ca-edge: #17140f;
   --ca-shadow: 0 3px 0 #17140f;
-  --ca-acc: #e8ae3c;
-  --ca-acc-ink: #17140f;
-  --ca-acc-soft: #fff1cf;
-  --ca-acc-text: #8a5a00;
-  --ca-remember: #fff9e8;
+  --ca-acc: #4ade80;
+  --ca-acc-ink: #052e16;
+  --ca-acc-soft: #dcfce7;
+  --ca-acc-text: #166534;
+  --ca-remember: #f0fdf4;
 }
 html.dark-mode .spca {
   --ca-edge: var(--border-strong, #31406a);
   --ca-shadow: 0 3px 0 rgba(0, 0, 0, 0.55);
-  --ca-acc: #edb944;
-  --ca-acc-ink: #17140f;
-  --ca-acc-soft: rgba(251, 191, 36, 0.14);
-  --ca-acc-text: #fbbf24;
-  --ca-remember: rgba(251, 191, 36, 0.08);
+  --ca-acc: #4ade80;
+  --ca-acc-ink: #052e16;
+  --ca-acc-soft: rgba(74, 222, 128, 0.14);
+  --ca-acc-text: #4ade80;
+  --ca-remember: rgba(74, 222, 128, 0.08);
 }
 
 .spca a {
@@ -229,7 +229,7 @@ html.dark-mode .spca {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 html:not(.dark-mode) .spca-seg button.on {
-  background: #f3ebd8;
+  background: #dcfce7;
   color: #17140f;
 }
 
@@ -626,7 +626,7 @@ html:not(.dark-mode) .spca-seg button.on {
 }
 .spca.st-mark .kn,
 .spca.st-mark .kw {
-  background: #fff3a3;
+  background: #bbf7d0;
   color: #17140f;
   border-radius: 3px;
   padding: 0 2px;
@@ -887,4 +887,37 @@ html:not(.dark-mode) .spca-seg button.on {
   .spca-rcard {
     padding: 14px 16px;
   }
+}
+
+.ca-digest { max-width: 1020px; overflow-wrap: anywhere; }
+.ca-digest .spca-head { margin-bottom: 18px; justify-content: space-between; }
+.ca-digest section { scroll-margin-top: 90px; }
+.ca-digest #topics nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.ca-digest #topics a {
+  display: grid;
+  align-content: space-between;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  font-weight: 650;
+}
+.ca-digest #topics a:is(:hover, :focus-visible) { background: var(--ca-acc-soft); }
+.ca-digest small { color: var(--muted); font-weight: 500; }
+.ca-digest :is(ol, ul) { padding-inline-start: 1.5em; margin: 12px 0; }
+.ca-digest ol { list-style: decimal; }
+.ca-digest ul { list-style: disc; }
+.ca-digest li { padding: 9px 0; line-height: 1.6; border-bottom: 1px solid var(--border); }
+.ca-digest li::marker { color: var(--ca-acc-text); font-weight: 700; }
+.ca-digest :is(li, .top) a { color: var(--ca-acc-text); font-weight: 650; }
+.ca-digest a:hover { text-decoration: underline; }
+@media (max-width: 600px) {
+  .spca.ca-digest { padding-inline: 10px; }
+  .ca-digest .spca-mcard { padding: 14px; }
+  .ca-digest #topics nav { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 13px; }
 }

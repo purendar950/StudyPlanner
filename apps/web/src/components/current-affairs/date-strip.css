@@ -1,28 +1,28 @@
 /* Blackbook-style date strip — StudyPlanner theme tokens (light + html.dark-mode) */
-.ca-datebar{display:flex;align-items:stretch;gap:4px;overflow:hidden;border:1px solid var(--border);
+.ca-datebar{display:flex;align-items:stretch;gap:4px;overflow:visible;border:1px solid var(--border);
   border-radius:12px;background:var(--surface);padding:6px;margin:12px 0 18px}
-.ca-date-scroll{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none}
+.ca-date-scroll{display:flex;gap:6px;min-width:0;flex:1;scrollbar-width:none}
 .ca-date-scroll::-webkit-scrollbar{display:none}
-.ca-date-item{min-width:58px;flex-shrink:0;border:1px solid var(--border);border-radius:10px;
+.ca-date-item{min-width:0;flex:1 1 0;border:1px solid var(--border);border-radius:10px;
   background:var(--surface-2);color:var(--text);display:flex;flex-direction:column;align-items:center;
   justify-content:center;padding:7px 6px;cursor:pointer;font-family:inherit;transition:border-color .15s}
 .ca-date-item b{font-size:15px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .ca-date-item small{font-size:10.5px;color:var(--muted);margin-top:2px}
-.ca-date-item:hover{border-color:var(--amber)}
+.ca-date-item:hover{border-color:var(--emerald)}
 .ca-date-item.on,.ca-date-item.on.tod{border-color:var(--emerald);box-shadow:0 0 0 1px var(--emerald);background:var(--emerald-soft)}
 .ca-date-item.on b,.ca-date-item.on small,.ca-date-item.on.tod b,.ca-date-item.on.tod small{color:var(--emerald)}
-.ca-date-item.tod b,.ca-date-item.tod small,.ca-date-item.mo b{color:var(--amber)}
-.ca-date-item.mo b{color:var(--amber)}
+.ca-date-item.tod b,.ca-date-item.tod small,.ca-date-item.mo b{color:var(--emerald)}
+.ca-date-item.mo b{color:var(--emerald)}
 .ca-date-arrow,.ca-date-cal{min-width:30px;border:1px solid var(--border);border-radius:10px;
   background:var(--surface-2);color:var(--muted);cursor:pointer;font:inherit;font-size:14px;flex-shrink:0}
-.ca-date-arrow:hover,.ca-date-cal:hover{color:var(--text);border-color:var(--amber)}
+.ca-date-arrow:hover,.ca-date-cal:hover{color:var(--text);border-color:var(--emerald)}
 .ca-date-cal{text-decoration:none;display:grid;place-items:center;font-size:13px}
 .ca-datebar{position:relative}
 .ca-date-item i{display:block;width:100%;height:3px;border-radius:2px;margin-top:4px;background:transparent}
 .ca-date-item i.done{background:var(--emerald)}
-.ca-date-item i.part{background:var(--amber)}
+.ca-date-item i.part{background:var(--emerald);width:35%}
 .ca-date-arrow:disabled{opacity:.4;cursor:default}
-.ca-cal-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:260px;
+.ca-cal-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:min(280px,100%);
   border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:12px;
   box-shadow:0 12px 32px rgba(0,0,0,.22)}
 .ca-cal-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-bottom:10px}
@@ -32,4 +32,7 @@
 .ca-cal-grid span,.ca-cal-grid button{font-size:12px;padding:6px 0;font-variant-numeric:tabular-nums}
 .ca-cal-grid span.no{color:var(--muted);opacity:.45}
 .ca-cal-grid button.on{background:var(--emerald);color:#fff;font-weight:700}
-.ca-cal-grid button.tod{color:var(--amber);font-weight:700}
+.ca-cal-grid button.tod:not(.on){color:var(--emerald);font-weight:700}
+.ca-date-item.on, .ca-date-item.on.tod, .ca-cal-grid button.on {background:#34d399;color:#052e16}
+.ca-date-item.on :is(b,small),.ca-date-item.on.tod :is(b,small){color:#052e16}
+.ca-date-item.on i:is(.done,.part){background:#065f46}

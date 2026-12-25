@@ -3,18 +3,18 @@
   color: var(--text);
   --qz-edge: #17140f;
   --qz-shadow: 0 3px 0 #17140f;
-  --qz-acc: #e8ae3c;
-  --qz-acc-ink: #17140f;
-  --qz-acc-soft: #fff1cf;
-  --qz-acc-text: #8a5a00;
+  --qz-acc: #4ade80;
+  --qz-acc-ink: #052e16;
+  --qz-acc-soft: #dcfce7;
+  --qz-acc-text: #166534;
 }
 html.dark-mode .spqz {
   --qz-edge: var(--border-strong, #31406a);
   --qz-shadow: 0 3px 0 rgba(0, 0, 0, 0.55);
-  --qz-acc: #edb944;
-  --qz-acc-ink: #17140f;
-  --qz-acc-soft: rgba(251, 191, 36, 0.14);
-  --qz-acc-text: #fbbf24;
+  --qz-acc: #4ade80;
+  --qz-acc-ink: #052e16;
+  --qz-acc-soft: rgba(74, 222, 128, 0.14);
+  --qz-acc-text: #4ade80;
 }
 
 .spqz a {

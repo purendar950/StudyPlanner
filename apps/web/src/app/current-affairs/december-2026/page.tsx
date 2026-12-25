@@ -1,0 +1,87 @@
+import Link from "next/link";
+import data from "@/data/current-affairs/monthly/december-2026.json";
+import { MonthlyCurrentAffairsClient } from "@/components/current-affairs/MonthlyCurrentAffairsClient";
+import { headlineOf, parseEditionDate } from "@/components/current-affairs/monthly-utils";
+import "@/components/current-affairs/monthly.css";
+
+export const metadata = { title: "December 2026 Current Affairs | StudyPlanner" };
+
+const path = "/current-affairs/december-2026";
+// Ordered source article IDs for the December highlights.
+const featured = [
+  "j0z2cc", "ebhsd7", "ub6z4k", "aq6og9", "hbqb42", "54kiy8", "bbb724", "xzd5nr",
+  "qas6s4", "bz52e4", "szuk3l", "guw5rt", "e3b8kq", "z7q3di", "rt9037", "dtnvre",
+  "if1trl", "04sgmc", "u18bof", "gdttdl", "8yjcam", "bkcohf", "w5vrp9", "errhb5", "phdati",
+];
+const groups = data.topics.map(topic => ({
+  ...topic,
+  items: topic.items.map((item, index) => ({
+    ...item, index, topic: topic.id, id: item.url.split("-").pop()!,
+  })),
+}));
+const entries = groups.flatMap(group => group.items);
+const byId = new Map(entries.map(item => [item.id, item]));
+const highlights = featured.flatMap(id => byId.get(id) ?? []);
+const dates = [...new Set(entries.map(item => item.date))].sort(
+  (a, b) => Number(parseEditionDate(a)) - Number(parseEditionDate(b))
+);
+
+type Query = Record<string, string | string[] | undefined>;
+
+export default async function DecemberPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const { read, mode } = await searchParams;
+  const selected = typeof read === "string" ? byId.get(read) : undefined;
+  if (selected || mode === "oneliner") {
+    return <MonthlyCurrentAffairsClient key={selected?.id ?? "lines"} initialMonth="december-2026"
+      initialTopic={selected?.topic} initialIndex={selected?.index}
+      initialMode={selected ? "detailed" : "oneliner"} />;
+  }
+
+  return (
+    <div className="spca ca-digest">
+      <nav className="spca-crumb"><Link href="/current-affairs">Current Affairs</Link> ›{" "}
+        <Link href="/current-affairs/monthly">Monthly</Link> › December 2026</nav>
+      <header className="spca-head">
+        <div>
+          <h1>December 2026 Current Affairs</h1>
+          <p className="spca-sub">{entries.length} updates from {dates.length} editions
+            {" "}({dates[0]} – {dates[dates.length - 1]}) · {groups.length} topics</p>
+        </div>
+        <Link className="spca-btn" href={path + "?mode=oneliner"}>One-liners →</Link>
+      </header>
+      <section className="spca-mcard" id="topics">
+        <h2>Topics</h2>
+        <nav aria-label="Jump to topic">
+          {groups.map(group => <a key={group.id} href={"#" + group.id}>
+            {group.name}<small>{group.items.length} updates</small>
+          </a>)}
+        </nav>
+      </section>
+      <section className="spca-mcard">
+        <h2>Most important {highlights.length} of December 2026</h2>
+        <ol>{highlights.map(item => <li key={item.id}>
+          <Link prefetch={false} href={path + "?read=" + item.id}>{headlineOf(item.summary)}</Link>
+          <small> · {item.date}</small>
+        </li>)}</ol>
+      </section>
+      {groups.map(group => (
+        <section key={group.id} id={group.id} className="spca-mcard">
+          <h2>{group.name} · December 2026</h2>
+          <p className="spca-sub">{group.desc}</p>
+          <ul>{group.items.map(item => <li key={item.id}>
+            {item.summary}{" "}
+            <Link prefetch={false} href={path + "?read=" + item.id}
+              aria-label={"Read " + headlineOf(item.summary)}>Read</Link>
+            <small> · {item.date}</small>
+          </li>)}</ul>
+          <div className="top">
+            <Link prefetch={false} href={path + "?read=" + group.items[0].id}>
+              Read all {group.items.length} updates in detail →
+            </Link>
+            <a href="#topics">↑ Topics</a>
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

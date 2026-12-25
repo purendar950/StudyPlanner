@@ -3,7 +3,7 @@
 .ca-tab{border:0;background:none;color:var(--muted);font:inherit;font-size:13.5px;font-weight:600;
   padding:8px 13px;border-radius:10px;cursor:pointer;white-space:nowrap}
 .ca-tab:hover{color:var(--text);background:var(--surface-2)}
-.ca-tab.on{background:var(--amber);color:#221a08;font-weight:700}
+.ca-tab.on{background:#4ade80;color:#052e16;font-weight:700}
 .ca-tabs-right{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .ca-tab-pill{border:1px solid var(--border);background:var(--surface);border-radius:999px;
   padding:7px 12px;font-size:12px;font-weight:600;color:var(--text)}
