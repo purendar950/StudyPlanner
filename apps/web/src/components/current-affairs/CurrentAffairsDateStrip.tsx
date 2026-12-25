@@ -7,6 +7,7 @@ export type EditionDay = {
   weekday: string;   // "Wed"
   today?: boolean;
   monthMark?: boolean;
+  externalUrl?: string;
   done?: boolean;
   part?: boolean;
 };
@@ -66,6 +67,13 @@ export function CurrentAffairsDateStrip({
           const num = dt.getDate();
           const mo = num === 1 || k === 0 || windowDays[k - 1].date.slice(0, 7) !== d.date.slice(0, 7);
           const label = d.today ? "Today" : mo ? dt.toLocaleString("en-US", { month: "short" }) : d.weekday;
+          if (d.externalUrl) return (
+            <a key={d.date} className="ca-date-item ca-source-day" href={d.externalUrl}
+              aria-label={d.date + " edition on Blackbook"} target="_blank" rel="noopener noreferrer"
+              title="Open edition on Blackbook" onClick={() => setCalOpen(false)}>
+              <b>{num}</b><small>{label} ↗</small><i />
+            </a>
+          );
           return (
             <button type="button" key={d.date}
               className={"ca-date-item" + (selected === d.date ? " on" : "") + (d.today ? " tod" : "") + (mo && !d.today ? " mo" : "")}
@@ -94,11 +102,19 @@ export function CurrentAffairsDateStrip({
             {Array.from({ length: nd }).map((_, i) => {
               const key = `${calMonth}-${String(i + 1).padStart(2, "0")}`;
               const hit = byDate.get(key);
+              if (hit?.externalUrl) return (
+                <a key={key} href={hit.externalUrl} target="_blank" rel="noopener noreferrer"
+                  aria-label={key + " edition on Blackbook"} onClick={() => setCalOpen(false)}>
+                  {i + 1}<sup>↗</sup>
+                </a>
+              );
               return hit
                 ? <button type="button" key={key} className={(selected === key ? "on " : "") + (hit.today ? "tod" : "")} onClick={() => { onSelect(key); setCalOpen(false); }}>{i + 1}</button>
                 : <span key={key} className="no">{i + 1}</span>;
             })}
           </div>
+          {days.some(d => d.externalUrl && d.date.startsWith(calMonth)) &&
+            <small className="ca-cal-note">↗ Opens on Blackbook</small>}
         </div>
       )}
     </nav>

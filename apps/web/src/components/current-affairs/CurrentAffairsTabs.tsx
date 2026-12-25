@@ -1,4 +1,5 @@
 "use client";
+import { BLACKBOOK } from "./blackbook-links";
 import "./tabs.css";
 
 export type CaTab = "Daily" | "Monthly" | "Quiz";
@@ -26,6 +27,9 @@ export function CurrentAffairsTabs({
           </button>
         ))}
       </div>
+      <a className="ca-tab-pill" href={BLACKBOOK} target="_blank" rel="noopener noreferrer">
+        Latest on Blackbook ↗
+      </a>
     </div>
   );
 }

@@ -36,3 +36,11 @@
 .ca-date-item.on, .ca-date-item.on.tod, .ca-cal-grid button.on {background:#34d399;color:#052e16}
 .ca-date-item.on :is(b,small),.ca-date-item.on.tod :is(b,small){color:#052e16}
 .ca-date-item.on i:is(.done,.part){background:#065f46}
+.ca-source-day {text-decoration:none;border-style:dashed;padding-inline:1px}
+.ca-source-day small {white-space:nowrap}
+.ca-cal-grid a,.ca-cal-note {font-size:12px;color:#047857}
+html.dark-mode :is(.ca-cal-grid a,.ca-cal-note) {color:var(--emerald)}
+.ca-cal-grid a {padding:6px 0;text-decoration:none;border-radius:7px;font-weight:600}
+.ca-cal-grid a:hover {background:var(--emerald-soft)}
+.ca-cal-grid sup {font-size:8px;line-height:0}
+.ca-cal-note {display:block;margin-top:6px;text-align:center}

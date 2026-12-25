@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { BLACKBOOK, editionCutoff, newsMonths } from "@/components/current-affairs/blackbook-links";
 import { archive } from "@/data/current-affairs/monthly";
 import { MonthlyCurrentAffairsClient } from "@/components/current-affairs/MonthlyCurrentAffairsClient";
 import { headlineOf, parseEditionDate } from "@/components/current-affairs/monthly-utils";
@@ -12,8 +13,10 @@ type Props = {
 
 function getMonth(slug: string) {
   const entry = archive.find(m => m.key === slug);
-  if (!entry) notFound();
-  return entry.data;
+  if (entry) return entry.data;
+  const months = newsMonths(archive[archive.length - 1].iso, editionCutoff(Date.now()));
+  if (months.some(month => month.key === slug)) redirect(BLACKBOOK + "/" + slug);
+  notFound();
 }
 
 export async function generateMetadata({ params }: Props) {

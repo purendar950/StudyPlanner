@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CurrentAffairsTabs, type CaTab } from "./CurrentAffairsTabs";
 import { CurrentAffairsDateStrip } from "./CurrentAffairsDateStrip";
 import { CurrentAffairsQuizzesClient } from "./CurrentAffairsQuizzesClient";
@@ -8,6 +8,8 @@ import { MonthlyCurrentAffairsClient } from "./MonthlyCurrentAffairsClient";
 import { dates, editions } from "./daily-editions";
 import { loadReadSet, saveReadSet } from "./monthly-utils";
 import { DailyReader } from "./DailyReader";
+import { editionCalendar, editionCutoff, editionLink } from "./blackbook-links";
+import { useEditionCutoff } from "./useEditionCutoff";
 import "./hub.css";
 
 export function CurrentAffairsHubClient() {
@@ -17,9 +19,13 @@ export function CurrentAffairsHubClient() {
   const [oneLiner, setOneLiner] = useState(false);
   const sessionRead = useRef(new Set<string>());
   const [read, setRead] = useState(new Set<string>());
-  const [today, setToday] = useState("");
+  const cutoff = useEditionCutoff();
+  const calendar = useMemo(() => {
+    const last = dates[dates.length - 1];
+    return editionCalendar(dates[0], cutoff > last ? cutoff : last);
+  }, [cutoff]);
   const [ready, setReady] = useState(false);
-  const items = editions.get(date)!;
+  const items = editions.get(date) ?? [];
   const active = items[index];
 
   useEffect(() => {
@@ -30,18 +36,20 @@ export function CurrentAffairsHubClient() {
     if (list) {
       setDate(day);
       setIndex(Math.max(0, list.findIndex(a => a.id === query.get("article"))));
+    } else if (editionCalendar(dates[0], editionCutoff(Date.now())).includes(day)) {
+      setDate(day);
     }
-    setToday(new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
     setReady(true);
   }, []);
 
   useEffect(() => {
     if (!ready || tab !== "Daily") return;
     const seen = loadReadSet();
-    if (!oneLiner) sessionRead.current.add(active.id);
+    if (active && !oneLiner) sessionRead.current.add(active.id);
     sessionRead.current.forEach(id => seen.add(id));
-    saveReadSet(seen);
     setRead(seen);
+    if (!active) return;
+    saveReadSet(seen);
     const url = new URL(location.href);
     url.searchParams.set("date", date);
     if (oneLiner) {
@@ -61,10 +69,12 @@ export function CurrentAffairsHubClient() {
     setTab("Daily");
   }
 
-  const days = dates.map(day => {
-    const list = editions.get(day)!;
-    return { date: day, today: day === today,
-      weekday: new Date(day + "T00:00:00").toLocaleDateString("en-US", { weekday: "short" }),
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  const days = calendar.map(day => {
+    const list = editions.get(day);
+    const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(day).getUTCDay()];
+    if (!list) return { date: day, weekday, externalUrl: editionLink(day) };
+    return { date: day, weekday, today: day === today && day === cutoff,
       done: list.every(a => read.has(a.id)), part: list.some(a => read.has(a.id)) };
   });
 
@@ -74,7 +84,16 @@ export function CurrentAffairsHubClient() {
       <CurrentAffairsDateStrip days={days} selected={date} onSelect={select} />
       {tab === "Quiz" ? <CurrentAffairsQuizzesClient onOpenEdition={select} />
         : tab === "Monthly" ? <MonthlyCurrentAffairsClient embedded />
-        : <DailyReader key={date} items={items} index={index} read={read} select={select}
+        : !active ? (
+          <section className="daily">
+            <article className="daily-paper">
+              <h1>{date} edition</h1>
+              <p>This edition is available through Blackbook.</p>
+              <a href={editionLink(date)} target="_blank" rel="noopener noreferrer">Open edition on Blackbook ↗</a>
+              <button onClick={() => select(dates[dates.length - 1])}>Latest in StudyPlanner</button>
+            </article>
+          </section>
+        ) : <DailyReader key={date} items={items} index={index} read={read} select={select}
             oneLiner={oneLiner} setOneLiner={setOneLiner} />}
     </div>
   );

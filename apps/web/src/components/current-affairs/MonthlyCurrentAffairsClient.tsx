@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { BLACKBOOK, newsMonths } from "./blackbook-links";
+import { useEditionCutoff } from "./useEditionCutoff";
 import { archive } from "@/data/current-affairs/monthly";
 import { CurrentAffairsDateStrip, type EditionDay } from "./CurrentAffairsDateStrip";
 import {
@@ -110,6 +112,11 @@ export function MonthlyCurrentAffairsClient({
   initialMode?: ReadMode;
   initialView?: "hub" | "month";
 }) {
+  const cutoff = useEditionCutoff();
+  const months = useMemo(() => {
+    const latest = archive[0].iso + "-02";
+    return newsMonths(archive[archive.length - 1].iso, cutoff > latest ? cutoff : latest);
+  }, [cutoff]);
   const [view, setView] = useState<ViewMode>(initialMonth ? "month" : initialView);
   const [monthKey, setMonthKey] = useState<string>(initialMonth || MONTH_CATALOG[0].key);
   const [activeTopicSlug, setActiveTopicSlug] = useState<string>(normalizeTopicSlug(initialTopic));
@@ -538,7 +545,18 @@ export function MonthlyCurrentAffairsClient({
           </div>
 
           <div style={{ marginTop: 16 }}>
-            {MONTH_CATALOG.map((m) => {
+            {months.map(({ key, label }) => {
+              const m = MONTH_CATALOG.find(entry => entry.key === key);
+              if (!m) return (
+                <div className="spca-mcard" key={key}>
+                  <div className="top">
+                    <h2>{label}</h2>
+                    <a className="spca-btn" href={BLACKBOOK + "/" + key} target="_blank" rel="noopener noreferrer">
+                      Read on Blackbook ↗
+                    </a>
+                  </div>
+                </div>
+              );
               const bundle = monthBundles[m.key];
               const mTotal = bundle?.flat.length || m.total;
               const mRead = bundle ? bundle.flat.filter((e) => readIds.has(e.id)).length : 0;
@@ -578,6 +596,9 @@ export function MonthlyCurrentAffairsClient({
                     >
                       Day by day
                     </button>
+                    <a className="spca-btn" href={BLACKBOOK + "/" + m.key} target="_blank" rel="noopener noreferrer">
+                      Blackbook ↗
+                    </a>
                     <div className="spca-pdfwrap">
                       <button
                         type="button"
