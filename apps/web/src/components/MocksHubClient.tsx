@@ -397,16 +397,22 @@ export function MocksHubClient({
   useEffect(() => {
     let active = true;
     async function boot() {
-      // If SSR / sync cache already built the tree for this exam, don't flash a loading state!
-      if (root && root.id.toLowerCase() === exam.toLowerCase()) {
-        const ak = String(nearestField(chipChain[chipChain.length - 1] || screenAnchor || root, "attemptsKey") || exam).toLowerCase();
-        syncAttempts(ak);
-        return;
-      }
-
-      setLoading(true);
+      const ready = root?.id.toLowerCase() === exam.toLowerCase() && initialBoard === board;
+      if (!ready) setLoading(true);
       setErr("");
+      let displayed = ready;
       try {
+        const runtime = apiJson<{
+            items?: Array<{
+              id: string;
+              list_key?: string;
+              kind?: string;
+              quiz_type?: string;
+              pkg?: string;
+              entry?: Record<string, unknown>;
+            }>;
+          }>(`/catalog/runtime?board=${encodeURIComponent(board)}&exam=${encodeURIComponent(exam)}`).catch(() => null);
+        if (!ready) void ensureBoardBundleLoaded(board);
         let srcFile = `${exam}-data.json`;
         let itemMeta: { title?: string; subtitle?: string; badge?: string; icon?: string } = {};
         if (initialItemMeta && initialItemMeta.id.toLowerCase() === exam.toLowerCase()) {
@@ -435,24 +441,30 @@ export function MocksHubClient({
           } catch {}
         }
 
-        await ensureBoardBundleLoaded(board);
-        const [rawRootLoaded, runtimeRes] = await Promise.all([
-          fetchV2NodeJson(srcFile, board),
-          apiJson<{
-            items?: Array<{
-              id: string;
-              list_key?: string;
-              kind?: string;
-              quiz_type?: string;
-              pkg?: string;
-              entry?: Record<string, unknown>;
-            }>;
-          }>(`/catalog/runtime?board=${encodeURIComponent(board)}&exam=${encodeURIComponent(exam)}`).catch(() => null),
-        ]);
-
+        const rawRootLoaded = await fetchV2NodeJson(srcFile, board);
+        if (!active) return;
+        const makeRoot = (rawRoot: RawHubNode) => buildNode({
+          ...rawRoot,
+          id: exam,
+          title: itemMeta.title || rawRoot.title || exam.toUpperCase(),
+          description: itemMeta.subtitle || rawRoot.description,
+          icon: itemMeta.icon || rawRoot.icon,
+          badge: itemMeta.badge || rawRoot.badge,
+        });
+        // Show the bundled tree before waiting for recently imported mocks.
+        const base = ready && root ? root : makeRoot(rawRootLoaded);
+        if (!ready) {
+          await ensureNodeLoaded(base, board);
+          if (!active) return;
+          setRoot(base);
+        }
+        displayed = true;
+        const runtimeRes = await runtime;
+        if (!active || !runtimeRes?.items?.length) return;
         let rawRoot = rawRootLoaded;
         const rtItems = runtimeRes?.items || [];
         if (rtItems.length > 0) {
+          let added = false;
           const existingIds = new Set<string>();
           const scanIds = (node: unknown) => {
             if (!node || typeof node !== "object") return;
@@ -496,6 +508,7 @@ export function MocksHubClient({
             }
             const exists = listsCopy[lk].items.some((x) => String(x.id || "").toLowerCase() === rtIdLow);
             if (!exists) {
+              added = true;
               existingIds.add(rtIdLow);
               listsCopy[lk].items.unshift({
                 ...rt.entry,
@@ -505,34 +518,19 @@ export function MocksHubClient({
               });
             }
           }
+          if (!added) return;
           cloned.lists = listsCopy as unknown as RawHubNode["lists"];
           rawRoot = cloned;
         }
 
-        const rootNode = buildNode({
-          ...rawRoot,
-          id: exam,
-          title: itemMeta.title || rawRoot.title || exam.toUpperCase(),
-          description: itemMeta.subtitle || rawRoot.description,
-          icon: itemMeta.icon || rawRoot.icon,
-          badge: itemMeta.badge || rawRoot.badge,
-        });
-        await ensureNodeLoaded(rootNode, board);
-
-        if (!active) return;
-        setRoot(rootNode);
-
-        const resolved = await resolveTreeAtPath(rootNode, pIds);
-        if (!active) return;
-        setScreenAnchor(resolved.anchor);
-        setChipChain(resolved.chain);
-
-        const ak = String(nearestField(resolved.chain[resolved.chain.length - 1] || resolved.anchor, "attemptsKey") || exam).toLowerCase();
-        syncAttempts(ak);
+        const updated = makeRoot(rawRoot);
+        await ensureNodeLoaded(updated, board);
+        if (active) setRoot(updated);
       } catch (e: unknown) {
-        if (active) setErr(e instanceof Error ? e.message : "Failed to load exam catalog");
-      } finally {
-        if (active) setLoading(false);
+        if (active && !displayed) {
+          setErr(e instanceof Error ? e.message : "Failed to load exam catalog");
+          setLoading(false);
+        }
       }
     }
     boot();
@@ -542,33 +540,34 @@ export function MocksHubClient({
   }, [exam, board]);
 
   useEffect(() => {
-    if (!root) return;
-    // Try synchronous resolution first so navigating between cached chips/cards has zero flicker
-    const syncRes = resolveTreeSync(root, pIds);
-    if (syncRes.complete) {
-      setScreenAnchor(syncRes.anchor);
-      setChipChain(syncRes.chain);
-      setActiveTab(urlTab);
-      setActiveSec(urlSec);
-      setQuery("");
-      setLoading(false);
-      return;
-    }
+    setQuery("");
+  }, [exam, board, pIds.join("/"), urlTab, urlSec]);
 
+  useEffect(() => {
+    if (!root || root.id.toLowerCase() !== exam.toLowerCase()) return;
     let active = true;
-    resolveTreeAtPath(root, pIds).then((res) => {
+    const apply = (res: { anchor: HubNode; chain: HubNode[] }) => {
       if (!active) return;
       setScreenAnchor(res.anchor);
       setChipChain(res.chain);
       setActiveTab(urlTab);
       setActiveSec(urlSec);
-      setQuery("");
       setLoading(false);
-    });
-    return () => {
-      active = false;
     };
-  }, [root, pIds.join("/"), urlTab, urlSec, resolveTreeAtPath]);
+    const syncRes = resolveTreeSync(root, pIds);
+    if (syncRes.complete) apply(syncRes);
+    else void resolveTreeAtPath(root, pIds).then(apply).catch(() => {
+      if (active) { setErr("Failed to load exam catalog"); setLoading(false); }
+    });
+    return () => { active = false; };
+  }, [root, exam, pIds.join("/"), urlTab, urlSec, resolveTreeAtPath]);
+
+  const attemptsKey = root && screenAnchor
+    ? String(nearestField(chipChain[chipChain.length - 1] || screenAnchor, "attemptsKey") || exam).toLowerCase()
+    : "";
+  useEffect(() => {
+    if (attemptsKey) void syncAttempts(attemptsKey);
+  }, [attemptsKey, syncAttempts]);
 
   const navigateToPath = (ids: string[], nextTab = "", nextSec = "") => {
     const parts = [encodeURIComponent(exam), `b=${encodeURIComponent(board)}`];

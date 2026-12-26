@@ -1,5 +1,6 @@
 "use client";
 
+import { catalog } from "./catalog";
 import { apiFetch } from "@/lib/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Recap } from "./Recap";
@@ -15,7 +16,7 @@ export type Question = { id: string; q: string; o: string[]; a: number; y?: numb
 export type Block = { t: string; text?: string; src?: string; id?: string; kind?: string; rows?: string[][]; note?: string; caption?: string; alt?: string; asked?: number };
 export type Section = { id: string; title: string; blocks: Block[]; one_line?: string; freq?: number };
 export type OneLiner = { lesson_id?: string; lesson_ids?: string[]; q: string; a: string; r?: number; asked?: number; note?: string; gid?: string };
-export type Topic = { recapObserved?: Record<string, Record<string, number>>; recapLessons?: Record<string, string[]>; counts?: { lesson_facts?: number }; id: string; title: string; group: string; questions: Question[]; sections?: Section[]; one_liners?: OneLiner[] };
+export type Topic = { questionCount?: number; lessonCount?: number; factCount?: number; recapObserved?: Record<string, Record<string, number>>; recapLessons?: Record<string, string[]>; counts?: { lesson_facts?: number }; id: string; title: string; group: string; questions: Question[]; sections?: Section[]; one_liners?: OneLiner[] };
 export type SubjectData = { id: string; name: string; total_questions: number; topics: Topic[] };
 
 export function gaSlug(text: string): string {
@@ -145,29 +146,45 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
   const [lessonIdx, setLessonIdx] = useState(-1);
   const [askedOnly, setAskedOnly] = useState(false);
   const [query, setQuery] = useState("");
+  const [mixing, setMixing] = useState(false);
+  const [mixError, setMixError] = useState("");
   const [locked, setLocked] = useState(false);
   const [loading, setLoading] = useState(Boolean(subjectKey));
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    if (!subjectKey) { setSubject(null); setLoading(false); return; }
+    if (!subjectKey) {
+      setSubject(null); setLoading(false);
+      const timer = window.setTimeout(warmCatalog, 250);
+      return () => window.clearTimeout(timer);
+    }
     setSubject(null); setLocked(false); setLoading(true); setError(""); setQuery("");
-    apiFetch("/general-awareness/subjects/" + encodeURIComponent(subjectKey), { cache: "no-store" })
-      .then(res => {
-        if (res.status === 402 || res.status === 403) {
-          if (active) setLocked(true);
-          return null;
-        }
-        if (res.status === 401) throw new Error("Sign in to access General Awareness.");
-        if (!res.ok) throw new Error("Could not load questions.");
-        return res.json();
-      })
-      .then(data => { if (active) setSubject(data as SubjectData); })
-      .catch(e => { if (active) setError(e instanceof Error ? e.message : "Failed to load."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [subjectKey]);
+    const controller = new AbortController();
+    async function load() {
+      if (!topicSlug) return (await catalog())[subjectKey!];
+      const path = [subjectKey!, groupSlug || "", topicSlug].map(encodeURIComponent).join("/");
+      const res = await apiFetch("/general-awareness/topics/" + path, {
+        cache: "no-store", signal: controller.signal,
+      });
+      if (!res.ok) throw Object.assign(new Error(res.status === 401 ?
+        "Sign in to access General Awareness." : "Could not load topic."), { status: res.status });
+      return await res.json() as SubjectData;
+    }
+    load().then(data => {
+      if (!data) throw new Error("Unknown subject.");
+      if (active) setSubject(data);
+    }).catch(e => {
+      if (!active) return;
+      if (e.status === 402 || e.status === 403) setLocked(true);
+      else setError(e.message || "Could not load catalogue.");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; controller.abort(); };
+  }, [subjectKey, groupSlug, topicSlug]);
+
+  function warmCatalog() {
+    void catalog().catch(() => {});
+  }
 
   const groupTitle = useMemo(() => {
     if (!groupSlug) return "";
@@ -369,7 +386,20 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
   }
 
   if (subject) {
-    const allQuestions = (groupTitle ? grouped.flatMap(([, ts]) => ts.flatMap(t => t.questions)) : subject.topics.flatMap(t => t.questions));
+    const startMixed = async () => {
+      setMixing(true);
+      setMixError("");
+      try {
+        const res = await apiFetch("/general-awareness/mixed/" + encodeURIComponent(subject.id) +
+          "?group=" + encodeURIComponent(groupSlug || ""), { cache: "no-store" });
+        if (res.status === 402 || res.status === 403) { setLocked(true); return; }
+        if (!res.ok) throw new Error();
+        const questions = await res.json() as Question[];
+        launchTest((groupTitle || subject.name) + " · Mixed PYQs", subject.name, questions, 25);
+      } catch {
+        setMixError("Could not start practice. Please try again.");
+      } finally { setMixing(false); }
+    };
     return (
       <div className="spca">
         <nav className="spca-crumb">
@@ -380,14 +410,15 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
           <div>
             <h1>{groupTitle || subject.name}</h1>
             <p className="spca-sub">{(groupTitle ? grouped.reduce((n, [, ts]) => n + ts.length, 0) : subject.topics.length)} topics ·{" "}
-              {(groupTitle ? grouped.reduce((n, [, ts]) => n + ts.reduce((m, t) => m + t.questions.length, 0), 0) : subject.total_questions).toLocaleString()} PYQs</p>
+              {(groupTitle ? grouped.reduce((n, [, ts]) => n + ts.reduce((m, t) => m + (t.questionCount ?? t.questions.length), 0), 0) : subject.total_questions).toLocaleString()} PYQs</p>
           </div>
           <div className="spca-ctrls">
-            <button type="button" className="spca-btn gold" onClick={() => launchTest(subject.name + " · Mixed 25 PYQs", subject.name, allQuestions, 25)}>
-              Mixed 25 Qs →
+            <button type="button" className="spca-btn gold" disabled={mixing} onClick={startMixed}>
+              {mixing ? "Loading…" : "Mixed 25 Qs →"}
             </button>
           </div>
         </header>
+        {mixError && <p role="alert">{mixError}</p>}
         {groupTitle && <div className="spca-searchbar">
           <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search topics…" aria-label="Search topics" />
         </div>}
@@ -399,7 +430,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
                 <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
                 <span className="mmh-nc-body">
                   <span className="mmh-nc-title"><span>{t.title}</span></span>
-                  <span className="mmh-nc-meta">{(t.sections || []).length} lessons · {(t.one_liners || []).length} one-liners · {t.questions.length} PYQs</span>
+                  <span className="mmh-nc-meta">{t.lessonCount} lessons · {t.factCount} one-liners · {t.questionCount} PYQs</span>
                 </span>
                 <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
               </Link>
@@ -408,7 +439,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
         ) : (
           <div className="ga-hcards">
             {grouped.map(([group, topics]) => {
-              const qs = topics.reduce((n, t) => n + t.questions.length, 0);
+              const qs = topics.reduce((n, t) => n + (t.questionCount ?? t.questions.length), 0);
               return (
                 <Link key={group} href={"/general-awareness/" + subject.id + "/" + gaSlug(group)} className="mmh-nav-card">
                   <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
@@ -439,7 +470,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
       {error && <p className="ga-err">{error}</p>}
       <div className="ga-hcards">
         {SUBJECTS.map(({ id, name, topics, questions, ico, Icon }) => (
-          <Link key={id} href={"/general-awareness/" + id} className="mmh-nav-card">
+          <Link key={id} onPointerEnter={warmCatalog} onFocus={warmCatalog} href={"/general-awareness/" + id} className="mmh-nav-card">
             <span className={"mmh-ico-wrap mmh-ico-" + ico}><Icon size={20} /></span>
             <span className="mmh-nc-body">
               <span className="mmh-nc-title"><span>{name.toUpperCase()}</span><span className="mmh-nc-badge new">NEW</span></span>

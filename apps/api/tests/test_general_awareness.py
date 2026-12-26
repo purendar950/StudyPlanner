@@ -1,5 +1,6 @@
 import asyncio
 import gzip
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -10,8 +11,14 @@ import httpx
 from app.routers import general_awareness as ga
 
 
-@pytest.mark.parametrize("path", ["subjects/history", "images/" + "a" * 40 + ".webp"])
-def test_private_ga_access(path, monkeypatch):
+@pytest.mark.parametrize("path,key", [
+    ("subjects/history", "history.json.gz"),
+    ("images/" + "a" * 40 + ".webp", "images/" + "a" * 40 + ".webp"),
+    ("catalog", "catalog.json.gz"),
+    ("topics/history/ancient-history/indus", "topics/history/ancient-history/indus.json.gz"),
+    ("mixed/history", "mixed/history.json.gz"),
+])
+def test_private_ga_access(path, key, monkeypatch):
     app = FastAPI()
     app.include_router(ga.router)
     async def request(url):
@@ -22,7 +29,10 @@ def test_private_ga_access(path, monkeypatch):
     def get(url):
         return asyncio.run(request(url))
 
-    data = gzip.compress(b'{"id":"history"}') if path.startswith("subjects") else b"RIFF"
+    data = gzip.compress(b'{"id":"history"}') if key.endswith(".gz") else b"RIFF"
+    if path.startswith("mixed"):
+        data = gzip.compress(json.dumps([{"group": "ancient", "questions": [{"id": i} for i in range(30)]},
+                                         {"group": "modern", "questions": [{"id": 40}]}]).encode())
     read = AsyncMock(return_value=data)
     monkeypatch.setattr(ga.b2_storage, "get_bytes", read)
     url = "/api/general-awareness/" + path
@@ -34,8 +44,12 @@ def test_private_ga_access(path, monkeypatch):
     response = get(url)
     assert response.status_code == 200
     assert response.headers["cache-control"] == "private, no-store"
-    assert response.content == (gzip.decompress(data) if path.startswith("subjects") else data)
-    key = "history.json.gz" if path.startswith("subjects") else path
+    if path.startswith("mixed"):
+        assert len(response.json()) == 25
+        assert get(url + "?group=modern").json() == [{"id": 40}]
+        assert get(url + "?group=missing").status_code == 404
+        return
+    assert response.content == (gzip.decompress(data) if key.endswith(".gz") else data)
     read.assert_awaited_once_with("private", "general-awareness/v1/" + key, ttl=3600)
     assert get(url + ".other").status_code == 404
     assert read.await_count == 1

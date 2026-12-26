@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, ChevronUp, Layers, Search, Sparkles, X } from "lucide-react";
 import { apiJson } from "@/lib/api";
-import { loadHomeBundle } from "@/lib/catalog-bundles";
+import { loadHomeBundle, loadBoardNodesBundle } from "@/lib/catalog-bundles";
 import type { FeaturedCardItem, ServerBoardExamItem, ServerBoardSummary } from "@/lib/catalog-server";
 import {
   formatVisitAgo,
@@ -439,6 +439,8 @@ export function HomeClient({
             {recommendedExams.map((item, idx) => (
               <Link
                 key={`rec-${item.boardId}-${item.id}`}
+                onPointerEnter={() => void loadBoardNodesBundle(item.boardId || "ssc")}
+                onFocus={() => void loadBoardNodesBundle(item.boardId || "ssc")}
                 href={`/exams/mocks?${encodeURIComponent(item.id)}&b=${encodeURIComponent(item.boardId || "ssc")}`}
                 className="mmh-nav-card"
               >
