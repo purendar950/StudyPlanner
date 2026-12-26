@@ -119,32 +119,40 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug }: { subjectKey?:
             </button>
           </div>
         </header>
-        <div className="spca-searchbar">
+        {groupTitle && <div className="spca-searchbar">
           <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search topics…" aria-label="Search topics" />
-        </div>
+        </div>}
         {error && <p className="ga-err">{error}</p>}
-        {grouped.map(([group, topics]) => (
-          <section className="ga-group-sec" key={group}>
-            <div className="mmh-rc-hdr">
-              {groupSlug ? `${group} · ${topics.length} ${topics.length === 1 ? "TOPIC" : "TOPICS"}`
-                : <Link href={"/general-awareness/" + subject.id + "/" + gaSlug(group)} className="spca-linkbtn">
-                    {group} · {topics.length} {topics.length === 1 ? "TOPIC" : "TOPICS"} →
-                  </Link>}
-            </div>
-            <div className="ga-hcards">
-              {topics.map(t => (
-                <button key={t.id} type="button" className="mmh-nav-card" onClick={() => launchTest(t.title, t.title, t.questions)}>
+        {groupTitle ? (
+          <div className="ga-hcards">
+            {grouped.flatMap(([, topics]) => topics).map(t => (
+              <button key={t.id} type="button" className="mmh-nav-card" onClick={() => launchTest(t.title, t.title, t.questions)}>
+                <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
+                <span className="mmh-nc-body">
+                  <span className="mmh-nc-title"><span>{t.title}</span></span>
+                  <span className="mmh-nc-meta">{t.questions.length} PYQs · Start quiz</span>
+                </span>
+                <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="ga-hcards">
+            {grouped.map(([group, topics]) => {
+              const qs = topics.reduce((n, t) => n + t.questions.length, 0);
+              return (
+                <Link key={group} href={"/general-awareness/" + subject.id + "/" + gaSlug(group)} className="mmh-nav-card">
                   <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
                   <span className="mmh-nc-body">
-                    <span className="mmh-nc-title"><span>{t.title}</span></span>
-                    <span className="mmh-nc-meta">{t.questions.length} PYQs · Start quiz</span>
+                    <span className="mmh-nc-title"><span>{group.toUpperCase()}</span><span className="mmh-nc-badge new">NEW</span></span>
+                    <span className="mmh-nc-meta">{topics.length} topics · {qs.toLocaleString()} PYQs</span>
                   </span>
                   <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
-                </button>
-              ))}
-            </div>
-          </section>
-        ))}
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   }
