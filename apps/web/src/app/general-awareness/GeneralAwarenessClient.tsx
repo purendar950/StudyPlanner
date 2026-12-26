@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookOpen, ChevronRight, FlaskConical, Globe2, Landmark, Leaf, Palette, Scale, Sprout, TrendingUp, Zap } from "lucide-react";
 import type { AssembledQuiz, QuizQuestion } from "@/lib/types";
 import "@/components/current-affairs/monthly.css";
 import "./general-awareness.css";
 
-type Subject = { id: string; name: string; topics: number; questions: number; ico: string; Icon: typeof Landmark };
-type Question = { id: string; q: string; o: string[]; a: number; y?: number; e?: string[] };
-type Topic = { id: string; title: string; group: string; questions: Question[] };
-type SubjectData = { id: string; name: string; total_questions: number; topics: Topic[] };
+export type Question = { id: string; q: string; o: string[]; a: number; y?: number; e?: string[] };
+export type Topic = { id: string; title: string; group: string; questions: Question[] };
+export type SubjectData = { id: string; name: string; total_questions: number; topics: Topic[] };
 
-const SUBJECTS: Subject[] = [
+export function gaSlug(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+export const SUBJECTS: { id: string; name: string; topics: number; questions: number; ico: string; Icon: typeof Landmark }[] = [
   { id: "history", name: "History", topics: 44, questions: 13139, ico: "amber", Icon: Landmark },
   { id: "culture", name: "Art and Culture", topics: 26, questions: 8127, ico: "violet", Icon: Palette },
   { id: "polity", name: "Polity", topics: 44, questions: 11337, ico: "blue", Icon: Scale },
@@ -50,30 +54,30 @@ function buildQuiz(title: string, section: string, subject: string, questions: Q
   };
 }
 
-export function GeneralAwarenessClient() {
+export function GeneralAwarenessClient({ subjectKey, groupSlug }: { subjectKey?: string; groupSlug?: string } = {}) {
   const router = useRouter();
   const [subject, setSubject] = useState<SubjectData | null>(null);
   const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(subjectKey));
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const onPop = () => { if (subject) setSubject(null); };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [subject]);
-
-  async function openSubject(id: string) {
+    let active = true;
+    if (!subjectKey) { setSubject(null); setLoading(false); return; }
     setLoading(true); setError(""); setQuery("");
-    try {
-      const res = await fetch("/general-awareness/" + id + ".json");
-      if (!res.ok) throw new Error("Could not load questions.");
-      setSubject(await res.json());
-      window.history.pushState({ ga: id }, "", "/general-awareness?subject=" + id);
-    } catch (e) { setError(e instanceof Error ? e.message : "Failed to load."); }
-    finally { setLoading(false); }
-  }
-  function back() { setSubject(null); window.history.replaceState({}, "", "/general-awareness"); }
+    fetch("/general-awareness-data/" + subjectKey + ".json")
+      .then(res => { if (!res.ok) throw new Error("Could not load questions."); return res.json(); })
+      .then(data => { if (active) setSubject(data as SubjectData); })
+      .catch(e => { if (active) setError(e instanceof Error ? e.message : "Failed to load."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [subjectKey]);
+
+  const groupTitle = useMemo(() => {
+    if (!groupSlug) return "";
+    return (subject?.topics || []).find(t => gaSlug(t.group) === groupSlug)?.group || "";
+  }, [subject, groupSlug]);
+
   function launchTest(title: string, section: string, questions: Question[], limit?: number) {
     if (!questions.length) return;
     const picked = limit && questions.length > limit
@@ -83,26 +87,31 @@ export function GeneralAwarenessClient() {
   }
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = (subject?.topics || []).filter(t => !q || t.title.toLowerCase().includes(q) || t.group.toLowerCase().includes(q));
+    const list = (subject?.topics || []).filter(t =>
+      (!groupTitle || t.group === groupTitle) &&
+      (!q || t.title.toLowerCase().includes(q) || t.group.toLowerCase().includes(q))
+    );
     const map = new Map<string, Topic[]>();
     for (const t of list) {
       const key = t.group || "General Awareness";
       map.set(key, [...(map.get(key) || []), t]);
     }
     return Array.from(map.entries());
-  }, [subject, query]);
+  }, [subject, query, groupTitle]);
 
   if (subject) {
-    const allQuestions = subject.topics.flatMap(t => t.questions);
+    const allQuestions = (groupTitle ? grouped.flatMap(([, ts]) => ts.flatMap(t => t.questions)) : subject.topics.flatMap(t => t.questions));
     return (
       <div className="spca">
         <nav className="spca-crumb">
-          <button type="button" className="spca-linkbtn" onClick={back}>General Awareness</button> › <b>{subject.name}</b>
+          <Link href="/general-awareness" className="spca-linkbtn">General Awareness</Link> ›{" "}
+          {groupTitle ? <><Link href={"/general-awareness/" + subject.id} className="spca-linkbtn">{subject.name}</Link> › <b>{groupTitle}</b></> : <b>{subject.name}</b>}
         </nav>
         <header className="spca-head">
           <div>
-            <h1>{subject.name}</h1>
-            <p className="spca-sub">{subject.topics.length} topics · {subject.total_questions.toLocaleString()} PYQs</p>
+            <h1>{groupTitle || subject.name}</h1>
+            <p className="spca-sub">{(groupTitle ? grouped.reduce((n, [, ts]) => n + ts.length, 0) : subject.topics.length)} topics ·{" "}
+              {(groupTitle ? grouped.reduce((n, [, ts]) => n + ts.reduce((m, t) => m + t.questions.length, 0), 0) : subject.total_questions).toLocaleString()} PYQs</p>
           </div>
           <div className="spca-ctrls">
             <button type="button" className="spca-btn gold" onClick={() => launchTest(subject.name + " · Mixed 25 PYQs", subject.name, allQuestions, 25)}>
@@ -116,7 +125,12 @@ export function GeneralAwarenessClient() {
         {error && <p className="ga-err">{error}</p>}
         {grouped.map(([group, topics]) => (
           <section className="ga-group-sec" key={group}>
-            <div className="mmh-rc-hdr">{group} · {topics.length} {topics.length === 1 ? "TOPIC" : "TOPICS"}</div>
+            <div className="mmh-rc-hdr">
+              {groupSlug ? `${group} · ${topics.length} ${topics.length === 1 ? "TOPIC" : "TOPICS"}`
+                : <Link href={"/general-awareness/" + subject.id + "/" + gaSlug(group)} className="spca-linkbtn">
+                    {group} · {topics.length} {topics.length === 1 ? "TOPIC" : "TOPICS"} →
+                  </Link>}
+            </div>
             <div className="ga-hcards">
               {topics.map(t => (
                 <button key={t.id} type="button" className="mmh-nav-card" onClick={() => launchTest(t.title, t.title, t.questions)}>
@@ -148,14 +162,14 @@ export function GeneralAwarenessClient() {
       {error && <p className="ga-err">{error}</p>}
       <div className="ga-hcards">
         {SUBJECTS.map(({ id, name, topics, questions, ico, Icon }) => (
-          <button key={id} type="button" className="mmh-nav-card" onClick={() => openSubject(id)}>
+          <Link key={id} href={"/general-awareness/" + id} className="mmh-nav-card">
             <span className={"mmh-ico-wrap mmh-ico-" + ico}><Icon size={20} /></span>
             <span className="mmh-nc-body">
               <span className="mmh-nc-title"><span>{name.toUpperCase()}</span><span className="mmh-nc-badge new">NEW</span></span>
               <span className="mmh-nc-meta">{topics} topics · {questions.toLocaleString()} PYQs</span>
             </span>
             <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
-          </button>
+          </Link>
         ))}
       </div>
     </div>
