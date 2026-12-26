@@ -2,7 +2,7 @@ import type { AssembledQuiz, QuizQuestion } from "@/lib/types";
 import type { TopicRef } from "@/lib/english-review";
 
 export type RawQuestion = { id: string; q: string; o: string[]; a: number; s?: string; e?: string; y?: string; passage?: string };
-export type Question = RawQuestion & { key: string };
+export type Question = RawQuestion & { key: string; exam: string };
 type Part = { id: string; title: string; questions: RawQuestion[] };
 export type Topic = Part & { parts?: Part[] };
 export type Category = { id: string; name: string; subs: Topic[] };
@@ -32,14 +32,34 @@ export function passageText(text = "", jumbled = false) {
   return lines.map((line, i) => String.fromCharCode(65 + i) + ". " + line).join("\n");
 }
 
+const sscNames: Record<string, string> = {
+  delhi_police: "Delhi Police", gd_constable: "GD Constable", ldce_steno: "LDCE Steno",
+  selpost: "Selection Post", steno: "Stenographer",
+};
+
+function sourceFilters(q: RawQuestion) {
+  const source = q.e?.trim() || "";
+  // Comprehension sources encode exam, year and paper separately, e.g. ssc:cgl:2025:tier1.
+  const code = /^ssc:([\w-]+)(?::|$)/i.exec(source)?.[1].toLowerCase();
+  if (code) {
+    const exam = "SSC " + (sscNames[code] ?? code.replace(/[_-]/g, " ").toUpperCase());
+    return { exam, y: q.y || source.match(/:(\d{4})(?::|$)/)?.[1] };
+  }
+  const exam = !source ? "Unspecified" : /\bssc\b/i.test(source) ? "SSC" : "Other exams";
+  return { exam, y: q.y };
+}
+
 export function indexTopic(sub: Topic) {
   const used = new Map<string, number>();
   const byKey = new Map<string, Question>();
+  const examYears = new Map<string, Set<string>>();
   const add = (q: RawQuestion) => {
     // Several different Synonyms and Spelling questions share an upstream ID.
     const n = (used.get(q.id) ?? 0) + 1;
     used.set(q.id, n);
-    const item = { ...q, key: n === 1 ? q.id : q.id + "#" + n };
+    const item = { ...q, ...sourceFilters(q), key: n === 1 ? q.id : q.id + "#" + n };
+    if (!examYears.has(item.exam)) examYears.set(item.exam, new Set());
+    if (item.y) examYears.get(item.exam)!.add(item.y);
     byKey.set(item.key, item);
     return item;
   };
@@ -66,7 +86,8 @@ export function indexTopic(sub: Topic) {
   }
   const questions = units.flatMap(u => u.questions);
   const years = [...new Set(questions.map(q => q.y || "").filter(y => /^\d{4}$/.test(y)))].sort().reverse();
-  return { ...sub, questions, units, byKey, years, passages, chapters: Boolean(sub.parts?.length) };
+  const exams = [...examYears.keys()].sort();
+  return { ...sub, questions, units, byKey, years, exams, examYears, passages, chapters: Boolean(sub.parts?.length) };
 }
 
 export function matchesQuestion(q: Question, term: string) {

@@ -97,7 +97,7 @@
   .ep-tabs { gap: 2px; padding: 4px; margin: 14px 0; }
   .ep-tabs button { flex-direction: column; padding: 7px 2px; gap: 4px; font-size: 12px; }
   .ep-topic .ep-toolbar input { flex-basis: 100%; font-size: 16px; }
-  .ep-toolbar select { flex: 1 1 115px; max-width: 100%; }
+  .ep-reader .ep-toolbar select { flex: 1 1 auto; max-width: 100%; padding-inline: 8px 4px; }
   .ep-panel { padding: 14px; }
   .ep-pager, .ep-pager label { gap: 4px; font-size: 12px; }
   .ep-pager .ep-button { padding: 7px 8px; font-size: 12px; gap: 3px; }

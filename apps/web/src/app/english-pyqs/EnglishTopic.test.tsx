@@ -85,6 +85,41 @@ describe("English topic study and practice", () => {
     click("Topic review");
     expect(screen.getByText("Skipped · 0")).toBeTruthy();
   });
+  it("filters SSC passages by exam and year in Study and Practice", async () => {
+    const sources = ["ssc:cpo:2026:p1", "ssc:cgl:2025:tier1", "ssc:cgl:2024:tier2:p1"];
+    mount(passage.map((q, i) => ({
+      ...q, e: sources[Math.floor(i / 5)], y: String(2026 - Math.floor(i / 5)),
+    })), "comprehension", "rc");
+    await openMode("Study");
+    const options = (name: string) => within(screen.getByLabelText(name)).getAllByRole("option").map(o => o.textContent);
+    const select = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
+    expect(options("Exam")).toEqual(["All exams", "SSC CGL", "SSC CPO"]);
+    select("Exam", "SSC CGL");
+    expect(options("Year")).toEqual(["All years", "2025", "2024"]);
+    expect(screen.getByText("Reading passages (2)")).toBeTruthy();
+    select("Year", "2025");
+    expect(screen.getByText("Reading passages (1)")).toBeTruthy();
+    expect(screen.getByText(/Passage 2 · SSC CGL 2025/)).toBeTruthy();
+    select("Exam", "SSC CPO");
+    expect(screen.getByText(/Passage 1 · SSC CPO 2026/)).toBeTruthy();
+    click("Clear");
+    expect(screen.getByText("Reading passages (3)")).toBeTruthy();
+    click("Practice");
+    select("Year", "2024");
+    select("Exam", "SSC CGL");
+    expect(screen.getByText(/5 matching PYQs/)).toBeTruthy();
+    click(/Passage 3/);
+    expect(screen.getByText("Question 1 of 5")).toBeTruthy();
+    expect(screen.getByText(/Prompt number 11/)).toBeTruthy();
+  });
+  it("reads the exam and missing year from structured sources with extra qualifiers", () => {
+    const bank = indexTopic({ id: "pj", title: "Para Jumbles", questions: [
+      { ...questions[0], e: "ssc:delhi_police:hc_ministerial:2025", y: "" },
+      { ...questions[1], e: "ssc:selpost:2024:graduate", y: "" },
+    ] });
+    expect(bank.exams).toEqual(["SSC Delhi Police", "SSC Selection Post"]);
+    expect(bank.years).toEqual(["2025", "2024"]);
+  });
   it("groups passages, preserves their order in tests and shows each passage once", async () => {
     const bank = indexTopic({ id:"rc", title:"Reading", questions:passage });
     const test = pickQuestions(bank, bank.questions, 10);

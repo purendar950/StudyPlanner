@@ -8,11 +8,6 @@ export type Launch = (questions: Question[], title: string, timed?: boolean, lim
 export type StartRun = (list: Question[], title: string) => void;
 type Tools = { bank: Bank; progress: EnglishProgress; start: StartRun; launch: Launch };
 
-function examGroup(q: Question) {
-  if (!q.e?.trim()) return "Unspecified";
-  return /\bssc\b/i.test(q.e) ? "SSC" : "Other exams";
-}
-
 export function TopicLists({ bank, practice, progress, select, start, resume, page, go, filters, change }: Omit<Tools, "launch"> & {
   select: (unit: Unit) => void; practice: boolean; resume: () => void;
   page: number; go: (n: number) => void;
@@ -21,8 +16,8 @@ export function TopicLists({ bank, practice, progress, select, start, resume, pa
   const { term, year, exam, chapter } = filters;
   const query = term.toLowerCase().trim();
   const filtered = Boolean(query || year || exam || chapter);
-  const matches = (q: Question) => (!exam || examGroup(q) === exam) && (!year || year === q.y);
-  const groups = new Set<string>(bank.questions.map(examGroup));
+  const matches = (q: Question) => (!exam || q.exam === exam) && (!year || year === q.y);
+  const years = exam ? bank.years.filter(y => bank.examYears.get(exam)?.has(y)) : bank.years;
   const units = filtered ? bank.units.filter(u => {
     if (chapter && chapter !== u.id) return false;
     const byTitle = u.title.toLowerCase().includes(query);
@@ -48,12 +43,15 @@ export function TopicLists({ bank, practice, progress, select, start, resume, pa
     <div className="ep-toolbar">
       <input type="search" aria-label="Find questions or chapters" placeholder={bank.chapters ? "Search chapters or questions…" : "Search questions or passages…"}
         value={term} onChange={e => changeFilter({ term: e.target.value })}/>
-      {groups.size > 1 && <select aria-label="Exam" value={exam} onChange={e => changeFilter({ exam: e.target.value })}>
+      {bank.exams.length > 1 && <select aria-label="Exam" value={exam} onChange={e => {
+        const next = e.target.value;
+        changeFilter({ exam: next, year: !next || bank.examYears.get(next)?.has(year) ? year : "" });
+      }}>
         <option value="">All exams</option>
-        {["SSC","Other exams","Unspecified"].filter(g => groups.has(g)).map(g => <option key={g}>{g}</option>)}
+        {bank.exams.map(name => <option key={name}>{name}</option>)}
       </select>}
-      {!!bank.years.length && <select aria-label="Year" value={year} onChange={e => changeFilter({ year: e.target.value })}>
-        <option value="">All years</option>{bank.years.map(y => <option key={y}>{y}</option>)}
+      {!!years.length && <select aria-label="Year" value={year} onChange={e => changeFilter({ year: e.target.value })}>
+        <option value="">All years</option>{years.map(y => <option key={y}>{y}</option>)}
       </select>}
       {practice && bank.chapters && <select aria-label="Chapter" value={chapter} onChange={e => changeFilter({ chapter: e.target.value })}>
         <option value="">All chapters</option>{bank.units.map(u => <option key={u.id} value={u.id}>{u.title}</option>)}
