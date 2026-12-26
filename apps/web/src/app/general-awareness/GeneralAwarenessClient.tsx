@@ -7,7 +7,7 @@ import { Recap } from "./Recap";
 import { OneLiners } from "./OneLiners";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, ChevronRight, FlaskConical, Globe2, Landmark, Leaf, Palette, Scale, Sprout, TrendingUp, Zap } from "lucide-react";
+import { BookOpen, Calendar, ChevronRight, Clock, FlaskConical, Globe2, Landmark, Leaf, ListChecks, Palette, Scale, Share2, Sprout, Target, TrendingUp, Zap } from "lucide-react";
 import type { AssembledQuiz, QuizQuestion } from "@/lib/types";
 import "@/components/current-affairs/monthly.css";
 import "./general-awareness.css";
@@ -146,6 +146,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
   const [tab, setTab] = useState<"Theory" | "One-liners" | "Quiz" | "Recap">("Theory");
   const [lessonIdx, setLessonIdx] = useState(-1);
   const [askedOnly, setAskedOnly] = useState(false);
+  const [copied, setCopied] = useState("");
   const [query, setQuery] = useState("");
   const [mixing, setMixing] = useState(false);
   const [mixError, setMixError] = useState("");
@@ -227,6 +228,12 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
       ? [...questions].sort(() => Math.random() - 0.5).slice(0, limit) : questions;
     sessionStorage.setItem("sp_saved_custom_quiz", JSON.stringify(buildQuiz(title, section, subject?.name || "General Awareness", picked)));
     router.push("/test?id=saved-custom&run=practice_notimer&interface=tcs");
+  }
+  function shareSet(tag: string) {
+    const url = window.location.href.split("?")[0] + "?quiz=" + tag;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopied(tag);
+    window.setTimeout(() => setCopied(""), 1800);
   }
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -367,27 +374,42 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
           onTest={questions => launchTest(activeTopic.title + " · One-liners", activeTopic.title, questions, 10)} />}
         {tab === "Quiz" && (() => {
           const essential = activeTopic.questions.filter(q => (q.es || 0) >= 6);
-          return <div className="ga-quiz-opts">
-            <div className="mmh-nav-card ga-quiz-opt" role="button" tabIndex={0}
-              onClick={() => launchTest(activeTopic.title + " · Essential MCQs", activeTopic.title, essential)}
-              onKeyDown={e => { if (e.key === "Enter") launchTest(activeTopic.title + " · Essential MCQs", activeTopic.title, essential); }}>
-              <span className="mmh-ico-wrap mmh-ico-amber"><Zap size={20} /></span>
-              <span className="mmh-nc-body">
-                <span className="mmh-nc-title"><span>Essential MCQs</span><span className="mmh-nc-badge new">HIGH YIELD</span></span>
-                <span className="mmh-nc-meta">{essential.length} most-asked PYQs · Must know for exams</span>
-              </span>
-              <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
-            </div>
-            <div className="mmh-nav-card ga-quiz-opt" role="button" tabIndex={0}
-              onClick={() => launchTest(activeTopic.title + " · All PYQs", activeTopic.title, activeTopic.questions)}
-              onKeyDown={e => { if (e.key === "Enter") launchTest(activeTopic.title + " · All PYQs", activeTopic.title, activeTopic.questions); }}>
-              <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={20} /></span>
-              <span className="mmh-nc-body">
-                <span className="mmh-nc-title"><span>All PYQs</span></span>
-                <span className="mmh-nc-meta">{activeTopic.questions.length} questions from SSC, RRB, State & other exams</span>
-              </span>
-              <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
-            </div>
+          const sets = [
+            { tag: "essential", title: activeTopic.title + " · Essential MCQs", badge: "HIGH YIELD", qs: essential.length,
+              questions: essential, accent: "#f59e0b", tint: "rgba(251,191,36,0.09)" },
+            { tag: "all", title: activeTopic.title + " · All PYQs", badge: "UNLOCKED", qs: activeTopic.questions.length,
+              questions: activeTopic.questions, accent: "var(--emerald)", tint: "rgba(52,211,153,0.08)" },
+          ];
+          return <div className="ga-quiz-sets">
+            <div className="mmh-divider"><span>QUIZ SETS · {sets.length}</span></div>
+            {sets.map(s => {
+              const mins = Math.max(1, Math.round(s.qs * 0.72));
+              return <div key={s.tag} className="mmh-mock-card" style={{ borderLeft: "4px solid " + s.accent, backgroundImage: "linear-gradient(90deg," + s.tint + " 0%,transparent 25%)" }}>
+                <div className="mmh-mc-top">
+                  <div className="mmh-mc-info">
+                    <div className="mmh-mc-title-row">
+                      <span className="mmh-mc-title">{s.title}</span>
+                      <span className={"mmh-type-pill " + (s.tag === "all" ? "free" : "")}
+                        style={s.tag === "essential" ? { background: "rgba(245,158,11,0.16)", color: "#fbbf24", border: "1px solid rgba(245,158,11,0.35)" } : undefined}>
+                        {s.badge}
+                      </span>
+                    </div>
+                    <div className="mmh-mc-meta">
+                      <span><ListChecks size={13} /> {s.qs} Qs</span>
+                      <span><Clock size={13} /> {mins} Min</span>
+                      <span><Target size={13} /> {s.qs * 2} Marks</span>
+                    </div>
+                  </div>
+                  <button type="button" className="mmh-start-btn" disabled={!s.qs} onClick={() => launchTest(s.title, activeTopic.title, s.questions)}>START TEST</button>
+                </div>
+                <div className="mmh-mc-foot">
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Calendar size={12} /> Not Attempted</span>
+                  <button type="button" className="mmh-share-btn" onClick={() => shareSet(s.tag)}>
+                    <Share2 size={12} /> {copied === s.tag ? "COPIED" : "SHARE"}
+                  </button>
+                </div>
+              </div>;
+            })}
           </div>;
         })()}
 
