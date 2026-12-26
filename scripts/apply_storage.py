@@ -8,29 +8,19 @@ import urllib.request
 import urllib.error
 
 URL = "https://api.supabase.com/v1/projects/zfjbhazcohkdcztijzwv/database/query"
-SQL_SHA = "5f2e6190415621a0b28034d46a306b5f7e1fd30b7c0079e8aa1b672e2046a9fa"
+SQL_SHA = "ea60cd7ae654427e0d1ff226d9387cfb0f67c5baf7eb96a023a560da07d9081e"
 VERIFY = """
-select count(*)=4 and bool_and(c.relrowsecurity
-  and not has_table_privilege('anon',c.oid,'select,insert,update,delete')
-  and not has_table_privilege('authenticated',c.oid,'select,insert,update,delete')
-  and has_table_privilege('service_role',c.oid,'select'))
-  and to_regclass('public.sp_pyq_words') is not null
-  and exists(select 1 from pg_trigger where tgrelid='public.sp_pyq_index'::regclass
-    and tgname='sp_version' and tgenabled='O')
-  and has_function_privilege('service_role','public.sp_reserve_read(text)','execute')
-  and has_function_privilege('service_role','public.sp_matching_papers(text[],integer)','execute')
-  and not has_function_privilege('anon','public.sp_reserve_read(text)','execute')
-  and not has_function_privilege('authenticated','public.sp_matching_papers(text[],integer)','execute')
-  as ready, pg_database_size(current_database())::bigint as db_bytes
-from pg_class c where c.relnamespace='public'::regnamespace
-and c.relname in ('sp_catalog_docs','sp_read_usage','sp_pyq_index','sp_pyq_previous')
+select has_function_privilege('service_role','public.sp_database_bytes()','execute')
+  and not has_function_privilege('anon','public.sp_database_bytes()','execute')
+  and not has_function_privilege('authenticated','public.sp_database_bytes()','execute') as ready,
+  public.sp_database_bytes() as db_bytes
 """
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
 
 def run():
-    sql = Path("supabase/pack_delivery.sql").read_bytes()
+    sql = Path("supabase/index_capacity.sql").read_bytes()
     if hashlib.sha256(sql).hexdigest() != SQL_SHA:
         sys.exit("Migration changed. Review before running.")
     token = os.getenv("SUPABASE_ACCESS_TOKEN", "").strip()

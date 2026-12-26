@@ -1,4 +1,4 @@
-name: Apply reviewed StudyPlanner storage migration
+name: Install private database capacity check
 on:
   push:
     branches: [ops/studyplanner-migration]
@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /supabase/pack_delivery.sql
+            /supabase/index_capacity.sql
             /scripts/apply_storage.py
       - name: Apply and verify fixed migration
         env:
