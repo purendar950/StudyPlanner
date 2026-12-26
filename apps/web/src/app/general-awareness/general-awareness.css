@@ -14,3 +14,30 @@
 .ga-lesson-table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px}
 .ga-lesson-table td{border:1px solid var(--border);padding:7px 9px}
 .ga-oneliner{padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;line-height:1.5}
+.ga-lesson-play{width:34px;height:34px;flex:0 0 34px;border-radius:9px;background:#f59e0b;color:#fff;display:grid;place-items:center;font-size:13px}
+.ga-lesson-end{border-top:1px solid var(--border);margin-top:16px;padding-top:10px;font-size:12px;font-weight:700;color:var(--muted);text-align:center}
+.ga-lesson-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ga-block-note{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
+.ga-ol-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.ga-ol-meta{font-size:12px;color:var(--muted);margin-bottom:8px}
+.ga-filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.ga-chip{appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;cursor:pointer}
+.ga-chip.on{background:var(--ca-acc);color:var(--ca-acc-ink);border-color:var(--ca-edge)}
+.ga-coverage{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:12px}
+.ga-coverage progress{display:block;width:100%;height:7px;accent-color:#f59e0b;margin-top:4px}
+.ga-ol-list{display:grid;gap:9px}
+.ga-ol-card{display:flex;gap:11px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+.ga-ol-no{font-size:13px;font-weight:700;color:var(--muted);flex:0 0 22px}
+.ga-ol-body{flex:1;min-width:0}
+.ga-ol-q{font-size:14px;font-weight:600;line-height:1.45;color:var(--text)}
+.ga-ol-a{font-size:14px;font-weight:700;color:var(--ca-acc-text);margin-top:4px}
+.ga-ol-note{font-size:12.5px;color:var(--muted);border:1px solid var(--border);border-radius:9px;padding:7px 10px;margin-top:7px;background:var(--surface-2)}
+.ga-ol-tools{display:flex;justify-content:flex-end;margin-top:5px}
+.ga-ol-mark{appearance:none;border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:13px;line-height:1}
+.ga-ol-mark.done{background:var(--ca-acc-soft);border-color:var(--ca-acc);color:var(--ca-acc-text)}
+.ga-freq{margin-left:8px;display:inline-block;padding:1px 7px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:middle}
+.ga-freq.hot{background:#b91c1c;color:#fff}
+.ga-ol-test{width:100%;margin-top:14px}
+.ga-quiz-opts{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ga-quiz-opt{cursor:pointer}
+@media(max-width:700px){.ga-quiz-opts{grid-template-columns:1fr}}

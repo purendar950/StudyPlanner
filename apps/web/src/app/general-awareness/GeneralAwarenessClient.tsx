@@ -8,10 +8,10 @@ import type { AssembledQuiz, QuizQuestion } from "@/lib/types";
 import "@/components/current-affairs/monthly.css";
 import "./general-awareness.css";
 
-export type Question = { id: string; q: string; o: string[]; a: number; y?: number; e?: string[] };
-export type Block = { t: string; text: string; id?: string; rows?: string[][] };
-export type Section = { id: string; title: string; blocks: Block[]; one_line?: string };
-export type OneLiner = { q: string; a: string; r?: number };
+export type Question = { id: string; q: string; o: string[]; a: number; y?: number; e?: string[]; gid?: string; es?: number };
+export type Block = { t: string; text: string; id?: string; rows?: string[][]; note?: string; caption?: string; alt?: string; asked?: number };
+export type Section = { id: string; title: string; blocks: Block[]; one_line?: string; freq?: number };
+export type OneLiner = { q: string; a: string; r?: number; asked?: number; note?: string; gid?: string };
 export type Topic = { id: string; title: string; group: string; questions: Question[]; sections?: Section[]; one_liners?: OneLiner[] };
 export type SubjectData = { id: string; name: string; total_questions: number; topics: Topic[] };
 
@@ -62,7 +62,7 @@ function lessonMinutes(sec: Section): number {
   return Math.max(1, Math.round(words / 180));
 }
 
-function cleanInline(text: string): string {
+function cleanInline(text?: string): string {
   return (text || "").replace(/\*\*/g, "");
 }
 
@@ -75,8 +75,8 @@ function LessonContent({ blocks }: { blocks: Block[] }) {
       if (b.t === "table" && b.rows?.length) return <table key={i} className="ga-lesson-table"><tbody>
         {b.rows.map((row, r) => <tr key={r}>{row.map((cell, c) => <td key={c}>{cleanInline(cell)}</td>)}</tr>)}
       </tbody></table>;
-      if (b.t === "image") return null;
-      return <p key={i}>{cleanInline(b.text)}</p>;
+      if (b.t === "image") return b.caption || b.alt ? <p key={i} className="spca-sub">{cleanInline(b.caption || b.alt)}</p> : null;
+      return <p key={i}>{cleanInline(b.text)}{b.note ? <small className="ga-block-note"> Note: {cleanInline(b.note)}</small> : null}</p>;
     })}
   </div>;
 }
@@ -86,6 +86,9 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
   const [subject, setSubject] = useState<SubjectData | null>(null);
   const [tab, setTab] = useState<"Theory" | "One-liners" | "Quiz">("Theory");
   const [lessonIdx, setLessonIdx] = useState(0);
+  const [hideAnswers, setHideAnswers] = useState(false);
+  const [oneFilter, setOneFilter] = useState<"all" | "new" | "learnt">("all");
+  const [learned, setLearned] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(Boolean(subjectKey));
   const [error, setError] = useState("");
@@ -111,6 +114,21 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
     if (!topicSlug) return null;
     return (subject?.topics || []).find(t => gaSlug(t.title) === topicSlug && (!groupTitle || t.group === groupTitle)) || null;
   }, [subject, topicSlug, groupTitle]);
+
+  useEffect(() => {
+    if (!activeTopic) return;
+    try { setLearned(new Set(JSON.parse(localStorage.getItem("sp_ga_learned_" + activeTopic.id) || "[]"))); }
+    catch { setLearned(new Set()); }
+    setLessonIdx(0); setTab("Theory");
+  }, [activeTopic]);
+
+  function toggleLearned(gid: string) {
+    if (!activeTopic) return;
+    const next = new Set(learned);
+    if (next.has(gid)) next.delete(gid); else next.add(gid);
+    setLearned(next);
+    try { localStorage.setItem("sp_ga_learned_" + activeTopic.id, JSON.stringify(Array.from(next))); } catch {}
+  }
 
   function launchTest(title: string, section: string, questions: Question[], limit?: number) {
     if (!questions.length) return;
@@ -164,28 +182,91 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
                 <span className="ga-lesson-no">{i + 1}</span>
                 <span className="mmh-nc-body">
                   <span className="mmh-nc-title"><span>{s.title || "Lesson " + (i + 1)}</span></span>
-                  <span className="mmh-nc-meta">{lessonMinutes(s)} min · {s.blocks.length} blocks</span>
+                  <span className="mmh-nc-meta">{lessonMinutes(s)} min · {s.freq || 0}×</span>
                 </span>
-                <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
+                <span className="ga-lesson-play">▶</span>
               </button>
             ))}
           </div>
           {activeSection && <section className="spca-mcard ga-lesson-panel">
             <h2>{activeSection.title || "Lesson " + (lessonIdx + 1)}</h2>
+            {activeSection.one_line && <p className="spca-sub">{cleanInline(activeSection.one_line)}</p>}
             <LessonContent blocks={activeSection.blocks} />
+            <div className="ga-lesson-end">End of lesson</div>
+            <div className="ga-lesson-actions">
+              <button type="button" className="spca-btn gold" onClick={() => launchTest(activeSection.title + " · Lesson test", activeTopic.title, activeTopic.questions.filter(q => (q.es || 0) >= 6), 10)}>
+                Test this lesson · 10 questions →
+              </button>
+              {lessonIdx < sections.length - 1 && <button type="button" className="spca-btn" onClick={() => setLessonIdx(lessonIdx + 1)}>Next lesson ›</button>}
+            </div>
           </section>}
         </>}
-        {tab === "One-liners" && <div className="spca-mcard">
-          <h2>{oneLiners.length} one-liners</h2>
-          {oneLiners.map((o, i) => <p key={i} className="ga-oneliner"><b>{o.q}</b> — {o.a}</p>)}
-        </div>}
-        {tab === "Quiz" && <div className="spca-mcard">
-          <h2>{activeTopic.title} · PYQ Quiz</h2>
-          <p>{activeTopic.questions.length} questions from SSC, RRB, State and other exams.</p>
-          <button type="button" className="spca-btn gold" onClick={() => launchTest(activeTopic.title, activeTopic.title, activeTopic.questions)}>
-            Start full test ({activeTopic.questions.length} Qs) →
-          </button>
-        </div>}
+        {tab === "One-liners" && (() => {
+          const sorted = [...oneLiners].sort((a, b) => (b.asked || 0) - (a.asked || 0));
+          const askedCount = sorted.filter(o => (o.asked || 0) > 0).length;
+          const pct = askedCount ? Math.round((askedCount && learned.size ? Array.from(learned).filter(g => sorted.some(o => o.gid === g)).length : 0) / askedCount * 100) : 0;
+          const shown = sorted.filter(o => oneFilter === "all" || (oneFilter === "new" ? !(o.asked || 0) : learned.has(o.gid || "")));
+          return <div>
+            <header className="ga-ol-head">
+              <div><p className="spca-sub">{sorted.length} one-liners · most asked first</p></div>
+              <button type="button" className="spca-btn" onClick={() => setHideAnswers(v => !v)}>{hideAnswers ? "Show answers" : "Hide answers"}</button>
+            </header>
+            <div className="ga-ol-meta">
+              <span>Your own filter here · <button type="button" className="spca-linkbtn" onClick={() => setOneFilter("all")}>Reset to my exam filter</button></span>
+            </div>
+            <div className="ga-filters">
+              {(["all", "new", "learnt"] as const).map(f => (
+                <button key={f} type="button" className={"ga-chip" + (oneFilter === f ? " on" : "")} onClick={() => setOneFilter(f)}>
+                  {f === "all" ? "All " + sorted.length : f === "new" ? "New " + sorted.filter(o => !(o.asked || 0)).length : "Learnt " + learned.size}
+                </button>
+              ))}
+            </div>
+            <div className="ga-coverage"><span>{pct}% of asked coverage</span><progress max={100} value={pct} /></div>
+            <div className="ga-ol-list">
+              {shown.map((o, i) => (
+                <div className="ga-ol-card" key={(o.gid || "") + i}>
+                  <span className="ga-ol-no">{i + 1}.</span>
+                  <div className="ga-ol-body">
+                    <div className="ga-ol-q">{o.q}{(o.asked || 0) > 0 && <span className={"ga-freq" + ((o.asked || 0) >= 5 ? " hot" : "")}>{o.asked}×</span>}</div>
+                    {!hideAnswers && <div className="ga-ol-a">{o.a}</div>}
+                    {o.note && !hideAnswers && <div className="ga-ol-note">💡 Note: {cleanInline(o.note)}</div>}
+                    <div className="ga-ol-tools">
+                      <button type="button" className={"ga-ol-mark" + (learned.has(o.gid || "") ? " done" : "")} onClick={() => toggleLearned(o.gid || "")} aria-label="Mark learnt">○</button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="spca-btn gold ga-ol-test" onClick={() => launchTest(activeTopic.title + " · 10 one-liner questions", activeTopic.title, activeTopic.questions.filter(q => (q.es || 0) >= 6), 10)}>
+              ⚡ Test me on these · 10 questions
+            </button>
+          </div>;
+        })()}
+        {tab === "Quiz" && (() => {
+          const essential = activeTopic.questions.filter(q => (q.es || 0) >= 6);
+          return <div className="ga-quiz-opts">
+            <div className="mmh-nav-card ga-quiz-opt" role="button" tabIndex={0}
+              onClick={() => launchTest(activeTopic.title + " · Essential MCQs", activeTopic.title, essential)}
+              onKeyDown={e => { if (e.key === "Enter") launchTest(activeTopic.title + " · Essential MCQs", activeTopic.title, essential); }}>
+              <span className="mmh-ico-wrap mmh-ico-amber"><Zap size={20} /></span>
+              <span className="mmh-nc-body">
+                <span className="mmh-nc-title"><span>Essential MCQs</span><span className="mmh-nc-badge new">HIGH YIELD</span></span>
+                <span className="mmh-nc-meta">{essential.length} most-asked PYQs · Must know for exams</span>
+              </span>
+              <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
+            </div>
+            <div className="mmh-nav-card ga-quiz-opt" role="button" tabIndex={0}
+              onClick={() => launchTest(activeTopic.title + " · All PYQs", activeTopic.title, activeTopic.questions)}
+              onKeyDown={e => { if (e.key === "Enter") launchTest(activeTopic.title + " · All PYQs", activeTopic.title, activeTopic.questions); }}>
+              <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={20} /></span>
+              <span className="mmh-nc-body">
+                <span className="mmh-nc-title"><span>All PYQs</span></span>
+                <span className="mmh-nc-meta">{activeTopic.questions.length} questions from SSC, RRB, State & other exams</span>
+              </span>
+              <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
+            </div>
+          </div>;
+        })()}
       </div>
     );
   }
