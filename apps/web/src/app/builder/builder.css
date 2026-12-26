@@ -1,0 +1,296 @@
+/* Builder workspace */
+.sp-container.bld-wrap {
+  --edge: color-mix(in srgb, var(--border) 82%, var(--muted));
+  --mint: var(--emerald);
+  --ink: #04281f;
+  --action: #43dfad;
+  --wash: color-mix(in srgb, var(--mint) 11%, var(--surface));
+  --field: color-mix(in srgb, var(--surface) 44%, var(--bg));
+  --quiet: color-mix(in srgb, var(--muted) 84%, var(--text));
+  container: builder / inline-size;
+  max-width: 1260px;
+  padding: 26px 22px 70px;
+  display: block;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+html:not(.dark-mode) .bld-wrap { --mint: #047556; --action: #067956; --ink: white }
+.bld-wrap :is(h1,h2,h3,p,dl,dd) { margin: 0 }
+.bld-wrap h1 { font-size: clamp(23px, 2.2vw, 30px); letter-spacing: -.04em; line-height: 1.22 }
+.bld-wrap h2, .bld-wrap h3 { display: flex; align-items: center; gap: 9px; font-size: 17px; line-height: 1.3; letter-spacing: -.02em }
+.bld-wrap h2 svg { color: var(--mint) }
+.bld-wrap h3 { font-size: 14px; letter-spacing: 0 }
+.bld-wrap h3 small { font-size: 12px; font-weight: 500; color: var(--quiet) }
+.bld-wrap p { color: var(--quiet) }
+.bld-wrap .sp-card { padding: 22px 24px; border-radius: 18px }
+.bld-wrap :is(button,input,select,textarea) { font-family: inherit; max-width: 100%; min-width: 0 }
+.bld-wrap button { cursor: pointer }
+.bld-wrap :is(button,a) { transition: background .15s, border-color .15s, color .15s }
+.bld-wrap button:disabled { opacity: .52; cursor: default }
+.bld-wrap :is(button,a,summary):focus-visible { outline: 3px solid var(--mint); outline-offset: 3px }
+.bld-wrap button:hover:not(:disabled), .bld-wrap a.sp-btn:hover { border-color: var(--mint) }
+.bld-wrap .sp-btn { font-size: 13px; font-weight: 600; border-radius: 10px }
+.bld-wrap .sp-btn-primary { background: var(--action); border-color: var(--action); color: var(--ink) }
+.pyq-heading, .pyq-links, .pyq-between, .pyq-pass, .pyq-action, .pyq-provider, .pyq-samples, .pyq-samples button,
+.pyq-link, .pyq-search, .pyq-years, .pyq-check, .pyq-options, .pyq-legend > div, .pyq-summary dl div {
+  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+}
+.pyq-heading, .pyq-between, .pyq-summary dl div { justify-content: space-between }
+.pyq-heading { margin-bottom: 22px; gap: 14px }
+.pyq-heading p { margin-top: 6px; font-size: 14px }
+.pyq-links { gap: 18px }
+.pyq-links a span { padding: 2px 6px; background: var(--surface-2); border-radius: 5px; color: var(--quiet); font-size: 11px }
+.pyq-pass { color: var(--mint); font-weight: 650; font-size: 13px; gap: 6px }
+.pyq-workspace { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(315px, 30%); align-items: start; gap: 20px; min-width: 0 }
+.pyq-workspace :is(.pyq-main,.pyq-side), #builder-library { display: grid; gap: 18px; min-width: 0; grid-template-columns: minmax(0,1fr) }
+.pyq-side { position: sticky; top: 84px }
+.pyq-jump { display: none }
+.pyq-output, .pyq-box, #builder-summary, #builder-library { scroll-margin-top: 90px }
+.pyq-toast {
+  position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 80;
+  padding: 10px 15px; border-radius: 12px; border: 1px solid var(--mint); width: max-content; max-width: 90vw;
+  background: var(--surface); box-shadow: 0 4px 20px #0002; pointer-events: none; font-size: 13px; color: var(--text);
+}
+.pyq-output:not(:empty) { margin-bottom: 20px }
+.pyq-error, .pyq-note { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; background: var(--amber-soft); font-size: 14px }
+.pyq-error { color: var(--rose); background: var(--rose-soft) }
+.pyq-composer.sp-card {
+  position: relative; isolation: isolate; overflow: hidden;
+  background: radial-gradient(ellipse at 87% -15%, color-mix(in srgb, var(--mint) 21%, transparent), transparent 58%), var(--surface);
+  border-color: color-mix(in srgb, var(--mint) 31%, var(--border));
+}
+.pyq-art { position: absolute; color: var(--mint); right: 0; top: 0; z-index: -1; width: 233px; pointer-events: none }
+.pyq-composer h2 { font-size: 20px }
+.pyq-composer p { font-size: 13px; margin-top: 5px; max-width: calc(100% - 150px) }
+.pyq-composer form {
+  margin: 18px 0 14px; background: var(--field); border: 1px solid var(--edge);
+  border-radius: 14px; padding: 13px 14px 12px 16px;
+}
+.pyq-composer textarea {
+  width: 100%; min-height: 53px; display: block; padding: 0; border: 0; color: var(--text);
+  line-height: 1.55; font-size: 16px; background: none; resize: vertical; margin-bottom: 6px; outline: none;
+}
+.pyq-provider, .pyq-link, .pyq-remove {
+  padding: 0; border: 0; background: transparent; font-size: 13px; font-weight: 600; color: var(--mint); gap: 6px; min-height: 28px;
+}
+.pyq-link:hover { text-decoration: underline; text-underline-offset: 3px }
+.pyq-provider { color: var(--quiet); font-weight: 550; max-width: 50%; flex-wrap: nowrap }
+.pyq-provider span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pyq-provider svg { flex: none }
+.pyq-provider:hover, .pyq-provider[aria-expanded=true] { color: var(--mint) }
+.pyq-composer form > div + div { padding-top: 12px; border-top: 1px solid var(--border); margin-top: 12px }
+.pyq-action { border: 0; background: var(--action); color: var(--ink); font-weight: 700; font-size: 14px; min-height: 41px; border-radius: 10px; padding: 10px 17px; justify-content: center }
+.pyq-action:hover:enabled { filter: brightness(1.06) }
+.pyq-samples { gap: 8px }
+.pyq-samples button:not(.pyq-link), .pyq-years button {
+  color: var(--quiet); font-size: 12.5px; font-weight: 550; background: var(--surface-2);
+  border-radius: 9px; padding: 7px 11px; border: 1px solid var(--border); gap: 6px;
+}
+.pyq-samples button:not(.pyq-link) svg { color: var(--mint) }
+.pyq-samples button:nth-child(2) svg { color: #8797ff }
+.pyq-samples button:nth-child(3) svg { color: var(--amber) }
+.pyq-samples .pyq-link { margin-inline-start: 4px }
+.pyq-link[aria-expanded=true] svg, .pyq-provider[aria-expanded=true] svg:last-child { transform: rotate(180deg) }
+.pyq-box { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px }
+.pyq-source-head { margin-top: 4px }
+.pyq-search { flex-wrap: nowrap; padding: 0 10px; width: 200px; height: 36px; border: 1px solid var(--border); border-radius: 9px; background: var(--field); color: var(--muted) }
+.pyq-search input, .pyq-topic-field input { background: transparent; border: 0; color: var(--text); outline: none; padding: 0; flex: 1 }
+.pyq-search input { font-size: 13px }
+.bld-wrap ::placeholder { color: var(--muted); opacity: 1 }
+.pyq-exams { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px }
+.pyq-exams button {
+  display: flex; align-items: center; text-align: left; gap: 10px; font-size: 13px; font-weight: 650; padding: 11px 12px;
+  background: var(--field); color: var(--text); border-radius: 11px; border: 1px solid var(--border); line-height: 1.35;
+}
+.pyq-exams button small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 3px; font-weight: 500; font-variant-numeric: tabular-nums }
+.pyq-tick { flex: none; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid color-mix(in srgb, var(--muted) 62%, transparent) }
+.pyq-exams [aria-pressed=true], .pyq-years [aria-pressed=true] { color: var(--mint); background: var(--wash); border-color: var(--mint) }
+.pyq-exams [aria-pressed=true] .pyq-tick { background: var(--action); border-color: var(--action); color: var(--ink) }
+.pyq-all { justify-self: start; margin-top: -5px }
+.pyq-year-head { border-top: 1px solid var(--border); padding-top: 15px; min-height: 44px }
+.pyq-years { gap: 7px }
+.pyq-years button { min-height: 34px; padding-inline: 10px; font-size: 13px }
+.pyq-box label:not(.pyq-check), .pyq-topics, .pyq-name { display: block; color: var(--quiet); font-size: 12.5px; font-weight: 600 }
+.pyq-box label.pyq-search:not(.pyq-check) { display:flex }
+.pyq-box label > input:not([type=checkbox],[type=search]), .pyq-name input, .pyq-box select, .pyq-topic-field, .bld-preview select {
+  width: 100%; background: var(--field); color: var(--text); font-size: 14px; line-height: 1.35;
+  border: 1px solid var(--edge); border-radius: 10px; display: block; padding: 10px 11px; min-height: 42px; margin-top: 6px;
+}
+.pyq-composer form:focus-within, .pyq-search:focus-within, .pyq-topic-field:focus-within, .pyq-workspace label :is(input[type=number],select):focus, .pyq-name input:focus {
+  outline: 2px solid var(--mint); outline-offset: 1px;
+}
+.pyq-section { display: grid; grid-template-columns: 1fr 1fr 100px auto; align-items: end; gap: 12px }
+.pyq-section + .pyq-section { border-top: 1px solid var(--border); padding-top: 14px }
+.pyq-section label, .pyq-settings label { min-width: 0 }
+.pyq-remove { height: 42px; color: var(--rose); width: 30px }
+.pyq-topics { grid-column: 1/-1 }
+.pyq-topics small { font-size: 12px; font-weight: 400; margin-inline-start: 6px }
+.pyq-topic-field { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; padding: 6px 8px }
+.pyq-topic-field input { min-width: 90px; font-size: 14px; padding: 5px }
+.pyq-topic-field button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; color: var(--mint); border-radius: 6px; background: var(--wash); font-size: 13px; border: 0 }
+.pyq-topic-field button svg { flex: none }
+.pyq-settings { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr 1fr; gap: 12px }
+.pyq-check { cursor: pointer; color: var(--quiet); font-size: 13px; font-weight: 550; gap: 7px }
+.pyq-options { gap: 14px; padding-top: 12px; border-top: 1px solid var(--border) }
+.pyq-check input { color-scheme: light; width: 16px; height: 16px; margin: 0; accent-color: var(--mint) }
+html.dark-mode .pyq-check input { color-scheme: dark }
+.pyq-summary { display: grid; gap: 17px; grid-template-columns: minmax(0,1fr) }
+.pyq-stats { display: flex; justify-content: space-evenly; align-items: center; gap: 14px; padding-block: 3px }
+.pyq-ring { width: 119px; height: 119px; border-radius: 50%; flex: none; display: grid; place-items: center; padding: 8px; background: var(--mint) }
+.pyq-ring div { display: flex; align-items: center; flex-direction: column; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--surface) }
+.pyq-ring b { font-size: 29px; letter-spacing: -.04em; line-height: 1.15 }
+.pyq-stats small, .pyq-bank small { font-size: 12px; color: var(--muted) }
+.pyq-metrics, .pyq-metrics > div { display: grid; gap: 15px }
+.pyq-metrics > div { grid-template-columns: auto 1fr; align-items: center; gap: 10px }
+.pyq-metrics svg { color: var(--muted) }
+.pyq-metrics b { display: block; font-size: 15px; font-variant-numeric: tabular-nums }
+.pyq-legend { display: grid; gap: 9px; font-size: 13px; font-weight: 550 }
+.pyq-legend > div { flex-wrap: nowrap }
+.pyq-legend b { margin-left: auto; white-space: nowrap }
+.pyq-legend i, .pyq-bank span::before { display: inline-block; width: 9px; height: 9px; border-radius: 3px; flex: none }
+.pyq-summary dl { display: grid; gap: 12px; border-block: 1px solid var(--border); padding-block: 15px; font-size: 13px }
+.pyq-summary dt { color: var(--muted) }
+.pyq-summary dd { max-width: 70%; text-align: right; font-weight: 600 }
+.pyq-summary dd span { color: var(--mint) }
+.pyq-summary dd em { color: var(--muted); font-style: normal; margin-inline: 4px }
+.pyq-summary dd strong { color: var(--rose) }
+.pyq-submit { width: 100%; min-height: 46px }
+.pyq-bank h2 { font-size: 16px }
+.pyq-bank p { margin-block: 14px; font-size: 13px }
+.pyq-bank h3 { font-size: 12px; font-weight: 600; margin-bottom: 9px }
+.pyq-bank p b { color: var(--text); font-size: 16px }
+.pyq-split { height: 6px; background: #8595ff; border-radius: 10px; overflow: hidden }
+.pyq-split i { display: block; background: var(--mint); height: 100% }
+.pyq-bank span { font-size: 12px; font-weight: 550; margin-top: 9px; display: inline-flex; align-items: center; gap: 6px }
+.pyq-bank span::before { content: ""; background: var(--mint) }
+.pyq-bank span:last-child::before { background: #8595ff }
+.pyq-bank small { display: block; margin-top: 12px; line-height: 1.55 }
+#builder-library { margin-top: 20px }
+.bld-wrap .bld-preview { border-color: var(--mint) }
+.bld-wrap .bld-preview > *, .bld-wrap .bld-cloud-row > * { min-width: 0 }
+.bld-wrap .bld-launch-opts { max-width: 100% }
+.bld-wrap .bld-src-chips { max-height: 190px; overflow: auto }
+@container builder (max-width: 1030px) {
+  .pyq-exams { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .pyq-settings { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .bld-wrap .sp-card { padding: 18px }
+}
+@media (min-width: 900px) {
+  .sp-main-area .pyq-side { top: 16px }
+}
+@container builder (max-width: 855px) {
+  .pyq-workspace { grid-template-columns: minmax(0,1fr) }
+  .pyq-side { position: static }
+  .pyq-jump { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; font-size: 12px; font-weight: 550; color: var(--quiet); text-decoration: none; padding: 9px 10px; background: var(--field); border-radius: 9px }
+  .pyq-jump span { display: inline-flex; align-items: center; gap: 6px; color: var(--mint) }
+  .pyq-stats { justify-content: center; gap: 32px }
+  .pyq-exams { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .pyq-bank .pyq-between { justify-content: flex-start; gap: 24px }
+}
+@media (max-width: 600px) {
+  .sp-container.bld-wrap { padding: 16px 10px 60px }
+}
+@container builder (max-width: 580px) {
+  .bld-wrap .sp-card { padding: 16px 14px; border-radius: 14px }
+  .pyq-heading { margin-bottom: 16px; gap: 10px }
+  .pyq-links { width: 100%; justify-content: space-between }
+  .pyq-workspace, .pyq-workspace .pyq-main, .pyq-workspace .pyq-side { gap: 12px }
+  .pyq-art { width: 144px; right: -9px }
+  .pyq-composer p { max-width: calc(100% - 78px) }
+  .pyq-composer h2 { font-size: 17px }
+  .pyq-composer textarea { font-size: 16px }
+  .pyq-composer form { padding: 10px 11px }
+  .pyq-composer form > .pyq-between { flex-wrap: nowrap }
+  .pyq-provider { font-size: 12px; overflow: hidden }
+  .pyq-action { flex: none; padding-inline: 10px; font-size: 13px; flex-wrap: nowrap }
+  .pyq-samples, .pyq-years { gap: 6px }
+  .pyq-samples button:not(.pyq-link), .pyq-years button { font-size: 12px; padding: 7px 9px }
+  .pyq-exams { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px }
+  .pyq-exams button { padding: 10px 8px; font-size: 12.5px; gap: 7px }
+  .pyq-search { width: 100% }
+  .pyq-section { grid-template-columns: minmax(0,1fr) 85px 24px; gap: 8px }
+  .pyq-section label:first-child { grid-column: 1/-1 }
+  .pyq-topics small { display: block; margin: 3px 0 }
+  .bld-wrap .bld-cloud-row, .bld-wrap .bld-prev-kpis { gap: 6px }
+  .bld-wrap .bld-lock-banner .sp-btn { width: 100% }
+  .bld-wrap .bld-preset-grid { grid-template-columns: minmax(0,1fr) }
+  .bld-wrap .bld-preset-card { flex-wrap: wrap }
+}
+
+@container builder (max-width: 340px) {
+  .pyq-stats { gap: 12px }
+  .pyq-art { width: 105px }
+  .pyq-composer p { max-width: calc(100% - 57px) }
+  .pyq-composer h2 { font-size: 16px }
+  .pyq-composer form > .pyq-between { flex-wrap: wrap }
+  .pyq-action { width: 100% }
+  .pyq-provider { max-width: 100% }
+  .pyq-section { grid-template-columns: minmax(0,1fr) 80px 24px }
+}
+
+/* Search uses the same prompt and filter controls as the mock editor. */
+.pyq-modes {
+  display: flex; width: fit-content; max-width: 100%; padding: 4px; gap: 4px;
+  margin-bottom: 18px; background: var(--surface); border-radius: 13px; border: 1px solid var(--border);
+}
+.pyq-modes button {
+  display: flex; gap: 8px; justify-content: center; align-items: center; padding: 10px 16px;
+  color: var(--quiet); background: transparent; font-weight: 650; font-size: 14px;
+  border: 0; border-radius: 9px; min-height: 40px;
+}
+.pyq-modes button[aria-pressed=true] { background: var(--action); color: var(--ink) }
+.pyq-modes button:hover:enabled:not([aria-pressed=true]) { color: var(--text); background: var(--surface-2) }
+.pyq-find-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px,30%); gap: 18px }
+.pyq-find-grid .pyq-composer p { max-width: 100% }
+.pyq-find-grid .pyq-composer { display: flex; flex-direction: column }
+.pyq-find-prompt {
+  display: flex; flex-direction: column; flex: 1; margin: 18px 0 14px;
+  padding: 14px; background: var(--field); border-radius: 14px; border: 1px solid var(--edge);
+}
+.pyq-find-prompt:focus-within { outline: 2px solid var(--mint); outline-offset: 1px }
+.pyq-find-prompt textarea { flex: 1; min-height: 82px }
+.pyq-find-scope { align-content: start }
+.pyq-find-scope small, .pyq-find-results p, .pyq-find-results small, .pyq-source {
+  color: var(--quiet); font-size: 13px; line-height: 1.55;
+}
+.pyq-find-scope small { display: block; margin-top: 6px }
+.pyq-find-results { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; scroll-margin-top: 76px }
+.pyq-find-results:not(:empty) { margin-top: 24px }
+.pyq-find-actions {
+  position: sticky; top: 8px; z-index: 3; border: 1px solid var(--edge); border-radius: 14px;
+  padding: 10px 16px; background: var(--surface); box-shadow: 0 6px 22px #0001;
+}
+.pyq-hit { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); align-items: start }
+.pyq-hit[data-selected=true] { border-color: color-mix(in srgb, var(--mint) 40%, var(--border)) }
+.pyq-hit label span { background: var(--wash); color: var(--mint); padding: 3px 8px; font-size: 12px; border-radius: 7px }
+.pyq-hit .pyq-stem, .pyq-hit .pyq-stem p { color: var(--text); font-size: 16px; line-height: 1.65 }
+.pyq-hit .pyq-stem, .pyq-hit li { overflow-x: auto }
+.pyq-hit img { display: block; max-width: 100%; max-height: 380px; height: auto; object-fit: contain; border-radius: 9px }
+.pyq-hit summary {
+  cursor: pointer; display: inline-flex; gap: 6px; align-items: center; color: var(--mint); font-size: 13px; font-weight: 600;
+}
+.pyq-hit details[open] summary svg { transform: rotate(180deg) }
+.pyq-hit ol { margin-bottom: 0; padding: 0; counter-reset: option }
+.pyq-hit li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 4px 0; padding: 10px; background: var(--field); border-radius: 9px }
+.pyq-hit li::before { counter-increment: option; content: counter(option, upper-alpha) "."; font-weight: 650; color: var(--mint) }
+.pyq-source { border-top: 1px solid var(--border); padding-top: 10px }
+@media (max-width: 899px) { .pyq-find-actions { top: 62px } }
+@container builder (max-width: 830px) {
+  .pyq-find-grid { grid-template-columns: minmax(0,1fr); gap: 12px }
+  .pyq-find-scope { grid-template-columns: 1fr 1fr; gap: 10px }
+  .pyq-find-scope > :not(label) { grid-column: 1/-1 }
+  .pyq-find-scope label { min-width: 0 }
+}
+@container builder (max-width: 560px) {
+  .pyq-modes { width: 100% }
+  .pyq-modes button { flex: 1; font-size: 13px; gap: 5px; padding-inline: 4px }
+  .pyq-find-prompt { padding: 11px }
+  .pyq-find-prompt .pyq-action, .pyq-find-prompt .pyq-years { width: 100% }
+  .pyq-find-prompt .pyq-years button { flex: 1 }
+  .pyq-find-actions { padding: 10px }
+  .pyq-find-actions .pyq-links { gap: 8px; justify-content: space-between; width: 100% }
+  .pyq-find-actions .pyq-action { width: auto }
+  .pyq-find-actions .sp-btn { padding-inline: 10px }
+  .pyq-find-results { scroll-margin-top: 86px }
+}

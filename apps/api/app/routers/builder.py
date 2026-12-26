@@ -4,7 +4,7 @@ import hmac
 import json
 import random
 import re
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -29,7 +29,8 @@ from app.services.builder_matcher import (
     match_question_topic,
     question_has_diagram,
 )
-from app.services.catalog_policy import enforce_effective_quiz_access
+from app.services.catalog_policy import _user_has_pkg_access, enforce_effective_quiz_access
+from app.services.question_finder import prepare_search, rank_question
 from app.services.quiz_assembler import LANG_FIELDS, STR_FIELDS, _fill_lang
 from app.services.quiz_assembler import parse_response_stream
 
@@ -475,22 +476,9 @@ async def _get_catalog_index() -> list[dict[str, Any]]:
 
 
 def _user_has_entry_access(entry: dict[str, Any], user: AuthUser) -> bool:
-    if not entry.get("is_paid"):
-        return True
-    if not user.is_paid:
-        return False
-    if not user.active_pkgs:
-        return True
+    # The final per-section check still applies the release date and official pass policy.
     pkg = str(entry.get("pkg") or "").lower()
-    if not pkg:
-        return True
-    if pkg in user.active_pkgs:
-        return True
-    if pkg == "rrb" and "railway" in user.active_pkgs:
-        return True
-    if pkg == "railway" and "rrb" in user.active_pkgs:
-        return True
-    return False
+    return not entry.get("is_paid") or _user_has_pkg_access([pkg] if pkg else [], user)
 
 
 def _expand_topic_terms(topics: list[str]) -> tuple[list[str], list[str]]:
@@ -733,7 +721,7 @@ async def get_builder_facets(user: AuthUser = Depends(require_user)):
         "exams": exams_sorted,
         "years": years_sorted,
         "subjects": SUBJECT_CANONICAL,
-        "topicsBySubject": {k: sorted(v)[:80] for k, v in topics_by_subj.items()},
+        "topicsBySubject": {k: sorted(v) for k, v in topics_by_subj.items()},
         "totalCatalogTests": len(index),
     }
 
@@ -983,9 +971,77 @@ def _question_matches_section(
     return match_question_topic(q, topic_terms, stem_phrases, stem_en_lower=stem_en_lower)
 
 
+FIND_BATCH = 60
+FIND_LIMIT = 25
+
+
+class FindQuestionsReq(BaseModel):
+    query: str = Field(..., min_length=2, max_length=600)
+    mode: Literal["exact", "similar"] = "similar"
+    concepts: list[str] = Field(default_factory=list)
+    exam: str = Field(default="", max_length=60)
+    year: str = Field(default="", max_length=4)
+    offset: int = Field(default=0, ge=0)
+
+
+def _finder_filters(req: FindQuestionsReq) -> tuple[list[str], list[str]]:
+    exams = [req.exam] if req.exam else []
+    years = [req.year] if req.year else []
+    if req.mode == "similar":
+        # Don't interpret a year mentioned in a history question as an exam date.
+        exam_ref = re.search(
+            r"\b(?:(?:ssc\s+)?(?:cgl|chsl|mts|cpo|steno|gd)|ssc\s+je|(?:rrb\s+)?(?:ntpc(?:\s+(?:ug|graduate))?|group[ -]d|alp)|rrb\s+je)\b"
+            r"(?:\s*[-,·]?\s*(?:tier[ -]?[12i]+\s+)?(20[12]\d)\b)?",
+            req.query, re.I,
+        )
+        if exam_ref:
+            if not exams:
+                name = exam_ref.group(0).lower()
+                exams = ["gd"] if re.search(r"\bgd\b", name) else _deterministic_parse_prompt(name).exams
+            if not years and exam_ref.group(1):
+                years = [exam_ref.group(1)]
+    return exams, years
+
+
+def _finder_paper_score(entry: dict[str, Any], hints: set[str], topics: set[str]) -> int:
+    # Titles help order the search, but only matching question text/metadata produces a hit.
+    title = f"{entry['topic_l']} {entry['title'].lower()}"
+    words = set(re.findall(r"[a-z0-9]+|[\u0900-\u097f]+", title))
+    score = 10 * len(words & hints)
+    if any(t in title for t in topics):
+        score += 15
+    if entry["kind"] == "full":
+        score += 4
+    return score
+
+
+@router.post("/find")
+async def find_questions(req: FindQuestionsReq, user: AuthUser = Depends(require_user)):
+    await enforce_rate_limit("builder_find", user.id, limit=12, window_sec=60.0)
+    req.query = req.query.strip()
+    if len(req.query) < 2 or not any(c.isalnum() for c in req.query):
+        raise HTTPException(status_code=400, detail="Enter a question fragment or describe a problem.")
+    if len(req.concepts) > 6 or any(len(c) > 80 for c in req.concepts):
+        raise HTTPException(status_code=400, detail="Use up to six short search phrases.")
+    if req.mode == "exact":
+        req.concepts = []
+    exams, years = _finder_filters(req)
+    correct, penalty = infer_marking_scheme(exams, req.query.lower())
+    bp = QuizBlueprint(
+        title=f"PYQ practice · {req.query[:80]}", exams=exams, years=years, shuffle=False,
+        correctScore=correct, negativeScore=penalty,
+        sections=[BlueprintSection(name="Matches", count=FIND_LIMIT)],
+    )
+    return await _assemble_mock(bp, user, req)
+
+
 @router.post("/generate")
 async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_user)):
     await enforce_rate_limit("builder_generate", user.id, limit=12, window_sec=60.0)
+    return await _assemble_mock(bp, user)
+
+
+async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestionsReq | None = None):
     if not bp.sections:
         raise HTTPException(status_code=400, detail="Add at least one section to generate a test.")
 
@@ -1024,6 +1080,15 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
     match_breakdown = {"topic": 0, "stem": 0}
     sem = asyncio.Semaphore(24)
 
+    paper_info: dict[str, Any] = {}
+    if finder:
+        search = prepare_search(finder.query, finder.mode, finder.concepts)
+        prompt = " ".join([finder.query, *finder.concepts]).lower()
+        topics = set(detect_topics_in_prompt(prompt))
+        hints = set(re.findall(r"[a-z]{4,}|[\u0900-\u097f]{3,}", prompt))
+        hints -= {"find", "question", "questions", "asked", "show", "from", "with", "where", "that", "this", "type"}
+        paper_info = {"offset": finder.offset, "exams": bp.exams, "years": bp.years, "missingPacks": 0}
+
     for s_idx, sec in enumerate(bp.sections):
         sec_title = sec.name.strip() or f"Section {s_idx + 1}"
         while sec_title in sections_out:
@@ -1035,11 +1100,16 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
         # unpicked candidate stays available to later sections.
         sec_seen_quids: set[str] = set()
         sec_seen_stems: set[str] = set()
-        cand_keys: dict[int, tuple[str, str]] = {}
+        cand_keys: dict[int, tuple[str, str, str, list[str]]] = {}
         scored_allowed: list[tuple[int, dict[str, Any]]] = []
 
         for entry in index:
-            sc = _score_candidate_entry(entry, exams_set, years_set, sec, topic_terms, excluded_set)
+            if finder:
+                if (exams_set and entry["exam"] not in exams_set) or (years_set and entry["year"] not in years_set):
+                    continue
+                sc = _finder_paper_score(entry, hints, topics)
+            else:
+                sc = _score_candidate_entry(entry, exams_set, years_set, sec, topic_terms, excluded_set)
             if sc < 0:
                 continue
             if _user_has_entry_access(entry, user):
@@ -1059,11 +1129,19 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                 if sc >= 0 and _user_has_entry_access(entry, user):
                     scored_allowed.append((sc - 15, entry))
 
-        scored_allowed.sort(key=lambda x: (-x[0], -x[1]["qs"]))
-        # Never truncate exact chapter-topic matches; scan generously across full/subject papers too
-        exact_chapter_entries = [e for sc, e in scored_allowed if sc >= 140]
-        other_entries = [e for sc, e in scored_allowed if sc < 140]
-        chosen_entries = exact_chapter_entries + other_entries[:240]
+        if finder:
+            # Deterministic pages keep the search bounded even with no exam filter.
+            scored_allowed.sort(key=lambda x: (-x[0], x[1]["year"] == "all", -int(x[1]["year"]) if x[1]["year"].isdigit() else 0, x[1]["test_id"]))
+            end = finder.offset + FIND_BATCH
+            chosen_entries = [entry for _, entry in scored_allowed[finder.offset:end]]
+            paper_info["previousOffset"] = max(0, finder.offset - FIND_BATCH)
+            paper_info["nextOffset"] = end if end < len(scored_allowed) else None
+            paper_info["batchSize"] = len(chosen_entries)
+        else:
+            scored_allowed.sort(key=lambda x: (-x[0], -x[1]["qs"]))
+            exact_chapter_entries = [e for sc, e in scored_allowed if sc >= 140]
+            other_entries = [e for sc, e in scored_allowed if sc < 140]
+            chosen_entries = exact_chapter_entries + other_entries[:240]
         total_tests_matched += len(scored_allowed)
 
         if not chosen_entries:
@@ -1090,8 +1168,6 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
             man_packs = list(man.get("pack_keys") or [])
             tid_meta[entry["test_id"]] = {
                 "pack_keys": man_packs,
-                "is_paid": bool(entry.get("is_paid")),
-                "pkg": str(entry.get("pkg") or ""),
             }
             for pk in man_packs:
                 pack_keys.add(pk)
@@ -1111,6 +1187,8 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
         qmeta: dict[str, tuple[str, bool, str]] = {}
         for pk, pd in loaded_pairs:
             if not pd:
+                if finder:
+                    paper_info["missingPacks"] += 1
                 continue
             qbank.update(pd)
             cached = _PACK_META_CACHE.get(pk)
@@ -1155,6 +1233,7 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
         # Extract strictly matching candidate questions
         candidates: list[tuple[float, int, dict[str, Any], str, str, str]] = []
         avail_by_tid: dict[str, int] = {}
+        ranks: dict[str, int] = {}
         for entry, man, part_sec in valid_mans:
             tid = entry["test_id"]
             is_exact_chapter_paper = (entry["kind"] == "chapter" or bool(entry["topic"])) and bool(topic_terms)
@@ -1164,7 +1243,7 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                     continue
                 # Same paid / release-date rules as opening the test directly
                 try:
-                    await enforce_effective_quiz_access(tid, man, user, s_name)
+                    access_type, access_pkgs = await enforce_effective_quiz_access(tid, man, user, s_name)
                 except HTTPException as exc:
                     if exc.status_code == 402 and tid not in locked_test_ids:
                         locked_test_ids.add(tid)
@@ -1194,7 +1273,13 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                     if bp.onlyWithDiagram and not has_diag:
                         continue
 
-                    if is_exact_chapter_paper and (sec.subject == "ALL" or norm_s == sec.subject or {norm_s, sec.subject} <= {"Science", "General Awareness"}):
+                    if finder:
+                        if quid not in ranks:
+                            ranks[quid] = rank_question(search, body)
+                        if not ranks[quid]:
+                            continue
+                        match_kind = "exact" if ranks[quid] == 100 else "similar"
+                    elif is_exact_chapter_paper and (sec.subject == "ALL" or norm_s == sec.subject or {norm_s, sec.subject} <= {"Science", "General Awareness"}):
                         match_kind = "topic"
                     else:
                         match_kind = _question_matches_section(
@@ -1224,7 +1309,7 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                             continue
                         priority = 2.0 if peer_acc is not None else 0.5
 
-                    stem_fp = stem_l[:140]
+                    stem_fp = stem_l if finder else stem_l[:140]
                     if stem_fp and (stem_fp in global_seen_stems or stem_fp in sec_seen_stems):
                         continue
 
@@ -1249,9 +1334,13 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
                     }
                     # Exact topic tag matches always rank ahead of stem-phrase matches
                     rank_tier = 2 if match_kind == "topic" else (1 if match_kind == "all" else 0)
+                    if finder:
+                        rank_tier = ranks[quid]
+                        q_out["sourceExam"] = entry["exam"]
+                        q_out["sourceYear"] = entry["year"]
                     candidates.append((priority, rank_tier, q_out, tid, entry["title"], match_kind))
                     avail_by_tid[tid] = avail_by_tid.get(tid, 0) + 1
-                    cand_keys[id(q_out)] = (quid, stem_fp)
+                    cand_keys[id(q_out)] = (quid, stem_fp, access_type, access_pkgs)
                     sec_seen_quids.add(quid)
                     if stem_fp:
                         sec_seen_stems.add(stem_fp)
@@ -1266,7 +1355,10 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
         limit_cnt = 500 if bp.returnAll else sec.count
         picked = candidates[:limit_cnt]
         for _p in picked:
-            p_quid, p_stem = cand_keys.get(id(_p[2]), ("", ""))
+            p_quid, p_stem, access_type, access_pkgs = cand_keys[id(_p[2])]
+            if access_type == "paid":
+                any_paid_picked = True
+                used_paid_pkgs.update(access_pkgs)
             if p_quid:
                 global_seen_quids.add(p_quid)
             if p_stem:
@@ -1293,15 +1385,11 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
             tm = tid_meta.get(tid)
             if tm:
                 used_pack_keys.update(tm["pack_keys"])
-                if tm["is_paid"]:
-                    any_paid_picked = True
-                    if tm["pkg"]:
-                        used_paid_pkgs.add(tm["pkg"])
 
         sections_out[sec_title] = sec_qs
         section_order.append(sec_title)
         total_matched += len(sec_qs)
-        if not bp.returnAll and len(sec_qs) < sec.count:
+        if not finder and not bp.returnAll and len(sec_qs) < sec.count:
             warnings.append(
                 f"{sec_title}: found {len(sec_qs)} exact matching PYQs of {sec.count} requested (no unrelated chapters added)."
             )
@@ -1312,11 +1400,11 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
         duration_sec = max(300, total_matched * 45)
 
     status = "ready"
-    if total_matched == 0 and locked_test_ids:
+    if total_matched == 0 and locked_test_ids and (not finder or not total_tests_matched):
         status = "locked"
     elif total_matched == 0:
         status = "empty"
-    elif not bp.returnAll and total_matched < total_requested:
+    elif not finder and not bp.returnAll and total_matched < total_requested:
         status = "partial"
 
     meta_obj: dict[str, Any] = {
@@ -1363,6 +1451,8 @@ async def generate_ai_mock(bp: QuizBlueprint, user: AuthUser = Depends(require_u
             "lockedTestsCount": len(locked_test_ids),
             "lockedQsEstimate": locked_qs_est,
             "lockedPkgs": sorted(locked_pkgs),
+            **({"search": paper_info} if finder else {}),
+            "totalSourcesUsed": len(sources_used),
             "sourcesUsed": sorted(sources_used.values(), key=lambda x: -x["picked"])[:40],
             "warnings": warnings,
         },
@@ -1376,6 +1466,7 @@ class SaveCustomMockReq(BaseModel):
     manifest: dict[str, Any] = Field(default_factory=dict)
     totalQuestions: int = 0
     isPinned: bool = False
+    selectedIds: list[str] | None = None
 
 
 class PatchCustomMockReq(BaseModel):
@@ -1475,13 +1566,26 @@ async def save_custom_mock(body: SaveCustomMockReq, user: AuthUser = Depends(req
     new_id = f"CUSTOM-{uuid4().hex[:10].upper()}"
     meta = dict(manifest.get("meta") or {})
     meta.pop("_builder_sig", None)
+    if body.selectedIds is not None:
+        # Filter the verified server-issued list. Never accept replacement question or pack IDs.
+        selected = set(body.selectedIds)
+        matches = sections.get("Matches")
+        if not selected or len(selected) > FIND_LIMIT or not isinstance(matches, list) or len(sections) != 1:
+            raise HTTPException(status_code=400, detail="Select questions from one search result.")
+        rows = [row for row in matches if row[0] in selected]
+        if len(rows) != len(selected):
+            raise HTTPException(status_code=400, detail="The selection no longer matches. Search again.")
+        sections = {"Matches": rows}
+        manifest["sections"] = sections
+        meta["total_questions"] = len(rows)
+        meta["duration_seconds"] = max(300, len(rows) * 45)
     meta["id"] = new_id
     meta["title"] = (body.title or meta.get("title") or new_id)[:120]
     meta["attemptsKey"] = "ai-builder"
     manifest["meta"] = meta
     manifest["pack_keys"] = pack_keys
 
-    q_total = body.totalQuestions or sum(len(v if isinstance(v, list) else v.get("questions", [])) for v in sections.values())
+    q_total = sum(len(v if isinstance(v, list) else v.get("questions", [])) for v in sections.values())
 
     await db.insert(
         "custom_mocks",

@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { callAiChat } from "@/lib/ai-client";
+import { apiJson } from "@/lib/api";
+import BuilderPage from "./page";
+
+vi.mock("@/lib/api", () => ({ apiJson: vi.fn() }));
+vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => ({ id: "test" }) }));
+vi.mock("@/lib/ai-client", () => ({ loadAiConfig: () => ({}), getActiveProvider: () => null, getActiveBuiltinId: () => "pollinations", callAiChat: vi.fn() }));
+vi.mock("@/components/ai/AiSettingsModal", () => ({ AiSettingsModal: () => null }));
+vi.mock("@/components/ai/FreeAiProviderStrip", () => ({
+  FreeAiProviderStrip: () => null, useAiShortLabel: () => "Test AI",
+}));
+
+const facets = {
+  isPaid: false, activePkgs: [], years: ["2026", "2025"], subjects: ["Maths", "Science"],
+  topicsBySubject: { Maths: ["Ratio", "Profit and Loss"], Science: ["Motion"] },
+  exams: ["cgl","chsl","mts","cpo","ntpc-ug","group-d","alp"].map(id => ({
+    id, label: id.toUpperCase(), board: "exam", freeTests: 3, paidTests: 2,
+  })), totalCatalogTests: 35,
+};
+
+const api = vi.mocked(apiJson);
+function bodyFor(url: string) {
+  const call = api.mock.calls.find(([path]) => path === url);
+  return JSON.parse(String(call?.[1]?.body));
+}
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
+  window.history.replaceState(null, "", "/builder");
+  vi.mocked(callAiChat).mockReset();
+  api.mockReset();
+  api.mockImplementation(async (path, init) => {
+    if (path === "/builder/facets") return facets;
+    if (path === "/builder/saved") return { items: [] };
+    if (path === "/builder/save") return { id: "test-1", isPinned: true };
+    if (path === "/builder/find") {
+      const { offset } = JSON.parse(String(init?.body));
+      return {
+        quiz: { meta: { title: "PYQ practice" }, sections: { Matches: [1, 2].map(n => ({
+          id: "q" + n, question: { en: "A train crosses a platform " + n, hi: "हिन्दी प्रश्न " + n },
+          sourceTitle: "Shift " + n, sourceExam: "cgl", sourceYear: "2026", matchType: "exact",
+          option_1: { en: "120 m" },
+        })) } }, manifest: { id: "matches" },
+        report: { totalTestsMatched: 72, totalTestsScanned: 60, totalPoolMatched: 2, lockedTestsCount: 0,
+          search: { exams: [], years: [], offset, nextOffset: offset ? null : 60, previousOffset: 0, batchSize: 60 } },
+      };
+    }
+    if (path === "/builder/parse") return {
+      usedAi: false,
+      blueprint: { title: "Full mock", exams: ["alp"], years: [], difficulty: "all",
+        shuffle: true, onlyMistakes: false, excludeAttempted: false, durationMinutes: 10,
+        correctScore: 1, negativeScore: 0.33,
+        sections: [{ name: "Science", subject: "Science", topics: [], count: 10 }] },
+    };
+    if (path === "/builder/generate") {
+      const draft = JSON.parse(String(init?.body));
+      return { status: "ready", manifest: { id: "sample" },
+        quiz: { meta: { title: draft.title, duration_seconds: 600, section_order: ["A"] },
+          sections: { A: [{ id: "q1", question: { en: "Question text" }, matchType: "all" }] } },
+        report: { totalRequested: 10, totalMatched: 10, totalTestsScanned: 3, totalTestsMatched: 8,
+          totalSourcesUsed: 5, sourcesUsed: [], lockedTestsCount: 0, warnings: [] } };
+    }
+    throw Error("Unexpected request");
+  });
+});
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+it("keeps selected exams visible and posts the edited filters and topics", async () => {
+  render(<BuilderPage />);
+  await screen.findByText("Show all 7 exams");
+  expect(screen.queryByRole("button", { name: /ALP/ })).toBeNull();
+  const search = screen.getByLabelText("Search exams");
+  fireEvent.change(search, { target: { value: "alp" } });
+  fireEvent.click(screen.getByRole("button", { name: /ALP/ }));
+  fireEvent.change(search, { target: { value: "" } });
+  expect(screen.getByRole("button", { name: /ALP/ }).closest("button")?.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByText("Clear years"));
+  fireEvent.click(screen.getByRole("button", { name: "2025" }));
+  fireEvent.change(screen.getByLabelText("Add topic"), { target: { value: "Ratio, ratio, Tax" } });
+  fireEvent.click(screen.getByLabelText("Remove Tax"));
+  fireEvent.click(screen.getByText("Skip attempted"));
+  fireEvent.click(screen.getByText("My mistakes only"));
+  fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "45" } });
+  fireEvent.click(screen.getByText("Build from filters"));
+  await screen.findByText(/Some candidate papers/);
+  expect(bodyFor("/builder/generate")).toMatchObject({
+    exams: ["cgl", "alp"], years: ["2025"], onlyMistakes: true, excludeAttempted: false,
+    durationMinutes: 45, sections: [{ topics: ["profit and loss", "Ratio"] }],
+  });
+});
+
+it("waits for an explicit AI build, previews the result and clears it after edits", async () => {
+  render(<BuilderPage />);
+  await screen.findByText("Show all 7 exams");
+  fireEvent.click(screen.getByText("CGL full mock"));
+  expect(api.mock.calls.some(([path]) => path === "/builder/parse")).toBe(false);
+  fireEvent.click(screen.getByText("Build with AI"));
+  await screen.findByText("Full mock");
+  expect(bodyFor("/builder/parse").prompt).toContain("Tier 1");
+  expect(bodyFor("/builder/generate").exams).toEqual(["alp"]);
+  fireEvent.click(screen.getByText(/Preview Qs/));
+  expect(screen.getByText("No topic filter")).toBeTruthy();
+  fireEvent.click(screen.getByText("Save to Cloud"));
+  await screen.findByText(/Saved to Cloud/);
+  expect(bodyFor("/builder/save").manifest.id).toBe("sample");
+  fireEvent.click(screen.getByText("Add section"));
+  expect(screen.queryByText(/Start Test/)).toBeNull();
+  expect(screen.getByLabelText("Requested questions").textContent).toBe("35");
+});
+
+it("allows a retry after catalogue failure and keeps free plan information visible", async () => {
+  api.mockImplementationOnce(async () => ({ items: [] })).mockRejectedValueOnce(Error("Catalogue offline"));
+  render(<BuilderPage />);
+  fireEvent.click(await screen.findByText("Retry"));
+  await screen.findByText(/Free plan/);
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(screen.getByText("Reset filters"));
+  expect(screen.getByText("Any exam")).toBeTruthy();
+  expect(screen.getByText("21 free")).toBeTruthy();
+});
+
+it("invalidates the old result before a pending topic commits on blur", async () => {
+  render(<BuilderPage />);
+  await screen.findByText("Show all 7 exams");
+  fireEvent.click(screen.getByText("Build from filters"));
+  await screen.findByText(/Start Test/);
+  const topic = screen.getByLabelText("Add topic");
+  fireEvent.change(topic, { target: { value: "Ratio" } });
+  expect(screen.queryByText(/Start Test/)).toBeNull();
+  fireEvent.blur(topic);
+  expect(screen.getByLabelText("Remove Ratio")).toBeTruthy();
+});
+
+it("bypasses AI for exact text and saves just the checked hits", async () => {
+  render(<BuilderPage/>);
+  await screen.findByText("Show all 7 exams");
+  fireEvent.click(screen.getByText("Find questions"));
+  fireEvent.click(screen.getByText("Exact wording"));
+  fireEvent.change(screen.getByLabelText("Search question text"), { target: { value: "crosses a platform" } });
+  fireEvent.change(screen.getByLabelText("Exam"), { target: { value: "cgl" } });
+  fireEvent.click(screen.getByText("Search PYQs"));
+  await screen.findByText("2 matching questions");
+  expect(callAiChat).not.toHaveBeenCalled();
+  expect(bodyFor("/builder/find")).toMatchObject({ exam: "cgl", mode: "exact", concepts: [] });
+  fireEvent.click(screen.getByText("हिन्दी"));
+  await screen.findByText("हिन्दी प्रश्न 2");
+  fireEvent.click(screen.getByLabelText("Select question 1"));
+  expect(screen.getByText("Practice (1)")).toBeTruthy();
+  fireEvent.click(screen.getByText("Save test"));
+  await screen.findByText("Saved");
+  expect(bodyFor("/builder/save")).toMatchObject({ selectedIds: ["q2"], manifest: { id: "matches" }, totalQuestions: 1 });
+});
+
+it("uses only short AI search phrases and reuses them for the next batch", async () => {
+  vi.mocked(callAiChat).mockResolvedValue({ reply: '["train passes platform", null, "train passes platform"]', provider: "test", model: "test" });
+  render(<BuilderPage/>);
+  await screen.findByText("Show all 7 exams");
+  fireEvent.click(screen.getByText("Find questions"));
+  fireEvent.click(screen.getByText("A train crosses a platform"));
+  fireEvent.click(screen.getByText("Search PYQs"));
+  fireEvent.click(await screen.findByText("Search next papers"));
+  await screen.findByText("Previous papers");
+  expect(callAiChat).toHaveBeenCalledTimes(1);
+  expect(bodyFor("/builder/find")).toMatchObject({ mode: "similar", concepts: ["train passes platform"] });
+  const pages = api.mock.calls.filter(([path]) => path === "/builder/find");
+  expect(JSON.parse(String(pages[1][1]?.body)).offset).toBe(60);
+});
+
+it("still searches when the provider fails", async () => {
+  vi.mocked(callAiChat).mockRejectedValue(Error("Unavailable"));
+  render(<BuilderPage/>);
+  await screen.findByText("Show all 7 exams");
+  fireEvent.click(screen.getByText("Find questions"));
+  fireEvent.click(screen.getByText("Two successive discounts"));
+  fireEvent.click(screen.getByText("Search PYQs"));
+  await screen.findByText(/Searched with keywords/);
+  expect(bodyFor("/builder/find").concepts).toEqual([]);
+});

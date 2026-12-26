@@ -435,7 +435,8 @@ async def enforce_effective_quiz_access(
     man: dict[str, Any],
     user: AuthUser,
     resolved_section: str | None = None,
-) -> None:
+) -> tuple[str, list[str]]:
+    """Enforce access and return the resolved policy for derivative tests."""
     meta = man.get("meta") or {}
     live_from_raw = meta.get("live_from")
     if live_from_raw:
@@ -456,7 +457,7 @@ async def enforce_effective_quiz_access(
         from app.services.attempt_scoring import enforce_quiz_access
 
         enforce_quiz_access(man, user)
-        return
+        return _meta_effective_type(meta), _normalize_pkg_list(meta.get("pkg"))
 
     base_id = str(meta.get("id") or clean_q)
     effective_id = clean_q
@@ -520,3 +521,4 @@ async def enforce_effective_quiz_access(
             detail="Premium pass required",
             headers={"X-SP-Pkg": ",".join(req_pkgs)},
         )
+    return eff_type, req_pkgs

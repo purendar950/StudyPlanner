@@ -270,7 +270,7 @@ class BuilderPoolTests(unittest.IsolatedAsyncioTestCase):
             patch("app.routers.builder._user_has_entry_access", return_value=True),
             patch("app.routers.builder._load_manifest_for_quiz", AsyncMock(return_value=(man, None))),
             patch("app.routers.builder.b2_storage.get_json", AsyncMock(return_value=pack)),
-            patch("app.routers.builder.enforce_effective_quiz_access", AsyncMock()),
+            patch("app.routers.builder.enforce_effective_quiz_access", AsyncMock(return_value=("free", []))),
             patch("app.routers.builder._question_matches_section", return_value="all"),
         ):
             res = await generate_ai_mock(bp, user=_user("u-b"))

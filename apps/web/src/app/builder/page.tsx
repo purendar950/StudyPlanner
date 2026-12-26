@@ -1,7 +1,11 @@
 "use client";
 
+import "./builder.css";
+import { QuestionFinder } from "./QuestionFinder";
+import { PaperArt } from "./PaperArt";
+import { TopicField } from "./TopicField";
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
@@ -9,7 +13,8 @@ import {
   Cloud,
   Crown,
   Eye,
-  Filter,
+  ArrowRight, Calculator, Check, ChevronDown, Clock3, Database, FileText, Layers3,
+  ListChecks, Search, Settings2, SlidersHorizontal, Target, TrainFront,
   Image as ImageIcon,
   Lock,
   Pin,
@@ -89,6 +94,7 @@ interface GenerateReport {
   returnAll?: boolean;
   totalTestsScanned?: number;
   totalTestsMatched?: number;
+  totalSourcesUsed?: number;
   matchBreakdown?: { topic: number; stem: number };
   lockedTestsCount: number;
   lockedQsEstimate: number;
@@ -134,31 +140,16 @@ interface SavedPreset {
 const PRESETS_KEY = "sp_builder_presets_v1";
 
 const EXAMPLE_PROMPTS = [
-  {
-    label: "Profit & Loss · SSC CGL 2026 (30 Qs)",
-    prompt: "Make 30 questions of Profit and Loss from SSC CGL 2026",
-  },
-  {
-    label: "SSC CGL Tier-1 Full Mock (2025–2026 · 100 Qs)",
-    prompt: "100 question SSC CGL Tier 1 full mock from 2025-2026 in 60 mins",
-  },
-  {
-    label: "Hard Trigonometry & Geometry (CHSL 2024–25)",
-    prompt: "25 hard Trigonometry and Geometry questions from SSC CHSL 2024 to 2025",
-  },
-  {
-    label: "Current Affairs 2026 + Polity (30 Qs)",
-    prompt: "30 Current Affairs 2026 and Polity questions",
-  },
-  {
-    label: "Railway NTPC + Group D Science & Maths (40 Qs)",
-    prompt: "40 hard Science and Maths questions from NTPC and Group D 2024-2026",
-  },
-  {
-    label: "My Weak & Mistaken Questions Drill (25 Qs)",
-    prompt: "25 mistake questions I got wrong across SSC CGL and CHSL",
-  },
+  { label: "Profit & loss", prompt: "Create a 30-question SSC CGL 2026 test on profit and loss." },
+  { label: "CGL full mock", prompt: "100 question SSC CGL Tier 1 full mock from 2025-2026 in 60 mins" },
+  { label: "Railway science", prompt: "40 Science questions from NTPC and Group D 2024-2026" },
+  { label: "CHSL geometry", prompt: "25 hard Trigonometry and Geometry questions from SSC CHSL 2024 to 2025" },
+  { label: "Current affairs", prompt: "30 Current Affairs 2026 and Polity questions" },
+  { label: "My mistakes", prompt: "25 mistake questions I got wrong across SSC CGL and CHSL" },
 ];
+
+const FEATURED_EXAMS = ["cgl", "chsl", "mts", "cpo", "ntpc-ug", "group-d"];
+const colors = ["var(--emerald)", "#8797ff", "#fbbf56", "#d192ff", "#40bdf0", "#fb8099"];
 
 function defaultBlueprint(): QuizBlueprint {
   return {
@@ -179,21 +170,28 @@ function defaultBlueprint(): QuizBlueprint {
 function AiBuilderInner() {
   const aiShortLabel = useAiShortLabel();
   const [authNeeded, setAuthNeeded] = useState(false);
+  const [profileId, setProfileId] = useState("");
   const [loadingFacets, setLoadingFacets] = useState(true);
   const [facets, setFacets] = useState<BuilderFacetsResponse | null>(null);
 
-  const [prompt, setPrompt] = useState("Make 30 questions of Profit and Loss from SSC CGL 2026");
-  const [blueprint, setBlueprint] = useState<QuizBlueprint>(defaultBlueprint);
+  const [prompt, setPrompt] = useState(EXAMPLE_PROMPTS[0].prompt);
+  const [blueprint, setDraft] = useState<QuizBlueprint>(defaultBlueprint);
   const [parseInfo, setParseInfo] = useState<string>("");
   const [parsing, setParsing] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState<GenerateResponse | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  const toastTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const [iface, setIface] = useState<TestInterfaceMode>("tcs");
   const [runMode, setRunMode] = useState<TestRunMode>("practice_notimer");
-  const [showFilters, setShowFilters] = useState(true);
+  const [morePrompts, setMorePrompts] = useState(false);
+  const [showProviders, setShowProviders] = useState(false);
+  const [allExams, setAllExams] = useState(false);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const filtersRef = useRef<HTMLElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
   const [examSearch, setExamSearch] = useState("");
   const [presets, setPresets] = useState<SavedPreset[]>([]);
   const [savedMocks, setSavedMocks] = useState<SavedCustomMockItem[]>([]);
@@ -202,10 +200,51 @@ function AiBuilderInner() {
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [showQPreview, setShowQPreview] = useState(false);
 
+  const [finding, setFinding] = useState(false);
+  const [finderOpen, setFinderOpen] = useState(false);
+  const busy = parsing || generating || savingCloud || finding;
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "find") setFinderOpen(true);
+  }, []);
+  function switchMode(open: boolean) {
+    setFinderOpen(open);
+    const url = new URL(window.location.href);
+    if (open) url.searchParams.set("mode", "find");
+    else url.searchParams.delete("mode");
+    url.hash = "";
+    window.history.replaceState(window.history.state, "", url);
+  }
+  function clearResult() {
+    setToast("");
+    setResult(null);
+    setSavedMockId("");
+    setParseInfo("");
+    setShowQPreview(false);
+    setError("");
+  }
+  function setBlueprint(next: Parameters<typeof setDraft>[0]) {
+    setDraft(next);
+    clearResult();
+  }
+  function change(patch: Partial<QuizBlueprint>) {
+    setBlueprint(prev => ({ ...prev, ...patch }));
+  }
+  function clearSources() {
+    change({ exams: [], years: [], excludedTests: [] });
+    setExamSearch("");
+    setAllExams(false);
+  }
+  useEffect(() => {
+    if (result || error) resultRef.current?.scrollIntoView?.({ block: "start" });
+  }, [result, error]);
+
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(""), 2600);
+    clearTimeout(toastTimeout.current);
+    toastTimeout.current = setTimeout(() => setToast(""), 2600);
   };
+
+  useEffect(() => () => clearTimeout(toastTimeout.current), []);
 
   useEffect(() => {
     try {
@@ -222,26 +261,25 @@ function AiBuilderInner() {
   }, []);
 
   const fetchFacets = useCallback(async () => {
-    if (!getLocalProfile()) {
+    const profile = getLocalProfile();
+    setProfileId(profile?.id || "");
+    if (!profile) {
       setAuthNeeded(true);
       setLoadingFacets(false);
       return;
     }
     setAuthNeeded(false);
+    setError("");
     setLoadingFacets(true);
     try {
-      const [res, savedRes] = await Promise.all([
-        apiJson<BuilderFacetsResponse>("/builder/facets"),
-        apiJson<{ items?: SavedCustomMockItem[] }>("/builder/saved").catch(() => ({ items: [] })),
-      ]);
-      setFacets(res);
-      setSavedMocks(savedRes.items || []);
+      void fetchSavedMocks();
+      setFacets(await apiJson<BuilderFacetsResponse>("/builder/facets"));
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to load database catalog index.");
     } finally {
       setLoadingFacets(false);
     }
-  }, []);
+  }, [fetchSavedMocks]);
 
   useEffect(() => {
     fetchFacets();
@@ -298,7 +336,7 @@ function AiBuilderInner() {
           stem: stem.length > 220 ? `${stem.slice(0, 220)}…` : stem,
           topic: String(q.topic || sn),
           sourceTitle: String(q.sourceTitle || q.quiz_id || ""),
-          matchType: String(q.matchType || "topic"),
+          matchType: String(q.matchType || "all"),
           hasDiagram: Boolean(q.hasDiagram),
         });
       }
@@ -312,7 +350,6 @@ function AiBuilderInner() {
         ? {
             ...blueprint,
             returnAll: true,
-            sections: blueprint.sections.map((s) => ({ ...s, count: 500 })),
           }
         : {
             ...blueprint,
@@ -345,6 +382,8 @@ function AiBuilderInner() {
   const generateFromBlueprint = useCallback(
     async (bp: QuizBlueprint, broaden = false) => {
       setGenerating(true);
+      setResult(null);
+      setShowQPreview(false);
       setSavedMockId("");
       setError("");
       try {
@@ -354,7 +393,7 @@ function AiBuilderInner() {
         });
         setResult(res);
         if (res.status === "ready") {
-          showToast(`Built ${res.report.totalMatched} real DB PYQs!`);
+          showToast(`Test ready · ${res.report.totalMatched} questions`);
         } else if (res.status === "partial") {
           showToast(`Found ${res.report.totalMatched} of ${res.report.totalRequested} matching PYQs`);
         }
@@ -367,13 +406,11 @@ function AiBuilderInner() {
     []
   );
 
-  const handleParseAndBuild = async (overridePrompt?: string) => {
-    const text = (overridePrompt ?? prompt).trim();
-    if (!text) return;
-    if (overridePrompt) setPrompt(overridePrompt);
+  const handleParseAndBuild = async () => {
+    const text = prompt.trim();
+    if (!text || busy) return;
     setParsing(true);
-    setError("");
-    setParseInfo("");
+    clearResult();
     try {
       const cfg = loadAiConfig();
       const customProv = getActiveProvider(cfg);
@@ -394,6 +431,7 @@ function AiBuilderInner() {
             : null,
         }),
       });
+      setExamSearch("");
       setBlueprint(res.blueprint);
       setParseInfo(res.usedAi ? `Planned with ${aiShortLabel}` : "Parsed with StudyPlanner Query Engine");
       await generateFromBlueprint(res.blueprint, false);
@@ -535,138 +573,42 @@ function AiBuilderInner() {
     );
   }
 
-  return (
-    <div className="sp-container bld-wrap">
-      {toast && <div className="sp-toast">{toast}</div>}
+  const selected = facets?.exams.filter(ex => !blueprint.exams.length || blueprint.exams.includes(ex.id)) ?? [];
+  const free = selected.reduce((sum, ex) => sum + ex.freeTests, 0);
+  const paid = selected.reduce((sum, ex) => sum + ex.paidTests, 0);
+  const examNames = blueprint.exams.map(id => facets?.exams.find(e => e.id === id)?.label || id.toUpperCase());
+  // Surface popular exams from both boards and keep every selected exam visible.
+  const featured = new Set([
+    ...FEATURED_EXAMS.filter(id => filteredExams.some(ex => ex.id === id)),
+    ...filteredExams.map(ex => ex.id),
+  ]);
+  const visibleIds = new Set([...Array.from(featured).slice(0, 6), ...blueprint.exams]);
+  const visibleExams = allExams || examSearch.trim() ? filteredExams
+    : filteredExams.filter(ex => visibleIds.has(ex.id));
+  const yearOptions = Array.from(new Set([...(facets?.years || []), ...blueprint.years])).sort().reverse();
+  const requested = blueprint.sections.reduce((sum, sec) => sum + sec.count, 0);
+  const valid = blueprint.correctScore > 0 && blueprint.sections.length > 0 && (blueprint.returnAll || blueprint.sections.every(s => s.count >= 1));
+  const timeLabel = blueprint.durationMinutes ? blueprint.durationMinutes + " min" :
+    blueprint.returnAll ? "Auto" : Math.max(5, Math.ceil(requested * 0.75)) + " min est.";
+  let start = 0;
+  const segments = blueprint.sections.map((sec, i) => {
+    const stop = start + (blueprint.returnAll ? 100 / blueprint.sections.length : 100 * sec.count / Math.max(1, requested));
+    const piece = `${colors[i % colors.length]} ${start}% ${stop}%`;
+    start = stop;
+    return piece;
+  });
+  const ring = segments.length > 1 ? `conic-gradient(${segments.join(", ")})` : colors[0];
 
-      {/* Hero Header & Prompt Input */}
-      <section className="sp-card bld-hero">
-        <div className="bld-hero-top">
-          <div>
-            <h1 className="bld-title">
-              <Wand2 size={22} color="var(--primary)" /> AI PYQ Mock Builder
-            </h1>
-            <p className="bld-sub">
-              Describe any test in plain English — StudyPlanner fetches <strong>100% authentic database PYQs</strong> with real diagrams, EN+HI solutions, and difficulty stats.
-            </p>
-          </div>
-          <div className="bld-status-pills">
-            {facets && (
-              facets.isPaid ? (
-                <span className="sp-badge sp-badge-pro" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                  <Crown size={12} /> Complete Pass · All Paid + Free PYQs
-                </span>
-              ) : (
-                <Link
-                  href="/my-passes"
-                  className="sp-badge sp-badge-free"
-                  style={{ display: "inline-flex", alignItems: "center", gap: 5, textDecoration: "none" }}
-                  title="Free plan builds from free mocks only — click to unlock paid PYQ banks"
-                >
-                  <Lock size={12} /> Free Plan (Free Mocks Only) · Upgrade →
-                </Link>
-              )
-            )}
-            <FreeAiProviderStrip onOpenSettings={() => setAiSettingsOpen(true)} />
-          </div>
-        </div>
-
-        <form
-          className="bld-prompt-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleParseAndBuild();
-          }}
-        >
-          <input
-            type="text"
-            className="sp-input bld-prompt-input"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="e.g., Make 30 Profit & Loss Qs from SSC CGL 2026 — or 100Q Tier-1 Full Mock from 2024–2026..."
-          />
-          <button
-            type="submit"
-            className="sp-btn sp-btn-primary bld-build-btn"
-            disabled={parsing || generating || loadingFacets}
-          >
-            <Sparkles size={15} />
-            {parsing ? "Planning..." : generating ? "Assembling PYQs..." : "Parse & Build Test"}
-          </button>
-        </form>
-
-        <div className="bld-examples">
-          {EXAMPLE_PROMPTS.map((ex) => (
-            <button
-              key={ex.label}
-              type="button"
-              className="bld-ex-chip"
-              disabled={parsing || generating}
-              onClick={() => handleParseAndBuild(ex.prompt)}
-            >
-              {ex.label}
-            </button>
-          ))}
-        </div>
-
-        {parseInfo && (
-          <div style={{ display: "grid", gap: 8 }}>
-            <div style={{ fontSize: 12, color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-              <span>✓ {parseInfo}</span>
-              <button
-                type="button"
-                className="sp-btn"
-                style={{ padding: "4px 10px", fontSize: 11.5 }}
-                onClick={() => setShowFilters((s) => !s)}
-              >
-                <Filter size={12} /> {showFilters ? "Hide Fine-Tune Filters" : "Show Fine-Tune Filters"}
-              </button>
-            </div>
-            <div className="bld-parsed-chips">
-              <span className="bld-pchip">
-                <b>Exams:</b> {blueprint.exams.length ? blueprint.exams.map((e) => e.toUpperCase()).join(", ") : "All Exams"}
-              </span>
-              <span className="bld-pchip">
-                <b>Years:</b> {blueprint.years.length ? blueprint.years.join(", ") : "All Years"}
-              </span>
-              <span className="bld-pchip">
-                <b>Topics:</b>{" "}
-                {blueprint.sections.flatMap((s) => s.topics).filter(Boolean).join(", ") ||
-                  blueprint.sections.map((s) => s.subject).join(", ")}
-              </span>
-              <span className="bld-pchip">
-                <b>Count:</b> {blueprint.returnAll ? "ALL Matching" : `${blueprint.sections.reduce((a, s) => a + s.count, 0)} Qs`}
-              </span>
-              <span className="bld-pchip">
-                <b>Marking:</b> +{blueprint.correctScore} / −{blueprint.negativeScore}
-              </span>
-              {blueprint.onlyWithDiagram && (
-                <span className="bld-pchip is-accent">Diagram / Chart Only</span>
-              )}
-              {blueprint.difficulty !== "all" && (
-                <span className="bld-pchip is-accent">Difficulty: {blueprint.difficulty}</span>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {error && (
-        <div className="sp-card" style={{ borderColor: "var(--rose)", color: "var(--rose)", fontWeight: 600 }}>
-          {error}
-        </div>
-      )}
-
-      {/* Result Preview & Launch Panel (Appears prominently right below hero when built) */}
-      {result && (
+  const resultPanel = result && (
         <section className={`sp-card bld-preview ${result.status === "locked" ? "is-locked" : ""}`}>
           <div className="bld-prev-head">
             <div>
               <h2 style={{ margin: 0, fontSize: 18 }}>{result.quiz.meta.title}</h2>
               <small style={{ color: "var(--muted)", fontSize: 12.5 }}>
-                Strictly Verified Database PYQs · Marking +{blueprint.correctScore} / −{blueprint.negativeScore}
-                {result.report.totalTestsScanned ? ` · Scanned ${result.report.totalTestsScanned} papers` : ""}
-                {result.report.matchBreakdown
+                {parseInfo || "Database questions"} · Marking +{blueprint.correctScore} / −{blueprint.negativeScore}
+                {result.report.totalTestsMatched !== undefined &&
+                  ` · ${result.report.totalTestsScanned || 0} of ${result.report.totalTestsMatched} candidate papers loaded across sections`}
+                {result.report.matchBreakdown && (result.report.matchBreakdown.topic || result.report.matchBreakdown.stem)
                   ? ` · ${result.report.matchBreakdown.topic} exact topic` +
                     (result.report.matchBreakdown.stem ? `, ${result.report.matchBreakdown.stem} stem match` : "")
                   : ""}
@@ -677,8 +619,8 @@ function AiBuilderInner() {
                 <b>{result.report.totalMatched}</b>
                 <span>
                   {result.report.returnAll
-                    ? "All Real Matches"
-                    : `/ ${result.report.totalPoolMatched ?? result.report.totalRequested} Matched`}
+                    ? "Questions selected"
+                    : `/ ${result.report.totalRequested} requested`}
                 </span>
               </div>
               <div className="bld-pk">
@@ -686,11 +628,15 @@ function AiBuilderInner() {
                 <span>Duration</span>
               </div>
               <div className="bld-pk">
-                <b>{result.report.sourcesUsed.length}</b>
+                <b>{result.report.totalSourcesUsed ?? result.report.sourcesUsed.length}</b>
                 <span>Source Papers</span>
               </div>
             </div>
           </div>
+
+          {result.report.totalTestsMatched !== undefined && (result.report.totalTestsScanned || 0) < result.report.totalTestsMatched && (
+            <p className="pyq-note">Some candidate papers were skipped or unavailable. Try fewer exams or years to focus the search.</p>
+          )}
 
           {/* Quick Count Switcher (25 / 50 / 100 / All) */}
           {result.report.totalMatched > 0 && (
@@ -701,7 +647,7 @@ function AiBuilderInner() {
                   key={cnt}
                   type="button"
                   className={`bld-cnt-pill ${!blueprint.returnAll && result.report.totalRequested === cnt ? "on" : ""}`}
-                  disabled={generating}
+                  disabled={busy}
                   onClick={() => applyQuickCount(cnt)}
                 >
                   {cnt}
@@ -710,17 +656,17 @@ function AiBuilderInner() {
               <button
                 type="button"
                 className={`bld-cnt-pill ${blueprint.returnAll ? "on" : ""}`}
-                disabled={generating}
+                disabled={busy}
                 onClick={() => applyQuickCount("all")}
               >
-                All ({result.report.totalPoolMatched ?? result.report.totalMatched})
+                Up to 500 per section
               </button>
               {(blueprint.excludedTests?.length || 0) > 0 && (
                 <button
                   type="button"
                   className="bld-cnt-pill"
                   style={{ marginLeft: "auto", color: "var(--rose)" }}
-                  disabled={generating}
+                  disabled={busy}
                   onClick={clearExcludedPapers}
                 >
                   Reset {blueprint.excludedTests?.length} excluded
@@ -732,28 +678,28 @@ function AiBuilderInner() {
           {/* Locked / Upgrade Notice for Free Users */}
           {result.report.lockedTestsCount > 0 && (
             <div className={`bld-lock-banner ${result.status === "locked" ? "is-hard" : ""}`}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 10, flex: 1 }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 10, flex: "1 1 235px" }}>
                 <Lock size={18} style={{ flexShrink: 0, marginTop: 2 }} />
                 <div>
                   {result.status === "locked" ? (
                     <>
                       <b>Paid Pass Required for This Selection</b>
                       <div style={{ fontSize: 12.5, marginTop: 2 }}>
-                        No free mock matched this exact filter, but <b>{result.report.lockedTestsCount} paid tests</b> (~{result.report.lockedQsEstimate} PYQs) are available in your database!
+                        Your pass excludes {result.report.lockedTestsCount} papers that may contain matches.
                       </div>
                     </>
                   ) : (
                     <>
-                      <b>Free PYQs Loaded · More Available in Complete Pass</b>
+                      <b>Some papers require another pass</b>
                       <div style={{ fontSize: 12.5, marginTop: 2 }}>
-                        Built strictly from Free tests. Unlock <b>{result.report.lockedTestsCount} additional paid tests</b> (~{result.report.lockedQsEstimate} PYQs) for deeper coverage.
+                        Your current access excludes {result.report.lockedTestsCount} candidate papers.
                       </div>
                     </>
                   )}
                 </div>
               </div>
               <Link href="/my-passes" className="sp-btn sp-btn-primary" style={{ whiteSpace: "nowrap", textDecoration: "none" }}>
-                <Crown size={14} /> Buy Pass to Unlock
+                <Crown size={14} /> Explore passes
               </Link>
             </div>
           )}
@@ -773,8 +719,8 @@ function AiBuilderInner() {
                     type="button"
                     className="sp-btn"
                     style={{ padding: "5px 11px", fontSize: 12 }}
-                    disabled={generating}
-                    onClick={() => generateFromBlueprint(blueprint, true)}
+                    disabled={busy}
+                    onClick={() => { const next = { ...blueprint, years: [] }; setBlueprint(next); void generateFromBlueprint(next); }}
                   >
                     <RefreshCw size={12} /> Widen Years &amp; Rebuild
                   </button>
@@ -787,7 +733,7 @@ function AiBuilderInner() {
           {result.report.sourcesUsed.length > 0 && (
             <div className="bld-sources">
               <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: "uppercase", color: "var(--muted)", marginBottom: 6 }}>
-                Real PYQs Pulled From <span style={{ fontWeight: 600, textTransform: "none" }}>(tap × to exclude any paper)</span>
+                Source papers <span style={{ fontWeight: 600, textTransform: "none" }}>(tap × to exclude any paper)</span>
               </div>
               <div className="bld-src-chips">
                 {result.report.sourcesUsed.map((s) => (
@@ -799,7 +745,7 @@ function AiBuilderInner() {
                       className="bld-src-x"
                       title={`Exclude ${s.title} and rebuild`}
                       aria-label={`Exclude ${s.title}`}
-                      disabled={generating}
+                      disabled={busy}
                       onClick={() => excludeSourcePaper(s.testId)}
                     >
                       <X size={11} />
@@ -848,7 +794,7 @@ function AiBuilderInner() {
                   type="button"
                   className="sp-btn"
                   onClick={() => persistCurrentMock(true)}
-                  disabled={savingCloud}
+                  disabled={busy}
                   title="Pin this exact set of PYQs to your Cloud Library"
                 >
                   <Cloud size={14} /> {savedMockId ? "Saved to Cloud ✓" : savingCloud ? "Saving..." : "Save to Cloud"}
@@ -856,13 +802,17 @@ function AiBuilderInner() {
                 <button
                   type="button"
                   className="sp-btn"
-                  onClick={() => generateFromBlueprint({ ...blueprint, shuffle: true })}
-                  disabled={generating}
+                  onClick={() => {
+                    const next = { ...blueprint, shuffle: true };
+                    setBlueprint(next);
+                    void generateFromBlueprint(next);
+                  }}
+                  disabled={busy}
                   title="Pick a fresh random mix of matching questions"
                 >
                   <Shuffle size={14} /> Re-roll Mix
                 </button>
-                <button type="button" className="sp-btn sp-btn-primary" onClick={launchGeneratedTest} disabled={savingCloud}>
+                <button type="button" className="sp-btn sp-btn-primary" onClick={launchGeneratedTest} disabled={busy}>
                   <Play size={15} /> {savingCloud ? "Saving..." : `Start Test (${result.report.totalMatched} Qs) →`}
                 </button>
               </div>
@@ -880,7 +830,7 @@ function AiBuilderInner() {
                     <div className="bld-qprev-meta">
                       <span className="bld-qprev-badge">{q.topic}</span>
                       <span className={`bld-qprev-badge ${q.matchType === "stem" ? "is-stem" : "is-exact"}`}>
-                        {q.matchType === "stem" ? "Stem match" : "Exact topic"}
+                        {q.matchType === "stem" ? "Stem match" : q.matchType === "topic" ? "Exact topic" : "No topic filter"}
                       </span>
                       {q.hasDiagram && (
                         <span className="bld-qprev-badge is-diag">
@@ -900,307 +850,238 @@ function AiBuilderInner() {
             </div>
           )}
         </section>
-      )}
+      );
 
-      {/* Blueprint Editor (Fine-Tune Anything Manually) */}
-      {showFilters && (
-        <section className="sp-card bld-editor">
-          <div className="bld-ed-head">
-            <h3 style={{ margin: 0, fontSize: 16 }}>Customize Blueprint &amp; Database Filters</h3>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" className="sp-btn" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={saveCurrentPreset}>
-                <Bookmark size={13} /> Save Preset
-              </button>
-              <button
-                type="button"
-                className="sp-btn sp-btn-primary"
-                style={{ padding: "6px 14px", fontSize: 12.5 }}
-                disabled={generating || loadingFacets}
-                onClick={() => generateFromBlueprint(blueprint, false)}
-              >
-                <RefreshCw size={13} /> {generating ? "Building..." : "Build From Database"}
-              </button>
-            </div>
-          </div>
+  return (
+    <div className="sp-container bld-wrap">
+      {toast && <div className="pyq-toast" role="status">{toast}</div>}
+      <header className="pyq-heading">
+        <div>
+          <h1>AI PYQ Mock Builder</h1>
+          <p>Build a practice test from previous exam papers.</p>
+        </div>
+        <div className="pyq-links">
+          {facets && (facets.isPaid
+            ? <span className="pyq-pass"><Crown size={15}/>Paid pass</span>
+            : <Link href="/my-passes#explore" className="pyq-pass"><Lock size={14}/>Free plan · Upgrade</Link>)}
+          <a className="sp-btn" href="#builder-library"><Bookmark size={16}/>My tests <span>{savedMocks.length}</span></a>
+        </div>
+      </header>
 
-          <div className="bld-grid-3">
-            <div>
-              <label className="bld-lbl">Test Title</label>
-              <input
-                type="text"
-                className="sp-input"
-                value={blueprint.title}
-                onChange={(e) => setBlueprint((p) => ({ ...p, title: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="bld-lbl">Difficulty Filter (Peer Stats)</label>
-              <select
-                className="sp-input"
-                value={blueprint.difficulty}
-                onChange={(e) => setBlueprint((p) => ({ ...p, difficulty: e.target.value as QuizBlueprint["difficulty"] }))}
-              >
-                <option value="all">All Difficulties</option>
-                <option value="hard">Hard (&lt;50% peers right)</option>
-                <option value="medium">Moderate (45%–78%)</option>
-                <option value="easy">Easy Scoring (70%+)</option>
-              </select>
-            </div>
-            <div className="bld-marks-grid">
-              <div>
-                <label className="bld-lbl" title="0 = auto duration (45s/Q)">Mins</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={300}
-                  className="sp-input"
-                  placeholder="0=auto"
-                  value={blueprint.durationMinutes}
-                  onChange={(e) => setBlueprint((p) => ({ ...p, durationMinutes: Math.max(0, Number(e.target.value) || 0) }))}
-                />
+      <div className="pyq-modes" role="group" aria-label="Builder mode">
+        <button type="button" aria-pressed={!finderOpen} disabled={busy} onClick={() => switchMode(false)}>
+          <Wand2 size={16}/>Build a mock
+        </button>
+        <button type="button" aria-pressed={finderOpen} disabled={busy} onClick={() => switchMode(true)}>
+          <Search size={16}/>Find questions
+        </button>
+      </div>
+      {facets && <div hidden={!finderOpen}>
+        <QuestionFinder key={profileId} exams={facets.exams} years={facets.years} aiLabel={aiShortLabel}
+          onSaved={fetchSavedMocks} onBusy={setFinding}/>
+      </div>}
+      {finderOpen && loadingFacets && <p role="status">Loading exam catalogue…</p>}
+      <div hidden={finderOpen && !!facets}>
+      <div ref={resultRef} className="pyq-output">
+        {error && <div role="alert" className="pyq-error"><AlertTriangle size={17}/>{error}
+          {!facets && <button className="sp-btn" onClick={fetchFacets}>Retry</button>}</div>}
+        {resultPanel}
+      </div>
+
+      <fieldset className="pyq-workspace" disabled={busy} aria-label="Mock builder" aria-busy={busy}>
+        <div className="pyq-main">
+          <section className="pyq-composer sp-card">
+            <PaperArt />
+            <h2><Sparkles size={21}/>Describe your test</h2>
+            <p>Try an example or write your own prompt.</p>
+            <form onSubmit={e => { e.preventDefault(); void handleParseAndBuild(); }}>
+              <textarea ref={promptRef} rows={2} value={prompt} aria-label="Describe your test"
+                placeholder="Try 20 SSC CGL questions on profit and loss from 2025"
+                onChange={e => setPrompt(e.target.value)}
+                onKeyDown={e => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") e.currentTarget.form?.requestSubmit();
+                }} />
+              <div className="pyq-between">
+                <button type="button" className="pyq-provider" aria-expanded={showProviders}
+                  onClick={() => setShowProviders(!showProviders)}>
+                  <Settings2 size={15}/><span>{aiShortLabel}</span><ChevronDown size={14}/>
+                </button>
+                <button type="submit" className="pyq-action" disabled={busy || !prompt.trim() || loadingFacets || !facets}>
+                  <Wand2 size={16}/>{parsing ? (generating ? "Finding PYQs…" : "Planning…") : "Build with AI"}
+                </button>
               </div>
-              <div>
-                <label className="bld-lbl">+Marks</label>
-                <input
-                  type="number"
-                  step="0.25"
-                  className="sp-input"
-                  value={blueprint.correctScore}
-                  onChange={(e) => setBlueprint((p) => ({ ...p, correctScore: Number(e.target.value) || 1 }))}
-                />
-              </div>
-              <div>
-                <label className="bld-lbl">−Neg</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  className="sp-input"
-                  value={blueprint.negativeScore}
-                  onChange={(e) => setBlueprint((p) => ({ ...p, negativeScore: Math.max(0, Number(e.target.value) || 0) }))}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Marking Presets & Behavior Switches */}
-          <div className="bld-toggles">
-            <label className="bld-chk">
-              <input
-                type="checkbox"
-                checked={Boolean(blueprint.returnAll)}
-                onChange={(e) => setBlueprint((p) => ({ ...p, returnAll: e.target.checked }))}
-              />
-              Return All Matching Qs
-            </label>
-            <label className="bld-chk">
-              <input
-                type="checkbox"
-                checked={Boolean(blueprint.onlyWithDiagram)}
-                onChange={(e) => setBlueprint((p) => ({ ...p, onlyWithDiagram: e.target.checked }))}
-              />
-              With Diagram / Chart Only
-            </label>
-            <label className="bld-chk">
-              <input
-                type="checkbox"
-                checked={blueprint.excludeAttempted}
-                onChange={(e) => setBlueprint((p) => ({ ...p, excludeAttempted: e.target.checked }))}
-              />
-              Exclude Attempted
-            </label>
-            <label className="bld-chk">
-              <input
-                type="checkbox"
-                checked={blueprint.onlyMistakes}
-                onChange={(e) => setBlueprint((p) => ({ ...p, onlyMistakes: e.target.checked }))}
-              />
-              Only My Mistakes
-            </label>
-            <label className="bld-chk">
-              <input
-                type="checkbox"
-                checked={blueprint.shuffle}
-                onChange={(e) => setBlueprint((p) => ({ ...p, shuffle: e.target.checked }))}
-              />
-              Shuffle
-            </label>
-            <div style={{ display: "inline-flex", gap: 5, alignItems: "center", marginLeft: "auto" }}>
-              <button type="button" className="bld-cnt-pill" onClick={() => setBlueprint((p) => ({ ...p, correctScore: 1, negativeScore: 0.33 }))}>
-                RRB +1/−0.33
-              </button>
-              <button type="button" className="bld-cnt-pill" onClick={() => setBlueprint((p) => ({ ...p, correctScore: 2, negativeScore: 0.5 }))}>
-                SSC +2/−0.5
-              </button>
-              <button type="button" className="bld-cnt-pill" onClick={() => setBlueprint((p) => ({ ...p, correctScore: 3, negativeScore: 1 }))}>
-                T2 +3/−1
+              {showProviders && <FreeAiProviderStrip onOpenSettings={() => setAiSettingsOpen(true)}/>}
+            </form>
+            <div className="pyq-samples">
+              {EXAMPLE_PROMPTS.slice(0, morePrompts ? undefined : 3).map((ex, i) => (
+                <button type="button" key={ex.label} onClick={() => {
+                  setPrompt(ex.prompt);
+                  promptRef.current?.focus();
+                }} title={ex.prompt}>
+                  {i === 0 ? <Calculator size={14}/> : i === 1 ? <FileText size={14}/> : i === 2 ? <TrainFront size={14}/> : <Plus size={13}/>}
+                  {ex.label}
+                </button>
+              ))}
+              <button type="button" className="pyq-link" aria-expanded={morePrompts} onClick={() => setMorePrompts(!morePrompts)}>
+                {morePrompts ? "Less" : "More"} <ChevronDown size={14}/>
               </button>
             </div>
-          </div>
+          </section>
 
-          {/* Exams Selector */}
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-              <label className="bld-lbl" style={{ marginBottom: 0 }}>
-                Target Exams ({blueprint.exams.length === 0 ? "All Exams" : `${blueprint.exams.length} selected`})
+          <section ref={filtersRef} className="sp-card pyq-box">
+            <div className="pyq-between">
+              <h2><Layers3 size={19}/>Exam filters</h2>
+              <button type="button" className="pyq-link" onClick={clearSources}><RotateCcw size={14}/>Reset filters</button>
+            </div>
+            <a className="pyq-jump" href="#builder-summary">
+              {blueprint.returnAll ? "Up to 500 per section" : requested + " questions"} · {timeLabel}
+              <span>Blueprint <ArrowRight size={14}/></span>
+            </a>
+            <div className="pyq-between pyq-source-head">
+              <h3>Exams <small>{blueprint.exams.length ? blueprint.exams.length + " selected" : "Any exam"}</small></h3>
+              <label className="pyq-search"><Search size={15}/>
+                <input type="search" placeholder="Search exams" aria-label="Search exams" value={examSearch} onChange={e => setExamSearch(e.target.value)}/>
               </label>
-              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <input
-                  type="text"
-                  className="sp-input"
-                  style={{ padding: "4px 9px", fontSize: 12, width: 160 }}
-                  value={examSearch}
-                  onChange={(e) => setExamSearch(e.target.value)}
-                  placeholder="Filter exams..."
-                />
-                {blueprint.exams.length > 0 && (
-                  <button
-                    type="button"
-                    className="sp-btn"
-                    style={{ padding: "4px 9px", fontSize: 11.5 }}
-                    onClick={() => setBlueprint((p) => ({ ...p, exams: [] }))}
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
             </div>
-            <div className="bld-chip-scroll">
-              {filteredExams.map((ex) => {
-                const active = blueprint.exams.includes(ex.id);
-                return (
-                  <button
-                    key={ex.id}
-                    type="button"
-                    className={`bld-sel-chip ${active ? "on" : ""}`}
-                    onClick={() => toggleExam(ex.id)}
-                  >
-                    {ex.label}
-                    <small>{ex.freeTests}{facets?.isPaid && ex.paidTests > 0 ? `+${ex.paidTests}` : ""}</small>
-                  </button>
-                );
+            <div className="pyq-exams">
+              {visibleExams.map(ex => {
+                const selected = blueprint.exams.includes(ex.id);
+                return <button key={ex.id} type="button" aria-pressed={selected} onClick={() => toggleExam(ex.id)}
+                  title={`${ex.freeTests} free · ${ex.paidTests} paid tests`}>
+                  <span className="pyq-tick">{selected && <Check size={13} strokeWidth={3}/>}</span>
+                  <span>{ex.label}<small>{(ex.freeTests + ex.paidTests).toLocaleString("en-IN")} tests</small></span>
+                </button>;
               })}
             </div>
-          </div>
+            {loadingFacets && <p role="status">Loading exam catalogue…</p>}
+            {facets && !visibleExams.length && <p>No matching exams. <button className="pyq-link" onClick={() => setExamSearch("")}>Clear search</button></p>}
+            {!examSearch.trim() && filteredExams.length > 6 &&
+              <button type="button" className="pyq-link pyq-all" aria-expanded={allExams} onClick={() => setAllExams(!allExams)}>
+                {allExams ? "Show fewer exams" : `Show all ${filteredExams.length} exams`}<ChevronDown size={15}/>
+              </button>}
+            <div className="pyq-between pyq-year-head">
+              <h3>Exam years</h3>
+              {blueprint.years.length > 0 && <button type="button" className="pyq-link" onClick={() => change({ years: [] })}>Clear years</button>}
+            </div>
+            <div className="pyq-years">
+              <button type="button" aria-pressed={!blueprint.years.length} onClick={() => change({ years: [] })}>All years</button>
+              {yearOptions.map(yr => <button key={yr} type="button" aria-pressed={blueprint.years.includes(yr)} onClick={() => toggleYear(yr)}>{yr}</button>)}
+            </div>
+          </section>
 
-          {/* Years Selector */}
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-              <label className="bld-lbl" style={{ marginBottom: 0 }}>
-                Target Years ({blueprint.years.length === 0 ? "All Years" : blueprint.years.join(", ")})
-              </label>
-              {blueprint.years.length > 0 && (
-                <button
-                  type="button"
-                  className="sp-btn"
-                  style={{ padding: "3px 9px", fontSize: 11.5 }}
-                  onClick={() => setBlueprint((p) => ({ ...p, years: [] }))}
-                >
-                  All Years
-                </button>
-              )}
+          <section className="sp-card pyq-box">
+            <div className="pyq-between">
+              <h2><ListChecks size={21}/>Sections &amp; topics</h2>
+              <button type="button" className="pyq-link" onClick={addSection}><Plus size={16}/>Add section</button>
             </div>
-            <div className="bld-chip-wrap">
-              {(facets?.years || ["2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016"]).map((yr) => (
-                <button
-                  key={yr}
-                  type="button"
-                  className={`bld-sel-chip ${blueprint.years.includes(yr) ? "on" : ""}`}
-                  onClick={() => toggleYear(yr)}
-                >
-                  {yr}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Sections Table */}
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-              <label className="bld-lbl" style={{ marginBottom: 0 }}>Sections &amp; Topics</label>
-              <button type="button" className="sp-btn" style={{ padding: "5px 10px", fontSize: 12 }} onClick={addSection}>
-                <Plus size={13} /> Add Section
-              </button>
-            </div>
-            <datalist id="bldTopicList">
-              {allTopicSuggestions.map((t) => (
-                <option key={t} value={t} />
-              ))}
-            </datalist>
-            <div className="bld-sec-list">
-              {blueprint.sections.map((sec, idx) => (
-                <div key={idx} className="bld-sec-row">
-                  <input
-                    type="text"
-                    className="sp-input"
-                    value={sec.name}
-                    onChange={(e) => updateSection(idx, { name: e.target.value })}
-                    placeholder="Section Name"
-                  />
-                  <select
-                    className="sp-input"
-                    value={sec.subject}
-                    onChange={(e) => updateSection(idx, { subject: e.target.value })}
-                  >
-                    <option value="ALL">Any Subject</option>
-                    {(facets?.subjects || ["Maths", "Reasoning", "English", "General Awareness", "Science", "Current Affairs", "Computer", "Hindi"]).map((sb) => (
-                      <option key={sb} value={sb}>
-                        {sb}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    list="bldTopicList"
-                    className="sp-input"
-                    value={sec.topics.join(", ")}
-                    onChange={(e) =>
-                      updateSection(idx, {
-                        topics: e.target.value
-                          .split(",")
-                          .map((x) => x.trim())
-                          .filter(Boolean),
-                      })
-                    }
-                    placeholder="Topics (comma-separated, or blank = whole subject)"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    className="sp-input"
-                    value={sec.count}
-                    disabled={Boolean(blueprint.returnAll)}
-                    onChange={(e) => updateSection(idx, { count: Math.max(1, Math.min(500, Number(e.target.value) || 25)) })}
-                    title={blueprint.returnAll ? "Disabled while Return All Matching Qs is active" : "Questions"}
-                  />
-                  <button
-                    type="button"
-                    className="sp-btn"
-                    style={{ padding: "8px 10px", color: "var(--rose)" }}
-                    onClick={() => removeSection(idx)}
-                    disabled={blueprint.sections.length <= 1}
-                    title="Remove section"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+            {blueprint.sections.map((s, i) =>
+              <div className="pyq-section" key={i}>
+                <label>Section name<input value={s.name} placeholder={`Section ${i+1}`} onChange={e => updateSection(i, {name: e.target.value})}/></label>
+                <label>Subject<select value={s.subject} onChange={e => updateSection(i, {subject: e.target.value, topics: []})}>
+                  <option value="ALL">Any subject</option>
+                  {facets?.subjects.map(sb => <option key={sb}>{sb}</option>)}
+                </select></label>
+                <label>Questions<input type="number" min={1} max={500} disabled={blueprint.returnAll}
+                  value={blueprint.returnAll ? 500 : s.count || ""} onBlur={() => { if (!s.count) updateSection(i, {count: 1}); }}
+                  onChange={e => updateSection(i, {count: Math.max(0, Math.min(500, Math.floor(Number(e.target.value))))})}/></label>
+                <button type="button" className="pyq-remove" disabled={blueprint.sections.length < 2}
+                  aria-label={`Remove section ${i+1}`} onClick={() => removeSection(i)}><Trash2 size={16}/></button>
+                <div className="pyq-topics">Topics <small>Press Enter or use commas to add more</small>
+                  <TopicField id={`topics-${i}`} topics={s.topics} key={s.subject}
+                    suggestions={facets?.topicsBySubject[s.subject] || allTopicSuggestions}
+                    onDraftEdit={clearResult} onChange={topics => updateSection(i, {topics})}/>
                 </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+              </div>)}
+            <label className="pyq-check"><input type="checkbox" checked={!!blueprint.returnAll} onChange={e => change({returnAll:e.target.checked})}/>Use up to 500 matches per section</label>
+          </section>
 
+          <section className="sp-card pyq-box">
+            <h2><SlidersHorizontal size={18}/>Test settings</h2>
+            <div className="pyq-settings">
+              <label>Difficulty<select value={blueprint.difficulty} onChange={e => change({difficulty:e.target.value as QuizBlueprint["difficulty"]})}>
+                <option value="all">Any difficulty</option><option value="easy">Easy</option>
+                <option value="medium">Moderate</option><option value="hard">Hard</option>
+              </select></label>
+              <label>Minutes<input type="number" min={0} max={300} value={blueprint.durationMinutes || ""} placeholder="Auto"
+                onChange={e => change({durationMinutes:Math.min(300, Math.max(0,Math.floor(Number(e.target.value))))})}/></label>
+              <label>Correct (+)<input type="number" min={0} step="0.25" value={blueprint.correctScore || ""}
+                onChange={e => change({correctScore:Math.max(0,Number(e.target.value))})}/></label>
+              <label>Penalty (−)<input type="number" min={0} step="0.01" value={blueprint.negativeScore || ""} placeholder="0"
+                onChange={e => change({negativeScore:Math.max(0,Number(e.target.value))})}/></label>
+            </div>
+            <div className="pyq-years">
+              {([["SSC",2,0.5],["Railway",1,0.33],["Tier 2",3,1]] as const).map(([name,correctScore,negativeScore]) =>
+                <button type="button" key={name} aria-pressed={blueprint.correctScore===correctScore && blueprint.negativeScore===negativeScore}
+                  onClick={() => change({correctScore,negativeScore})}>{name} +{correctScore} / −{negativeScore}</button>)}
+            </div>
+            <div className="pyq-options">
+              {([["shuffle","Shuffle questions"],["onlyWithDiagram","Diagrams only"],["excludeAttempted","Skip attempted"],["onlyMistakes","My mistakes only"]] as const).map(([key,label]) =>
+                <label className="pyq-check" key={key}><input type="checkbox" checked={!!blueprint[key]}
+                  onChange={e => change({[key]:e.target.checked,
+                    ...(key === "onlyMistakes" && e.target.checked && { excludeAttempted:false }),
+                    ...(key === "excludeAttempted" && e.target.checked && { onlyMistakes:false })})}/>{label}</label>)}
+            </div>
+            {blueprint.difficulty !== "all" && <p>Difficulty uses peer accuracy. Questions without a rating can still appear.</p>}
+          </section>
+        </div>
+
+        <aside className="pyq-side">
+          <section className="sp-card pyq-summary" id="builder-summary">
+            <div className="pyq-between">
+              <h2>Test blueprint</h2>
+              <button className="pyq-link" type="button" onClick={saveCurrentPreset}><Bookmark size={15}/>Save preset</button>
+            </div>
+            <label className="pyq-name">Test title<input value={blueprint.title} placeholder="My practice test" onChange={e => change({ title:e.target.value })}/></label>
+            <div className="pyq-stats">
+              <div className="pyq-ring" style={{background: ring}}>
+                <div><b><output aria-label="Requested questions">{blueprint.returnAll ? "Max" : requested}</output></b><small>{blueprint.returnAll ? "500 / section" : "Questions"}</small></div>
+              </div>
+              <div className="pyq-metrics">
+                <div><Clock3 size={16}/><div><small>Duration</small><b>{timeLabel}</b></div></div>
+                <div><Target size={16}/><div><small>Total marks</small><b>{blueprint.returnAll ? "On build" : Number((blueprint.correctScore * requested).toFixed(2))}</b></div></div>
+              </div>
+            </div>
+            <div className="pyq-legend">
+              {blueprint.sections.map((s,i) => <div key={i}>
+                <i style={{background:colors[i%colors.length]}}/>{s.name || s.subject}<b>{blueprint.returnAll ? "≤500" : s.count} Q</b>
+              </div>)}
+            </div>
+            <dl>
+              <div><dt>Exams</dt><dd>{examNames.join(", ") || "All exams"}</dd></div>
+              <div><dt>Years</dt><dd>{blueprint.years.join(", ") || "All years"}</dd></div>
+              <div><dt>Difficulty</dt><dd>{({all:"Any", easy:"Easy",medium:"Moderate",hard:"Hard"})[blueprint.difficulty]}</dd></div>
+              <div><dt>Marking</dt><dd><span>+{blueprint.correctScore}</span> <em>/</em> <strong>−{blueprint.negativeScore}</strong></dd></div>
+            </dl>
+            {Boolean(blueprint.excludedTests?.length) && <button className="pyq-link" type="button" onClick={() => change({excludedTests:[]})}>Clear {blueprint.excludedTests?.length} excluded papers</button>}
+            <button type="button" className="pyq-action pyq-submit" disabled={busy || !facets || loadingFacets || !valid}
+              onClick={() => generateFromBlueprint(blueprint)}>
+              {generating && !parsing ? "Finding questions…" : "Build from filters"}<ArrowRight size={18}/>
+            </button>
+            {!valid && <p role="alert">Enter a positive mark and at least one question per section.</p>}
+          </section>
+          {facets && <section className="sp-card pyq-bank">
+            <h2><Database size={18}/>Question bank</h2>
+            <p><b>{facets.totalCatalogTests.toLocaleString("en-IN")}</b> tests across <b>{facets.exams.length}</b> exam groups</p>
+            <h3>{examNames.length === 1 ? examNames[0] : examNames.length ? "Selected exams" : "All exams"} · {(free + paid).toLocaleString("en-IN")} tests</h3>
+            <div className="pyq-split" aria-hidden="true"><i style={{width: 100*free / Math.max(1,free+paid) + "%"}}/></div>
+            <div className="pyq-between"><span>{free.toLocaleString("en-IN")} free</span><span>{paid.toLocaleString("en-IN")} paid</span></div>
+            <small>Counts are shown before applying year, topic or pass filters.</small>
+          </section>}
+        </aside>
+      </fieldset>
+      </div>
+      <div id="builder-library">
       {/* Saved Blueprint Presets */}
       {presets.length > 0 && (
         <section className="sp-card">
-          <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Saved Custom Blueprints</h3>
+          <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Saved presets</h3>
           <div className="bld-preset-grid">
             {presets.map((pr) => (
               <div key={pr.id} className="bld-preset-card">
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <b style={{ display: "block", fontSize: 13.5 }}>{pr.label}</b>
                   <small style={{ color: "var(--muted)", fontSize: 11.5 }}>
-                    {pr.blueprint.sections.reduce((a, s) => a + s.count, 0)} Qs ·{" "}
+                    {pr.blueprint.returnAll ? "Up to 500 per section" : pr.blueprint.sections.reduce((a, s) => a + s.count, 0) + " Qs"} ·{" "}
                     {pr.blueprint.exams.length ? pr.blueprint.exams.join(", ").toUpperCase() : "All Exams"}
                   </small>
                 </div>
@@ -1209,7 +1090,9 @@ function AiBuilderInner() {
                     type="button"
                     className="sp-btn sp-btn-primary"
                     style={{ padding: "5px 10px", fontSize: 12 }}
+                    disabled={busy || !facets}
                     onClick={() => {
+                      switchMode(false);
                       setBlueprint(pr.blueprint);
                       generateFromBlueprint(pr.blueprint, false);
                     }}
@@ -1237,10 +1120,10 @@ function AiBuilderInner() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
           <div>
             <h3 style={{ margin: 0, fontSize: 16, display: "flex", alignItems: "center", gap: 6 }}>
-              <Cloud size={17} color="var(--primary)" /> Your Cloud Custom Mocks &amp; Attempts ({savedMocks.length})
+              <Cloud size={17} color="var(--primary)" /> My tests ({savedMocks.length})
             </h3>
             <small style={{ color: "var(--muted)", fontSize: 12 }}>
-              Stored as lightweight Question ID manifests in Supabase — pause, resume &amp; review across any device.
+              Resume saved tests or reuse their filters.
             </small>
           </div>
           <Link href="/attempts" className="sp-btn" style={{ padding: "5px 11px", fontSize: 12, textDecoration: "none" }}>
@@ -1250,7 +1133,7 @@ function AiBuilderInner() {
 
         {savedMocks.length === 0 ? (
           <div style={{ fontSize: 13, color: "var(--muted)", padding: "8px 0" }}>
-            No saved custom mocks yet. Build and start a test above — it will automatically sync here and in My Attempts.
+            Your tests appear here when you save or start them.
           </div>
         ) : (
           <div className="bld-cloud-list">
@@ -1332,9 +1215,13 @@ function AiBuilderInner() {
                         className="sp-btn"
                         style={{ padding: "6px 9px", fontSize: 11.5 }}
                         onClick={() => {
+                          switchMode(false);
                           setBlueprint(m.blueprint);
+                          setExamSearch("");
+                          requestAnimationFrame(() => filtersRef.current?.scrollIntoView?.({ block: "start" }));
                           showToast("Loaded blueprint into editor!");
                         }}
+                        disabled={busy}
                         title="Load this mock's filter blueprint to generate a fresh variant"
                       >
                         Load Filter
@@ -1356,6 +1243,7 @@ function AiBuilderInner() {
           </div>
         )}
       </section>
+      </div>
       <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
     </div>
   );
