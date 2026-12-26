@@ -264,7 +264,7 @@ export async function courseAiChat(body: {
   videoDescription: string;
   timestamp: number;
   activeChapter: string;
-  mode?: TutorMode;
+  mode?: TutorMode | "notes";
   imageDataUrl?: string;
   messages: Array<{ role: "user" | "assistant"; content: string }>;
 }): Promise<{ reply: string; provider: string; model: string }> {

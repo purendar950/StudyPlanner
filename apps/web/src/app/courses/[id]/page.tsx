@@ -83,6 +83,18 @@ function CourseWorkspaceInner() {
   const [focusMode, setFocusMode] = useState<"none" | "video" | "notes">("none");
   const notesFocus = focusMode === "notes";
   const splitRef = useRef<HTMLDivElement>(null);
+  const [playerWidth, setPlayerWidth] = useState(54);
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem("sp_course_player_width"));
+      if (saved >= 38 && saved <= 64) setPlayerWidth(saved);
+    } catch {}
+  }, []);
+  const resizePlayer = (percent: number) => {
+    const width = Math.max(38, Math.min(64, Math.round(percent)));
+    setPlayerWidth(width);
+    try { localStorage.setItem("sp_course_player_width", String(width)); } catch {}
+  };
   const [isSplitFullscreen, setIsSplitFullscreen] = useState(false);
   const [pseudoFs, setPseudoFs] = useState(false);
   const expanded = isSplitFullscreen || pseudoFs;
@@ -140,6 +152,7 @@ function CourseWorkspaceInner() {
   useEffect(() => {
     if (!notesFocus || !floatPos) return;
     const clamp = () => {
+      if (window.innerWidth < 1200) return;
       const el = floatWrapRef.current;
       const w = el?.offsetWidth || floatWidth;
       const h = el?.offsetHeight || Math.round((w * 9) / 16) + 72;
@@ -577,7 +590,7 @@ function CourseWorkspaceInner() {
               onClick={toggleSplitFullscreen}
               className="sp-btn"
               style={{ padding: "6px 12px", fontSize: 12 }}
-              title="Fullscreen: notes with the floating lecture player"
+              title="Fullscreen notes and lecture player"
             >
               {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
               {expanded ? "Exit Fullscreen" : "Fullscreen"}
@@ -590,10 +603,10 @@ function CourseWorkspaceInner() {
             style={{ padding: "6px 12px", fontSize: 12 }}
             title={
               focusMode === "video"
-                ? "Switch to Notes Focus (notes full-size, video floating)"
+                ? "Switch to Notes Focus"
                 : notesFocus
                   ? "Exit Notes Focus"
-                  : "Notes full-size with the lecture floating over it"
+                  : "Focus on notes while watching the lecture"
             }
           >
             {notesFocus ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
@@ -605,10 +618,41 @@ function CourseWorkspaceInner() {
       {/* Main Split Workspace */}
       <style>{`
         .sp-course-split {
+          --notes-blue: #2355b4;
+          --notes-green: #066a50;
+          --notes-purple: #7031bd;
           display: grid;
-          gap: 16px;
           align-items: start;
-          grid-template-columns: minmax(0, 1.35fr) minmax(380px, 1fr);
+          grid-template-columns: minmax(0, min(var(--player-width), calc(100% - 370px))) 18px minmax(0, 1fr);
+        }
+        .sp-course-handle {
+          display: grid;
+          place-items: center;
+          color: var(--muted);
+          touch-action: none;
+          user-select: none;
+          cursor: col-resize;
+          height: min(74vh, 700px);
+          border-radius: 8px;
+        }
+        .sp-course-handle:hover, .sp-course-handle:focus-visible {
+          color: var(--emerald, #10b981);
+          background: var(--surface-2);
+        }
+        @media (min-width: 1101px) {
+          .sp-course-split:not(.sp-course-split--focus) > .sp-course-video {
+            position: sticky;
+            top: 72px;
+          }
+        }
+        .sp-course-workbench > .sp-course-tabs {
+          overflow-x: auto;
+          scrollbar-width: thin;
+        }
+        @container course (max-width: 410px) {
+          .sp-course-tabs > button:has(> span) svg { display: none; }
+          .sp-course-tabs > button { padding-inline: 3px !important; }
+          .sp-course-tabs { gap: 2px !important; padding: 5px !important; }
         }
         .sp-course-split--focus {
           grid-template-columns: 1fr;
@@ -675,23 +719,32 @@ function CourseWorkspaceInner() {
           cursor: pointer;
         }
         .sp-course-workbench {
+          min-width: 0;
+          container: course / inline-size;
           position: sticky;
           top: 72px;
           display: flex;
           flex-direction: column;
           height: calc(100vh - 96px);
           min-height: 480px;
-          max-height: 780px;
+          max-height: 1050px;
           padding: 0 !important;
           overflow: hidden;
         }
+        html.dark-mode .sp-course-split {
+          --notes-blue: #60a5fa;
+          --notes-green: #34d399;
+          --notes-purple: #c084fc;
+        }
         @media (max-width: 1100px) {
           .sp-course-split {
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 12px;
           }
+          .sp-course-handle { display: none; }
           .sp-course-workbench {
             position: static;
-            height: 560px;
+            height: min(82dvh, 780px);
             min-height: 460px;
             max-height: none;
           }
@@ -699,10 +752,47 @@ function CourseWorkspaceInner() {
             height: calc(100dvh - 90px);
           }
         }
+        /* Keep the player mounted but in the grid when there isn't enough
+           horizontal space to reserve a margin for a floating lecture. */
+        @media (max-width: 1199px) {
+          .sp-course-split--notes-focus:has(.sp-course-video) {
+            grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+            gap: 10px;
+          }
+          .sp-course-player-float {
+            position: static !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            box-shadow: none;
+          }
+          .sp-course-player-floatbar { display: none; }
+          .sp-course-split--notes-focus:has(.sp-course-video) .sp-course-workbench {
+            position: static;
+            min-height: 420px;
+          }
+        }
+        @media (max-width: 740px), (max-width: 1199px) and (orientation: portrait) {
+          .sp-course-split--notes-focus:has(.sp-course-video) {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: auto minmax(420px, 1fr);
+            height: calc(100dvh - 80px);
+            gap: 8px;
+          }
+          .sp-course-split--notes-focus:has(.sp-course-video):is(:fullscreen,.is-pseudo-fs) {
+            height: 100dvh;
+          }
+          .sp-course-split--notes-focus .sp-course-video {
+            width: min(100%, 430px);
+            justify-self: center;
+          }
+          .sp-course-split--notes-focus:has(.sp-course-video) .sp-course-workbench {
+            height: 100%;
+          }
+        }
       `}</style>
       <div
         ref={splitRef}
-        style={{ "--float-w": `${floatWidth}px` } as React.CSSProperties}
+        style={{ "--player-width": `${playerWidth}%`, "--float-w": `${floatWidth}px` } as React.CSSProperties}
         className={
           (focusMode === "notes"
             ? "sp-course-split sp-course-split--focus sp-course-split--notes-focus"
@@ -712,7 +802,7 @@ function CourseWorkspaceInner() {
         }
       >
         {/* LEFT COLUMN */}
-        <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className={leftMode === "videos" ? "sp-course-video" : undefined} style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
           {leftMode === "videos" && currentVideo ? (
             <>
               {/*
@@ -817,8 +907,7 @@ function CourseWorkspaceInner() {
                   {currentVideo.title}
                 </h1>
                 <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
-                  {enrollment.channel_title ? `${enrollment.channel_title} · ` : ""}
-                  Playlist: {enrollment.title}
+                  {[enrollment.channel_title, enrollment.title.trim() !== currentVideo.title.trim() && enrollment.title].filter(Boolean).join(" · ")}
                 </div>
 
                 {currentDesc && (
@@ -960,16 +1049,39 @@ function CourseWorkspaceInner() {
           )}
         </div>
 
+        {focusMode === "none" && (
+          <div className="sp-course-handle" role="separator" tabIndex={0}
+            aria-label="Resize video and study panel" aria-orientation="vertical"
+            aria-valuemin={38} aria-valuemax={64} aria-valuenow={playerWidth}
+            title="Drag or use arrow keys to resize. Double-click to reset."
+            onDoubleClick={() => resizePlayer(54)}
+            onKeyDown={event => {
+              const sizes: Record<string, number> = { ArrowLeft: playerWidth - 2, ArrowRight: playerWidth + 2, Home: 38, End: 64 };
+              if (event.key in sizes) {
+                event.preventDefault();
+                resizePlayer(sizes[event.key]);
+              }
+            }}
+            onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)}
+            onPointerMove={event => {
+              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+              const rect = splitRef.current?.getBoundingClientRect();
+              if (rect?.width) resizePlayer(100 * (event.clientX - rect.left - 9) / rect.width);
+            }}>
+            <GripVertical size={16}/>
+          </div>
+        )}
+
         {/* RIGHT WORKBENCH — hidden only in video-focus; full-size in notes-focus */}
         {focusMode !== "video" && (
           <div className="sp-card sp-course-workbench">
-            <div style={{ padding: 8, borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+            <div className="sp-course-tabs" style={{ padding: 8, borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
               {(
                 [
                   { id: "content", label: "Content", Icon: ListVideo, accent: "var(--text)", tint: false, purple: false },
-                  { id: "notes", label: "Notes", Icon: NotebookPen, accent: "#60a5fa", tint: false, purple: false },
-                  { id: "ai", label: "AI Tutor", Icon: Sparkles, accent: "#34d399", tint: true, purple: false },
-                  { id: "quiz", label: "Quiz", Icon: HelpCircle, accent: "#c084fc", tint: false, purple: true },
+                  { id: "notes", label: "Notes", Icon: NotebookPen, accent: "var(--notes-blue)", tint: false, purple: false },
+                  { id: "ai", label: "AI Tutor", Icon: Sparkles, accent: "var(--notes-green)", tint: true, purple: false },
+                  { id: "quiz", label: "Quiz", Icon: HelpCircle, accent: "var(--notes-purple)", tint: false, purple: true },
                 ] as const
               ).map(({ id, label, Icon, accent, tint, purple }) => {
                 const active = tab === id;
@@ -1066,6 +1178,9 @@ function CourseWorkspaceInner() {
               )}
               {tab === "notes" && currentVideo && (
                 <NotesTab
+                  key={currentVideo.youtube_video_id}
+                  videoTitle={currentVideo.title}
+                  activeChapter={activeChapter?.title || ""}
                   enrollmentId={enrollmentId}
                   videoId={currentVideo.youtube_video_id}
                   isPaid={isPaid}

@@ -76,7 +76,7 @@ function linkifyTimestamps(htmlStr: string): string {
   });
 }
 
-async function compressImageFile(file: File): Promise<string> {
+export async function compressImageFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Could not read image"));
@@ -102,14 +102,15 @@ async function compressImageFile(file: File): Promise<string> {
   });
 }
 
-function InlinePyqPractice({ items }: { items: CoursePyqItem[] }) {
+export function InlinePyqPractice({ items }: { items: CoursePyqItem[] }) {
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [showSol, setShowSol] = useState<Record<string, boolean>>({});
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
       {items.map((q, idx) => {
-        const ansIdx = Math.max(0, Number(q.answer || 1) - 1);
+        const ansIdx = Number(q.answer) - 1;
+        if (!Number.isInteger(ansIdx) || !q.options[ansIdx]) return null;
         const sel = picked[q.quid];
         const answered = sel !== undefined;
         return (
@@ -127,7 +128,7 @@ function InlinePyqPractice({ items }: { items: CoursePyqItem[] }) {
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
               <span style={{ fontSize: 10, fontWeight: 800, color: "#c084fc" }}>
-                PYQ #{idx + 1} {q.topic ? `· ${q.topic}` : ""}
+                Question #{idx + 1} {q.topic ? `· ${q.topic}` : ""}
               </span>
               {q.examTitle && (
                 <span style={{ fontSize: 10, color: "var(--muted)", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -406,7 +407,7 @@ export function CourseAiTutorTab({
           ...cur,
           {
             role: "assistant",
-            content: `No direct B2 PYQs matched **${topicLabel}**. Try typing a specific chapter keyword (e.g., *Article 14*, *Profit Loss*, *Cell*) and click **PYQs** again.`,
+            content: `No question bank matches for **${topicLabel}**. Try typing a specific chapter keyword (e.g., *Article 14*, *Profit Loss*, *Cell*) and click **PYQs** again.`,
           },
         ]);
       } else {

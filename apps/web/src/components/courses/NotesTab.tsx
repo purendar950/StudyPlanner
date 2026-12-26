@@ -1,5 +1,6 @@
 "use client";
 
+import { LectureReview, type View } from "./LectureReview";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -175,6 +176,8 @@ function writeLocalNote(
 export function NotesTab({
   enrollmentId,
   videoId,
+  videoTitle = "",
+  activeChapter = "",
   isPaid = false,
   currentTimeSec = 0,
   onGetTimestamp,
@@ -183,10 +186,15 @@ export function NotesTab({
   enrollmentId: string;
   videoId: string;
   isPaid?: boolean;
+  videoTitle?: string;
+  activeChapter?: string;
   currentTimeSec?: number;
   onGetTimestamp: () => number;
   onSeekTo: (seconds: number) => void;
 }) {
+  const [view, setView] = useState<View>("Complete");
+  const [initialView, setInitialView] = useState<View>("Complete");
+  const [format, setFormat] = useState(false);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const dirtyRef = useRef(false);
@@ -232,9 +240,9 @@ export function NotesTab({
   const baseLoadedHtmlRef = useRef("");
 
   const persistNow = useCallback(
-    async (html: string, eid = enrollmentId, vid = videoId) => {
+    async (html: string, eid = enrollmentId, vid = videoId, syncLocal = false) => {
       // Local-only (AI-generated) notes never touch the server.
-      if (localOnlyRef.current && eid === enrollmentId && vid === videoId) {
+      if (!syncLocal && localOnlyRef.current && eid === enrollmentId && vid === videoId) {
         if (!writeLocalNote(eid, vid, html, Date.now(), true)) {
           setStorageError(true);
           setStatus("error");
@@ -246,24 +254,33 @@ export function NotesTab({
         window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2000);
         return;
       }
-      const wroteLocal = writeLocalNote(eid, vid, html);
+      const wroteLocal = writeLocalNote(eid, vid, html, Date.now(), syncLocal);
+      if (html.length > 500_000) {
+        setStorageError(!wroteLocal);
+        setStatus("error");
+        return;
+      }
       setStorageError(!wroteLocal);
       setStatus("saving");
       try {
         const saved = await saveCourseNote(eid, vid, html);
+        // An older save must never overwrite edits made while the request was pending.
+        if (editorRef.current && editorRef.current.innerHTML !== html) return;
+        if (!syncLocal && localOnlyRef.current) return;
+        if (syncLocal) setLocalOnly(false);
         dirtyRef.current = false;
         setStorageError(false);
         // Align the local timestamp to the server's updated_at so later
         // local-vs-server precedence compares the same clock.
         const savedTs = saved.updatedAt ? Date.parse(saved.updatedAt) : NaN;
-        if (Number.isFinite(savedTs)) writeLocalNote(eid, vid, html, savedTs);
+        writeLocalNote(eid, vid, html, Number.isFinite(savedTs) ? savedTs : Date.now());
         setStatus("saved");
         window.setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 2000);
       } catch {
         setStatus("error");
       }
     },
-    [enrollmentId, videoId]
+    [enrollmentId, videoId, setLocalOnly]
   );
 
   useEffect(() => {
@@ -274,6 +291,7 @@ export function NotesTab({
     const localNote = readLocalNote(enrollmentId, videoId);
     setLocalOnly(localNote.localOnly === true);
     setRecoveredDraft("");
+    setView("Complete");
     setConfirmGenerate(false);
     setGenerateError("");
     const cached = cleanLoadedNoteHtml(localNote.html);
@@ -443,7 +461,7 @@ export function NotesTab({
   // Keep the part being taught in view. Once the student scrolls or types, wait until that part is on screen again.
   useEffect(() => {
     const editor = editorRef.current;
-    if (!followVideo || !started || writingThisNote || !editor) return;
+    if (view !== "Complete" || !followVideo || !started || writingThisNote || !editor) return;
     if (Date.now() - lastTouchedRef.current < FOLLOW_QUIET_MS) return;
     if (followPaused) {
       const offset = noteOffsetAt(collectNoteStamps(editor), currentTimeSec);
@@ -451,7 +469,7 @@ export function NotesTab({
       setFollowPaused(false);
     }
     followTo(currentTimeSec);
-  }, [currentTimeSec, followVideo, followPaused, started, writingThisNote, followTo]);
+  }, [currentTimeSec, followVideo, followPaused, started, writingThisNote, followTo, view]);
 
   const pauseFollow = () => {
     lastTouchedRef.current = Date.now();
@@ -486,6 +504,8 @@ export function NotesTab({
     setRecoveredDraft("");
     // AI-generated notes are kept only on this device (never server-saved).
     setLocalOnly(true);
+    setView(initialView);
+    setFormat(false);
     void startNotesJob({
       enrollmentId,
       videoId,
@@ -558,6 +578,15 @@ export function NotesTab({
     void persistNow(html);
   };
 
+  const readingModeSelect = (
+    <select aria-label="Open generated notes in" value={initialView}
+      onChange={event => setInitialView(event.target.value as View)}
+      style={{padding:"5px 8px",fontSize:12,borderRadius:8,border:"1px solid var(--border)",background:"var(--surface-2)",color:"var(--text)"}}>
+      <option value="Complete">Complete notes</option>
+      <option value="Exam">Exam focus</option>
+      <option value="One-liners">Last-minute one-liners</option>
+    </select>
+  );
   const languageSelect = (
     <select
       aria-label="AI notes language"
@@ -672,6 +701,21 @@ export function NotesTab({
     scheduleSave(editor.innerHTML);
   };
 
+  const addPersonal = (message: string, sec: number) => {
+    const editor = editorRef.current;
+    if (!editor || writingThisNote) return;
+    const p = document.createElement("p");
+    p.className = "sp-note-personal";
+    const time = document.createElement("strong");
+    time.dataset.timestamp = fmtTag(sec);
+    time.textContent = fmtTag(sec);
+    p.append(time, document.createTextNode(" " + message));
+    editor.prepend(p);
+    pauseFollow();
+    editor.scrollTop = 0;
+    scheduleSave(editor.innerHTML);
+  };
+
   const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = e.target as HTMLElement | null;
     if (!el) return;
@@ -698,7 +742,7 @@ export function NotesTab({
 
   if (!started) {
     return (
-      <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0 }}>
+      <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0, overflowY:"auto" }}>
         {aiJob && <AiJobBanner job={aiJob} videoId={videoId} />}
         {needsTranscript}
         <div
@@ -727,7 +771,7 @@ export function NotesTab({
         <div>
           <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--text)" }}>Your Study Notes</h3>
           <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--muted)", maxWidth: 310, lineHeight: 1.55 }}>
-            Write and save notes for this video. Add <strong style={{ color: "var(--text)" }}>timestamps</strong> that jump directly to that moment in the video.
+            Add timestamped notes as you watch. Turn your lecture into exam facts, one-liners and recall cards.
           </p>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
@@ -762,8 +806,8 @@ export function NotesTab({
               onClick={toggleWebResearch}
               title={
                 webResearch
-                  ? "Web fact-check is ON: Keenable helps verify unclear names, dates and formulas. Click to turn off."
-                  : "Web fact-check is OFF. Click to turn ON Keenable web verification for note generation."
+                  ? "Web lookup is on. Keenable can supply references for unclear details."
+                  : "Web lookup is off. Turn on to look up references with Keenable."
               }
               style={{
                 display: "inline-flex",
@@ -780,7 +824,7 @@ export function NotesTab({
                 opacity: aiNotesBusy ? 0.6 : 1,
               }}
             >
-              <Globe size={14} /> Web Check: {webResearch ? "On" : "Off"}
+              <Globe size={14} /> Web lookup {webResearch ? "On" : "Off"}
             </button>
           )}
           {isPaid && (
@@ -796,17 +840,17 @@ export function NotesTab({
                 borderRadius: 10,
                 border: "1px solid rgba(16,185,129,0.45)",
                 background: "rgba(16,185,129,0.16)",
-                color: "#34d399",
+                color: "var(--notes-green, #34d399)",
                 fontWeight: 700,
                 fontSize: 13,
                 cursor: aiNotesBusy ? "wait" : "pointer",
               }}
             >
               {aiNotesBusy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-              {aiNotesBusy ? "Writing Complete Notes..." : "AI Full Color Notes"}
+              {aiNotesBusy ? "Writing Complete Notes..." : "Generate notes"}
             </button>
           )}
-          {isPaid && !aiNotesBusy && languageSelect}
+          {isPaid && !aiNotesBusy && <>{languageSelect}{readingModeSelect}</>}
         </div>
         </div>
       </div>
@@ -1054,7 +1098,7 @@ export function NotesTab({
         }
       `}</style>
 
-      <div
+      <div className="lr-toolbar"
         style={{
           display: "flex",
           alignItems: "center",
@@ -1066,12 +1110,14 @@ export function NotesTab({
           flexShrink: 0,
         }}
       >
-        <div
+        <button type="button" className="lr-format" aria-label="Formatting and timestamp tools" aria-expanded={format && view==="Complete"}
+          onClick={()=>{setFormat(view !== "Complete" || !format); setView("Complete");}}>Aa</button>
+        {format && view === "Complete" && (<div
           style={{
             display: "flex",
             alignItems: "center",
             gap: 2,
-            minWidth: 0,
+            minWidth: 0, width:"100%", order:2,
             overflowX: "auto",
             scrollbarWidth: "none",
           }}
@@ -1127,7 +1173,7 @@ export function NotesTab({
               borderRadius: 8,
               border: "1px solid rgba(16,185,129,0.35)",
               background: "rgba(16,185,129,0.14)",
-              color: "#34d399",
+              color: "var(--notes-green, #34d399)",
               fontSize: 11,
               fontWeight: 700,
               cursor: "pointer",
@@ -1137,14 +1183,13 @@ export function NotesTab({
           >
             <Clock size={12} /> Timestamp
           </button>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-          <span style={{ fontSize: 11, whiteSpace: "nowrap", color: status === "error" ? "#f87171" : status === "saved" ? "#34d399" : "var(--muted)" }}>
+        </div>)}
+        <div className="lr-actions" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span role="status" style={{ fontSize: 11, whiteSpace: "nowrap", color: status === "error" ? "#f87171" : status === "saved" ? "#34d399" : "var(--muted)" }}>
             {status === "loading" && <Loader2 size={12} className="animate-spin" />}
             {status === "saving" && "Saving..."}
             {status === "saved" && (noteLocalOnly ? "Saved locally" : "Saved")}
-            {status === "error" && (storageError ? "Storage full" : "Saved locally")}
+            {status === "error" && (storageError ? "Storage full" : htmlState.length > 500_000 ? "Too long to sync · 500k limit" : "Sync unavailable")}
           </span>
           {isPaid && (
             <button
@@ -1152,7 +1197,8 @@ export function NotesTab({
               disabled={aiNotesBusy}
               aria-pressed={webResearch}
               onClick={toggleWebResearch}
-              title={webResearch ? "Web fact-check ON (click to turn off)" : "Web fact-check OFF (click to turn on)"}
+              aria-label="Web lookup"
+              title={webResearch ? "Web lookup ON (click to turn off)" : "Web lookup OFF (click to turn on)"}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -1169,7 +1215,7 @@ export function NotesTab({
                 whiteSpace: "nowrap",
               }}
             >
-              <Globe size={11} /> Web {webResearch ? "On" : "Off"}
+              <Globe size={11} /><span className="lr-web-name">Web</span>{webResearch ? "On" : "Off"}
             </button>
           )}
           {isPaid && !aiNotesBusy && (
@@ -1189,7 +1235,7 @@ export function NotesTab({
                 borderRadius: 8,
                 border: "1px solid rgba(16,185,129,0.35)",
                 background: "rgba(16,185,129,0.14)",
-                color: "#34d399",
+                color: "var(--notes-green, #34d399)",
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: "pointer",
@@ -1242,14 +1288,14 @@ export function NotesTab({
               borderRadius: 8,
               border: "1px solid rgba(59,130,246,0.35)",
               background: "rgba(59,130,246,0.16)",
-              color: "#60a5fa",
+              color: "var(--notes-blue, #60a5fa)",
               fontSize: 11,
               fontWeight: 700,
               cursor: "pointer",
               whiteSpace: "nowrap",
             }}
           >
-            <Save size={12} /> Save
+            <Save size={12} /><span>Save</span>
           </button>
           <div ref={menuRef} style={{ position: "relative" }}>
             <button
@@ -1307,7 +1353,7 @@ export function NotesTab({
                     textAlign: "left",
                   }}
                 >
-                  {copied ? <Check size={13} style={{ color: "#34d399" }} /> : <Copy size={13} />}
+                  {copied ? <Check size={13} style={{ color: "var(--notes-green, #34d399)" }} /> : <Copy size={13} />}
                   <span>{copied ? "Copied" : "Copy notes"}</span>
                 </button>
                 <button
@@ -1463,8 +1509,7 @@ export function NotesTab({
                 type="button"
                 onClick={() => {
                   const latest = editorRef.current?.innerHTML ?? htmlState;
-                  setLocalOnly(false);
-                  void persistNow(latest);
+                  void persistNow(latest, enrollmentId, videoId, true);
                 }}
                 style={{
                   display: "inline-flex",
@@ -1474,7 +1519,7 @@ export function NotesTab({
                   borderRadius: 6,
                   border: "1px solid rgba(59,130,246,0.35)",
                   background: "rgba(59,130,246,0.12)",
-                  color: "#60a5fa",
+                  color: "var(--notes-blue, #60a5fa)",
                   fontSize: 10.5,
                   fontWeight: 700,
                   cursor: "pointer",
@@ -1522,7 +1567,7 @@ export function NotesTab({
               ? "Notes you typed outside the AI sections stay at the top. AI sections are rewritten, including your edits inside them. The current version can be restored from the ⋯ menu."
               : "Choose a language for the AI notes."}
           </span>
-          {languageSelect}
+          {languageSelect}{readingModeSelect}
           <button type="button" onClick={() => void handleGenerateFullNotes()} className="sp-btn" style={{ padding: "3px 9px", fontSize: 11 }}>
             {hasNoteText(htmlState) ? "Regenerate" : "Generate"}
           </button>
@@ -1563,6 +1608,11 @@ export function NotesTab({
         </div>
       )}
 
+      <LectureReview key={enrollmentId + "/" + videoId} html={htmlState} editor={editorRef}
+        enrollmentId={enrollmentId} videoId={videoId} videoTitle={videoTitle} activeChapter={activeChapter}
+        paid={isPaid} writing={writingThisNote} view={view} changeView={setView} follow={followVideo}
+        toggleFollow={toggleFollow} pauseFollow={pauseFollow} sec={currentTimeSec} now={onGetTimestamp}
+        seek={onSeekTo} add={addPersonal} language={language}>
       <div
         ref={editorRef}
         className="sp-notes-editor"
@@ -1586,7 +1636,8 @@ export function NotesTab({
           wordBreak: "break-word",
         }}
       />
-      {followVideo && followPaused && !writingThisNote && htmlState.includes("data-timestamp") && (
+      </LectureReview>
+      {view==="Complete" && followVideo && followPaused && !writingThisNote && htmlState.includes("data-timestamp") && (
         <button
           type="button"
           onClick={resumeFollow}
@@ -1602,7 +1653,7 @@ export function NotesTab({
             borderRadius: 999,
             border: "1px solid rgba(59,130,246,0.45)",
             background: "var(--surface-2)",
-            color: "#60a5fa",
+            color: "var(--notes-blue, #60a5fa)",
             fontSize: 11.5,
             fontWeight: 700,
             cursor: "pointer",

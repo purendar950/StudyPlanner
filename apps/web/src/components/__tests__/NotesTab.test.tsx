@@ -210,3 +210,69 @@ describe("NotesTab unfinished notes", () => {
     expect(screen.queryByText("Resume")).toBeNull();
   });
 });
+
+describe("Lecture review", () => {
+  const html = '<section class="sp-note-section"><h3>Speed</h3><strong data-timestamp="[01:02]">[01:02]</strong>' +
+    '<ul><li><strong>Speed:</strong> Distance divided by time</li><li>Unit: check [verify]</li></ul></section>';
+  const open = async () => {
+    localStorage.setItem(client.courseNoteCacheKey("e", "v"), client.formatStoredCourseNote(html, Date.now(), true));
+    const seek = vi.fn();
+    render(<NotesTab enrollmentId="e" videoId="v" videoTitle="Maths" isPaid currentTimeSec={75} onGetTimestamp={() => 75} onSeekTo={seek} />);
+    await waitFor(() => expect(editorHtml()).toBe(html));
+    return seek;
+  };
+
+  it("uses one saved lecture across modes and keeps unconfirmed details out of recall", async () => {
+    const seek = await open();
+    fireEvent.click(screen.getByText("One-liners"));
+    fireEvent.click(screen.getByText("Hide answers"));
+    expect(screen.getAllByText("Reveal")).toHaveLength(2);
+    fireEvent.click(screen.getByText("Recall"));
+    expect(screen.getByText("0 / 1 recalled")).toBeTruthy();
+    fireEvent.click(screen.getByText("Show answer"));
+    fireEvent.click(screen.getByText("Got it"));
+    expect(screen.getByText("Revision complete")).toBeTruthy();
+    fireEvent.click(screen.getByTitle("Search notes and jump to a topic"));
+    fireEvent.click(screen.getByText("Needs review"));
+    fireEvent.click(document.querySelector(".lr-index button")!);
+    expect(seek).toHaveBeenCalledWith(62);
+    expect(editorHtml()).toBe(html);
+    expect(client.saveCourseNote).not.toHaveBeenCalled();
+  });
+
+  it("keeps the timestamped personal note as plain text when AI sections regenerate", async () => {
+    vi.spyOn(client, "generateCompleteVideoNotesStream").mockImplementation(async (_e, _v, _o, h) => {
+      h.onDone({ ok: true, contentHtml: AI, nextChunkIndex: null, totalChunks: 1, hasTranscript: false, updatedAt: "" });
+    });
+    await open();
+    fireEvent.click(screen.getByText("Add note"));
+    fireEvent.change(screen.getByLabelText("Personal note"), { target: { value: "Use <b>metres</b>" } });
+    fireEvent.click(screen.getByText("Add at 01:15"));
+    expect(localNote().html).toContain('data-timestamp="[01:15]"');
+    fireEvent.click(screen.getByText("Regenerate"));
+    fireEvent.change(screen.getByLabelText("Open generated notes in"), { target: { value: "Exam" } });
+    fireEvent.click(screen.getAllByText("Regenerate")[1]);
+    await waitFor(() => expect(editorHtml()).toContain(AI));
+    expect(editorHtml()).toContain("Use &lt;b&gt;metres&lt;/b&gt;");
+    expect(screen.getByText("Exam").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("only loads questions on request and passes the current topic", async () => {
+    const search = vi.spyOn(client, "findCoursePyqs").mockResolvedValue({items: [], terms: []});
+    await open();
+    fireEvent.click(screen.getByText("PYQs"));
+    expect(search).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Find PYQs"));
+    await waitFor(() => expect(screen.getByText(/No accessible matches/)).toBeTruthy());
+    expect(search).toHaveBeenCalledWith({topicQuery: "Speed", activeChapter: "Speed", videoTitle: "Maths", limit: 5});
+  });
+
+  it("preserves the device-only copy when account sync fails", async () => {
+    vi.mocked(client.saveCourseNote).mockRejectedValueOnce(new Error("offline"));
+    await open();
+    fireEvent.click(screen.getByText("Save to account"));
+    await waitFor(() => expect(screen.getByText("Sync unavailable")).toBeTruthy());
+    expect(localNote().localOnly).toBe(true);
+    expect(localNote().html).toBe(html);
+  });
+});
