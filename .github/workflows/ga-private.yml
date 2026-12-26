@@ -1,0 +1,17 @@
+name: Verify private General Awareness upload
+on:
+  push:
+    branches: [ga-fast-catalog]
+permissions:
+  contents: read
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install boto3
+      - run: python scripts/split_ga.py
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_PRIVATE_BUCKET: ${{ secrets.B2_PRIVATE_BUCKET }}
