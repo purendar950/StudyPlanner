@@ -1,0 +1,24 @@
+name: Apply reviewed StudyPlanner storage migration
+on:
+  push:
+    branches: [ops/studyplanner-migration]
+    paths: [.github/workflows/storage-once.yml]
+permissions:
+  contents: read
+jobs:
+  migrate:
+    if: github.repository == 'purendar950/StudyPlanner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /supabase/pack_delivery.sql
+            /scripts/apply_storage.py
+      - name: Apply and verify fixed migration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 -I scripts/apply_storage.py
