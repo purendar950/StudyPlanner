@@ -35,12 +35,14 @@ function MonitorThumb({ isTcs }: { isTcs?: boolean }) {
 export function InterfacePickerModal({
   open,
   title,
+  warning,
   defaultMinutes = 15,
   onClose,
   onConfirm,
 }: {
   open: boolean;
   title: string;
+  warning?: string;
   defaultMinutes?: number;
   onClose: () => void;
   onConfirm: (opts: { iface: TestInterfaceMode; runMode: TestRunMode; mins: number }) => void;
@@ -87,7 +89,8 @@ export function InterfacePickerModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="sp-card" style={{ width: "100%", maxWidth: 480, position: "relative" }}>
+      <div className="sp-card" role="dialog" aria-modal="true" aria-label="Select Test Interface"
+        style={{ width: "100%", maxWidth: 480, maxHeight: "100%", overflowY: "auto", position: "relative" }}>
         <button
           type="button"
           onClick={onClose}
@@ -102,6 +105,7 @@ export function InterfacePickerModal({
           <h3 style={{ margin: 0, fontSize: 18 }}>Select Test Interface</h3>
         </div>
         <p style={{ margin: "0 0 14px", fontSize: 13, color: "var(--muted)" }}>{title}</p>
+        {warning && <p role="status" style={{ margin: "0 0 12px", fontSize: 13, color: "var(--text)" }}>{warning}</p>}
 
         {/* 2 Visual Test Engines: EDIQUITY & TCS */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
@@ -113,6 +117,7 @@ export function InterfacePickerModal({
               className="sp-card"
               style={{
                 textAlign: "left",
+                color: "var(--text)",
                 cursor: "pointer",
                 padding: 10,
                 borderColor: iface === m ? "var(--primary)" : "var(--border)",

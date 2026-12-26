@@ -1,5 +1,5 @@
 import { getLocalProfile } from "./supabase";
-import type { QuizMeta, QuizQuestion } from "./types";
+import type { QuizMeta, QuizQuestion, TestInterfaceMode, TestRunMode } from "./types";
 
 export type TopicRef = { category: string; topic: string };
 export type PracticeRun = { title: string; keys: string[]; at: number; picks: Record<string, number> };
@@ -8,7 +8,7 @@ export type EnglishProgress = {
   // A choice is zero-based. -1 means explicitly skipped. Missing means unseen.
   choices: Record<string, number>;
   run?: PracticeRun;
-  paused?: { title: string; timed: boolean; keys: string[] };
+  paused?: { title: string; timed: boolean; keys: string[]; iface?: TestInterfaceMode; runMode?: TestRunMode; mins?: number };
   history: { time: number; title: string; right: number; wrong: number; skipped: number; keys: string[] }[];
 };
 

@@ -64,6 +64,7 @@ describe("English question bank navigation", () => {
     expect((await screen.findByText("quick")).tagName).toBe("STRONG");
     expect(screen.getByText("rapid").tagName).toBe("STRONG");
     fireEvent.click(screen.getByRole("button", { name: /Start test/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Test" }));
     const quiz = JSON.parse(sessionStorage.getItem("sp_saved_custom_quiz")!);
     expect(quiz.sections.Synonyms[0].question.en).toBe(q.q);
   });
@@ -83,6 +84,7 @@ describe("English question bank navigation", () => {
     expect(screen.getByText(/Verbs example/)).toBeTruthy();
     expect(screen.queryByText(/Articles example/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Start topic test/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Test" }));
     const quiz = JSON.parse(sessionStorage.getItem("sp_saved_custom_quiz")!);
     expect(quiz.sections["Error Spotting"]).toHaveLength(2);
     expect(push).toHaveBeenCalledWith(expect.stringContaining("/test?id=saved-custom"));

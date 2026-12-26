@@ -1588,7 +1588,7 @@ function TestEngineInner() {
     const fallbackTitle =
       previewMeta?.title ||
       (sectionParam ? `${quizId} · ${sectionParam}` : quizId.replace(/-/g, " "));
-    const welcomeDurMins = quiz
+    const welcomeDurMins = englishKey && isNoTimer ? 0 : quiz
       ? Math.max(1, Math.round(totalDurSec / 60))
       : customMins > 0
       ? customMins
@@ -2495,7 +2495,10 @@ function TestEngineInner() {
           const englishPath = englishBackPath(quiz.meta);
           if (quizId === "saved-custom" && englishPath && quiz.meta.englishTopic) {
             const key = reviewKey(quiz.meta.englishTopic);
-            const paused = { title: quiz.meta.title, timed: !isNoTimer, keys: sectionNames.flatMap(name => sections[name].map(q => q.quid)) };
+            const paused = {
+              title: quiz.meta.title, timed: !isNoTimer, iface, runMode, mins: customMins,
+              keys: sectionNames.flatMap(name => sections[name].map(q => q.quid)),
+            };
             if (!storeEnglishProgress(key, { ...readEnglishProgress(key), paused })) {
               setSubmitError("Could not save this test. Check device storage.");
               return;

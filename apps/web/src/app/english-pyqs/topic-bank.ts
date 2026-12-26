@@ -8,6 +8,9 @@ export type Topic = Part & { parts?: Part[] };
 export type Category = { id: string; name: string; subs: Topic[] };
 export type Unit = { id: string; title: string; questions: Question[] };
 export type Bank = ReturnType<typeof indexTopic>;
+export const emptyFilters = { term: "", year: "", exam: "", chapter: "" };
+export type Filters = typeof emptyFilters;
+export const testMinutes = (count: number) => Math.max(5, Math.round(count * 0.72));
 
 export const fmt = (value: number) => value.toLocaleString("en-IN");
 
@@ -94,6 +97,26 @@ export function matchesQuestion(q: Question, term: string) {
   return [q.q, ...q.o, q.e, q.passage].some(t => t?.toLowerCase().includes(term));
 }
 
+export function filterTopic(bank: Bank, { term, exam, year, chapter }: Filters) {
+  const query = term.trim().toLowerCase();
+  if (!query && !exam && !year && !chapter) {
+    return { filtered: false, units: bank.units, pool: bank.questions };
+  }
+  const units = bank.units.flatMap(unit => {
+    if (chapter && unit.id !== chapter) return [];
+    const byTitle = unit.title.toLowerCase().includes(query);
+    const questions = unit.questions.filter(q => (!exam || q.exam === exam) && (!year || q.y === year)
+      && (byTitle || matchesQuestion(q, query)));
+    return questions.length ? [{ ...unit, questions }] : [];
+  });
+  const pool = units.flatMap(u => u.questions);
+  // Flat sets are arbitrary groups of 20. Repack the matches without mixing in excluded questions.
+  const cards = bank.passages || bank.chapters ? units : chunks(pool, 20).map((questions, i) => ({
+    id: "filtered-" + i, title: "Set " + (i + 1), questions,
+  }));
+  return { filtered: true, units: cards, pool };
+}
+
 export function pickQuestions(bank: Bank, pool: Question[], limit: number) {
   if (pool.length <= limit) return pool;
   const selected = new Set(pool);
@@ -107,7 +130,8 @@ export function pickQuestions(bank: Bank, pool: Question[], limit: number) {
     groups[i] = groups[n - 1];
     if (result.length + group.length <= limit) result.push(...group);
   }
-  return result;
+  // A selected passage can exceed the requested size. Keep it intact.
+  return result.length ? result : groups[0] ?? [];
 }
 
 export function buildQuiz(ref: TopicRef, title: string, section: string, questions: Question[]): AssembledQuiz {
@@ -124,7 +148,7 @@ export function buildQuiz(ref: TopicRef, title: string, section: string, questio
   return {
     meta: {
       id: "saved-custom", title, attemptsKey: "english-pyqs", englishTopic: ref, type: "free",
-      duration_seconds: Math.max(5, Math.round(list.length * 0.72)) * 60,
+      duration_seconds: testMinutes(list.length) * 60,
       section_order: [section], qualifying_sections: [], optional_subject: "",
     },
     sections: { [section]: list },

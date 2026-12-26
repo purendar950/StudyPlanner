@@ -1,32 +1,49 @@
-import { useState } from "react";
-import { ArrowRight, ChevronRight, Clock3, Play, RotateCcw } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { ArrowRight, BookOpen, Calendar, CheckCircle2, Clock, ListChecks, PauseCircle, Play, RotateCcw, Target } from "lucide-react";
 import type { EnglishProgress } from "@/lib/english-review";
-import { chunks, fmt, matchesQuestion, questionSource, type Bank, type Question, type Unit } from "./topic-bank";
+import { chunks, emptyFilters, fmt, pickQuestions, questionSource, testMinutes, type Bank, type Filters, type Question, type Unit } from "./topic-bank";
 import { Pager, Reader, type SavedProps } from "./TopicReader";
 
-export type Launch = (questions: Question[], title: string, timed?: boolean, limit?: number, resume?: boolean) => void;
+export type Launch = (questions: Question[], title: string, limit?: number) => void;
 export type StartRun = (list: Question[], title: string) => void;
 type Tools = { bank: Bank; progress: EnglishProgress; start: StartRun; launch: Launch };
 
-export function TopicLists({ bank, practice, progress, select, start, resume, page, go, filters, change }: Omit<Tools, "launch"> & {
+function QuizCard({ title, count, excerpt, onStart, onContinue, attempted, minutes = testMinutes(count), children }: {
+  title: string; count: number; excerpt?: string; onStart: () => void; children: ReactNode;
+  onContinue?: () => void; attempted?: boolean; minutes?: number;
+}) {
+  return <article className="mmh-mock-card ep-quiz" aria-label={title}>
+    <div className="mmh-mc-top">
+      <div className="mmh-mc-info">
+        <div className="mmh-mc-title-row">
+          <span className="mmh-mc-title">{title}</span>
+          <span className="mmh-type-pill free">Free</span>
+        </div>
+        {excerpt && <div className="ep-excerpt">{excerpt}</div>}
+        <div className="mmh-mc-meta">
+          <span><ListChecks size={13}/> {count} Qs</span>
+          <span><Clock size={13}/> {minutes ? minutes + " Min" : "No timer"}</span>
+          <span><Target size={13}/> {count * 2} Marks</span>
+        </div>
+      </div>
+      {onContinue ? <button type="button" className="mmh-start-btn ep-continue" onClick={onContinue}>Continue</button>
+        : attempted ? <button type="button" className="mmh-reattempt-btn" onClick={onStart}><RotateCcw size={12}/> Reattempt</button>
+        : <button type="button" className="mmh-start-btn" onClick={onStart}>Start test</button>}
+    </div>
+    <div className="mmh-mc-foot">{children}</div>
+  </article>;
+}
+
+export function TopicLists({ bank, selection, practice, progress, select, start, launch, resumeTest, resume, page, go, filters, change }: Tools & {
+  resumeTest: () => void;
+  selection: { pool: Question[]; units: Unit[]; filtered: boolean };
   select: (unit: Unit) => void; practice: boolean; resume: () => void;
   page: number; go: (n: number) => void;
   filters: Filters; change: (next: Filters) => void;
 }) {
   const { term, year, exam, chapter } = filters;
-  const query = term.toLowerCase().trim();
-  const filtered = Boolean(query || year || exam || chapter);
-  const matches = (q: Question) => (!exam || q.exam === exam) && (!year || year === q.y);
+  const { pool, units, filtered } = selection;
   const years = exam ? bank.years.filter(y => bank.examYears.get(exam)?.has(y)) : bank.years;
-  const units = filtered ? bank.units.filter(u => {
-    if (chapter && chapter !== u.id) return false;
-    const byTitle = u.title.toLowerCase().includes(query);
-    return u.questions.some(q => matches(q) && (byTitle || matchesQuestion(q, query)));
-  }) : bank.units;
-  const pool = filtered ? units.flatMap(u => {
-    const byTitle = u.title.toLowerCase().includes(query);
-    return u.questions.filter(q => matches(q) && (byTitle || matchesQuestion(q, query)));
-  }) : bank.questions;
   const pack = practice && !bank.passages;
   const lists = pack ? chunks(pool, 20).map((questions, i) => ({ id: "pack-" + i, title: "Practice set " + (i + 1), questions })) : units;
   const perPage = 12;
@@ -59,51 +76,57 @@ export function TopicLists({ bank, practice, progress, select, start, resume, pa
       {filtered && <button className="ep-button" onClick={() => changeFilter(emptyFilters)}>Clear</button>}
     </div>
     {filtered && !!units.length && <div className="ep-between ep-info">
-      <span>{fmt(pool.length)} matching PYQs{!pack && " · Cards open the whole " + (bank.passages ? "passage" : bank.chapters ? "chapter" : "set")}</span>
+      <span>{fmt(pool.length)} matching PYQs</span>
       {!pack && <button className="ep-button" onClick={() => start(pool.slice(0, 20), "Search results")}>Practice {Math.min(20, pool.length)}</button>}
     </div>}
     {!lists.length && <p className="ep-info">No matches. Try another search or clear the filters.</p>}
-    <div className="mmh-nav-list ep-topics" role="group" aria-labelledby="ep-list-title">
-      {lists.slice(index * perPage, (index + 1) * perPage).map((unit, i) => {
+    <div className="mmh-mock-list ep-quiz-grid" role="group" aria-labelledby="ep-list-title">
+      {lists.slice(index * perPage, (index + 1) * perPage).map(unit => {
         const done = unit.questions.filter(q => progress.choices[q.key] >= 0).length;
         const first = unit.questions[0];
-        const num = index * perPage + i + 1;
-        const meta = bank.passages ? questionSource(first) : "";
-        const excerpt = (bank.passages ? first.passage : !bank.chapters || practice ? first.q : "")?.replace(/\*\*|\{\{\d+\}\}/g, "").trim();
-        return <button type="button" key={unit.id} id={"ep-chapter-" + unit.id}
-          className="mmh-nav-card ep-unit" onClick={() => practice ? start(unit.questions, unit.title) : select(unit)}>
-          <span className="mmh-ico-wrap mmh-ico-blue ep-index">{practice ? <Play size={16}/> : num}</span>
-          <span className="mmh-nc-body">
-            <span className="mmh-nc-title">{unit.title}{meta && " · " + meta}</span>
-            {excerpt && <span className="ep-excerpt">{excerpt.slice(0, 180)}</span>}
-            <span className="mmh-nc-meta">{fmt(unit.questions.length)} PYQs{done > 0 && <b> · {done} answered</b>}</span>
+        const meta = bank.passages ? questionSource(first) : [exam, year].filter(Boolean).join(" ");
+        const label = meta ? unit.title + " · " + meta : unit.title;
+        const excerpt = bank.passages ? first.passage?.replace(/\*\*|\{\{\d+\}\}/g, "").trim().slice(0, 180) : "";
+        const count = unit.questions.length;
+        const sameSet = ({ keys }: { keys: string[] }) => keys.length === count && keys.every((key, i) => key === unit.questions[i].key);
+        const paused = progress.paused && sameSet(progress.paused) ? progress.paused : null;
+        const attempt = progress.history.find(sameSet);
+        return <QuizCard key={unit.id} title={label} count={Math.min(50, count)} excerpt={excerpt}
+          minutes={paused && !paused.timed ? 0 : paused?.mins || undefined}
+          onStart={() => launch(unit.questions, label)} onContinue={paused ? resumeTest : undefined} attempted={!!attempt}>
+          <span className="ep-quiz-state">
+            {paused ? <><PauseCircle size={13}/> In Progress</>
+              : attempt ? <><CheckCircle2 size={13}/> Score {attempt.right * 2 - attempt.wrong * 0.5} / {count * 2}</>
+              : done ? <><CheckCircle2 size={13}/> {done}/{count} answered</> : <><Calendar size={13}/> Not Attempted</>}
           </span>
-          <ChevronRight className="mmh-nc-chev" size={18} aria-hidden="true"/>
-        </button>;
+          <button type="button" id={"ep-chapter-" + unit.id} className="mmh-share-btn"
+            aria-label={pack ? label : (practice ? "Practice " : "Study ") + label}
+            onClick={() => practice ? start(unit.questions, unit.title) : select(unit)}>
+            {practice ? <><Play size={13}/> Practice</> : <><BookOpen size={13}/> Study{count > 50 && " all " + fmt(count)}</>}
+          </button>
+        </QuizCard>;
       })}
     </div>
     <Pager page={index} pages={pages} go={p => { go(p); document.getElementById("ep-units")?.scrollIntoView?.(); }}/>
   </section>;
 }
 
-export const emptyFilters = { term: "", year: "", exam: "", chapter: "" };
-export type Filters = typeof emptyFilters;
-
-export function Tests({ bank, progress, launch }: Omit<Tools, "start">) {
+export function Tests({ bank, progress, launch, resumeTest }: Omit<Tools, "start"> & { resumeTest: () => void }) {
   const [size, setSize] = useState(20);
-  const [timed, setTimed] = useState(true);
   const [source, setSource] = useState("all");
   const [unit, choose] = useState("");
   const group = bank.units.find(u => u.id === unit);
-  const pool = source === "saved" ? bank.questions.filter(q => progress.saved[q.key])
+  const pool = useMemo(() => source === "saved" ? bank.questions.filter(q => progress.saved[q.key])
     : source === "wrong" ? bank.questions.filter(q => progress.choices[q.key] >= 0 && progress.choices[q.key] !== q.a)
     : source === "new" ? bank.questions.filter(q => progress.choices[q.key] === undefined)
-    : group?.questions ?? bank.questions;
-  const count = Math.min(size, pool.length);
+    : group?.questions ?? bank.questions, [bank, group, progress, source]);
+  const picked = useMemo(() => pickQuestions(bank, pool, size), [bank, pool, size]);
+  const label = group?.title ?? (source === "new" ? "Unseen questions" : source === "wrong" ? "My mistakes"
+    : source === "saved" ? "Saved questions" : bank.title);
   const paused = progress.paused;
   return <section className="ep-panel ep-tests">
     {paused?.keys.length && paused.keys.every(key => bank.byKey.has(key)) ? <>
-      <button className="ep-resume" onClick={() => launch(paused.keys.map(key => bank.byKey.get(key)!), paused.title, paused.timed, paused.keys.length, true)}>
+      <button className="ep-resume" onClick={resumeTest}>
         <Play size={15}/> Resume {paused.title} <ArrowRight size={15}/>
       </button>
       <p>Starting another test in this topic replaces the paused test.</p>
@@ -123,14 +146,9 @@ export function Tests({ bank, progress, launch }: Omit<Tools, "start">) {
     <h3>Questions</h3>
     <div className="ep-row">{[10,20,50].map(n => <button className="ep-button" key={n}
       aria-pressed={size === n} onClick={() => setSize(n)}>{n}</button>)}</div>
-    <h3>Mode</h3>
-    <div className="ep-row">{[true,false].map(t => <button className="ep-button" key={String(t)}
-      aria-pressed={timed === t} onClick={() => setTimed(t)}>{t ? <><Clock3 size={15}/> Timed</> : "Untimed"}</button>)}</div>
-    <p>{fmt(pool.length)} available{bank.passages && source === "all" ? " · Whole passages stay together, so the count may vary." : ""}</p>
-    <button className="ep-button primary" disabled={!count}
-      onClick={() => launch(pool, group?.title || bank.title, timed, size)}>
-      Start test · {count} Qs {timed && " · " + Math.max(5, Math.round(count * .72)) + " min"} <ArrowRight size={16}/>
-    </button>
+    {picked.length ? <QuizCard title={label} count={picked.length} onStart={() => launch(picked, label, picked.length)}>
+      <span>{fmt(pool.length)} available{bank.passages && source === "all" && " · Whole passages stay together"}</span>
+    </QuizCard> : <p>No questions available for this selection.</p>}
   </section>;
 }
 

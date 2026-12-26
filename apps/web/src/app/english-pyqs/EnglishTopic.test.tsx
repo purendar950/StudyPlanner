@@ -40,6 +40,78 @@ const passage = Array.from({ length: 15 }, (_, i) => ({
 }));
 
 describe("English topic study and practice", () => {
+  it("opens the standard interface picker before launching a filtered set in timed CBT", async () => {
+    mount();
+    await openMode("Study");
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2025" } });
+    expect(screen.getByText("PYQ sets (6)")).toBeTruthy();
+    const card = screen.getByRole("article", { name: "Set 6 · 2025" });
+    expect(card.classList.contains("mmh-mock-card")).toBe(true);
+    expect(within(card).getByText("3 Qs")).toBeTruthy();
+    expect(within(card).getByText("6 Marks")).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Start test" }));
+    expect(screen.getByText("Select Test Interface")).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+    click("Cancel");
+    expect(sessionStorage.getItem("sp_saved_custom_quiz")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Start test" }));
+    click("Start Test");
+    const params = new URL(push.mock.calls[0][0], location.origin).searchParams;
+    expect(params.get("run")).toBe("cbt");
+    expect(params.get("interface")).toBe("ediquity");
+    const quiz = JSON.parse(sessionStorage.getItem("sp_saved_custom_quiz")!);
+    expect(quiz.sections.Topic.map((q: QuizQuestion) => q.quid)).toEqual(["reused#121","reused#122","reused#123"]);
+    expect(JSON.parse(sessionStorage.getItem("sp_test_preview")!)).toMatchObject({ qs: 3, marks: 6, mins: 5 });
+  });
+  it("uses the header's filtered pool and the chosen interface, mode and time", async () => {
+    mount();
+    await openMode("Study");
+    fireEvent.change(screen.getByLabelText("Exam"), {target:{value:"SSC"}});
+    click(/Start test \(20 Qs\)/);
+    click(/TCS iON classic/);
+    click(/⚡ Practice/);
+    fireEvent.change(screen.getByDisplayValue("Auto (14 min)"), {target:{value:"30"}});
+    click("Start Test");
+    const params = new URL(push.mock.calls[0][0], location.origin).searchParams;
+    expect(Object.fromEntries(params)).toMatchObject({run:"practice",interface:"tcs",mins:"30",english:"ows"});
+    expect(JSON.parse(sessionStorage.getItem("sp_saved_custom_quiz")!).sections.Topic).toHaveLength(20);
+  });
+  it("resumes a paused test with the same interface, time limit, mode and question order", async () => {
+    const key = reviewKey({category: "vocabulary", topic: "ows"});
+    localStorage.setItem(key, JSON.stringify({ saved: {}, choices: {}, history: [], paused: {
+      title: "My test", timed: true, iface: "ediquity", runMode: "practice", mins: 20, keys: ["reused#3", "reused"],
+    } }));
+    mount();
+    await openMode("Tests");
+    click(/Resume My test/);
+    const params = new URL(push.mock.calls[0][0], location.origin).searchParams;
+    expect(Object.fromEntries(params)).toMatchObject({ resume: "1", interface: "ediquity", run: "practice", mins: "20" });
+    expect(params.has("mode")).toBe(false);
+    const quiz = JSON.parse(sessionStorage.getItem("sp_saved_custom_quiz")!);
+    expect(quiz.sections.Topic.map((q: QuizQuestion) => q.quid)).toEqual(["reused#3", "reused"]);
+  });
+  it("matches paused and submitted cards using their questions and can reattempt without a timer", async () => {
+    const key = reviewKey({category: "vocabulary", topic: "ows"});
+    const keys = indexTopic({id: "ows", title: "Topic", questions}).units.map(u => u.questions.map(q => q.key));
+    localStorage.setItem(key, JSON.stringify({ saved: {}, choices: {},
+      paused: { title: "Topic · Set 1", timed: true, keys: keys[0] },
+      history: [{ title: "Topic · Set 2", time: 123, right: 18, wrong: 1, skipped: 1, keys: keys[1] }],
+    }));
+    mount();
+    await openMode("Study");
+    const first = within(screen.getByRole("article", {name: "Set 1"}));
+    const second = within(screen.getByRole("article", {name: "Set 2"}));
+    expect(first.getByText("Continue")).toBeTruthy();
+    expect(second.getByText("Score 35.5 / 40")).toBeTruthy();
+    fireEvent.click(second.getByText("Reattempt"));
+    expect(screen.getByText(/replace your paused test/)).toBeTruthy();
+    click(/No Timer/);
+    click("Start Test");
+    const params = new URL(push.mock.calls[0][0], location.origin).searchParams;
+    expect(params.get("run")).toBe("practice_notimer");
+    expect(params.has("mins")).toBe(false);
+    expect(readEnglishProgress(key).paused).toBeUndefined();
+  });
   it("opens word lists, marks revision words and reaches questions past 100", async () => {
     mount();
     await openMode("Study");
@@ -139,6 +211,7 @@ describe("English topic study and practice", () => {
     await openMode("Tests"); click("10");
     const panel = screen.getByText("Build a test").closest("section")!;
     fireEvent.click(within(panel).getByRole("button", {name:/Start test/}));
+    click("Start Test");
     expect(push).toHaveBeenCalledWith(expect.stringContaining("run=cbt"));
     const quiz = JSON.parse(sessionStorage.getItem("sp_saved_custom_quiz")!);
     const list: QuizQuestion[] = quiz.sections.Topic;
