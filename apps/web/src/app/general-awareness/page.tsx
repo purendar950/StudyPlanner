@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GeneralAwarenessClient } from "./GeneralAwarenessClient";
 
 export const metadata: Metadata = {
   title: "General Awareness — StudyPlanner",
@@ -6,14 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function GeneralAwarenessPage() {
-  return (
-    <div className="spca ca-digest">
-      <header className="spca-head">
-        <div>
-          <h1>General Awareness</h1>
-          <p className="spca-sub">Polity · History · Geography · Economy · Science · Static GK</p>
-        </div>
-      </header>
-    </div>
-  );
+  return <GeneralAwarenessClient />;
 }
