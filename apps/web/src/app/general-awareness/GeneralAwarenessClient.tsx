@@ -11,6 +11,7 @@ import { BookOpen, ChevronRight, FlaskConical, Globe2, Landmark, Leaf, Palette, 
 import type { AssembledQuiz, QuizQuestion } from "@/lib/types";
 import "@/components/current-affairs/monthly.css";
 import "./general-awareness.css";
+import TOPIC_ORDER from "./topic-order.json";
 
 export type Question = { id: string; q: string; o: string[]; a: number; y?: number; e?: string[]; gid?: string; es?: number };
 export type Block = { t: string; text?: string; src?: string; id?: string; kind?: string; rows?: string[][]; note?: string; caption?: string; alt?: string; asked?: number };
@@ -173,6 +174,12 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
     }
     load().then(data => {
       if (!data) throw new Error("Unknown subject.");
+      if (Array.isArray(data.topics)) {
+        data.topics = [...data.topics].sort((a, b) =>
+          (TOPIC_ORDER[a.id as keyof typeof TOPIC_ORDER] ?? 99999) -
+          (TOPIC_ORDER[b.id as keyof typeof TOPIC_ORDER] ?? 99999)
+        );
+      }
       if (active) setSubject(data);
     }).catch(e => {
       if (!active) return;
@@ -226,6 +233,9 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
     const list = (subject?.topics || []).filter(t =>
       (!groupTitle || t.group === groupTitle) &&
       (!q || t.title.toLowerCase().includes(q) || t.group.toLowerCase().includes(q))
+    ).sort((a, b) =>
+      (TOPIC_ORDER[a.id as keyof typeof TOPIC_ORDER] ?? 99999) -
+      (TOPIC_ORDER[b.id as keyof typeof TOPIC_ORDER] ?? 99999)
     );
     const map = new Map<string, Topic[]>();
     for (const t of list) {
