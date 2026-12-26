@@ -166,3 +166,54 @@ def test_secret_key_is_only_sent_as_apikey(monkeypatch):
     assert supabase_db.db._headers()["apikey"] == settings.supabase_service_role_key
     settings.supabase_service_role_key = "legacy"
     assert supabase_db.db._headers()["Authorization"] == "Bearer legacy"
+
+
+def test_seed_reuse_requires_exact_object_match(tmp_path):
+    from app.services.index_sync import verified_seed, alias
+    folder = tmp_path / "tests"
+    folder.mkdir()
+    (folder / "one.json").write_bytes(b"{}")
+    etag = hashlib.md5(b"{}", usedforsecurity=False).hexdigest()
+    assert verified_seed(tmp_path, "tests/one.json", etag, 2) == b"{}"
+    assert verified_seed(tmp_path, "tests/one.json", "old", 2) is None
+    assert verified_seed(tmp_path, "tests/one.json", etag, 4) is None
+    assert verified_seed(tmp_path, "tests/../tests/one.json", etag, 2) is None
+    assert alias("a.json", {"packs/a.json"}) == "packs/a.json"
+    with pytest.raises(ValueError):
+        alias("a.json", {"packs/a.json", "qb/a.json"})
+
+
+@pytest.mark.anyio
+async def test_index_sync_limits_and_dry_run(monkeypatch):
+    from app.services import index_sync
+    from botocore.exceptions import ClientError
+    config = SimpleNamespace(b2_enabled=True, b2_shared_budget=True, question_index_enabled=True)
+    monkeypatch.setattr(index_sync, "get_settings", lambda: config)
+    client = AsyncMock()
+    def size(n):
+        return httpx.Response(200, json=n, request=httpx.Request("POST", "https://db.test/"))
+    client.post.side_effect = [size(380_000_000), size(10), size(10), size(10)]
+    monkeypatch.setattr(index_sync.db, "get_client", AsyncMock(return_value=client))
+    monkeypatch.setattr(index_sync.db, "select", AsyncMock(side_effect=[([{"reads": 2000}], 1), ([], 0), ([], 0)]))
+    sync = AsyncMock(side_effect=ClientError({"Error": {"Code": "AccessDenied", "Message": "transaction cap exceeded"}}, "GetObject"))
+    monkeypatch.setattr(index_sync, "run", sync)
+    assert (await index_sync.scheduled_batch())["paused"] == "database_size"
+    assert (await index_sync.scheduled_batch())["paused"] == "read_budget"
+    assert (await index_sync.scheduled_batch(check_only=True))["ready"]
+    sync.assert_not_called()
+    assert (await index_sync.scheduled_batch())["paused"] == "provider_cap"
+    assert sync.await_args.args[0].reads == 25
+    config.b2_shared_budget = False
+    with pytest.raises(HTTPException):
+        await index_sync.scheduled_batch()
+
+
+@pytest.mark.anyio
+async def test_index_job_requires_cron_auth(monkeypatch):
+    from app.main import app
+    from app.services import index_sync
+    job = AsyncMock()
+    monkeypatch.setattr(index_sync, "scheduled_batch", job)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://api.test") as client:
+        assert (await client.post("/api/admin/pyq/cron-check")).status_code == 401
+    job.assert_not_called()

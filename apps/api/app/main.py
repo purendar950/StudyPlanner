@@ -157,3 +157,9 @@ async def storage_usage(user: AuthUser = Depends(require_admin)):
         rows, _ = await db.select("sp_read_usage", filters={"day": db.eq_(report["utc_day"])})
         report["daily"] = rows[0] if rows else {"reads": 0}
     return report
+
+
+@app.post("/api/admin/pyq/cron-check", dependencies=[Depends(mmh_sync.require_cron_secret)])
+async def sync_private_pyqs(check_only: bool = False):
+    from app.services.index_sync import scheduled_batch
+    return await scheduled_batch(check_only=check_only)
