@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 import time
+import re
 
 from botocore.exceptions import ConnectionClosedError, ReadTimeoutError
 
@@ -18,6 +19,11 @@ from app.core.config import get_settings
 from app.core.static_catalog import public_snapshot
 from app.core.supabase_db import db
 from app.services.pyq_index import decode_row, make_index_row
+
+
+def root_pack(key):
+    # Some legacy manifests point directly to private bucket-root pack names.
+    return re.fullmatch(r"[a-zA-Z0-9_-]+-qb-[0-9]+[.]json(?:[.]gz)?", key) is not None
 
 
 def alias(key, inventory):
@@ -43,6 +49,8 @@ def upload_pack(client, bucket, key, blob):
 
 def verified_seed(local, key, etag, size):
     """Reuse a local B2 object only when its length and single-part ETag match."""
+    if root_pack(key):
+        key = "qb/packs/" + key
     if not key.startswith(("tests/", "qb/", "packs/")) or ".." in key.split("/"):
         return None
     path = (local / key).resolve()
@@ -76,6 +84,10 @@ async def run(args, *, local=None, max_seconds=None):
 
         def list_sources():
             pages = client.get_paginator("list_objects_v2")
+            for page in pages.paginate(Bucket=s.b2_private_bucket, Delimiter="/"):
+                for o in page.get("Contents", []):
+                    if root_pack(o["Key"]):
+                        objects[o["Key"]] = (o["ETag"].strip('"'), o["Size"])
             for prefix in ("tests/", "qb/", "packs/"):
                 for page in pages.paginate(Bucket=s.b2_private_bucket, Prefix=prefix):
                     for o in page.get("Contents", []):
@@ -150,7 +162,7 @@ async def run(args, *, local=None, max_seconds=None):
         key = tests[tid]
         man = read(key)
         keys = list(dict.fromkeys(alias(k, objects) for k in man["pack_keys"]))
-        if any(not k.startswith(("qb/", "packs/")) or k.startswith("qb/indexed/") for k in keys):
+        if any(not (k.startswith(("qb/", "packs/")) or root_pack(k)) or k.startswith("qb/indexed/") for k in keys):
             raise ValueError("Invalid pack source")
         sources = {k: objects[k][0] for k in [key, *keys]}
         packs = [read(k) for k in keys]

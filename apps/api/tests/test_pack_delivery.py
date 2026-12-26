@@ -228,3 +228,16 @@ def test_interrupted_upload_retries_only_identical_pack(monkeypatch):
     index_sync.upload_pack(client, "bucket", "qb/indexed/pack.json.gz", b"immutable")
     first, second = client.put_object.call_args_list
     assert first == second
+
+
+def test_legacy_root_pack_is_limited_to_question_banks(tmp_path):
+    from app.services.index_sync import root_pack, verified_seed
+    key = "ssc-top-qb-001.json"
+    assert root_pack(key)
+    for bad in ["../" + key, "profile.json", "qb/" + key, "settings.json.gz"]:
+        assert not root_pack(bad)
+    dest = tmp_path / "qb/packs"
+    dest.mkdir(parents=True)
+    (dest / key).write_bytes(b"{}")
+    etag = hashlib.md5(b"{}", usedforsecurity=False).hexdigest()
+    assert verified_seed(tmp_path, key, etag, 2) == b"{}"
