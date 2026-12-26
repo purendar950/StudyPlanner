@@ -1,6 +1,7 @@
 name: Deploy private pack Worker
 on:
-  workflow_dispatch:
+  push:
+    branches: [ops/worker-first-deploy]
 permissions:
   contents: read
 concurrency:
@@ -8,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/ops/worker-first-deploy'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -26,7 +27,28 @@ jobs:
         run: |
           test -n "$BUCKET"
           test "${#PACK_SECRET}" -ge 32
-      - uses: cloudflare/wrangler-action@v4
+      - name: Check Cloudflare connection and protect existing Workers
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          const prefix = 'https://api.cloudflare.com/client/v4'
+          const api = path => fetch(prefix + path, {headers:{Authorization: 'Bearer ' + process.env.TOKEN}})
+          const verification = await api('/user/tokens/verify')
+          if (!verification.ok || (await verification.json()).result?.status !== 'active') {
+            throw Error('Cloudflare token verification failed: ' + verification.status)
+          }
+          console.log("Token verified")
+          const root = '/accounts/' + process.env.ACCOUNT + '/workers/'
+          const current = await api(root + 'scripts')
+          if (!current.ok) throw Error('Cannot list account Workers: ' + current.status)
+          if ((await current.json()).result.some(s => s.id === 'studyplanner-pack-cache')) throw Error('Worker already exists, stopping before overwrite')
+          const site = await api(root + 'subdomain')
+          if (!site.ok || !(await site.json()).result?.subdomain) throw Error('Check workers.dev subdomain: ' + site.status)
+          console.log('Account and workers.dev are ready')
+          JS
+      - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
