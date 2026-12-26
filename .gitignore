@@ -24,3 +24,9 @@ dist/
 # Generated catalog copy (single source of truth is b2-seed/public/catalog/v2)
 apps/web/src/data/v2/
 apps/web/public/catalog-bundles/
+
+# Paid General Awareness exports belong in private B2 only.
+/apps/web/public/ga-images/
+/apps/web/public/general-awareness-data/
+/apps/web/src/app/general-awareness/recapLessons.json
+/apps/web/src/app/general-awareness/recapObserved.json

@@ -1,4 +1,4 @@
-const CACHE_NAME = "studyplanner-static-v3";
+const CACHE_NAME = "studyplanner-static-v4";
 const CATALOG_CACHE_NAME = "studyplanner-catalog-v3";
 const MAX_CACHE_ENTRIES = 100;
 const PRECACHE = [
@@ -8,7 +8,7 @@ const PRECACHE = [
   "/icon.svg",
   "/catalog-bundles/manifest.json",
 ];
-const BYPASS_PREFIXES = ["/api/", "/_next/", "/admin", "/reset-password", "/profile"];
+const BYPASS_PREFIXES = ["/general-awareness-data/", "/ga-images/", "/api/", "/_next/", "/admin", "/reset-password", "/profile"];
 
 async function trimCache(cache) {
   const keys = await cache.keys();

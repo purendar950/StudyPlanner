@@ -5,6 +5,7 @@ import type { Topic } from "./GeneralAwarenessClient";
 it("uses the observed lesson and frequency without changing the quiz data", () => {
   const topic: Topic = {
     id: "T010", title: "Sources", group: "History", questions: [],
+    recapObserved: { s1: { F014: 2, F002: 14 } },
     sections: [{ id: "s1", title: "History and its sources", blocks: [] }],
     one_liners: [
       { gid: "F014", q: "Herodotus", a: "History", asked: 0 },

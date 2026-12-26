@@ -1,8 +1,12 @@
 // Run after importing General Awareness lessons. Leave JSON untouched on a failed download.
 import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 
-const data = new URL("../public/general-awareness-data/", import.meta.url);
-const images = new URL("../public/ga-images/", import.meta.url);
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
+
+if (!process.env.GA_ROOT) throw new Error("Set GA_ROOT to the private export directory outside the web root");
+const data = pathToFileURL(resolve(process.env.GA_ROOT, "general-awareness-data") + "/");
+const images = pathToFileURL(resolve(process.env.GA_ROOT, "ga-images") + "/");
 const source = /https:\/\/cdn\.qmaths\.in\/q-images\/gk\/[a-f0-9]{2}\/([a-f0-9]{40}\.webp)/g;
 const edits = new Map();
 const downloads = new Map();

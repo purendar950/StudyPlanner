@@ -2,16 +2,6 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, Filter } from "lucide-react";
 import type { Topic, OneLiner } from "./GeneralAwarenessClient";
 
-import observed from "./recapObserved.json";
-import curated from "./recapLessons.json";
-
-// StudyPlanner editorial assignments. Source-supplied lesson IDs take precedence.
-const assignments: Record<string, Record<string, string[]>> = curated;
-
-// Visible Recap rows, keyed by topic, lesson and fact ID. Counts here
-// describe Recap only. The practice pool always uses linked questions.
-const recapRows: Record<string, Record<string, Record<string, number>>> = observed;
-
 const common = new Set("the and what where when which who how was were are for from with that this these those its into during called known name first has had his their about".split(" "));
 function terms(text: string) {
   return new Set((text.toLowerCase().match(/[\p{L}\d]+/gu) || [])
@@ -27,19 +17,19 @@ export function recapGroups(topic: Topic) {
     ({ title, facts: [] as OneLiner[] }));
   const mapped = new Map<string, number>();
   sections.forEach((section, i) => {
-    for (const gid of assignments[topic.id]?.[section.id] || []) mapped.set(gid, i);
+    for (const gid of topic.recapLessons?.[section.id] || []) mapped.set(gid, i);
   });
   const counts = new Map<string, number>();
   const order = new Map<string, number>();
   sections.forEach((section, i) => {
-    for (const [gid, asked] of Object.entries(recapRows[topic.id]?.[section.id] || {})) {
+    for (const [gid, asked] of Object.entries(topic.recapObserved?.[section.id] || {})) {
       if (counts.has(gid)) continue;
       order.set(gid, order.size);
       counts.set(gid, asked);
       mapped.set(gid, i);
     }
   });
-  const review = assignments[topic.id]?.review;
+  const review = topic.recapLessons?.review;
   if (review?.length) {
     for (const gid of review) mapped.set(gid, groups.length);
     groups.push({ title: "Needs review", facts: [] });
@@ -95,7 +85,7 @@ export function Recap({ topic, back, test }: {
 }) {
   const groups = useMemo(() => recapGroups(topic), [topic]);
   const [open, setOpen] = useState(false);
-  const verified = useMemo(() => new Set(Object.values(recapRows[topic.id] || {}).flatMap(rows => Object.keys(rows))), [topic.id]);
+  const verified = useMemo(() => new Set(Object.values(topic.recapObserved || {}).flatMap(rows => Object.keys(rows))), [topic.recapObserved]);
   const complete = verified.size > 0 && verified.size === topic.counts?.lesson_facts &&
     topic.one_liners?.filter(f => verified.has(f.gid || "")).length === verified.size;
   const [min, setMin] = useState(complete ? -1 : 0);

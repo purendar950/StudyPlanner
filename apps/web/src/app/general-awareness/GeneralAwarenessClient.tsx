@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { apiFetch } from "@/lib/api";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Recap } from "./Recap";
 import { OneLiners } from "./OneLiners";
 import Link from "next/link";
@@ -14,7 +15,7 @@ export type Question = { id: string; q: string; o: string[]; a: number; y?: numb
 export type Block = { t: string; text?: string; src?: string; id?: string; kind?: string; rows?: string[][]; note?: string; caption?: string; alt?: string; asked?: number };
 export type Section = { id: string; title: string; blocks: Block[]; one_line?: string; freq?: number };
 export type OneLiner = { lesson_id?: string; lesson_ids?: string[]; q: string; a: string; r?: number; asked?: number; note?: string; gid?: string };
-export type Topic = { counts?: { lesson_facts?: number }; id: string; title: string; group: string; questions: Question[]; sections?: Section[]; one_liners?: OneLiner[] };
+export type Topic = { recapObserved?: Record<string, Record<string, number>>; recapLessons?: Record<string, string[]>; counts?: { lesson_facts?: number }; id: string; title: string; group: string; questions: Question[]; sections?: Section[]; one_liners?: OneLiner[] };
 export type SubjectData = { id: string; name: string; total_questions: number; topics: Topic[] };
 
 export function gaSlug(text: string): string {
@@ -74,6 +75,51 @@ function formatted(text = "") {
   );
 }
 
+function LessonImage({ src, alt }: { src: string; alt: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState(false);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl = "";
+    const load = async () => {
+      try {
+        const name = src.split("/").pop();
+        if (!name || !/^[a-f0-9]{40}\.webp$/.test(name)) throw new Error();
+        const response = await apiFetch("/general-awareness/images/" + name, {
+          signal: controller.signal, cache: "no-store",
+        });
+        if (!response.ok) throw new Error();
+        const blob = await response.blob();
+        if (!controller.signal.aborted) {
+          objectUrl = URL.createObjectURL(blob);
+          setUrl(objectUrl);
+        }
+      } catch {
+        if (!controller.signal.aborted) setError(true);
+      }
+    };
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) {
+        observer.disconnect();
+        void load();
+      }
+    }, { rootMargin: "400px" });
+    if (ref.current) observer.observe(ref.current);
+    return () => {
+      observer.disconnect();
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src, attempt]);
+  return <span ref={ref} style={{ display: "block", minHeight: 48 }}>
+    {error ? <button className="spca-linkbtn" onClick={() => {
+      setError(false); setUrl(""); retry(n => n + 1);
+    }}>Retry illustration</button> : url ? <img src={url} alt={alt} onError={() => setError(true)} /> : "Loading illustration…"}
+  </span>;
+}
+
 function LessonContent({ blocks }: { blocks: Block[] }) {
   return <div className="ga-lesson-body">
     {(blocks || []).map((b, i) => {
@@ -84,7 +130,7 @@ function LessonContent({ blocks }: { blocks: Block[] }) {
         {b.rows.map((row, r) => <tr key={r}>{row.map((cell, c) => <td key={c}>{cleanInline(cell)}</td>)}</tr>)}
       </tbody></table>;
       if (b.t === "image" && b.src) return <figure key={i} className="ga-lesson-fig">
-        <img src={b.src} alt={b.alt || b.caption || "Lesson illustration"} loading="lazy" />
+        <LessonImage key={b.src} src={b.src} alt={b.alt || b.caption || "Lesson illustration"} />
         {(b.caption || b.alt) && <figcaption>{cleanInline(b.caption || b.alt)}</figcaption>}
       </figure>;
       return <p key={i}>{formatted(b.text)}{b.note ? <small className="ga-block-note"> Note: {cleanInline(b.note)}</small> : null}</p>;
@@ -99,15 +145,24 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
   const [lessonIdx, setLessonIdx] = useState(-1);
   const [askedOnly, setAskedOnly] = useState(false);
   const [query, setQuery] = useState("");
+  const [locked, setLocked] = useState(false);
   const [loading, setLoading] = useState(Boolean(subjectKey));
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     if (!subjectKey) { setSubject(null); setLoading(false); return; }
-    setLoading(true); setError(""); setQuery("");
-    fetch("/general-awareness-data/" + subjectKey + ".json")
-      .then(res => { if (!res.ok) throw new Error("Could not load questions."); return res.json(); })
+    setSubject(null); setLocked(false); setLoading(true); setError(""); setQuery("");
+    apiFetch("/general-awareness/subjects/" + encodeURIComponent(subjectKey), { cache: "no-store" })
+      .then(res => {
+        if (res.status === 402 || res.status === 403) {
+          if (active) setLocked(true);
+          return null;
+        }
+        if (res.status === 401) throw new Error("Sign in to access General Awareness.");
+        if (!res.ok) throw new Error("Could not load questions.");
+        return res.json();
+      })
       .then(data => { if (active) setSubject(data as SubjectData); })
       .catch(e => { if (active) setError(e instanceof Error ? e.message : "Failed to load."); })
       .finally(() => { if (active) setLoading(false); });
@@ -162,6 +217,16 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
     }
     return Array.from(map.entries());
   }, [subject, query, groupTitle]);
+
+  if (subjectKey && (locked || loading || error || subject?.id !== subjectKey)) {
+    return <div className="spca ga-reader">
+      <h1>General Awareness</h1>
+      {locked ? <>
+        <p>A paid pass unlocks all nine subjects, lessons, illustrations, one-liners, quizzes and Recap.</p>
+        <Link href="/my-passes#explore" className="spca-btn gold">Explore passes</Link>
+      </> : <p role="status">{error || "Loading questions…"}</p>}
+    </div>;
+  }
 
   if (subject && activeTopic) {
     const sections = activeTopic.sections || [];
@@ -367,7 +432,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
       <header className="spca-head">
         <div>
           <h1>General Awareness</h1>
-          <p className="spca-sub">9 subjects · 298 topics · 77,703 PYQ MCQs · Topic-wise tests in the StudyPlanner test engine</p>
+          <p className="spca-sub">Paid pass · 9 subjects · 298 topics · 77,703 PYQ MCQs · Topic-wise tests in the StudyPlanner test engine</p>
         </div>
       </header>
       {loading && <p className="spca-sub">Loading questions…</p>}

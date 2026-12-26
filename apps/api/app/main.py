@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.core.logging_utils import get_logger, setup_logging
 from app.core.security import AuthUser, require_admin
 from app.core.supabase_db import db
+from app.routers import general_awareness
 from app.routers import admin, ai, attempts, auth, billing, builder, catalog, courses, mistakes, mmh_import, mmh_sync, notifications, planner, profile, quizzes, reports, saved
 
 settings = get_settings()
@@ -77,6 +78,7 @@ app.include_router(catalog.router)
 app.include_router(planner.router)
 app.include_router(courses.router)
 app.include_router(quizzes.router)
+app.include_router(general_awareness.router)
 app.include_router(attempts.router)
 app.include_router(saved.router)
 app.include_router(reports.router)
@@ -125,9 +127,15 @@ async def health():
             logger.error("Health check b2 error: %s", exc)
             checks["b2"] = "error"
 
+        try:
+            manifest = await b2_storage.get_bytes("private", "general-awareness/v1/manifest.json.gz", ttl=600)
+            checks["general_awareness"] = "ok" if manifest.startswith(b"\x1f\x8b") else "error"
+        except Exception:
+            checks["general_awareness"] = "error"
+
     latency_ms = round((time.perf_counter() - t0) * 1000, 1)
     payload = {
-        "status": "degraded" if (supa_failed or checks["b2"] == "error") else "ok",
+        "status": "degraded" if (supa_failed or "error" in checks.values()) else "ok",
         "b2_enabled": settings.b2_enabled,
         "checks": checks,
         "latency_ms": latency_ms,

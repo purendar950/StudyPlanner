@@ -10,8 +10,8 @@ from pathlib import Path
 import boto3
 from botocore.config import Config
 
-root = Path(os.environ.get("GA_ROOT", "apps/web/public"))
-maps = Path(os.environ.get("GA_MAPS", "apps/web/src/app/general-awareness"))
+root = Path(os.environ["GA_ROOT"])
+maps = Path(os.environ.get("GA_MAPS", root))
 bucket = os.environ["B2_PRIVATE_BUCKET"]
 key, secret = os.environ["B2_KEY_ID"], os.environ["B2_APPLICATION_KEY"]
 auth = base64.b64encode(f"{key}:{secret}".encode()).decode()
