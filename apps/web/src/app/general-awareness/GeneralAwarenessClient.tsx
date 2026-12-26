@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Recap } from "./Recap";
 import { OneLiners } from "./OneLiners";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,8 +13,8 @@ import "./general-awareness.css";
 export type Question = { id: string; q: string; o: string[]; a: number; y?: number; e?: string[]; gid?: string; es?: number };
 export type Block = { t: string; text?: string; src?: string; id?: string; kind?: string; rows?: string[][]; note?: string; caption?: string; alt?: string; asked?: number };
 export type Section = { id: string; title: string; blocks: Block[]; one_line?: string; freq?: number };
-export type OneLiner = { q: string; a: string; r?: number; asked?: number; note?: string; gid?: string };
-export type Topic = { id: string; title: string; group: string; questions: Question[]; sections?: Section[]; one_liners?: OneLiner[] };
+export type OneLiner = { lesson_id?: string; lesson_ids?: string[]; q: string; a: string; r?: number; asked?: number; note?: string; gid?: string };
+export type Topic = { counts?: { lesson_facts?: number }; id: string; title: string; group: string; questions: Question[]; sections?: Section[]; one_liners?: OneLiner[] };
 export type SubjectData = { id: string; name: string; total_questions: number; topics: Topic[] };
 
 export function gaSlug(text: string): string {
@@ -137,6 +138,10 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
     return () => window.removeEventListener("hashchange", syncLesson);
   }, [activeTopic]);
 
+  useEffect(() => {
+    if (tab === "Recap") document.querySelector(".ga-recap")?.scrollIntoView();
+  }, [tab]);
+
   function launchTest(title: string, section: string, questions: Question[], limit?: number) {
     if (!questions.length) return;
     const picked = limit && questions.length > limit
@@ -203,6 +208,8 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
         </article>
       );
     }
+    if (tab === "Recap") return <Recap topic={activeTopic} back={() => setTab("Theory")}
+      test={questions => launchTest(activeTopic.title + " · Recap test", activeTopic.title, questions, 10)} />;
     const totalMin = sections.reduce((n, s) => n + lessonMinutes(s), 0);
     return (
       <div className={tab === "One-liners" ? "spca ga-revision" : "spca"}>
@@ -291,42 +298,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
             </div>
           </div>;
         })()}
-        {tab === "Recap" && (() => {
-          const facts = [...oneLiners].sort((a, b) => (b.asked || 0) - (a.asked || 0)).slice(0, 30);
-          const essential = activeTopic.questions.filter(q => (q.es || 0) >= 6);
-          return <div className="ga-recap">
-            <p className="spca-sub">Quick revision · {sections.length} lesson summaries · {facts.length} most-asked facts</p>
-            <div className="mmh-rc-hdr">Lesson recap</div>
-            <div className="ga-recap-list">
-              {sections.map((s, i) => (
-                <div key={s.id || i} className="mmh-nav-card">
-                  <span className="ga-lesson-no">{i + 1}</span>
-                  <span className="mmh-nc-body">
-                    <span className="mmh-nc-title"><span>{s.title || "Lesson " + (i + 1)}</span></span>
-                    <span className="mmh-nc-meta">{formatted(s.one_line || "")} {s.freq ? "· " + s.freq + "×" : ""}</span>
-                  </span>
-                  <a className="spca-btn" href={"#lesson-" + (i + 1)}>Open</a>
-                </div>
-              ))}
-            </div>
-            <div className="mmh-rc-hdr" style={{ marginTop: 18 }}>Most-asked facts</div>
-            <div className="ga-recap-facts">
-              {facts.map((o, i) => (
-                <div key={(o.gid || "") + i} className="ga-recap-fact">
-                  <span className="ga-ol-no">{i + 1}.</span>
-                  <div>
-                    <div className="ga-ol-q">{o.q}{(o.asked || 0) > 0 && <span className={"ga-freq" + ((o.asked || 0) >= 5 ? " hot" : "")}>{o.asked}×</span>}</div>
-                    <div className="ga-ol-a">{o.a}</div>
-                    {o.note && <div className="ga-ol-note">💡 Note: {cleanInline(o.note)}</div>}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <button type="button" className="spca-btn gold ga-ol-test" onClick={() => launchTest(activeTopic.title + " · Recap test", activeTopic.title, essential, 10)}>
-              ⚡ Test me on these · 10 questions
-            </button>
-          </div>;
-        })()}
+
       </div>
     );
   }
