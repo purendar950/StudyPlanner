@@ -9,6 +9,7 @@ from fastapi import HTTPException
 import httpx
 
 from app.core.config import get_settings
+from app.core.supabase_db import db
 
 feature = ContextVar("b2_feature", default="background")
 _lock = Lock()
@@ -49,8 +50,7 @@ def reserve():
     if s.b2_shared_budget:
         try:
             res = _http.post(s.supabase_url.rstrip("/") + "/rest/v1/rpc/sp_reserve_read",
-                             json={"category": route}, headers={"apikey": s.supabase_service_role_key,
-                             "Authorization": "Bearer " + s.supabase_service_role_key})
+                             json={"category": route}, headers=db._headers())
             res.raise_for_status()
             used = int(res.json())
         except (httpx.HTTPError, ValueError, TypeError):

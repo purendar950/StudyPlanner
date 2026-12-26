@@ -31,8 +31,8 @@ jobs:
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           B2_PRIVATE_BUCKET: ${{ secrets.B2_PRIVATE_BUCKET }}
-          B2_ENDPOINT: ${{ vars.B2_ENDPOINT || 'https://s3.us-west-004.backblazeb2.com' }}
-          B2_REGION: ${{ vars.B2_REGION || 'us-west-004' }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          B2_ENDPOINT: ${{ vars.B2_ENDPOINT || 'https://s3.us-east-005.backblazeb2.com' }}
+          B2_REGION: ${{ vars.B2_REGION || 'us-east-005' }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python scripts/index_pyqs.py --publish --reads 100 --megabytes 50

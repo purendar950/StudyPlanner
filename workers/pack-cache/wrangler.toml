@@ -5,5 +5,4 @@ workers_dev = true
 preview_urls = false
 
 [vars]
-B2_HOST = "s3.us-west-004.backblazeb2.com"
-B2_BUCKET = "studyplanner-private"
+B2_HOST = "s3.us-east-005.backblazeb2.com"

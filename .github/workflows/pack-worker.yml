@@ -1,0 +1,37 @@
+name: Deploy private pack Worker
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pack-worker-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test workers/pack-cache/worker.test.mjs
+      - name: Verify deployment settings
+        env:
+          PACK_SECRET: ${{ secrets.PACK_SECRET }}
+          BUCKET: ${{ secrets.B2_PRIVATE_BUCKET }}
+        run: |
+          test -n "$BUCKET"
+          test "${#PACK_SECRET}" -ge 32
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/pack-cache
+          command: deploy --var B2_BUCKET:${{ secrets.B2_PRIVATE_BUCKET }}
+          secrets: PACK_SECRET
+        env:
+          PACK_SECRET: ${{ secrets.PACK_SECRET }}

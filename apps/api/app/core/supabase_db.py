@@ -73,9 +73,10 @@ class SupabaseClient:
         settings = get_settings()
         h = {
             "apikey": settings.supabase_service_role_key,
-            "Authorization": f"Bearer {settings.supabase_service_role_key}",
             "Content-Type": "application/json",
         }
+        if not settings.supabase_service_role_key.startswith("sb_secret_"):
+            h["Authorization"] = f"Bearer {settings.supabase_service_role_key}"
         if prefer:
             h["Prefer"] = prefer
         return h

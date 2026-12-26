@@ -156,3 +156,13 @@ async def test_resume_only_returns_previously_checked_questions(monkeypatch, stu
     with pytest.raises(HTTPException):
         await quizzes.resume_checked_questions("test", body, None, student)
     assert quizzes._load_question_bank.await_count == 1
+
+
+def test_secret_key_is_only_sent_as_apikey(monkeypatch):
+    from app.core import supabase_db
+    settings = SimpleNamespace(supabase_service_role_key="sb_secret_example")
+    monkeypatch.setattr(supabase_db, "get_settings", lambda: settings)
+    assert "Authorization" not in supabase_db.db._headers()
+    assert supabase_db.db._headers()["apikey"] == settings.supabase_service_role_key
+    settings.supabase_service_role_key = "legacy"
+    assert supabase_db.db._headers()["Authorization"] == "Bearer legacy"
