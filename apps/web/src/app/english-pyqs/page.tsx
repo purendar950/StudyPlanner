@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { EnglishPyqsClient } from "./EnglishPyqsClient";
+import { EnglishDirectory } from "./EnglishDirectory";
 
 export const metadata: Metadata = {
   title: "English PYQs Question Bank — StudyPlanner",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function EnglishPyqsPage() {
-  return <EnglishPyqsClient />;
+  return <EnglishDirectory />;
 }

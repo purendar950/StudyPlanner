@@ -8,5 +8,5 @@ export default async function EnglishPyqsSubPage({
 }) {
   const { category, subcategory } = await params;
   if (!/^[a-z-]+$/.test(category) || !/^[a-z0-9-]+$/.test(subcategory)) notFound();
-  return <EnglishPyqsClient category={category} subcategory={subcategory} />;
+  return <EnglishPyqsClient key={category + "/" + subcategory} category={category} subcategory={subcategory} />;
 }
