@@ -94,7 +94,7 @@ function LessonContent({ blocks }: { blocks: Block[] }) {
 export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { subjectKey?: string; groupSlug?: string; topicSlug?: string } = {}) {
   const router = useRouter();
   const [subject, setSubject] = useState<SubjectData | null>(null);
-  const [tab, setTab] = useState<"Theory" | "One-liners" | "Quiz">("Theory");
+  const [tab, setTab] = useState<"Theory" | "One-liners" | "Quiz" | "Recap">("Theory");
   const [lessonIdx, setLessonIdx] = useState(-1);
   const [askedOnly, setAskedOnly] = useState(false);
   const [query, setQuery] = useState("");
@@ -218,7 +218,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
           </div>
         </header>
         <div className="spca-subnav">
-          {(["Theory", "One-liners", "Quiz"] as const).map(t => (
+          {(["Theory", "One-liners", "Quiz", "Recap"] as const).map(t => (
             <button key={t} type="button" className={"spca-tab" + (tab === t ? " on" : "")} onClick={() => setTab(t)}>{t}</button>
           ))}
         </div>
@@ -236,7 +236,33 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
               </button>
             ))}
           </div>
-
+          <div className="ga-topic-actions">
+            <Link href="/mistakes" className="mmh-nav-card ga-act-row">
+              <span className="ga-act-ico err">✗</span>
+              <span className="mmh-nc-body"><span className="mmh-nc-title"><span>My mistakes</span></span></span>
+              <span className="mmh-nc-chev"><ChevronRight size={16} /></span>
+            </Link>
+            <div className="ga-act-pair">
+              <button type="button" className="mmh-nav-card" onClick={() => launchTest(activeTopic.title + " · Practice", activeTopic.title, activeTopic.questions.filter(q => (q.es || 0) >= 6))}>
+                <span className="ga-act-ico">⚡</span>
+                <span className="mmh-nc-body"><span className="mmh-nc-title"><span>Practice</span></span>
+                  <span className="mmh-nc-meta">{activeTopic.questions.filter(q => (q.es || 0) >= 6).length} PYQs</span></span>
+              </button>
+              <button type="button" className="mmh-nav-card" onClick={() => launchTest(activeTopic.title + " · Topic test", activeTopic.title, activeTopic.questions)}>
+                <span className="ga-act-ico">⏱</span>
+                <span className="mmh-nc-body"><span className="mmh-nc-title"><span>Topic test</span></span>
+                  <span className="mmh-nc-meta">Test 1 of 3 · {activeTopic.questions.length} PYQs</span></span>
+              </button>
+            </div>
+            <button type="button" className="mmh-nav-card ga-act-row" onClick={() => setTab("Recap")}>
+              <span className="ga-act-ico">▦</span>
+              <span className="mmh-nc-body"><span className="mmh-nc-title"><span>Recap</span></span></span>
+              <span className="mmh-nc-chev"><ChevronRight size={16} /></span>
+            </button>
+          </div>
+          <button type="button" className="spca-btn gold ga-continue" onClick={() => { window.location.hash = "lesson-1"; }}>
+            ▶ Continue lesson 1
+          </button>
         </>}
         {tab === "One-liners" && <OneLiners key={activeTopic.id} topic={activeTopic}
           onTest={questions => launchTest(activeTopic.title + " · One-liners", activeTopic.title, questions, 10)} />}
@@ -263,6 +289,42 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
               </span>
               <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
             </div>
+          </div>;
+        })()}
+        {tab === "Recap" && (() => {
+          const facts = [...oneLiners].sort((a, b) => (b.asked || 0) - (a.asked || 0)).slice(0, 30);
+          const essential = activeTopic.questions.filter(q => (q.es || 0) >= 6);
+          return <div className="ga-recap">
+            <p className="spca-sub">Quick revision · {sections.length} lesson summaries · {facts.length} most-asked facts</p>
+            <div className="mmh-rc-hdr">Lesson recap</div>
+            <div className="ga-recap-list">
+              {sections.map((s, i) => (
+                <div key={s.id || i} className="mmh-nav-card">
+                  <span className="ga-lesson-no">{i + 1}</span>
+                  <span className="mmh-nc-body">
+                    <span className="mmh-nc-title"><span>{s.title || "Lesson " + (i + 1)}</span></span>
+                    <span className="mmh-nc-meta">{formatted(s.one_line || "")} {s.freq ? "· " + s.freq + "×" : ""}</span>
+                  </span>
+                  <a className="spca-btn" href={"#lesson-" + (i + 1)}>Open</a>
+                </div>
+              ))}
+            </div>
+            <div className="mmh-rc-hdr" style={{ marginTop: 18 }}>Most-asked facts</div>
+            <div className="ga-recap-facts">
+              {facts.map((o, i) => (
+                <div key={(o.gid || "") + i} className="ga-recap-fact">
+                  <span className="ga-ol-no">{i + 1}.</span>
+                  <div>
+                    <div className="ga-ol-q">{o.q}{(o.asked || 0) > 0 && <span className={"ga-freq" + ((o.asked || 0) >= 5 ? " hot" : "")}>{o.asked}×</span>}</div>
+                    <div className="ga-ol-a">{o.a}</div>
+                    {o.note && <div className="ga-ol-note">💡 Note: {cleanInline(o.note)}</div>}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="spca-btn gold ga-ol-test" onClick={() => launchTest(activeTopic.title + " · Recap test", activeTopic.title, essential, 10)}>
+              ⚡ Test me on these · 10 questions
+            </button>
           </div>;
         })()}
       </div>
