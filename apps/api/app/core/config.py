@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     b2_public_bucket: str = "studyplanner-public"
     b2_local_fallback_dir: str = "../../b2-seed"
 
+    catalog_overlay: bool = False
+    question_index_enabled: bool = False
+    b2_shared_budget: bool = False
+    b2_worker_url: str = ""
+    b2_worker_secret: str = ""
+
     cache_ttl_seconds: int = 300
     free_saved_limit: int = 50
     paid_saved_limit: int = 5000

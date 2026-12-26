@@ -189,6 +189,11 @@ export function AdminClient({
   }, []);
 
   // Overview
+  const [storage, setStorage] = useState<{
+    shared: boolean;
+    instance: Record<string, number>;
+    daily?: { reads: number; by_feature?: Record<string, number> };
+  } | null>(null);
   const [overview, setOverview] = useState<OverviewData | null>(null);
 
   // Reports
@@ -286,6 +291,8 @@ export function AdminClient({
   };
 
   const loadOverview = useCallback(async () => {
+    void apiJson<NonNullable<typeof storage>>("/admin/storage-usage")
+      .then(setStorage).catch(() => setStorage(null));
     const d = await apiJson<OverviewData>("/admin/overview");
     setOverview(d);
   }, []);
@@ -762,6 +769,27 @@ export function AdminClient({
           {/* OVERVIEW */}
           {tab === "overview" && (
             <div style={{ display: "grid", gap: 14 }}>
+              {storage && (() => {
+                const used = storage.daily?.reads ?? storage.instance.reserved ?? 0;
+                const stage = used >= 2500 ? "Cache only" : used >= 2250 ? "Active tests only"
+                  : used >= 2000 ? "Background jobs paused" : used >= 1500 ? "High usage" : "Normal";
+                return (
+                  <section className="adm-panel" aria-label="Backblaze read budget">
+                    <div style={{display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8}}>
+                      <strong>B2 read budget · {storage.shared ? "Shared" : "This server only"}</strong>
+                      <span>{used.toLocaleString()} / 2,500 · {stage}</span>
+                    </div>
+                    <progress style={{width: "100%", accentColor: used >= 2000 ? "#f97316" : "#10b981"}}
+                      aria-label="Daily read reservations" value={used} max={2500} />
+                    <div style={{fontSize: 13, color: "var(--muted)"}}>
+                      App reservations reset at 5:30 AM IST. External downloads and other tools are excluded.
+                      {storage.daily?.by_feature && <div>{Object.entries(storage.daily.by_feature).map(
+                        ([name, count]) => name + " " + count.toLocaleString()).join(" · ")}</div>}
+                      <div>This server · {storage.instance.edge_hit ?? 0} edge hits · {storage.instance.edge_miss ?? 0} edge misses · {storage.instance.coalesced ?? 0} duplicate requests saved</div>
+                    </div>
+                  </section>
+                );
+              })()}
               {!overview ? (
                 <div className="adm-panel" style={{ textAlign: "center", color: "var(--muted)", padding: 28 }}>
                   Loading live dashboard metrics...

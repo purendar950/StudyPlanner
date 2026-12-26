@@ -7,6 +7,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.b2 import b2_storage
+from app.core.read_budget import feature, snapshot
 from app.core.config import get_settings
 from app.core.logging_utils import get_logger, setup_logging
 from app.core.security import AuthUser, require_admin
@@ -36,6 +37,15 @@ app = FastAPI(
 @app.middleware("http")
 async def request_logging_middleware(request: Request, call_next):
     req_id = (request.headers.get("x-request-id") or uuid.uuid4().hex[:12])[:32]
+    path = request.url.path
+    if path.startswith(("/api/attempts/", "/api/quizzes/")):
+        feature.set("active")
+    elif path.startswith(("/api/admin/", "/health", "/api/health")):
+        feature.set("background")
+    elif path.startswith("/api/builder/"):
+        feature.set("builder")
+    else:
+        feature.set("other")
     t0 = time.perf_counter()
     try:
         response = await call_next(request)
@@ -119,19 +129,11 @@ async def health():
 
     if settings.b2_enabled:
         try:
-            await b2_storage.get_json("public", "catalog/v2/boards.json", ttl=60)
-            checks["b2"] = "ok"
-        except FileNotFoundError:
-            checks["b2"] = "ok"
-        except Exception as exc:
-            logger.error("Health check b2 error: %s", exc)
-            checks["b2"] = "error"
-
-        try:
             manifest = await b2_storage.get_bytes("private", "general-awareness/v1/manifest.json.gz", ttl=600)
             checks["general_awareness"] = "ok" if manifest.startswith(b"\x1f\x8b") else "error"
         except Exception:
             checks["general_awareness"] = "error"
+        checks["b2"] = checks["general_awareness"]
 
     latency_ms = round((time.perf_counter() - t0) * 1000, 1)
     payload = {
@@ -147,3 +149,11 @@ async def health():
 async def purge_b2_cache(prefix: str | None = None, user: AuthUser = Depends(require_admin)):
     cleared = b2_storage.purge_cache(prefix)
     return {"ok": True, "cleared": cleared}
+
+@app.get("/api/admin/storage-usage")
+async def storage_usage(user: AuthUser = Depends(require_admin)):
+    report = snapshot()
+    if report["shared"]:
+        rows, _ = await db.select("sp_read_usage", filters={"day": db.eq_(report["utc_day"])})
+        report["daily"] = rows[0] if rows else {"reads": 0}
+    return report

@@ -1,0 +1,38 @@
+name: Private PYQ index
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "36 2 * * *"
+  workflow_run:
+    workflows: ["RWA series sync", "MMH What's New Auto-Sync Cron"]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: private-pyq-index
+  cancel-in-progress: false
+jobs:
+  update:
+    if: vars.PYQ_SYNC_ENABLED == 'true' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r apps/api/requirements.txt
+      - name: Validate and publish changed private packs
+        env:
+          B2_SHARED_BUDGET: "true"
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_PRIVATE_BUCKET: ${{ secrets.B2_PRIVATE_BUCKET }}
+          B2_ENDPOINT: ${{ vars.B2_ENDPOINT || 'https://s3.us-west-004.backblazeb2.com' }}
+          B2_REGION: ${{ vars.B2_REGION || 'us-west-004' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python scripts/index_pyqs.py --publish --reads 100 --megabytes 50

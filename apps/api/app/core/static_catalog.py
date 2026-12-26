@@ -1,6 +1,9 @@
-"""Static public catalog loader: serves public exam/board JSON from local seed -> jsDelivr CDN -> B2 fallback."""
+"""Versioned public catalogue and admin updates. Never request static files from B2."""
 from __future__ import annotations
 
+from functools import lru_cache
+import gzip
+from pathlib import Path
 import json
 import os
 from threading import Lock
@@ -13,11 +16,29 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
+from app.core.supabase_db import db
 
 DEFAULT_PUBLIC_CDN_BASE = "https://cdn.jsdelivr.net/gh/purendar950/StudyPlanner@main/b2-seed/public"
 _CACHE_LOCK = Lock()
 _MEM_CACHE: dict[str, tuple[float, Any]] = {}
 _MAX_CACHE_ITEMS = 400
+
+
+@lru_cache(maxsize=1)
+def public_snapshot() -> dict:
+    with gzip.open(Path(__file__).resolve().parents[1] / "data" / "catalog.json.gz", "rt") as f:
+        return json.load(f)
+
+
+async def runtime_items() -> list[dict]:
+    return await db.select_all("catalog_runtime_items", select="id,board,exam,src_file,kind,quiz_type,pkg,entry")
+
+
+async def read_flags():
+    if not get_settings().catalog_overlay:
+        return await b2_storage.get_json("public", "catalog/app-flags.json", ttl=600)
+    rows, _ = await db.select("sp_catalog_docs", filters={"id": "eq.catalog/app-flags.json"}, limit=1)
+    return rows[0]["doc"] if rows else {}
 
 
 def _cdn_base() -> str:
@@ -64,17 +85,11 @@ def _get_public_json_sync(key: str, ttl: int = 1800) -> Any:
             _MEM_CACHE[clean_key] = (now, data)
         return data
 
-    # 2. Public GitHub + jsDelivr CDN (0 B2 Class B transactions)
-    cdn_data = _fetch_cdn_sync(clean_key)
-    if cdn_data is not None:
-        with _CACHE_LOCK:
-            if len(_MEM_CACHE) > _MAX_CACHE_ITEMS:
-                _MEM_CACHE.clear()
-            _MEM_CACHE[clean_key] = (now, cdn_data)
-        return cdn_data
-
-    # 3. Runtime-created public file fallback via B2
-    data = b2_storage._get_json_sync("public", clean_key, ttl=ttl)
+    data = public_snapshot()["docs"].get(clean_key)
+    if data is None:
+        data = _fetch_cdn_sync(clean_key)
+    if data is None:
+        raise FileNotFoundError(clean_key)
     with _CACHE_LOCK:
         if len(_MEM_CACHE) > _MAX_CACHE_ITEMS:
             _MEM_CACHE.clear()
@@ -83,6 +98,12 @@ def _get_public_json_sync(key: str, ttl: int = 1800) -> Any:
 
 
 async def get_public_json(key: str, ttl: int = 1800) -> Any:
+    if not key.startswith("catalog/") or ".." in key or "\\" in key:
+        raise FileNotFoundError(key)
+    if get_settings().catalog_overlay:
+        rows, _ = await db.select("sp_catalog_docs", filters={"id": db.eq_(key)}, limit=1)
+        if rows:
+            return rows[0]["doc"]
     return await run_in_threadpool(_get_public_json_sync, key, ttl)
 
 

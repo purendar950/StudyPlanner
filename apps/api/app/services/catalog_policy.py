@@ -311,10 +311,9 @@ async def get_catalog_access_index() -> dict[str, tuple[str, list[str]]]:
         prebuilt = _load_prebuilt_access_index()
         if prebuilt is not None:
             try:
-                rt_rows, _ = await db.select(
+                rt_rows = await db.select_all(
                     "catalog_runtime_items",
                     select="id,quiz_type,pkg",
-                    limit=500,
                 )
                 for rr in rt_rows or []:
                     rid = str(rr.get("id") or "").strip().lower()
@@ -323,7 +322,13 @@ async def get_catalog_access_index() -> dict[str, tuple[str, list[str]]]:
                         rpkg = str(rr.get("pkg") or "ssc").strip().lower()
                         prebuilt[rid] = (rtype, [rpkg] if rpkg else [])
             except Exception:
-                pass
+                if get_settings().catalog_overlay:
+                    raise HTTPException(503, "Live access rules unavailable") from None
+            if get_settings().catalog_overlay:
+                overrides = await db.select_all("sp_catalog_docs", filters={"id": "like.access/*"})
+                for row in overrides:
+                    doc = row["doc"]
+                    prebuilt[row["id"][7:]] = (doc["type"], _normalize_pkg_list(doc["pkg"]))
             _INDEX_CACHE = (time.time(), prebuilt)
             return prebuilt
 
@@ -457,6 +462,16 @@ async def enforce_effective_quiz_access(
         from app.services.attempt_scoring import enforce_quiz_access
 
         enforce_quiz_access(man, user)
+        checked = set()
+        for src in (man.get("sources") or {}).values():
+            key = (src["id"], src["section"])
+            if key in checked:
+                continue
+            checked.add(key)
+            if src["id"].startswith("CUSTOM-"):
+                raise HTTPException(403, "Nested custom mocks are not supported")
+            enforce_quiz_access({"meta": {"type": src["access"], "pkg": src["packages"]}}, user)
+            await enforce_effective_quiz_access(src["id"], {"meta": src["meta"]}, user, src["section"])
         return _meta_effective_type(meta), _normalize_pkg_list(meta.get("pkg"))
 
     base_id = str(meta.get("id") or clean_q)

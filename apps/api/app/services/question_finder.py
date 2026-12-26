@@ -176,3 +176,26 @@ def rank_question(search: QuestionSearch, body: dict) -> int:
     if any(len(alt) >= required for alt in matched):
         return 55 + 20 * len(hits) // len(query)
     return 0
+
+
+def index_words(body: dict) -> set[str]:
+    """Superset of exact tokens, canonical terms and metadata used by rank_question."""
+    words = []
+    for raw in _texts(body.get("question")):
+        words.extend(_TOKEN.findall(_clean(raw[:16000])))
+    labels = _texts(body.get("topic"))
+    tags = body.get("tags")
+    for tag in (tags[:16] if isinstance(tags, list) else [tags]):
+        labels.extend(_texts(tag))
+    metadata = _TOKEN.findall(_clean(" ".join(value[:160] for value in labels)))
+    return set(words) | _terms(words) | _terms(metadata)
+
+
+def index_needles(search: QuestionSearch) -> list[str]:
+    """One required token for exact/expressions, any matching term for similar search."""
+    if search.mode == "exact":
+        words = search.phrase.split()
+        return [max(words, key=len)] if words else []
+    if search.expression:
+        return [max(search.expression.split(), key=len)]
+    return sorted(search.terms.union(*search.concepts))

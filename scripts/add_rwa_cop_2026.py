@@ -393,22 +393,34 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', type=Path, default=Path('/sdcard/Download/rwa-cop-2026'))
     ap.add_argument('--upload', action='store_true')
+    ap.add_argument('--delta', action='store_true')
     ap.add_argument('--push-attempt', action='store_true')
     ap.add_argument('--user-id', default='')
     ap.add_argument('--username', default='Purendar Chauhan')
     args = ap.parse_args()
 
     items, papers, assessments = load_sources(args.src)
-    pack_file = PRIV / PACK_KEY
-    seed_bank = json.loads(pack_file.read_text(encoding='utf-8')) if pack_file.exists() else {}
+    pack_key = PACK_KEY
+    pack_file = PRIV / pack_key
+    seed_bank = json.loads(pack_file.read_text(encoding='utf-8')) if not args.delta and pack_file.exists() else {}
     manifests, bank = build_manifests(items, papers, assessments, seed_bank)
+
+    if args.delta:
+        import hashlib
+        if not manifests:
+            raise SystemExit("No complete papers")
+        revision = hashlib.sha256(json.dumps(bank, sort_keys=True).encode()).hexdigest()
+        pack_key = f"qb/packs/rwa-{revision}.json"
+        pack_file = PRIV / pack_key
+        for man in manifests.values():
+            man["pack_keys"] = [pack_key]
 
     # sanity: every manifest is complete and unique inside the shared pack
     for tid, man in manifests.items():
         ids = [q for s in man['sections'].values() for _l, q in s['questions']]
         assert len(ids) == len(set(ids)) == man['meta']['total_questions'], tid
         assert all(q in bank for q in ids), tid
-    print(f'{len(manifests)} new manifests, pack {PACK_KEY}: {len(bank)} unique questions')
+    print(f'{len(manifests)} new manifests, pack {pack_key}: {len(bank)} unique questions')
 
     (PRIV / 'tests').mkdir(parents=True, exist_ok=True)
     for tid, man in manifests.items():
@@ -442,11 +454,11 @@ def main() -> None:
         jobs: list[tuple[str, str, Path]] = [
             ('public', 'catalog/v2/cop.json', COP_BOARD_FILE),
             ('public', f'catalog/v2/{SERIES_FILE.name}', SERIES_FILE),
-            ('private', PACK_KEY, PRIV / PACK_KEY),
+
         ]
         for tid in manifests:
             jobs.append(('private', f'tests/{tid}.json', PRIV / 'tests' / f'{tid}.json'))
-        upload_to_b2(jobs)
+        upload_to_b2([("private", pack_key, pack_file), *jobs[2:], *jobs[:2]])
 
 
 if __name__ == '__main__':

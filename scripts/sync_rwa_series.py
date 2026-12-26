@@ -117,7 +117,7 @@ def main() -> None:
     have = existing_test_ids()
     todo = [
         it for it in items
-        if str(it['id']) not in have or not (MANIFESTS / f'{it["id"]}.json').exists()
+        if str(it['id']) not in have or (not args.upload and not (MANIFESTS / f'{it["id"]}.json').exists())
     ]
     print(f'series {args.series}: {len(items)} tests, {len(todo)} to import')
     if not todo:
@@ -153,7 +153,14 @@ def main() -> None:
 
     cmd = [sys.executable, str(ROOT / 'scripts/add_rwa_cop_2026.py'), '--src', str(src)]
     if args.upload:
-        cmd.append('--upload')
+        # The private directory is no longer committed. Publish only complete imports.
+        complete = [it for it in items if str(it["id"]) in have or (src / "papers" / f'{it["id"]}.json').exists()]
+        if len(complete) == len(have):
+            raise SystemExit("No new complete RWA papers to publish")
+        if not have.issubset({str(it["id"]) for it in complete}):
+            raise SystemExit("Incomplete RWA feed. Keeping previous catalog.")
+        (src / "series_523_tests.json").write_text(json.dumps({"items": complete}), encoding="utf-8")
+        cmd.extend(["--upload", "--delta"])
     subprocess.run(cmd, check=True)
 
 

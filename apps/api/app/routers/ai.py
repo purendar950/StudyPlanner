@@ -12,6 +12,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from app.core.static_catalog import read_flags
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.core.rate_limit import enforce_rate_limit
@@ -379,7 +380,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
         detail="Too many AI requests. Please wait a moment and try again.",
     )
     try:
-        flags = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=600)
+        flags = await read_flags()
         if isinstance(flags, dict) and flags.get("ai", {}).get("enabled") is False:
             yield f"data: {json.dumps({'error': 'AI Tutor is temporarily disabled by Admin.'})}\n\n"
             return
@@ -479,7 +480,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
 
 async def _ai_chat_impl(req: AiChatRequest):
     try:
-        flags = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=600)
+        flags = await read_flags()
         if isinstance(flags, dict) and flags.get("ai", {}).get("enabled") is False:
             raise HTTPException(status_code=503, detail="AI Tutor is temporarily disabled by Admin.")
     except HTTPException:

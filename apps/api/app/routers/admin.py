@@ -7,6 +7,8 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from app.core.config import get_settings
+from app.core.static_catalog import read_flags
 from app.core.b2 import b2_storage
 from app.core.security import AuthUser, invalidate_user_cache, require_admin, require_owner
 from app.core.supabase_db import db
@@ -608,7 +610,7 @@ async def admin_set_role(body: SetRoleReq, user: AuthUser = Depends(require_owne
 @router.get("/flags")
 async def admin_get_flags(user: AuthUser = Depends(require_admin)):
     try:
-        data = await b2_storage.get_json("public", FLAGS_KEY, ttl=10)
+        data = await read_flags()
         if isinstance(data, dict):
             return {"ok": True, "flags": {**DEFAULT_FLAGS, **data}}
     except Exception:
@@ -726,6 +728,13 @@ async def admin_toggle_quiz_paid(body: CatalogToggleReq, user: AuthUser = Depend
                 b2_storage.purge_cache(pub_key)
         except Exception:
             pass
+
+    if get_settings().catalog_overlay:
+        await db.insert("sp_catalog_docs", {
+            "id": "access/" + clean_id.lower(),
+            "doc": {"type": body.make_type, "pkg": body.pkg or meta.get("pkg") or "ssc"},
+        }, upsert=True)
+        invalidate_catalog_access_cache()
 
     # Persist type override map + Supabase runtime row so Admin & live catalog reflect latest state immediately
     try:
@@ -971,7 +980,7 @@ async def _attach_quiz_to_exam_hub(
         pkg_val = str(quiz_entry.get("pkg") or ("rrb" if clean_b == "railway" else clean_b or "ssc")).lower()
         qtype_val = "paid" if str(quiz_entry.get("type") or "").lower() == "paid" else "free"
         client = await db.get_client()
-        await client.post(
+        response = await client.post(
             db._rest_url("catalog_runtime_items"),
             headers=db._headers("resolution=merge-duplicates,return=minimal"),
             params={"on_conflict": "id"},
@@ -987,9 +996,11 @@ async def _attach_quiz_to_exam_hub(
                 "entry": quiz_entry,
             },
         )
+        response.raise_for_status()
         invalidate_catalog_access_cache()
     except Exception:
-        pass
+        if get_settings().catalog_overlay:
+            raise HTTPException(503, "Runtime catalog update failed. Retry the import.") from None
 
     return {"board": clean_b, "exam": clean_e, "src": resolved_src, "list_key": clean_lk}
 

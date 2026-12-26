@@ -30,3 +30,8 @@ apps/web/public/catalog-bundles/
 /apps/web/public/general-awareness-data/
 /apps/web/src/app/general-awareness/recapLessons.json
 /apps/web/src/app/general-awareness/recapObserved.json
+
+# Private question material and local Worker credentials
+/b2-seed/private/
+**/.dev.vars*
+**/.wrangler/

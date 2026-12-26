@@ -363,17 +363,15 @@ function TestEngineInner() {
             }
           }
           if (targets.length === 0) return curMap;
-          const entries = await Promise.all(
-            targets.slice(0, 100).map((q) =>
-              apiJson<QuestionSolutionPatch & { lid: string }>(
-                `/quizzes/${encodeURIComponent(quizId)}/check${sqs}`,
-                { method: "POST", body: JSON.stringify({ lid: q.id, quid: q.quid, runMode: modeForCheck }) }
-              ).catch(() => null)
-            )
-          );
           const patchMap: Record<string, QuestionSolutionPatch> = {};
-          for (const res of entries) {
-            if (res?.lid) patchMap[res.lid] = res;
+          for (let i = 0; i < targets.length; i += 100) {
+            const result = await apiJson<{ solutions: Record<string, QuestionSolutionPatch> }>(
+              '/quizzes/' + encodeURIComponent(quizId) + '/resume-checks' + sqs,
+              { method: "POST", body: JSON.stringify({
+                lids: targets.slice(i, i + 100).map(q => q.id), runMode: modeForCheck,
+              }) }
+            ).catch(() => null);
+            if (result?.solutions) Object.assign(patchMap, result.solutions);
           }
           return applySolutionsMap(curMap, patchMap);
         };

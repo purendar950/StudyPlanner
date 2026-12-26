@@ -22,6 +22,11 @@ class CheckQuestionReq(BaseModel):
     runMode: str = Field(..., min_length=1, max_length=24)
 
 
+class ResumeChecks(BaseModel):
+    lids: list[str] = Field(..., min_length=1, max_length=100)
+    runMode: str
+
+
 QUIZ_STATIC_CACHE_TTL_SEC = 21600
 
 
@@ -237,6 +242,16 @@ async def get_quiz_solutions(
     return {"ok": True, "solutions": solutions}
 
 
+@router.post("/{quiz_id}/resume-checks")
+async def resume_checked_questions(
+    quiz_id: str,
+    body: ResumeChecks,
+    section: str | None = Query(default=None),
+    user: AuthUser = Depends(require_user),
+):
+    return await _check_practice(quiz_id, body, section, user)
+
+
 @router.post("/{quiz_id}/check")
 async def check_single_question(
     quiz_id: str,
@@ -245,6 +260,10 @@ async def check_single_question(
     user: AuthUser = Depends(require_user),
 ):
     """Reveal the answer & explanation for a single question ONLY in Practice / No-Timer mode."""
+    return await _check_practice(quiz_id, body, section, user)
+
+
+async def _check_practice(quiz_id, body, section, user):
     if body.runMode not in ("practice", "practice_notimer"):
         raise HTTPException(
             status_code=403,
@@ -268,7 +287,7 @@ async def check_single_question(
         related_quiz_ids.add(f"{clean_id}-{str(sec_name).replace(' ', '').lower()}")
     in_prog_rows, _ = await db.select(
         "attempts",
-        select="resume_state",
+        select="quiz_id,resume_state",
         filters={"user_id": db.eq_(user.id), "quiz_id": db.in_(sorted(related_quiz_ids)), "status": "eq.in_progress"},
         limit=50,
     )
@@ -295,24 +314,32 @@ async def check_single_question(
         else list(raw_sections.keys())
     )
 
-    matched_entry: list[Any] | tuple[Any, ...] | None = None
+    batch = isinstance(body, ResumeChecks)
+    if batch:
+        # Never trust a client-supplied list alone, or an attempt on another section.
+        allowed = {str(lid) for row in in_prog_rows
+                   if row.get("quiz_id") == effective_quiz_id
+                   and (row.get("resume_state") or {}).get("runMode") == body.runMode
+                   for lid in row["resume_state"].get("checked", [])}
+        wanted = allowed.intersection(body.lids)
+        if not wanted:
+            return {"ok": True, "solutions": {}}
+    else:
+        wanted = {body.lid}
+    matches = {}
     for sn in target_names:
         sec_val = raw_sections.get(sn)
         items = sec_val if isinstance(sec_val, list) else (sec_val or {}).get("questions", [])
         for entry in items:
-            if isinstance(entry, (list, tuple)) and len(entry) >= 2:
-                if str(entry[0]) == body.lid and (not body.quid or str(entry[1]) == body.quid):
-                    matched_entry = entry
-                    break
-        if matched_entry is not None:
-            break
-
-    if matched_entry is None:
+            if isinstance(entry, (list, tuple)) and len(entry) >= 2 and str(entry[0]) in wanted:
+                if batch or not body.quid or str(entry[1]) == body.quid:
+                    matches.setdefault(str(entry[0]), entry)
+    if not matches:
         raise HTTPException(status_code=404, detail="Question not found in quiz")
-
     question_bank = await _load_question_bank(manifest, allow_missing=is_custom_mock)
-    sol = _extract_solution_entry(manifest, question_bank, matched_entry)
-    if sol is None:
+    solutions = {lid: patch for lid, entry in matches.items()
+                 if (patch := _extract_solution_entry(manifest, question_bank, entry)) is not None}
+    if not solutions:
         raise HTTPException(status_code=404, detail="Question data not found")
 
     # Anti-farming (#4): if user checks answers before completing an attempt, lock out ranked at_no=1.
@@ -342,4 +369,6 @@ async def check_single_question(
             except Exception:
                 await mark_key_ttl(f"pchk:{user.id}:{target_qid}", ttl_sec=86400.0)
 
-    return {"ok": True, "lid": body.lid, **sol}
+    if batch:
+        return {"ok": True, "solutions": solutions}
+    return {"ok": True, "lid": body.lid, **solutions[body.lid]}

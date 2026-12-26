@@ -22,7 +22,10 @@ def test_static_catalog_uses_local_or_cdn_before_b2(monkeypatch, tmp_path):
     static_catalog.purge_public_catalog_cache()
     monkeypatch.setattr(static_catalog, "_fetch_cdn_sync", lambda k: {"boards": [{"id": "ssc"}]} if k == "catalog/v2/boards.json" else None)
 
+    monkeypatch.setattr(static_catalog, "public_snapshot", lambda: {"docs": {}})
+
     class FakeSettings:
+        catalog_overlay = False
         fallback_root = tmp_path
 
     monkeypatch.setattr(static_catalog, "get_settings", lambda: FakeSettings())

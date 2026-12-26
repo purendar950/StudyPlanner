@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
+from app.core.static_catalog import public_snapshot, runtime_items
 from app.core.config import get_settings
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
@@ -30,6 +31,7 @@ from app.services.builder_matcher import (
     question_has_diagram,
 )
 from app.services.catalog_policy import _user_has_pkg_access, enforce_effective_quiz_access
+from app.services.pyq_index import indexed_papers, inventory, matching_papers
 from app.services.question_finder import prepare_search, rank_question
 from app.services.quiz_assembler import LANG_FIELDS, STR_FIELDS, _fill_lang
 from app.services.quiz_assembler import parse_response_stream
@@ -207,8 +209,10 @@ def _builder_canonical_payload(user_id: str, manifest: dict[str, Any]) -> bytes:
         "uid": str(user_id),
         "type": str(meta.get("type") or "free").lower(),
         "pkg": sorted(str(p).lower() for p in (meta.get("pkg") or [])) if isinstance(meta.get("pkg"), list) else str(meta.get("pkg") or "").lower(),
+        "sources": manifest.get("sources"),
         "packs": pack_keys,
         "sections": sec_norm,
+        "entries": sections,
     }
     return json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
@@ -419,8 +423,8 @@ def _walk_catalog_entries(node: Any, meta: dict[str, Any], out: list[dict[str, A
             _walk_catalog_entries(ch, next_meta, out)
 
 
-async def _get_catalog_index() -> list[dict[str, Any]]:
-    keys = await b2_storage.list_keys("public", "catalog/v2/", ttl=300)
+def build_catalog_index(docs: dict[str, Any]) -> list[dict[str, Any]]:
+    keys = sorted(k for k in docs if k.startswith("catalog/v2/"))
     target_keys = [
         k for k in keys
         if k.endswith(".json") and k.split("/")[-1] not in SKIP_CATALOG_FILES and "-hub-" not in k
@@ -428,14 +432,8 @@ async def _get_catalog_index() -> list[dict[str, Any]]:
     if not target_keys:
         return []
 
-    sem = asyncio.Semaphore(24)
-
-    async def load_one(k: str) -> list[dict[str, Any]]:
-        async with sem:
-            try:
-                doc = await b2_storage.get_json("public", k, ttl=300)
-            except Exception:
-                return []
+    def load_one(k: str) -> list[dict[str, Any]]:
+        doc = docs[k]
         if not isinstance(doc, dict):
             return []
         fname = k.split("/")[-1]
@@ -453,7 +451,7 @@ async def _get_catalog_index() -> list[dict[str, Any]]:
         _walk_catalog_entries(doc, {"file": fname, "pkg": pkg, "ak": ak, "exam": exam, "units": []}, rows)
         return rows
 
-    nested = await asyncio.gather(*[load_one(k) for k in target_keys])
+    nested = [load_one(k) for k in target_keys]
     seen: dict[str, dict[str, Any]] = {}
     generic_exams = {"ssc", "rrb", "ssc-sub", "exam-ssc-sub", "rrb-sub"}
     for batch in nested:
@@ -473,6 +471,31 @@ async def _get_catalog_index() -> list[dict[str, Any]]:
             if row_better and not row_worse:
                 seen[tid] = row
     return list(seen.values())
+
+
+async def _get_catalog_index() -> list[dict[str, Any]]:
+    base = public_snapshot()["builder"]
+    if not get_settings().supabase_service_role_key:
+        return base
+    try:
+        rows = await runtime_items()
+    except Exception:
+        if get_settings().catalog_overlay:
+            raise HTTPException(503, "Live catalog unavailable") from None
+        return base
+    if not rows:
+        return base
+    merged = {r["test_id"]: r for r in base}
+    for r in rows:
+        item = dict(r.get("entry") or {})
+        item.update(id=r["id"], type=r.get("quiz_type") or item.get("type"))
+        fresh = []
+        _walk_catalog_entries({"lists": {"runtime": {"kind": r.get("kind"), "items": [item]}}},
+                              {"file": str(r.get("src_file") or ""), "pkg": r.get("pkg"),
+                               "exam": r.get("exam") or r.get("board"), "units": []}, fresh)
+        if fresh:
+            merged[r["id"]] = fresh[0]
+    return list(merged.values())
 
 
 def _user_has_entry_access(entry: dict[str, Any], user: AuthUser) -> bool:
@@ -817,7 +840,7 @@ async def parse_builder_prompt(body: ParsePromptReq, user: AuthUser = Depends(re
     return {"blueprint": fallback.model_dump(), "usedAi": False}
 
 
-async def _get_user_question_sets(user: AuthUser) -> tuple[set[str], set[str]]:
+async def _get_user_question_sets(user: AuthUser, need_mistakes: bool = True) -> tuple[set[str], set[str]]:
     """Return (attempted_quids, active_mistake_quids) for the user across full history."""
     attempted_rows, _ = await db.select(
         "attempts",
@@ -842,7 +865,11 @@ async def _get_user_question_sets(user: AuthUser) -> tuple[set[str], set[str]]:
     sem = asyncio.Semaphore(24)
     qids_ordered = list(dict.fromkeys(str(r.get("quiz_id") or "") for r in attempted_rows if r.get("quiz_id")))[:250]
 
+    indexed = await indexed_papers(qids_ordered) if not need_mistakes else {}
+
     async def _get_man(qid: str):
+        if qid in indexed:
+            return indexed[qid], None
         async with sem:
             return await _load_manifest_for_quiz(qid, user_id=user.id)
 
@@ -850,7 +877,7 @@ async def _get_user_question_sets(user: AuthUser) -> tuple[set[str], set[str]]:
     man_map = dict(zip(qids_ordered, manifests))
     pack_keys: set[str] = set()
     for man, _ in manifests:
-        if man:
+        if need_mistakes and man:
             pack_keys.update(man.get("pack_keys") or [])
 
     async def _get_pack(pk: str):
@@ -1056,11 +1083,12 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
     attempted_quids: set[str] = set()
     mistake_quids: set[str] = set()
     if bp.excludeAttempted or bp.onlyMistakes:
-        attempted_quids, mistake_quids = await _get_user_question_sets(user)
+        attempted_quids, mistake_quids = await _get_user_question_sets(user, bp.onlyMistakes)
 
     locked_test_ids: set[str] = set()
     locked_qs_est = 0
     locked_pkgs: set[str] = set()
+    selected_sources = {}
     sources_used: dict[str, dict[str, Any]] = {}
     used_pack_keys: set[str] = set()
     used_paid_pkgs: set[str] = set()
@@ -1083,12 +1111,14 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
     paper_info: dict[str, Any] = {}
     if finder:
         search = prepare_search(finder.query, finder.mode, finder.concepts)
+        hits = await matching_papers(search)
         prompt = " ".join([finder.query, *finder.concepts]).lower()
         topics = set(detect_topics_in_prompt(prompt))
         hints = set(re.findall(r"[a-z]{4,}|[\u0900-\u097f]{3,}", prompt))
         hints -= {"find", "question", "questions", "asked", "show", "from", "with", "where", "that", "this", "type"}
         paper_info = {"offset": finder.offset, "exams": bp.exams, "years": bp.years, "missingPacks": 0}
 
+    indexed_count = 0
     for s_idx, sec in enumerate(bp.sections):
         sec_title = sec.name.strip() or f"Section {s_idx + 1}"
         while sec_title in sections_out:
@@ -1130,11 +1160,29 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
                     scored_allowed.append((sc - 15, entry))
 
         if finder:
+            if hits is not None:
+                known = await inventory()
+                scored_allowed = [(sc + (10000 if e["test_id"] in hits else 0), e)
+                                  for sc, e in scored_allowed if e["test_id"] in hits or e["test_id"] not in known]
+                paper_info["indexed"] = True
+                paper_info["unindexed"] = sum(e["test_id"] not in known for _, e in scored_allowed)
             # Deterministic pages keep the search bounded even with no exam filter.
             scored_allowed.sort(key=lambda x: (-x[0], x[1]["year"] == "all", -int(x[1]["year"]) if x[1]["year"].isdigit() else 0, x[1]["test_id"]))
             end = finder.offset + FIND_BATCH
+            if hits is not None:
+                # Serve indexed hits without triggering a legacy scan to fill the page.
+                boundary = sum(e["test_id"] in hits for _, e in scored_allowed)
+                if finder.offset < boundary:
+                    end = min(end, boundary)
+                else:
+                    end = min(end, finder.offset + 12)
             chosen_entries = [entry for _, entry in scored_allowed[finder.offset:end]]
-            paper_info["previousOffset"] = max(0, finder.offset - FIND_BATCH)
+            if hits is not None and finder.offset > boundary:
+                paper_info["previousOffset"] = max(boundary, finder.offset - 12)
+            elif hits is not None and finder.offset == boundary and boundary:
+                paper_info["previousOffset"] = ((boundary - 1) // FIND_BATCH) * FIND_BATCH
+            else:
+                paper_info["previousOffset"] = max(0, finder.offset - FIND_BATCH)
             paper_info["nextOffset"] = end if end < len(scored_allowed) else None
             paper_info["batchSize"] = len(chosen_entries)
         else:
@@ -1142,6 +1190,14 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
             exact_chapter_entries = [e for sc, e in scored_allowed if sc >= 140]
             other_entries = [e for sc, e in scored_allowed if sc < 140]
             chosen_entries = exact_chapter_entries + other_entries[:240]
+            if get_settings().question_index_enabled:
+                known = await inventory()
+                ready = [e for _, e in scored_allowed if e["test_id"] in known]
+                pending = [e for e in chosen_entries if e["test_id"] not in known]
+                # Bound old paper reads during backfill. Keep coverage explicit.
+                chosen_entries = ready[:240] + (pending[:12] if len(ready) < 12 else [])
+                if len(chosen_entries) < len(scored_allowed):
+                    warnings.append(f"{sec_title}: searched {len(chosen_entries)} of {len(scored_allowed)} candidate papers.")
         total_tests_matched += len(scored_allowed)
 
         if not chosen_entries:
@@ -1150,27 +1206,43 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
             warnings.append(f"{sec_title}: no matching papers found for the selected exam/year filters.")
             continue
 
-        async def _load_man(tid: str):
+        indexed = await indexed_papers([entry["test_id"] for entry in chosen_entries])
+        indexed_count += len(indexed)
+
+        async def _load_man(tid: str, indexed=indexed):
+            if tid in indexed:
+                return indexed[tid], None
             async with sem:
                 return await _load_manifest_for_quiz(tid, user_id=user.id)
 
         man_results = await asyncio.gather(*[_load_man(e["test_id"]) for e in chosen_entries])
         valid_mans: list[tuple[dict[str, Any], dict[str, Any], str | None]] = []
         pack_keys: set[str] = set()
-        tid_meta: dict[str, dict[str, Any]] = {}
+        policies = {}
         quiz_ids_for_stats: list[str] = []
 
         for entry, (man, part_sec) in zip(chosen_entries, man_results):
             if not man:
                 continue
+            tid = entry["test_id"]
+            for name in man.get("sections", {}):
+                if part_sec and name.lower() != part_sec.lower():
+                    continue
+                try:
+                    policies[tid, name] = await enforce_effective_quiz_access(tid, man, user, name)
+                except HTTPException as exc:
+                    if exc.status_code == 402 and tid not in locked_test_ids:
+                        locked_test_ids.add(tid)
+                        locked_qs_est += int(entry.get("qs") or 25)
+                        locked_pkgs.add(str(entry.get("pkg") or "ssc"))
+                    elif exc.status_code not in (402, 403):
+                        raise
+            if not any((tid, name) in policies for name in man.get("sections", {})):
+                continue
             valid_mans.append((entry, man, part_sec))
-            quiz_ids_for_stats.append(entry["test_id"])
-            man_packs = list(man.get("pack_keys") or [])
-            tid_meta[entry["test_id"]] = {
-                "pack_keys": man_packs,
-            }
-            for pk in man_packs:
-                pack_keys.add(pk)
+            quiz_ids_for_stats.append(tid)
+            if tid not in indexed:
+                pack_keys.update(man.get("pack_keys") or [])
 
         total_tests_scanned += len(valid_mans)
 
@@ -1179,31 +1251,16 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
                 try:
                     data = await b2_storage.get_json("private", pk, ttl=BUILDER_B2_TTL_SEC)
                     return pk, data if isinstance(data, dict) else None
+                except HTTPException:
+                    raise
                 except Exception:
                     return pk, None
 
         loaded_pairs = await asyncio.gather(*[_load_pack(pk) for pk in sorted(pack_keys)])
-        qbank: dict[str, dict[str, Any]] = {}
-        qmeta: dict[str, tuple[str, bool, str]] = {}
-        for pk, pd in loaded_pairs:
-            if not pd:
-                if finder:
-                    paper_info["missingPacks"] += 1
-                continue
-            qbank.update(pd)
-            cached = _PACK_META_CACHE.get(pk)
-            if cached is None:
-                cached = {}
-                for quid, body in pd.items():
-                    if isinstance(body, dict):
-                        cached[quid] = (
-                            _norm_subject(body.get("subject")),
-                            question_has_diagram(body),
-                            clean_html_text(body.get("question")),
-                        )
-                if len(_PACK_META_CACHE) < 400:
-                    _PACK_META_CACHE[pk] = cached
-            qmeta.update(cached)
+        packs = {pk: data for pk, data in loaded_pairs if data}
+        if finder:
+            paper_info["missingPacks"] += len(loaded_pairs) - len(packs)
+        candidate_sources = {}
 
         # Fetch question_stats in chunks of 40 across ALL scanned quizzes (no [:40] cap)
         stats_by_quiz_lid: dict[tuple[str, str], float] = {}
@@ -1241,15 +1298,9 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
             for s_name, s_val in raw_secs.items():
                 if part_sec and s_name.lower() != part_sec.lower():
                     continue
-                # Same paid / release-date rules as opening the test directly
-                try:
-                    access_type, access_pkgs = await enforce_effective_quiz_access(tid, man, user, s_name)
-                except HTTPException as exc:
-                    if exc.status_code == 402 and tid not in locked_test_ids:
-                        locked_test_ids.add(tid)
-                        locked_qs_est += int(entry.get("qs") or 25)
-                        locked_pkgs.add(str(entry.get("pkg") or "ssc"))
+                if (tid, s_name) not in policies:
                     continue
+                access_type, access_pkgs = policies[tid, s_name]
                 items = s_val if isinstance(s_val, list) else s_val.get("questions", [])
                 for pair in items:
                     if not isinstance(pair, (list, tuple)) or len(pair) < 2:
@@ -1262,13 +1313,17 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
                     if bp.onlyMistakes and quid not in mistake_quids:
                         continue
 
-                    body = qbank.get(quid)
-                    if not isinstance(body, dict):
+                    if tid in indexed:
+                        body = man["questions"].get(quid)
+                        pk = man["locations"].get(quid)
+                    else:
+                        pk = next((k for k in man.get("pack_keys", []) if quid in packs.get(k, {})), None)
+                        body = packs.get(pk, {}).get(quid)
+                    if not pk or not isinstance(body, dict):
                         continue
-                    qm = qmeta.get(quid)
-                    norm_s = qm[0] if qm else _norm_subject(body.get("subject"), s_name)
-                    has_diag = qm[1] if qm else question_has_diagram(body)
-                    stem_l = qm[2] if qm else clean_html_text(body.get("question"))
+                    norm_s = _norm_subject(body.get("subject"), s_name)
+                    has_diag = body["diagram"] if tid in indexed else question_has_diagram(body)
+                    stem_l = clean_html_text(body.get("question"))
 
                     if bp.onlyWithDiagram and not has_diag:
                         continue
@@ -1340,6 +1395,12 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
                         q_out["sourceYear"] = entry["year"]
                     candidates.append((priority, rank_tier, q_out, tid, entry["title"], match_kind))
                     avail_by_tid[tid] = avail_by_tid.get(tid, 0) + 1
+                    source_meta = man.get("meta") or {}
+                    candidate_sources[id(q_out)] = {
+                        "id": tid, "section": s_name, "pack": pk,
+                        "meta": {k: source_meta[k] for k in ("id", "live_from", "type", "catalogType", "pkg") if k in source_meta},
+                        "access": access_type, "packages": access_pkgs,
+                    }
                     cand_keys[id(q_out)] = (quid, stem_fp, access_type, access_pkgs)
                     sec_seen_quids.add(quid)
                     if stem_fp:
@@ -1354,6 +1415,26 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
 
         limit_cnt = 500 if bp.returnAll else sec.count
         picked = candidates[:limit_cnt]
+        # Search only the index first. Hydrate exactly the selected immutable packs.
+        needed = {candidate_sources[id(p[2])]["pack"] for p in picked if p[3] in indexed}
+        if needed:
+            from app.services.overrides import load_overrides
+            overrides = await load_overrides()
+            loaded = dict(await asyncio.gather(*[_load_pack(pk) for pk in sorted(needed)]))
+            for _, _, q, tid, _, _ in picked:
+                if tid not in indexed:
+                    continue
+                pack = loaded[candidate_sources[id(q)]["pack"]] or {}
+                raw = pack.get(q["quid"])
+                if not isinstance(raw, dict):
+                    raise HTTPException(503, "Question pack missing. Please try again later.")
+                raw = {**raw, **(overrides.get(q["quid"], {}).get("patch") or {})}
+                for field in LANG_FIELDS:
+                    if not field.startswith("solution"):
+                        q[field] = _fill_lang(raw.get(field))
+                for field in STR_FIELDS:
+                    if not field.startswith("solution"):
+                        q[field] = raw.get(field, "")
         for _p in picked:
             p_quid, p_stem, access_type, access_pkgs = cand_keys[id(_p[2])]
             if access_type == "paid":
@@ -1382,9 +1463,9 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
                 },
             )
             src_rec["picked"] += 1
-            tm = tid_meta.get(tid)
-            if tm:
-                used_pack_keys.update(tm["pack_keys"])
+            src = candidate_sources[id(q_obj)]
+            selected_sources[q_obj["id"]] = src
+            used_pack_keys.add(src["pack"])
 
         sections_out[sec_title] = sec_qs
         section_order.append(sec_title)
@@ -1428,6 +1509,7 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
     # Lightweight pointer manifest (stores ONLY [lid, quid, c_score, n_score] + pack_keys — zero HTML duplication)
     manifest_skeleton: dict[str, Any] = {
         "meta": meta_obj,
+        "sources": selected_sources,
         "pack_keys": sorted(used_pack_keys),
         "sections": {
             sec_name: [[q["id"], q["quid"], q["correct_score"], q["negative_score"]] for q in sec_qs]
@@ -1446,6 +1528,7 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
             "totalPoolMatched": total_pool_matched,
             "returnAll": bp.returnAll,
             "totalTestsScanned": total_tests_scanned,
+            "indexedPapers": indexed_count,
             "totalTestsMatched": total_tests_matched,
             "matchBreakdown": match_breakdown,
             "lockedTestsCount": len(locked_test_ids),
@@ -1559,7 +1642,7 @@ async def save_custom_mock(body: SaveCustomMockReq, user: AuthUser = Depends(req
             status_code=403,
             detail="Invalid or tampered custom mock manifest. Please regenerate the mock first.",
         )
-    if any(not pk.startswith("qb/") or ".." in pk for pk in pack_keys):
+    if any(not pk.startswith(("qb/", "packs/")) or ".." in pk for pk in pack_keys):
         raise HTTPException(status_code=400, detail="Invalid pack_keys in custom mock manifest.")
     enforce_quiz_access(manifest, user)
 
@@ -1583,7 +1666,15 @@ async def save_custom_mock(body: SaveCustomMockReq, user: AuthUser = Depends(req
     meta["title"] = (body.title or meta.get("title") or new_id)[:120]
     meta["attemptsKey"] = "ai-builder"
     manifest["meta"] = meta
+    if manifest.get("sources"):
+        keep = {row[0] for rows in sections.values() for row in rows}
+        manifest["sources"] = {k: v for k, v in manifest["sources"].items() if k in keep}
+        pack_keys = sorted({v["pack"] for v in manifest["sources"].values()})
+        paid = [v for v in manifest["sources"].values() if v["access"] == "paid"]
+        meta["type"] = "paid" if paid else "free"
+        meta["pkg"] = sorted({pkg for v in paid for pkg in v["packages"]})
     manifest["pack_keys"] = pack_keys
+    await enforce_effective_quiz_access(new_id, manifest, user)
 
     q_total = sum(len(v if isinstance(v, list) else v.get("questions", [])) for v in sections.values())
 

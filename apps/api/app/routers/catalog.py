@@ -1,7 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query, Response
 
-from app.core.b2 import b2_storage
-from app.core.static_catalog import get_public_json
+from app.core.static_catalog import get_public_json, read_flags
 from app.core.supabase_db import db
 from app.services.catalog_policy import apply_paid_series_policy
 
@@ -83,7 +82,7 @@ DEFAULT_FEATURED_CARDS = {
 async def get_app_flags(response: Response):
     response.headers["Cache-Control"] = CDN_FLAGS
     try:
-        data = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=600)
+        data = await read_flags()
         if isinstance(data, dict):
             return {**DEFAULT_APP_FLAGS, **data}
     except Exception:
