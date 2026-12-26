@@ -3,7 +3,29 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, Check, ChevronDown, Clock, ListTree, Loader2, Lock, Sparkles } from "lucide-react";
+import { AddVideoForm } from "./AddVideoForm";
 import { extractOutlineTopics, formatHms, formatShortDur, type CourseChapter, type CourseVideo } from "@/lib/courses-client";
+
+function VideoTimeline({ video, seconds }: { video: CourseVideo; seconds: number }) {
+  const duration = Math.floor(video.duration_sec);
+  if (!(duration > 0)) return null;
+  const position = Math.min(duration, Math.max(0, seconds || 0));
+  const label = `${formatHms(position)} / ${formatHms(duration)}`;
+  return (
+    <div
+      className="sp-video-timeline"
+      role="progressbar"
+      aria-label={`Playback position for ${video.title}`}
+      aria-valuemin={0}
+      aria-valuemax={duration}
+      aria-valuenow={position}
+      aria-valuetext={label}
+      title={label}
+    >
+      <span style={{ transform: `scaleX(${position / duration})` }} />
+    </div>
+  );
+}
 
 export function CourseContentTab({
   videos,
@@ -20,6 +42,7 @@ export function CourseContentTab({
   onRequestChapters,
   onGenerateAiChapters,
   onReorder,
+  onAddVideo,
 }: {
   videos: CourseVideo[];
   currentVideoId: string;
@@ -35,6 +58,7 @@ export function CourseContentTab({
   onRequestChapters: (vid: string) => void;
   onGenerateAiChapters?: (vid: string) => void;
   onReorder: (videoIds: string[]) => void;
+  onAddVideo: React.ComponentProps<typeof AddVideoForm>["onAdd"];
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [reordering, setReordering] = useState(false);
@@ -89,6 +113,38 @@ export function CourseContentTab({
         .sp-eq-b1 { animation: sp-eq-bar 0.75s ease-in-out infinite; }
         .sp-eq-b2 { animation: sp-eq-bar 0.75s ease-in-out 0.2s infinite; }
         .sp-eq-b3 { animation: sp-eq-bar 0.75s ease-in-out 0.4s infinite; }
+        .sp-video-timeline {
+          height: 4px;
+          margin: 0 10px 10px;
+          border-radius: 999px;
+          overflow: hidden;
+          background: var(--border-strong, var(--border));
+        }
+        .sp-video-timeline > span {
+          display: block;
+          position: relative;
+          overflow: hidden;
+          height: 100%;
+          border-radius: inherit;
+          background: linear-gradient(90deg, #e11d36, #ff4545);
+          transform-origin: left;
+        }
+        @keyframes sp-timeline-glint {
+          from { transform: translateX(-100%); }
+          75%, to { transform: translateX(100%); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          [data-active-video="true"] > .sp-video-timeline > span {
+            transition: transform .35s linear;
+          }
+          .sp-course-split:has([data-course-playing]) [data-active-video="true"] > .sp-video-timeline > span::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent 28%, rgba(255,210,210,.65), transparent 72%);
+            animation: sp-timeline-glint 2.4s ease-in-out infinite;
+          }
+        }
       `}</style>
       <div style={{ padding: "12px 14px", borderBottom: "1px solid var(--border)", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -149,6 +205,7 @@ export function CourseContentTab({
             }}
           />
         </div>
+        <AddVideoForm onAdd={onAddVideo} onOpen={onSelectVideo} />
       </div>
 
       <div
@@ -339,6 +396,8 @@ export function CourseContentTab({
                   </div>
                 </div>
               </div>
+
+              <VideoTimeline video={v} seconds={isCurrent ? currentTimeSec : v.watched_sec} />
 
               {isOpen && chapters.length > 0 && (
                 <div style={{ padding: "10px 10px 12px", borderTop: "1px solid var(--border)", background: "var(--surface)" }}>

@@ -178,6 +178,18 @@ export async function getCourse(enrollmentId: string): Promise<CourseDetail> {
   return apiJson<CourseDetail>(`/courses/${encodeURIComponent(enrollmentId)}`);
 }
 
+export interface AddCourseVideoResult {
+  video: CourseVideo;
+  added: boolean;
+}
+
+export function addCourseVideo(enrollmentId: string, url: string): Promise<AddCourseVideoResult> {
+  return apiJson<AddCourseVideoResult>(`/courses/${encodeURIComponent(enrollmentId)}/videos`, {
+    method: "POST",
+    body: JSON.stringify({ url: url.trim() }),
+  });
+}
+
 export async function deleteCourse(enrollmentId: string): Promise<void> {
   await apiJson(`/courses/${encodeURIComponent(enrollmentId)}`, { method: "DELETE" });
 }

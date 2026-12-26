@@ -453,13 +453,21 @@ class ImportCourseReq(BaseModel):
     scheduleInPlanner: bool = False
 
 
+class AddCourseVideoReq(BaseModel):
+    url: str = Field(..., min_length=1, max_length=2048)
+
+
 class ProgressReq(BaseModel):
     completed: bool | None = None
     watchedSec: int | None = Field(default=None, ge=0, le=86400)
 
 
+# Keep the append, reorder and course detail limits in sync.
+_MAX_COURSE_VIDEOS = 500
+
+
 class ReorderReq(BaseModel):
-    videoIds: list[str] = Field(..., min_length=1, max_length=300)
+    videoIds: list[str] = Field(..., min_length=1, max_length=_MAX_COURSE_VIDEOS)
 
 
 class NoteSaveReq(BaseModel):
@@ -731,9 +739,14 @@ async def import_course(body: ImportCourseReq, user: AuthUser = Depends(require_
     ex_by_vid = {str(v["youtube_video_id"]): v for v in existing_vids}
 
     to_upsert: list[dict[str, Any]] = []
-    for pos, v in enumerate(parsed["videos"]):
+    # A course may already contain manually appended videos or a custom order.
+    next_position = max((row["position"] for row in existing_vids), default=-1) + 1
+    for v in parsed["videos"]:
         vid = v["youtube_video_id"]
         prev = ex_by_vid.get(vid, {})
+        position = prev.get("position", next_position)
+        if not prev:
+            next_position += 1
         desc = v.get("description") or prev.get("description") or ""
         chaps = v.get("chapters_json") or prev.get("chapters_json") or []
         to_upsert.append({
@@ -745,7 +758,7 @@ async def import_course(body: ImportCourseReq, user: AuthUser = Depends(require_
             "thumbnail_url": str(v.get("thumbnail_url") or "")[:400],
             "description": desc[:20000],
             "chapters_json": chaps,
-            "position": prev["position"] if "position" in prev else pos,
+            "position": position,
             "completed": bool(prev.get("completed", False)),
             "watched_sec": int(prev.get("watched_sec") or 0),
         })
@@ -819,8 +832,8 @@ async def get_course(enrollment_id: str, user: AuthUser = Depends(require_user))
     videos, _ = await db.select(
         "course_videos",
         filters={"enrollment_id": f"eq.{enrollment_id}", "user_id": f"eq.{user.id}"},
-        order="position.asc",
-        limit=500,
+        order="position.asc,created_at.asc,id.asc",
+        limit=_MAX_COURSE_VIDEOS,
     )
     return {"enrollment": enrollment, "videos": videos}
 
@@ -834,6 +847,66 @@ async def delete_course(enrollment_id: str, user: AuthUser = Depends(require_use
     })
     await db.delete("course_enrollments", {"id": f"eq.{enrollment_id}", "user_id": f"eq.{user.id}"})
     return {"deleted": enrollment_id}
+
+
+@router.post("/{enrollment_id}/videos")
+async def add_course_video(
+    enrollment_id: str, body: AddCourseVideoReq, user: AuthUser = Depends(require_user),
+) -> dict[str, Any]:
+    """Append one lecture without altering existing videos, notes or playback state."""
+    await enforce_rate_limit("course_add_video", user.id, limit=12, window_sec=60.0)
+    await _ensure_course_owner(enrollment_id, user.id)
+    kind, vid = youtube_course.extract_youtube_ref(body.url, video_only=True)
+    if kind != "video":
+        raise HTTPException(400, "Paste a YouTube link to one video, not a playlist or channel.")
+
+    scope = {"enrollment_id": f"eq.{enrollment_id}", "user_id": f"eq.{user.id}"}
+
+    async def existing_video():
+        rows, _ = await db.select(
+            "course_videos", filters={**scope, "youtube_video_id": f"eq.{vid}"}, limit=1,
+        )
+        return rows[0] if rows else None
+
+    previous = await existing_video()
+    if previous:
+        return {"video": previous, "added": False}
+
+    try:
+        meta = await youtube_course.fetch_video_metadata(vid, include_transcript=False)
+    except (ValueError, httpx.HTTPError, TimeoutError) as exc:
+        raise HTTPException(502, "Could not load the YouTube video. Check the link and retry.") from exc
+    title = str(meta.get("title") or "").strip()
+    if not meta.get("metadataAvailable", True) or not title or title in ("Private video", "Deleted video"):
+        raise HTTPException(422, "Video details unavailable. Check that the link works and the video is public or unlisted.")
+
+    last, count = await db.select(
+        "course_videos", select="position", filters=scope, order="position.desc", limit=1, count_exact=True,
+    )
+    if count is not None and count >= _MAX_COURSE_VIDEOS:
+        raise HTTPException(409, f"This course already has {_MAX_COURSE_VIDEOS} videos.")
+    row = {
+        "enrollment_id": enrollment_id,
+        "user_id": user.id,
+        "youtube_video_id": vid,
+        "title": title[:240],
+        "description": str(meta.get("description") or "")[:20000],
+        "duration_sec": int(meta.get("durationSec") or 0),
+        "thumbnail_url": str(meta.get("thumbnailUrl") or "")[:400],
+        "chapters_json": meta.get("chapters") or [],
+        "position": int(last[0]["position"]) + 1 if last else 0,
+    }
+    # UNIQUE(enrollment_id, youtube_video_id) also covers concurrent submissions.
+    # Never upsert over the progress or metadata of the first successful insert.
+    try:
+        created = await db.insert("course_videos", row)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 409:
+            previous = await existing_video()
+            if previous:
+                return {"video": previous, "added": False}
+        raise
+    return {"video": created[0], "added": True}
 
 
 @router.patch("/{enrollment_id}/videos/{video_id}/progress")

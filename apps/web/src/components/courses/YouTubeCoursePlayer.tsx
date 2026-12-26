@@ -94,15 +94,21 @@ export const YouTubeCoursePlayer = React.forwardRef<
     }
   });
 
+  // Publish manual seeks to the card and chapters together with the slider,
+  // including paused seeks that may not produce a player event.
+  const seek = (seconds: number, play = false) => {
+    const target = Math.max(0, Math.floor(seconds));
+    const s = durationSec > 0 ? Math.min(target, Math.floor(durationSec)) : target;
+    setCurrentSec(s);
+    timeCbRef.current?.(s, durationSec);
+    try {
+      playerRef.current?.seekTo(s, true);
+      if (play) playerRef.current?.playVideo();
+    } catch {}
+  };
+
   useImperativeHandle(ref, () => ({
-    seekTo(sec: number) {
-      const s = Math.max(0, Math.floor(sec));
-      setCurrentSec(s);
-      try {
-        playerRef.current?.seekTo(s, true);
-        playerRef.current?.playVideo();
-      } catch {}
-    },
+    seekTo: (sec) => seek(sec, true),
     getCurrentTime() {
       try {
         const t = playerRef.current?.getCurrentTime();
@@ -204,15 +210,7 @@ export const YouTubeCoursePlayer = React.forwardRef<
     } catch {}
   };
 
-  const skip = (delta: number) => {
-    const p = playerRef.current;
-    if (!p) return;
-    try {
-      const next = Math.max(0, (p.getCurrentTime() || currentSec) + delta);
-      setCurrentSec(next);
-      p.seekTo(next, true);
-    } catch {}
-  };
+  const skip = (delta: number) => seek(currentSec + delta);
 
   const cycleRate = () => {
     const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
@@ -257,6 +255,7 @@ export const YouTubeCoursePlayer = React.forwardRef<
   return (
     <div
       ref={wrapRef}
+      data-course-playing={playing || undefined}
       style={{
         display: "flex",
         flexDirection: "column",
@@ -298,13 +297,7 @@ export const YouTubeCoursePlayer = React.forwardRef<
           min={0}
           max={Math.max(1, Math.floor(durationSec))}
           value={Math.floor(currentSec)}
-          onChange={(e) => {
-            const val = Number(e.target.value);
-            setCurrentSec(val);
-            try {
-              playerRef.current?.seekTo(val, true);
-            } catch {}
-          }}
+          onChange={(e) => seek(Number(e.target.value))}
           style={{
             width: "100%",
             height: 4,

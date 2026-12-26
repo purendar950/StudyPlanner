@@ -56,14 +56,14 @@ _META_CACHE_TTL = 900.0
 _META_CACHE_MAX = 96
 
 
-def extract_youtube_ref(raw: str) -> tuple[str, str]:
+def extract_youtube_ref(raw: str, *, video_only: bool = False) -> tuple[str, str]:
     """Return (kind, id) where kind is 'playlist' or 'video', or ('', '') if invalid."""
     text = str(raw or "").strip()
     if not text:
         return "", ""
     if _VIDEO_ID_RE.match(text):
         return "video", text
-    if text.startswith(("PL", "UU", "OLAK", "RD", "FL")) and _PLAYLIST_ID_RE.match(text):
+    if not video_only and text.startswith(("PL", "UU", "OLAK", "RD", "FL")) and _PLAYLIST_ID_RE.match(text):
         return "playlist", text
     if not text.startswith(("http://", "https://")):
         text = "https://" + text
@@ -83,7 +83,8 @@ def extract_youtube_ref(raw: str) -> tuple[str, str]:
         return "", ""
     qs = parse_qs(parsed.query)
     plist = (qs.get("list") or [""])[0].strip()
-    if plist and _PLAYLIST_ID_RE.match(plist):
+    # Links shared from a playlist often contain both v= and list=.
+    if not video_only and plist and _PLAYLIST_ID_RE.match(plist):
         return "playlist", plist
     if host.endswith("youtu.be"):
         vid = parsed.path.lstrip("/").split("/")[0].strip()
@@ -1325,6 +1326,7 @@ async def fetch_video_metadata(video_id: str, include_transcript: bool = False) 
     payload: dict[str, Any] = {
         "videoId": vid,
         "title": title or "YouTube Lecture",
+        "metadataAvailable": bool(title.strip()),
         "channelTitle": channel_title,
         "description": description,
         "durationSec": duration_sec,

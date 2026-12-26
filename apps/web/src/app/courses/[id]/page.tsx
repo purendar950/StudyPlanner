@@ -19,6 +19,7 @@ import {
   Video,
 } from "lucide-react";
 import {
+  addCourseVideo,
   clearCoursePosition,
   generateAiChapters,
   getActiveChapter,
@@ -67,7 +68,6 @@ function CourseWorkspaceInner() {
   const [enrollment, setEnrollment] = useState<CourseEnrollment | null>(null);
   const [videos, setVideos] = useState<CourseVideo[]>([]);
   const [currentVideoId, setCurrentVideoId] = useState("");
-  const [seekOverride, setSeekOverride] = useState<{ videoId: string; sec: number } | null>(null);
   const [chaptersMap, setChaptersMap] = useState<Record<string, CourseChapter[]>>({});
   const [descMap, setDescMap] = useState<Record<string, string>>({});
   const [loadingChaptersMap, setLoadingChaptersMap] = useState<Record<string, boolean>>({});
@@ -218,7 +218,13 @@ function CourseWorkspaceInner() {
     try {
       const data = await getCourse(enrollmentId);
       setEnrollment(data.enrollment);
-      setVideos(data.videos || []);
+      // The device can have a more recent position than the periodic server save.
+      // Read it once per lecture, never on each player tick.
+      const lectures = (data.videos || []).map((v) => {
+        const saved = readCoursePosition(enrollmentId, v.youtube_video_id);
+        return saved ? { ...v, watched_sec: saved.sec } : v;
+      });
+      setVideos(lectures);
       setSchedDate(data.enrollment.target_date || "");
       setSchedPerDay(data.enrollment.videos_per_day || 1);
 
@@ -254,6 +260,7 @@ function CourseWorkspaceInner() {
             ? data.enrollment.last_video_id
             : data.videos[0]?.youtube_video_id || "";
       setCurrentVideoId(initialVid);
+      setCurrentTimeSec(lectures.find((v) => v.youtube_video_id === initialVid)?.watched_sec ?? 0);
       setError("");
 
       // Auto-backfill chapters/descriptions once for older imported courses missing metadata
@@ -403,13 +410,6 @@ function CourseWorkspaceInner() {
   const currentDesc = (currentVideo && (descMap[currentVideo.youtube_video_id] || currentVideo.description)) || "";
   const currentChapters = (currentVideo && (chaptersMap[currentVideo.youtube_video_id] || currentVideo.chapters_json)) || [];
   const activeChapter = getActiveChapter(currentChapters, currentTimeSec);
-  // Resume position: local save (written continuously while watching) wins
-  // over the server's watched_sec; explicit seeks (seekOverride) win over both.
-  const localResumeSec = useMemo(() => {
-    if (!currentVideo) return null;
-    const saved = readCoursePosition(enrollmentId, currentVideo.youtube_video_id);
-    return saved ? saved.sec : null;
-  }, [enrollmentId, currentVideo]);
   const progressRef = useRef<{ eid: string; vid: string; sec: number }>({ eid: "", vid: "", sec: 0 });
   const lastLocalPosRef = useRef(0);
   const lastServerPosRef = useRef(0);
@@ -422,10 +422,17 @@ function CourseWorkspaceInner() {
     );
   }, []);
   const handlePlayerTimeUpdate = useCallback(
-    (sec: number) => {
+    (sec: number, duration: number) => {
       const s = Math.max(0, Math.floor(sec));
       setCurrentTimeSec(s);
       if (!currentVideo) return;
+      // The player knows the real length even when the imported metadata was missing or stale.
+      const length = Math.floor(duration);
+      if (Number.isFinite(length) && length > 0 && length !== currentVideo.duration_sec) {
+        setVideos((cur) => cur.map((v) =>
+          v.youtube_video_id === currentVideo.youtube_video_id ? { ...v, duration_sec: length } : v
+        ));
+      }
       progressRef.current = { eid: enrollmentId, vid: currentVideo.youtube_video_id, sec: s };
       const now = Date.now();
       if (now - lastLocalPosRef.current >= 2000) {
@@ -455,12 +462,6 @@ function CourseWorkspaceInner() {
 
   const handleSelectVideo = (vid: string, seekSec?: number) => {
     setLeftMode("videos");
-    // Save the outgoing lecture's position before switching away.
-    const curSec = playerRef.current?.getCurrentTime();
-    if (curSec !== undefined && Number.isFinite(curSec)) {
-      progressRef.current = { eid: enrollmentId, vid: currentVideoId, sec: Math.floor(curSec) };
-    }
-    if (progressRef.current.vid && progressRef.current.vid !== vid) flushProgress();
     if (vid === currentVideoId) {
       if (seekSec !== undefined) {
         setCurrentTimeSec(seekSec);
@@ -468,9 +469,16 @@ function CourseWorkspaceInner() {
       }
       return;
     }
-    setSeekOverride(seekSec !== undefined ? { videoId: vid, sec: seekSec } : null);
+    // Freeze the outgoing card at the position displayed on the timeline.
+    if (currentVideoId) {
+      setVideos((cur) => cur.map((v) =>
+        v.youtube_video_id === currentVideoId ? { ...v, watched_sec: currentTimeSec } : v
+      ));
+      if (progressRef.current.vid === currentVideoId) flushProgress();
+      progressRef.current = { eid: "", vid: "", sec: 0 };
+    }
     setCurrentVideoId(vid);
-    setCurrentTimeSec(seekSec || 0);
+    setCurrentTimeSec(seekSec ?? videos.find((v) => v.youtube_video_id === vid)?.watched_sec ?? 0);
     if (typeof window !== "undefined") {
       window.history.replaceState(
         null,
@@ -491,6 +499,28 @@ function CourseWorkspaceInner() {
     try {
       await updateVideoProgress(enrollmentId, vid, { completed: nextCompleted });
     } catch {}
+  };
+
+  const handleAddVideo = async (url: string) => {
+    const result = await addCourseVideo(enrollmentId, url);
+    const video = result.video;
+    const vid = video.youtube_video_id;
+    // A stale tab can learn about a previously saved lecture via a duplicate URL.
+    // Keep the current player and all existing local progress intact.
+    setVideos((current) => {
+      if (current.some((item) => item.youtube_video_id === vid)) return current;
+      return [...current, video];
+    });
+    if (video.chapters_json?.length || video.description) {
+      writeCachedVideoMeta([{ videoId: vid, chapters: video.chapters_json, description: video.description }]);
+      if (video.chapters_json?.length) setChaptersMap((prev) => ({ ...prev, [vid]: video.chapters_json! }));
+      if (video.description) setDescMap((prev) => ({ ...prev, [vid]: video.description! }));
+    }
+    if (!currentVideoId) {
+      setCurrentVideoId(vid);
+      setCurrentTimeSec(video.watched_sec ?? 0);
+    }
+    return result;
   };
 
   const handleReorder = async (videoIds: string[]) => {
@@ -870,11 +900,7 @@ function CourseWorkspaceInner() {
                 <YouTubeCoursePlayer
                   ref={playerRef}
                   videoId={currentVideo.youtube_video_id}
-                  initialSeconds={
-                    seekOverride?.videoId === currentVideo.youtube_video_id
-                      ? seekOverride.sec
-                      : localResumeSec ?? currentVideo.watched_sec ?? 0
-                  }
+                  initialSeconds={currentTimeSec}
                   onTimeUpdate={handlePlayerTimeUpdate}
                   onEnded={() => {
                     clearCoursePosition(enrollmentId, currentVideo.youtube_video_id);
@@ -1173,6 +1199,7 @@ function CourseWorkspaceInner() {
                   onToggleComplete={(vid, next) => void handleToggleComplete(vid, next)}
                   onRequestChapters={(vid) => void requestMetadata(vid, true)}
                   onGenerateAiChapters={(vid) => void handleGenerateAiChapters(vid)}
+                  onAddVideo={handleAddVideo}
                   onReorder={(ids) => void handleReorder(ids)}
                 />
               )}

@@ -1,0 +1,69 @@
+.sp-add-video {
+  margin-top: 12px;
+  color: var(--text);
+  font-size: 12px;
+  container-type: inline-size;
+}
+.sp-add-video-row, .sp-add-video label, .sp-add-video button, .sp-add-video-result {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.sp-add-video label {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding-inline: 11px;
+  color: var(--muted);
+}
+.sp-add-video label:focus-within {
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 2px var(--emerald-soft);
+}
+.sp-add-video input {
+  background: transparent;
+  color: var(--text);
+  border: none;
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  height: 38px;
+}
+.sp-add-video input::placeholder { color: var(--muted); }
+.sp-add-video svg { flex-shrink: 0; }
+.sp-add-video button {
+  background: #42dfaa;
+  color: #062e22;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  padding: 0 13px;
+  gap: 5px;
+  min-height: 40px;
+  cursor: pointer;
+  border: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.sp-add-video button:disabled { opacity: .65; cursor: default; }
+.sp-add-video button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.sp-add-video [role="alert"] { margin-top: 8px; color: var(--rose); }
+.sp-add-video-result { margin-top: 6px; justify-content: space-between; }
+.sp-add-video-result span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-add-video-result strong { color: var(--notes-green); }
+.sp-add-video-result button { background: var(--emerald-soft); color: var(--notes-green); min-height: 32px; }
+@container (max-width: 380px) {
+  .sp-add-video label { padding-inline: 8px; gap: 4px; }
+  .sp-add-video input { font-size: 14px; }
+  .sp-add-video button { padding-inline: 10px; }
+}
+@container (max-width: 305px) {
+  .sp-add-video svg { display: none; }
+  .sp-add-video input { font-size: 13px; }
+  .sp-add-video-row { gap: 5px; }
+}
