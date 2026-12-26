@@ -19,12 +19,11 @@
 .ga-lesson-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .ga-block-note{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
 .ga-ol-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-.ga-ol-meta{font-size:12px;color:var(--muted);margin-bottom:8px}
 .ga-filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
 .ga-chip{appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;cursor:pointer}
 .ga-chip.on{background:var(--ca-acc);color:var(--ca-acc-ink);border-color:var(--ca-edge)}
 .ga-coverage{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:12px}
-.ga-coverage progress{display:block;width:100%;height:7px;accent-color:#f59e0b;margin-top:4px}
+.ga-coverage progress{display:block;width:100%;height:7px;accent-color:var(--ca-acc);margin-top:4px}
 .ga-ol-list{display:grid;gap:9px}
 .ga-ol-card{display:flex;gap:11px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px}
 .ga-ol-no{font-size:13px;font-weight:700;color:var(--muted);flex:0 0 22px}
@@ -33,8 +32,6 @@
 .ga-ol-a{font-size:14px;font-weight:700;color:var(--ca-acc-text);margin-top:4px}
 .ga-ol-note{font-size:12.5px;color:var(--muted);border:1px solid var(--border);border-radius:9px;padding:7px 10px;margin-top:7px;background:var(--surface-2)}
 .ga-ol-tools{display:flex;justify-content:flex-end;margin-top:5px}
-.ga-ol-mark{appearance:none;border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:13px;line-height:1}
-.ga-ol-mark.done{background:var(--ca-acc-soft);border-color:var(--ca-acc);color:var(--ca-acc-text)}
 .ga-freq{margin-left:8px;display:inline-block;padding:1px 7px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:middle}
 .ga-freq.hot{background:#b91c1c;color:#fff}
 .ga-ol-test{width:100%;margin-top:14px}
@@ -60,3 +57,36 @@
 .ga-lesson-fig{margin:14px 0;text-align:center}
 .ga-lesson-fig img{max-width:100%;height:auto;border-radius:12px;border:1px solid var(--border);display:block;margin:0 auto;background:var(--surface-2)}
 .ga-lesson-fig figcaption{font-size:12.5px;color:var(--muted);margin-top:6px}
+
+.spca.ga-revision { max-width: 860px; overflow-wrap: anywhere }
+.ga-revision .spca-subnav { margin-bottom: 20px }
+.ga-options { display: grid; grid-template-columns: 2fr 1fr 1.4fr auto; gap: 8px; margin: 14px 0 }
+.ga-options :is(input,select) { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); padding: 10px; font: inherit; font-size: 14px }
+.ga-options input { grid-column: 1/-1 }
+.ga-range { display: block; font-size: 14px; margin: 16px 0 8px }
+.ga-range b { float: right; color: var(--ca-acc-text) }
+.ga-range input { display: block; width: 100%; margin: 4px 0; height: 26px; accent-color: var(--ca-acc) }
+.ga-revision .ga-chip { min-height: 36px }
+.ga-revision .ga-ol-card { position: relative; padding: 16px 16px 8px }
+.ga-revision .ga-ol-q, .ga-revision .ga-ol-a { font-size: 16px; line-height: 1.55 }
+.ga-ol-body:has(.ga-history) .ga-ol-q { padding-right: 66px }
+.ga-ol-body summary { cursor: pointer; font-weight: 700 }
+.ga-ol-body .spca-linkbtn { min-height: 36px; color: var(--ca-acc-text) }
+.ga-history summary { display: inline-flex; align-items: center; gap: 3px; position: absolute; right: 12px; top: 16px; font-size: 12px; padding: 4px 8px }
+.ga-freq.warm { background: var(--ca-acc-soft); color: var(--ca-acc-text) }
+.ga-history[open] { max-height: min(45vh, 380px); overflow-y: auto; margin-top: 16px; font-size: 14px; line-height: 1.5 }
+.ga-history div { padding: 10px 0; border-top: 1px solid var(--border) }
+.ga-history small { color: var(--muted) }
+.ga-history b { color: var(--ca-acc-text) }
+.ga-ol-tools button { display: grid; place-items: center; width: 42px; height: 40px; color: var(--muted); background: transparent; border: 0; cursor: pointer }
+.ga-ol-tools button[aria-pressed=true] { color: var(--ca-acc-text) }
+.ga-test-bar { position: sticky; bottom: env(safe-area-inset-bottom,0px); z-index: 2; background: var(--surface); padding: 10px 0; margin-top: 10px }
+.ga-test-bar .ga-ol-test { margin: 0; justify-content: center; min-height: 46px }
+.ga-test-bar button:disabled { opacity: .65; cursor: default }
+@media (max-width: 540px) {
+  .ga-options { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .spca.ga-revision { padding-inline: 10px }
+  .ga-revision .ga-ol-card { padding-inline: 10px; gap: 5px }
+  .ga-revision .ga-chip { padding: 5px 8px }
+  .ga-revision .ga-ol-head { font-size: 14px }
+}

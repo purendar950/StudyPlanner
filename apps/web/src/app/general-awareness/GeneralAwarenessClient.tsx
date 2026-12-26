@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { OneLiners } from "./OneLiners";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookOpen, ChevronRight, FlaskConical, Globe2, Landmark, Leaf, Palette, Scale, Sprout, TrendingUp, Zap } from "lucide-react";
@@ -96,9 +97,6 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
   const [tab, setTab] = useState<"Theory" | "One-liners" | "Quiz">("Theory");
   const [lessonIdx, setLessonIdx] = useState(-1);
   const [askedOnly, setAskedOnly] = useState(false);
-  const [hideAnswers, setHideAnswers] = useState(false);
-  const [oneFilter, setOneFilter] = useState<"all" | "new" | "learnt">("all");
-  const [learned, setLearned] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(Boolean(subjectKey));
   const [error, setError] = useState("");
@@ -127,8 +125,6 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
 
   useEffect(() => {
     if (!activeTopic) return;
-    try { setLearned(new Set(JSON.parse(localStorage.getItem("sp_ga_learned_" + activeTopic.id) || "[]"))); }
-    catch { setLearned(new Set()); }
     setTab("Theory");
     function syncLesson() {
       const match = /^#lesson-(\d+)$/.exec(window.location.hash);
@@ -140,14 +136,6 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
     window.addEventListener("hashchange", syncLesson);
     return () => window.removeEventListener("hashchange", syncLesson);
   }, [activeTopic]);
-
-  function toggleLearned(gid: string) {
-    if (!activeTopic) return;
-    const next = new Set(learned);
-    if (next.has(gid)) next.delete(gid); else next.add(gid);
-    setLearned(next);
-    try { localStorage.setItem("sp_ga_learned_" + activeTopic.id, JSON.stringify(Array.from(next))); } catch {}
-  }
 
   function launchTest(title: string, section: string, questions: Question[], limit?: number) {
     if (!questions.length) return;
@@ -217,7 +205,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
     }
     const totalMin = sections.reduce((n, s) => n + lessonMinutes(s), 0);
     return (
-      <div className="spca">
+      <div className={tab === "One-liners" ? "spca ga-revision" : "spca"}>
         <nav className="spca-crumb">
           <Link href="/general-awareness" className="spca-linkbtn">General Awareness</Link> ›{" "}
           <Link href={"/general-awareness/" + subject.id} className="spca-linkbtn">{subject.name}</Link> ›{" "}
@@ -250,47 +238,8 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
           </div>
 
         </>}
-        {tab === "One-liners" && (() => {
-          const sorted = [...oneLiners].sort((a, b) => (b.asked || 0) - (a.asked || 0));
-          const askedCount = sorted.filter(o => (o.asked || 0) > 0).length;
-          const pct = askedCount ? Math.round((askedCount && learned.size ? Array.from(learned).filter(g => sorted.some(o => o.gid === g)).length : 0) / askedCount * 100) : 0;
-          const shown = sorted.filter(o => oneFilter === "all" || (oneFilter === "new" ? !(o.asked || 0) : learned.has(o.gid || "")));
-          return <div>
-            <header className="ga-ol-head">
-              <div><p className="spca-sub">{sorted.length} one-liners · most asked first</p></div>
-              <button type="button" className="spca-btn" onClick={() => setHideAnswers(v => !v)}>{hideAnswers ? "Show answers" : "Hide answers"}</button>
-            </header>
-            <div className="ga-ol-meta">
-              <span>Your own filter here · <button type="button" className="spca-linkbtn" onClick={() => setOneFilter("all")}>Reset to my exam filter</button></span>
-            </div>
-            <div className="ga-filters">
-              {(["all", "new", "learnt"] as const).map(f => (
-                <button key={f} type="button" className={"ga-chip" + (oneFilter === f ? " on" : "")} onClick={() => setOneFilter(f)}>
-                  {f === "all" ? "All " + sorted.length : f === "new" ? "New " + sorted.filter(o => !(o.asked || 0)).length : "Learnt " + learned.size}
-                </button>
-              ))}
-            </div>
-            <div className="ga-coverage"><span>{pct}% of asked coverage</span><progress max={100} value={pct} /></div>
-            <div className="ga-ol-list">
-              {shown.map((o, i) => (
-                <div className="ga-ol-card" key={(o.gid || "") + i}>
-                  <span className="ga-ol-no">{i + 1}.</span>
-                  <div className="ga-ol-body">
-                    <div className="ga-ol-q">{o.q}{(o.asked || 0) > 0 && <span className={"ga-freq" + ((o.asked || 0) >= 5 ? " hot" : "")}>{o.asked}×</span>}</div>
-                    {!hideAnswers && <div className="ga-ol-a">{o.a}</div>}
-                    {o.note && !hideAnswers && <div className="ga-ol-note">💡 Note: {cleanInline(o.note)}</div>}
-                    <div className="ga-ol-tools">
-                      <button type="button" className={"ga-ol-mark" + (learned.has(o.gid || "") ? " done" : "")} onClick={() => toggleLearned(o.gid || "")} aria-label="Mark learnt">○</button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <button type="button" className="spca-btn gold ga-ol-test" onClick={() => launchTest(activeTopic.title + " · 10 one-liner questions", activeTopic.title, activeTopic.questions.filter(q => (q.es || 0) >= 6), 10)}>
-              ⚡ Test me on these · 10 questions
-            </button>
-          </div>;
-        })()}
+        {tab === "One-liners" && <OneLiners key={activeTopic.id} topic={activeTopic}
+          onTest={questions => launchTest(activeTopic.title + " · One-liners", activeTopic.title, questions, 10)} />}
         {tab === "Quiz" && (() => {
           const essential = activeTopic.questions.filter(q => (q.es || 0) >= 6);
           return <div className="ga-quiz-opts">
