@@ -1,0 +1,5 @@
+.ep-err{color:#f87171;font-size:14px;font-weight:600}
+.ep-q{font-size:14.5px;line-height:1.5;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.ep-passage{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.6;color:var(--text);white-space:pre-wrap;margin-bottom:10px}
+.ep-meta{font-size:12px;color:var(--muted);font-weight:600}
+.ep-sol{margin-top:8px;padding:9px 11px;border-radius:10px;background:var(--ca-remember);border:1px solid var(--border);font-size:13px;line-height:1.5}

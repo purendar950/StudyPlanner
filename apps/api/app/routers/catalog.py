@@ -1,7 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query, Response
 
-from app.core.b2 import b2_storage
-from app.core.static_catalog import get_public_json
+from app.core.static_catalog import get_public_json, read_flags
 from app.core.supabase_db import db
 from app.services.catalog_policy import apply_paid_series_policy
 
@@ -64,6 +63,17 @@ DEFAULT_FEATURED_CARDS = {
             "comingSoon": False,
             "hidden": False,
         },
+        {
+            "id": "english-pyqs-tool",
+            "title": "ENGLISH PYQs QUESTION BANK",
+            "subtitle": "Vocabulary · Grammar · Comprehension · Blackbook PYQs with solutions",
+            "icon": "book-open",
+            "badge": "NEW",
+            "href": "/english-pyqs",
+            "tone": "violet",
+            "comingSoon": False,
+            "hidden": False,
+        },
     ]
 }
 
@@ -72,7 +82,7 @@ DEFAULT_FEATURED_CARDS = {
 async def get_app_flags(response: Response):
     response.headers["Cache-Control"] = CDN_FLAGS
     try:
-        data = await b2_storage.get_json("public", "catalog/app-flags.json", ttl=600)
+        data = await read_flags()
         if isinstance(data, dict):
             return {**DEFAULT_APP_FLAGS, **data}
     except Exception:
@@ -94,12 +104,11 @@ async def get_runtime_catalog_items(
     if exam.strip():
         filters["exam"] = f"eq.{exam.strip().lower()}"
     try:
-        rows, _ = await db.select(
+        rows = await db.select_all(
             "catalog_runtime_items",
             select="id,board,exam,src_file,list_key,kind,quiz_type,pkg,entry,created_at",
             filters=filters or None,
-            order="created_at.desc",
-            limit=500,
+            order="created_at.desc,id.asc",
         )
         return {"items": rows}
     except Exception:

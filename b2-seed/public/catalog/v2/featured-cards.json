@@ -43,6 +43,17 @@
       "tone": "amber",
       "comingSoon": false,
       "hidden": false
+    },
+    {
+      "id": "english-pyqs-tool",
+      "title": "ENGLISH PYQs QUESTION BANK",
+      "subtitle": "Vocabulary · Grammar · Comprehension · Blackbook PYQs with solutions",
+      "icon": "book-open",
+      "badge": "NEW",
+      "href": "/english-pyqs",
+      "tone": "violet",
+      "comingSoon": false,
+      "hidden": false
     }
   ]
 }

@@ -68,6 +68,15 @@ const DEFAULT_FEATURED: FeaturedCardItem[] = [
     href: "/general-awareness",
     tone: "amber",
   },
+  {
+    id: "english-pyqs-tool",
+    title: "ENGLISH PYQs QUESTION BANK",
+    subtitle: "Vocabulary · Grammar · Comprehension · Blackbook PYQs with solutions",
+    icon: "book-open",
+    badge: "NEW",
+    href: "/english-pyqs",
+    tone: "violet",
+  },
 ];
 
 function mergeFeaturedCards(apiCards: FeaturedCardItem[]): FeaturedCardItem[] {
