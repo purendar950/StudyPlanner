@@ -2,3 +2,15 @@
 .ga-err{color:#f87171;font-size:14px;font-weight:600}
 .ga-group-sec{margin-top:18px}
 @media(max-width:760px){.ga-hcards{grid-template-columns:1fr}}
+.ga-lessons{display:grid;gap:8px}
+.ga-lessons .mmh-nav-card.on{border-color:var(--ca-edge);box-shadow:var(--ca-shadow)}
+.ga-lesson-no{width:34px;height:34px;flex:0 0 34px;border-radius:9px;border:1px solid var(--border);display:grid;place-items:center;font-size:13px;font-weight:800;color:var(--text);background:var(--surface-2)}
+.ga-lesson-panel{margin-top:14px}
+.ga-lesson-body{font-size:14.5px;line-height:1.65;color:var(--text);overflow-wrap:anywhere}
+.ga-lesson-body h3{font-size:15px;margin:16px 0 6px;color:var(--ca-acc-text)}
+.ga-lesson-body p{margin:6px 0}
+.ga-lesson-li{padding-left:8px}
+.ga-lesson-callout{background:var(--ca-remember);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0}
+.ga-lesson-table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px}
+.ga-lesson-table td{border:1px solid var(--border);padding:7px 9px}
+.ga-oneliner{padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;line-height:1.5}

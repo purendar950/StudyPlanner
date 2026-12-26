@@ -9,7 +9,10 @@ import "@/components/current-affairs/monthly.css";
 import "./general-awareness.css";
 
 export type Question = { id: string; q: string; o: string[]; a: number; y?: number; e?: string[] };
-export type Topic = { id: string; title: string; group: string; questions: Question[] };
+export type Block = { t: string; text: string; id?: string; rows?: string[][] };
+export type Section = { id: string; title: string; blocks: Block[]; one_line?: string };
+export type OneLiner = { q: string; a: string; r?: number };
+export type Topic = { id: string; title: string; group: string; questions: Question[]; sections?: Section[]; one_liners?: OneLiner[] };
 export type SubjectData = { id: string; name: string; total_questions: number; topics: Topic[] };
 
 export function gaSlug(text: string): string {
@@ -54,9 +57,35 @@ function buildQuiz(title: string, section: string, subject: string, questions: Q
   };
 }
 
-export function GeneralAwarenessClient({ subjectKey, groupSlug }: { subjectKey?: string; groupSlug?: string } = {}) {
+function lessonMinutes(sec: Section): number {
+  const words = (sec.blocks || []).reduce((n, b) => n + (b.text || "").split(/\s+/).length, 0);
+  return Math.max(1, Math.round(words / 180));
+}
+
+function cleanInline(text: string): string {
+  return (text || "").replace(/\*\*/g, "");
+}
+
+function LessonContent({ blocks }: { blocks: Block[] }) {
+  return <div className="ga-lesson-body">
+    {(blocks || []).map((b, i) => {
+      if (b.t === "h3") return <h3 key={i}>{cleanInline(b.text)}</h3>;
+      if (b.t === "li") return <p key={i} className="ga-lesson-li">• {cleanInline(b.text)}</p>;
+      if (b.t === "callout") return <div key={i} className="ga-lesson-callout">{cleanInline(b.text)}</div>;
+      if (b.t === "table" && b.rows?.length) return <table key={i} className="ga-lesson-table"><tbody>
+        {b.rows.map((row, r) => <tr key={r}>{row.map((cell, c) => <td key={c}>{cleanInline(cell)}</td>)}</tr>)}
+      </tbody></table>;
+      if (b.t === "image") return null;
+      return <p key={i}>{cleanInline(b.text)}</p>;
+    })}
+  </div>;
+}
+
+export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { subjectKey?: string; groupSlug?: string; topicSlug?: string } = {}) {
   const router = useRouter();
   const [subject, setSubject] = useState<SubjectData | null>(null);
+  const [tab, setTab] = useState<"Theory" | "One-liners" | "Quiz">("Theory");
+  const [lessonIdx, setLessonIdx] = useState(0);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(Boolean(subjectKey));
   const [error, setError] = useState("");
@@ -78,6 +107,11 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug }: { subjectKey?:
     return (subject?.topics || []).find(t => gaSlug(t.group) === groupSlug)?.group || "";
   }, [subject, groupSlug]);
 
+  const activeTopic = useMemo(() => {
+    if (!topicSlug) return null;
+    return (subject?.topics || []).find(t => gaSlug(t.title) === topicSlug && (!groupTitle || t.group === groupTitle)) || null;
+  }, [subject, topicSlug, groupTitle]);
+
   function launchTest(title: string, section: string, questions: Question[], limit?: number) {
     if (!questions.length) return;
     const picked = limit && questions.length > limit
@@ -98,6 +132,63 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug }: { subjectKey?:
     }
     return Array.from(map.entries());
   }, [subject, query, groupTitle]);
+
+  if (subject && activeTopic) {
+    const sections = activeTopic.sections || [];
+    const oneLiners = activeTopic.one_liners || [];
+    const activeSection = sections[lessonIdx];
+    const totalMin = sections.reduce((n, s) => n + lessonMinutes(s), 0);
+    return (
+      <div className="spca">
+        <nav className="spca-crumb">
+          <Link href="/general-awareness" className="spca-linkbtn">General Awareness</Link> ›{" "}
+          <Link href={"/general-awareness/" + subject.id} className="spca-linkbtn">{subject.name}</Link> ›{" "}
+          <Link href={"/general-awareness/" + subject.id + "/" + gaSlug(activeTopic.group)} className="spca-linkbtn">{activeTopic.group}</Link> › <b>{activeTopic.title}</b>
+        </nav>
+        <header className="spca-head">
+          <div>
+            <h1>{activeTopic.title}</h1>
+            <p className="spca-sub">{sections.length} lessons · {totalMin} min · {oneLiners.length} one-liners · {activeTopic.questions.length} PYQs</p>
+          </div>
+        </header>
+        <div className="spca-subnav">
+          {(["Theory", "One-liners", "Quiz"] as const).map(t => (
+            <button key={t} type="button" className={"spca-tab" + (tab === t ? " on" : "")} onClick={() => setTab(t)}>{t}</button>
+          ))}
+        </div>
+        {tab === "Theory" && <>
+          <p className="spca-sub">{sections.length} lessons · {totalMin} min</p>
+          <div className="ga-lessons">
+            {sections.map((s, i) => (
+              <button key={s.id || i} type="button" className={"mmh-nav-card" + (lessonIdx === i ? " on" : "")} onClick={() => setLessonIdx(i)}>
+                <span className="ga-lesson-no">{i + 1}</span>
+                <span className="mmh-nc-body">
+                  <span className="mmh-nc-title"><span>{s.title || "Lesson " + (i + 1)}</span></span>
+                  <span className="mmh-nc-meta">{lessonMinutes(s)} min · {s.blocks.length} blocks</span>
+                </span>
+                <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
+              </button>
+            ))}
+          </div>
+          {activeSection && <section className="spca-mcard ga-lesson-panel">
+            <h2>{activeSection.title || "Lesson " + (lessonIdx + 1)}</h2>
+            <LessonContent blocks={activeSection.blocks} />
+          </section>}
+        </>}
+        {tab === "One-liners" && <div className="spca-mcard">
+          <h2>{oneLiners.length} one-liners</h2>
+          {oneLiners.map((o, i) => <p key={i} className="ga-oneliner"><b>{o.q}</b> — {o.a}</p>)}
+        </div>}
+        {tab === "Quiz" && <div className="spca-mcard">
+          <h2>{activeTopic.title} · PYQ Quiz</h2>
+          <p>{activeTopic.questions.length} questions from SSC, RRB, State and other exams.</p>
+          <button type="button" className="spca-btn gold" onClick={() => launchTest(activeTopic.title, activeTopic.title, activeTopic.questions)}>
+            Start full test ({activeTopic.questions.length} Qs) →
+          </button>
+        </div>}
+      </div>
+    );
+  }
 
   if (subject) {
     const allQuestions = (groupTitle ? grouped.flatMap(([, ts]) => ts.flatMap(t => t.questions)) : subject.topics.flatMap(t => t.questions));
@@ -126,14 +217,14 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug }: { subjectKey?:
         {groupTitle ? (
           <div className="ga-hcards">
             {grouped.flatMap(([, topics]) => topics).map(t => (
-              <button key={t.id} type="button" className="mmh-nav-card" onClick={() => launchTest(t.title, t.title, t.questions)}>
+              <Link key={t.id} href={"/general-awareness/" + subject.id + "/" + gaSlug(groupTitle) + "/" + gaSlug(t.title)} className="mmh-nav-card">
                 <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
                 <span className="mmh-nc-body">
                   <span className="mmh-nc-title"><span>{t.title}</span></span>
-                  <span className="mmh-nc-meta">{t.questions.length} PYQs · Start quiz</span>
+                  <span className="mmh-nc-meta">{(t.sections || []).length} lessons · {(t.one_liners || []).length} one-liners · {t.questions.length} PYQs</span>
                 </span>
                 <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
-              </button>
+              </Link>
             ))}
           </div>
         ) : (
