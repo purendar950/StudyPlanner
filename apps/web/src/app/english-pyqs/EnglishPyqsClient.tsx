@@ -3,159 +3,196 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronRight } from "lucide-react";
-import type { AssembledQuiz, QuizQuestion } from "@/lib/types";
+import { ArrowLeft, BookOpen, ChevronRight, ClipboardList, Play, RotateCcw } from "lucide-react";
+import { readEnglishProgress, reviewKey, storeEnglishProgress, type EnglishProgress, type PracticeRun } from "@/lib/english-review";
+import { buildQuiz, fmt, indexTopic, pickQuestions, type Bank, type Category, type Question, type Unit } from "./topic-bank";
+import { emptyFilters, Review, Tests, TopicLists } from "./TopicLists";
+import { VocabularyStudy } from "./VocabularyStudy";
+import { PracticeSession } from "./PracticeSession";
+import { Reader } from "./TopicReader";
 import "@/components/current-affairs/monthly.css";
 import "./english-pyqs.css";
+import "./topic.css";
 
-type Q = { id: string; q: string; o: string[]; a: number; s?: string; e?: string; y?: string; passage?: string };
-type Sub = { id: string; title: string; questions: Q[]; parts?: { id: string; title: string; questions: Q[] }[] };
-type Category = { id: string; name: string; subs: Sub[] };
-
-// The question bank uses paired asterisks for the word under examination.
-function withEmphasis(text: string) {
-  return text.split(/(\*\*[^*]+?\*\*)/g).map((piece, index) =>
-    index % 2 ? <strong key={index}>{piece.slice(2, -2)}</strong> : piece
-  );
-}
-
-function buildQuiz(title: string, section: string, questions: Q[]): AssembledQuiz {
-  const list: QuizQuestion[] = questions.map((q, idx) => ({
-    id: `ep_${idx + 1}`,
-    quid: q.id,
-    subject: "English PYQs",
-    topic: section,
-    question: { en: q.passage ? q.passage + "\n\n" + q.q : q.q, hi: "" },
-    option_1: { en: q.o[0] || "", hi: "" },
-    option_2: { en: q.o[1] || "", hi: "" },
-    option_3: { en: q.o[2] || "", hi: "" },
-    option_4: { en: q.o[3] || "", hi: "" },
-    answer: String(q.a + 1),
-    solution_text: { en: [q.y, q.e, q.s].filter(Boolean).join(" · "), hi: "" },
-    correct_score: 2,
-    negative_score: 0.5,
-  }));
-  return {
-    meta: {
-      id: "saved-custom", title, attemptsKey: "english-pyqs", type: "free",
-      duration_seconds: Math.max(5, Math.round(list.length * 0.72)) * 60,
-      section_order: [section], qualifying_sections: [], optional_subject: "",
-    },
-    sections: { [section]: list },
-  };
-}
+const modes = [
+  ["study", "Study", BookOpen], ["practice", "Practice", Play],
+  ["tests", "Tests", ClipboardList], ["review", "Review", RotateCcw],
+] as const;
+type Mode = typeof modes[number][0];
 
 export function EnglishPyqsClient({ category, subcategory }: { category: string; subcategory: string }) {
-  const router = useRouter();
-  const [data, setData] = useState<Category | null>(null);
+  const [data, setData] = useState<{ name: string; bank: Bank } | null>(null);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
-  const [chapter, setChapter] = useState<string | null>(null);
-  const lastChapter = useRef<string | null>(null);
-
-  // A long chapter grid can leave the reader several screens down after a selection.
-  useEffect(() => {
-    const target = chapter ? document.getElementById("ep-chapter-back")
-      : lastChapter.current ? document.getElementById("ep-chapter-" + lastChapter.current) : null;
-    if (target) {
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: chapter ? "start" : "center" });
-    }
-    lastChapter.current = chapter;
-  }, [chapter]);
-
+  const [attempt, retry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     setError("");
     fetch("/english-pyqs/" + category + ".json", { signal: controller.signal })
-      .then(r => { if (!r.ok) throw new Error("Could not load questions."); return r.json(); })
-      .then(d => { if (!controller.signal.aborted) setData(d); })
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then((d: Category) => {
+        if (controller.signal.aborted) return;
+        const sub = d.subs.find(s => s.id === subcategory);
+        if (sub) setData({ name: d.name, bank: indexTopic(sub) });
+        else setError("Topic not found.");
+      })
       .catch(() => { if (!controller.signal.aborted) setError("Could not load questions."); });
     return () => controller.abort();
-  }, [category]);
+  }, [category, subcategory, attempt]);
+  if (!data) return <div className="spca ep-bank">
+    <Link href={"/english-pyqs/" + category} className="spca-linkbtn">← English PYQs</Link>
+    {error ? <p className="ep-err" role="alert">{error} <button className="ep-button" onClick={() => retry(n => n+1)}>Retry</button></p>
+      : <p className="spca-sub" role="status">Loading questions…</p>}
+  </div>;
+  return <TopicWorkspace category={category} {...data}/>;
+}
 
-  function launchTest(title: string, section: string, questions: Q[]) {
+function TopicWorkspace({ category, bank, name }: { category: string; bank: Bank; name: string }) {
+  const router = useRouter();
+  const ref = { category, topic: bank.id };
+  const storage = reviewKey(ref);
+  const [progress, setProgress] = useState(() => readEnglishProgress(storage));
+  const [mode, setMode] = useState<Mode>("study");
+  const [unit, setUnit] = useState<Unit | null>(null);
+  const [session, setSession] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [page, setPage] = useState(0);
+  const [filters, changeFilters] = useState(emptyFilters);
+  const [openList, setOpenList] = useState(false);
+  const lastUnit = useRef<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const active = mode === "practice" && session && progress.run;
+
+  useEffect(() => {
+    const readMode = () => {
+      const selected = modes.find(([key]) => "#" + key === window.location.hash);
+      setMode(selected?.[0] || "study");
+      setPage(0); changeFilters(emptyFilters); setUnit(null); setSession(false); setOpenList(false);
+    };
+    const refresh = () => setProgress(readEnglishProgress(storage));
+    readMode();
+    window.addEventListener("hashchange", readMode);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      window.removeEventListener("hashchange", readMode);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, [storage]);
+
+  useEffect(() => {
+    const target = unit ? document.getElementById("ep-chapter-back")
+      : lastUnit.current ? document.getElementById("ep-chapter-" + lastUnit.current) : null;
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: unit ? "start" : "center" });
+    }
+    lastUnit.current = unit?.id || null;
+  }, [unit]);
+
+  function navigate(next: Mode) {
+    setMode(next); setUnit(null); setSession(false); setOpenList(false);
+    setPage(0); changeFilters(emptyFilters);
+    window.history.replaceState(window.history.state, "", "#" + next);
+    root.current?.scrollIntoView?.({ block: "start" });
+  }
+  function save(next: EnglishProgress) {
+    setProgress(next);
+    setNotice(storeEnglishProgress(storage, next) ? "" : "Storage is full or disabled. Progress is available until you leave.");
+  }
+  function toggle(key: string) {
+    const saved = { ...progress.saved };
+    if (saved[key]) delete saved[key]; else saved[key] = true;
+    save({ ...progress, saved });
+  }
+
+  function launch(pool: Question[], label: string, timed = false, limit = 50, resume = false) {
+    const picked = resume ? pool : pickQuestions(bank, pool, limit);
+    if (!picked.length) return;
+    try {
+      const quiz = buildQuiz(ref, resume ? label : label + (timed ? " · Test" : " · Practice"), bank.title, picked);
+      sessionStorage.setItem("sp_saved_custom_quiz", JSON.stringify(quiz));
+      if (!resume && progress.paused) save({ ...progress, paused: undefined });
+      router.push("/test?id=saved-custom&run=" + (timed ? "cbt" : "practice_notimer") +
+        "&interface=tcs&english=" + bank.id + (resume ? "&resume=1" : "&mode=reattempt"));
+    } catch { setNotice("Could not open the test. Check device storage and try again."); }
+  }
+
+  function start(questions: Question[], title: string) {
     if (!questions.length) return;
-    const picked = questions.length > 50 ? [...questions].sort(() => Math.random() - 0.5).slice(0, 50) : questions;
-    sessionStorage.setItem("sp_saved_custom_quiz", JSON.stringify(buildQuiz(title, section, picked)));
-    router.push("/test?id=saved-custom&run=practice_notimer&interface=tcs");
+    if (mode !== "practice") navigate("practice");
+    const run = { title, keys: questions.map(q => q.key), at: 0, picks: {} };
+    save({ ...progress, run });
+    setSession(true);
+    root.current?.scrollIntoView?.({ block: "start" });
   }
-
-  const sub = data?.subs.find(s => s.id === subcategory);
-  if (error || !data || !sub) {
-    const message = error || (data && !sub ? "Topic not found." : "");
-    return (
-      <div className="spca ep-bank">
-        <Link href="/english-pyqs" className="spca-linkbtn">← English PYQs</Link>
-        {message ? <p className="ep-err" role="alert">{message}</p> : <p className="spca-sub" role="status">Loading questions…</p>}
+  function update(run: PracticeRun) {
+    const choices = { ...progress.choices };
+    for (const [key, pick] of Object.entries(run.picks)) {
+      if (progress.run?.picks[key] !== pick) choices[key] = pick;
+    }
+    save({ ...progress, run, choices });
+  }
+  const total = bank.questions.length;
+  const done = Object.values(progress.choices).filter(p => p >= 0).length;
+  const savedProps = { saved: progress.saved, toggle };
+  const unitLabel = bank.chapters ? "chapters" : bank.passages ? "passages" : "sets";
+  const controls = { bank, progress, launch, start };
+  return <div ref={root} className="spca ep-bank ep-topic">
+    <nav className="spca-crumb" aria-label="Breadcrumb">
+      <Link href="/english-pyqs" className="spca-linkbtn">English PYQs</Link><ChevronRight size={13}/>
+      <Link href={"/english-pyqs/" + category} className="spca-linkbtn">{name}</Link>
+    </nav>
+    <header className="spca-head">
+      <div>
+        <h1>{bank.title}</h1>
+        <p className="spca-sub">{fmt(total)} PYQs · {fmt(bank.units.length)} {unitLabel} · <strong>{fmt(done)} answered</strong></p>
       </div>
-    );
-  }
-
-  const part = sub.parts?.find(p => p.id === chapter);
-  const questions = sub.parts?.length
-    ? sub.parts.flatMap(p => p.questions).concat(sub.questions)
-    : sub.questions;
-  const term = query.trim().toLowerCase();
-  const list = part?.questions ?? questions;
-  const shown = term ? list.filter(q => q.q.toLowerCase().includes(term)) : list;
-  return (
-    <div className="spca ep-bank">
-      {part ? (
-        <button id="ep-chapter-back" type="button" className="spca-linkbtn ep-back"
-          onClick={() => { setChapter(null); setQuery(""); }}>
-          <ArrowLeft size={16} aria-hidden="true" /> {sub.title} chapters
+      {mode === "study" && <div className="spca-ctrls">
+        <button className="ep-button primary" onClick={() => launch(bank.questions, bank.title)}>
+          <Play size={15}/> {unit ? "Start topic test" : "Start test"} ({Math.min(50, total)} Qs)
         </button>
-      ) : <nav className="spca-crumb" aria-label="Breadcrumb">
-        <Link href="/english-pyqs" className="spca-linkbtn">English PYQs</Link> ›
-        <Link href={"/english-pyqs/" + data.id} className="spca-linkbtn">{data.name}</Link> ›
-        <b aria-current="page">{sub.title}</b>
-      </nav>}
-      <header className="spca-head">
-        <div>
-          <h1>{part?.title ?? sub.title}</h1>
-          <p className="spca-sub">{list.length.toLocaleString("en-IN")} PYQs</p>
-        </div>
-        {questions.length > 0 && <div className="spca-ctrls">
-          <button type="button" className="spca-btn gold" onClick={() => launchTest(sub.title + " · Practice", sub.title, questions)}>
-            {part ? "Start topic test" : "Start test"} ({Math.min(50, questions.length)} Qs) →
+      </div>}
+    </header>
+    <progress className="ep-progress" aria-label="Topic answered" value={done} max={total || 1}/>
+    <nav className="ep-tabs" aria-label="Learning mode">
+      {modes.map(([key, text, Icon]) => <button key={key} aria-pressed={mode === key} onClick={() => navigate(key)}>
+        <Icon size={16} aria-hidden="true"/>{text}
+      </button>)}
+    </nav>
+    {notice && <p role="status" className="ep-err">{notice}</p>}
+    {mode === "study" && (unit || openList ? <>
+      <button id="ep-chapter-back" className="spca-linkbtn ep-back" onClick={() => { setUnit(null); setOpenList(false); }}>
+        <ArrowLeft size={16}/> {bank.title} {unitLabel}
+      </button>
+      <div className="ep-between">
+        <h2>{unit?.title ?? "All questions"}</h2>
+        <div className="ep-row">
+          <button className="ep-button primary" onClick={() => start((unit?.questions ?? bank.questions).slice(0, 20), unit?.title || bank.title)}>
+            Practice {Math.min(20, unit?.questions.length ?? total)}
           </button>
-        </div>}
-      </header>
-      {!part && sub.parts?.length ? (
-        <>
-          <h2 className="mmh-rc-hdr ep-list-title" id="ep-chapters">Chapters ({sub.parts.length})</h2>
-          <div className="mmh-nav-list ep-topics" role="group" aria-labelledby="ep-chapters">
-            {sub.parts.map((p, i) => (
-              <button key={p.id} id={"ep-chapter-" + p.id} type="button" className="mmh-nav-card" onClick={() => { setChapter(p.id); setQuery(""); }}>
-                <span className="mmh-ico-wrap mmh-ico-blue ep-index">{i + 1}</span>
-                <span className="mmh-nc-body">
-                  <span className="mmh-nc-title">{p.title}</span>
-                  <span className="mmh-nc-meta">{p.questions.length.toLocaleString("en-IN")} PYQs</span>
-                </span>
-                <ChevronRight className="mmh-nc-chev" size={18} aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="spca-searchbar"><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search questions…" aria-label="Search questions" /></div>
-          {!part && <button type="button" className="spca-btn" onClick={() => launchTest(sub.title + " · First 10", sub.title, questions.slice(0, 10))}>Practice 10 Qs</button>}
-          <div className="ep-questions">
-            {shown.slice(0, 100).map((q, i) => (
-              <div className="spca-mcard" key={q.id + i}>
-                {q.passage && <div className="ep-passage">{q.passage}</div>}
-                <div className="ep-q"><b>{i + 1}.</b> {withEmphasis(q.q)}</div>
-                <div className="ep-meta" style={{ marginTop: 6 }}>{q.o.map((o, k) => <div key={k}>{"ABCD"[k] || k + 1}. {o}</div>)}</div>
-                <div className="ep-sol">Answer: <b>{"ABCD"[q.a] || q.a + 1}. {q.o[q.a]}</b>{q.s && <> — {withEmphasis(q.s)}</>}</div>
-              </div>
-            ))}
-            {!shown.length && <p className="spca-sub">No questions found.</p>}
-            {shown.length > 100 && <p className="spca-sub">Showing the first 100 of {shown.length.toLocaleString("en-IN")} questions. Search to narrow the list.</p>}
-          </div>
-        </>
-      )}
-    </div>
-  );
+          {unit && <button className="ep-button" onClick={() => launch(unit.questions, unit.title, true)}>
+            Test {bank.chapters ? "chapter" : bank.passages ? "passage" : "set"}
+          </button>}
+        </div>
+      </div>
+      <Reader questions={unit?.questions ?? bank.questions} choices={progress.choices} {...savedProps}
+        jumbled={bank.id === "pj"} grouped={bank.passages}/>
+    </> : <>
+      {category === "vocabulary" && <VocabularyStudy topic={bank.id} questions={bank.questions} start={start}/>}
+      <div className="ep-row ep-shortcuts">
+        <button className="ep-button" onClick={() => setOpenList(true)}>Browse all {fmt(total)} PYQs</button>
+        <button className="ep-button" onClick={() => launch(bank.questions.slice(0, 10), bank.title + " · First 10", false, 10)}>
+          Practice 10 Qs
+        </button>
+      </div>
+      <TopicLists {...controls} practice={false} select={setUnit} resume={() => setSession(true)}
+        filters={filters} change={changeFilters} page={page} go={setPage}/>
+    </>)}
+    {mode === "practice" && (active ?
+      <PracticeSession bank={bank} {...savedProps} run={active} update={update} back={() => setSession(false)}
+        review={() => navigate("review")} retry={list => start(list, "Retry missed")}/>
+      : <TopicLists {...controls} practice select={setUnit} resume={() => setSession(true)}
+          filters={filters} change={changeFilters} page={page} go={setPage}/>)}
+    {mode === "tests" && <Tests {...controls}/>}
+    {mode === "review" && <Review {...controls} {...savedProps}/>}
+  </div>;
 }

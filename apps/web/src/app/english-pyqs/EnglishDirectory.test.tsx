@@ -14,6 +14,8 @@ vi.mock("next/navigation", () => ({
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "/");
+  localStorage.clear();
   push.mockClear();
   if (originalScroll) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScroll);
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
@@ -58,6 +60,7 @@ describe("English question bank navigation", () => {
     const data = { id: "vocabulary", name: "Vocabulary", subs: [{ id: "sa", title: "Synonyms", questions: [q] }] };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => data }));
     render(<EnglishPyqsClient category="vocabulary" subcategory="sa" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Browse all/ }));
     expect((await screen.findByText("quick")).tagName).toBe("STRONG");
     expect(screen.getByText("rapid").tagName).toBe("STRONG");
     fireEvent.click(screen.getByRole("button", { name: /Start test/ }));

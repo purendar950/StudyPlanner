@@ -26,6 +26,7 @@ import {
   type QuestionSolutionPatch,
 } from "@/lib/test-session";
 import { getLocalProfile } from "@/lib/supabase";
+import { englishBackPath, readEnglishProgress, recordEnglishTest, reviewKey, storeEnglishProgress } from "@/lib/english-review";
 import { subscribeThemeChange, toggleThemePreference } from "@/lib/theme";
 import type {
   AssembledQuiz,
@@ -233,9 +234,11 @@ function TestEngineInner() {
     !isPractice && !isNoTimer && sectionNames.some((n) => (sectionTimers[n] || 0) > 0);
   const profile = typeof window !== "undefined" ? getLocalProfile() : null;
   const username = profile?.username || "Guest";
-  const stateKey = `state_${username}_${effectiveQuizId}`;
-  const resultKey = `result_${username}_${effectiveQuizId}`;
-  const qsumKey = `qsum_${username}_${effectiveQuizId}`;
+  const englishKey = quizId === "saved-custom" && /^[a-z0-9-]+$/.test(sp.get("english") || "") ? sp.get("english") : null;
+  const storageId = englishKey ? "english-pyqs-" + englishKey : effectiveQuizId;
+  const stateKey = `state_${username}_${storageId}`;
+  const resultKey = `result_${username}_${storageId}`;
+  const qsumKey = `qsum_${username}_${storageId}`;
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -302,6 +305,9 @@ function TestEngineInner() {
           const rawCustom = sessionStorage.getItem("sp_saved_custom_quiz");
           if (!rawCustom) throw new Error("Custom saved test session expired. Please launch from Saved Questions.");
           loaded = JSON.parse(rawCustom) as AssembledQuiz;
+          if (englishKey && loaded.meta.englishTopic?.topic !== englishKey) {
+            throw new Error("This test has been replaced. Reopen it from your English topic.");
+          }
         } else {
           setLoaderPct(42);
           setLoaderStatus("Fetching your questions...");
@@ -843,6 +849,9 @@ function TestEngineInner() {
 
       const attemptsKey = quiz.meta.attemptsKey || "default";
       const submittedAt = Date.now();
+      if (quizId === "saved-custom" && quiz.meta.englishTopic) {
+        recordEnglishTest(quiz.meta, sections, answersRef.current, submittedAt);
+      }
 
       // Local-first: show the result instantly from locally computed scores,
       // then sync the attempt to the server (MockMatrixHub-style).
@@ -1541,7 +1550,7 @@ function TestEngineInner() {
     : Number(previewMeta?.marks || 0);
   const loaderBackFn = () =>
     quizId === "saved-custom"
-      ? router.push("/saved")
+      ? router.push(englishBackPath(quiz?.meta) ?? "/saved")
       : quizId.startsWith("CUSTOM-") || (quiz?.meta.attemptsKey || akParam) === "ai-builder"
       ? router.push("/builder")
       : router.push(
@@ -1645,7 +1654,7 @@ function TestEngineInner() {
         onSelectAttempt={switchToAttempt}
         onBack={() =>
           quizId === "saved-custom"
-            ? router.push("/saved")
+            ? router.push(englishBackPath(quiz.meta, true) ?? "/saved")
             : quizId.startsWith("CUSTOM-") || quiz.meta.attemptsKey === "ai-builder"
             ? router.push("/builder")
             : router.push(plannerBackLink(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=${encodeURIComponent(resolveExamBoard(quiz.meta, boardParam))}`, plannerItemId))
@@ -2483,6 +2492,17 @@ function TestEngineInner() {
         marked={marked}
         visited={visited}
         onSaveAndExit={async () => {
+          const englishPath = englishBackPath(quiz.meta);
+          if (quizId === "saved-custom" && englishPath && quiz.meta.englishTopic) {
+            const key = reviewKey(quiz.meta.englishTopic);
+            const paused = { title: quiz.meta.title, timed: !isNoTimer, keys: sectionNames.flatMap(name => sections[name].map(q => q.quid)) };
+            if (!storeEnglishProgress(key, { ...readEnglishProgress(key), paused })) {
+              setSubmitError("Could not save this test. Check device storage.");
+              return;
+            }
+            router.push(englishPath);
+            return;
+          }
           await syncProgressToCloud(true);
           router.push("/attempts");
         }}

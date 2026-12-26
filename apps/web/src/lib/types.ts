@@ -36,6 +36,7 @@ export interface QuizSectionObject {
 export type QuizSectionValue = QuizQuestion[] | QuizSectionObject;
 
 export interface QuizMeta {
+  englishTopic?: { category: string; topic: string };
   id: string;
   title: string;
   attemptsKey?: string;

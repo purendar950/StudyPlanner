@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { readEnglishProgress, reviewKey } from "@/lib/english-review";
+import Player from "../test/page";
+import { buildQuiz, indexTopic } from "./topic-bank";
+
+const push = vi.fn();
+const search = new URLSearchParams("id=saved-custom&english=ows&run=cbt&interface=tcs&mode=reattempt");
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), useSearchParams: () => search }));
+vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => ({id: "reader", username: "learner"}) }));
+vi.mock("@/lib/api", () => ({apiJson: async () => ({saved: {}, attempts: []}), apiFetch: async () => ({ok:true})}));
+vi.mock("@/components/ai/FreeAiProviderStrip", () => ({ useAiShortLabel: () => "AI" }));
+vi.mock("@/components/ai/AiTutorModal", () => ({ AiTutorModal: () => null }));
+vi.mock("@/components/test/VerifyWithAiBar", () => ({ VerifyWithAiBar: () => null }));
+vi.mock("@/components/SaveQuestionModal", () => ({ SaveQuestionModal: () => null }));
+vi.mock("@/components/test/WelcomeInstructions", () => ({
+  WelcomeInstructions: ({ onBegin, bgStatus }: {onBegin: () => void; bgStatus: string}) =>
+    <button onClick={onBegin}>{bgStatus}</button>,
+}));
+vi.mock("@/components/test/TestModals", () => ({
+  TestModals: ({onSubmitQuiz, onSaveAndExit}: {onSubmitQuiz: () => void; onSaveAndExit: () => void}) =>
+    <><button onClick={onSubmitQuiz}>Finish English</button><button onClick={onSaveAndExit}>Pause English</button></>,
+}));
+vi.mock("@/components/test/ResultDashboard", () => ({
+  ResultDashboard: ({onBack}: {onBack: () => void}) => <button onClick={onBack}>Back to English</button>,
+}));
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  localStorage.clear();
+  window.history.replaceState(null, "", "/");
+});
+
+it("pauses a real English test, restores the choice and submits the attempt to its review", async () => {
+  const ref = {category:"vocabulary", topic:"ows"};
+  const bank = indexTopic({id:"ows",title:"OWS",questions:[
+    {id:"one",q:"First prompt",o:["Here","There","Again","Never"],a:0},
+    {id:"two",q:"Second prompt",o:["A","B","C","D"],a:1},
+  ]});
+  sessionStorage.setItem("sp_saved_custom_quiz", JSON.stringify(buildQuiz(ref, "OWS test", bank.title, bank.questions)));
+  const page = render(<Player/>);
+  fireEvent.click(await screen.findByText("ready"));
+  fireEvent.click(await screen.findByText("Here"));
+  fireEvent.click(screen.getByText("Pause English"));
+  expect(push).toHaveBeenCalledWith("/english-pyqs/vocabulary/ows#tests");
+  expect(readEnglishProgress(reviewKey(ref)).paused?.keys).toEqual(["one","two"]);
+  page.unmount();
+  search.delete("mode");
+  search.set("resume", "1");
+  render(<Player/>);
+  await waitFor(() => expect(screen.getByText("Here").closest("button")?.className).toContain("selected"));
+  fireEvent.click(screen.getByText("Finish English"));
+  fireEvent.click(await screen.findByText("Back to English"));
+  expect(push).toHaveBeenCalledWith("/english-pyqs/vocabulary/ows#review");
+  const report = readEnglishProgress(reviewKey(ref));
+  expect(report.paused).toBeUndefined();
+  expect(report.choices).toEqual({one:0,two:-1});
+  expect(report.history[0]).toMatchObject({right:1,wrong:0,skipped:1});
+});
