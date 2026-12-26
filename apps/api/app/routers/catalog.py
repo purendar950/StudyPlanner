@@ -53,6 +53,17 @@ DEFAULT_FEATURED_CARDS = {
             "comingSoon": False,
             "hidden": False,
         },
+        {
+            "id": "general-awareness-tool",
+            "title": "GENERAL AWARENESS",
+            "subtitle": "Polity · History · Geography · Economy · Science · Static GK",
+            "icon": "compass",
+            "badge": "NEW",
+            "href": "/general-awareness",
+            "tone": "amber",
+            "comingSoon": False,
+            "hidden": False,
+        },
     ]
 }
 

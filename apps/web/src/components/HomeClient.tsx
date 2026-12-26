@@ -59,6 +59,15 @@ const DEFAULT_FEATURED: FeaturedCardItem[] = [
     href: "/calculations",
     tone: "blue",
   },
+  {
+    id: "general-awareness-tool",
+    title: "GENERAL AWARENESS",
+    subtitle: "Polity · History · Geography · Economy · Science · Static GK",
+    icon: "compass",
+    badge: "NEW",
+    href: "/general-awareness",
+    tone: "amber",
+  },
 ];
 
 function mergeFeaturedCards(apiCards: FeaturedCardItem[]): FeaturedCardItem[] {
