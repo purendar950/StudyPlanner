@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 import time
 
+from botocore.exceptions import ConnectionClosedError, ReadTimeoutError
+
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.core.static_catalog import public_snapshot
@@ -25,6 +27,18 @@ def alias(key, inventory):
     if len(choices) != 1:
         raise ValueError("Unresolved or ambiguous pack key")
     return choices[0]
+
+
+def upload_pack(client, bucket, key, blob):
+    # Only retry identical, content-addressed writes. Reads use the shared budget.
+    for attempt in range(3):
+        try:
+            client.put_object(Bucket=bucket, Key=key, Body=blob, ContentType="application/gzip")
+            return
+        except (ConnectionClosedError, ReadTimeoutError):
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
 
 
 def verified_seed(local, key, etag, size):
@@ -99,7 +113,7 @@ async def run(args, *, local=None, max_seconds=None):
         if key in objects:
             return
         if args.publish:
-            client.put_object(Bucket=s.b2_private_bucket, Key=key, Body=blob, ContentType="application/gzip")
+            upload_pack(client, s.b2_private_bucket, key, blob)
         objects[key] = (hashlib.sha256(blob).hexdigest(), len(blob))
         stats["packs"] += 1
         stats["compressed_bytes"] += len(blob)

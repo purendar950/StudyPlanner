@@ -217,3 +217,14 @@ async def test_index_job_requires_cron_auth(monkeypatch):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://api.test") as client:
         assert (await client.post("/api/admin/pyq/cron-check")).status_code == 401
     job.assert_not_called()
+
+
+def test_interrupted_upload_retries_only_identical_pack(monkeypatch):
+    from botocore.exceptions import ConnectionClosedError
+    from app.services import index_sync
+    client = Mock()
+    monkeypatch.setattr(index_sync.time, "sleep", Mock())
+    client.put_object.side_effect = [ConnectionClosedError(endpoint_url="https://b2.test"), {}]
+    index_sync.upload_pack(client, "bucket", "qb/indexed/pack.json.gz", b"immutable")
+    first, second = client.put_object.call_args_list
+    assert first == second
