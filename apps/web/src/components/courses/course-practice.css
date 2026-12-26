@@ -1,0 +1,140 @@
+.sp-practice, .sp-course-tutor {
+  --study-green: var(--emerald);
+  --study-purple: var(--purple);
+  --practice-tint: color-mix(in srgb, var(--study-purple) 11%, var(--surface));
+  --practice-outline: color-mix(in srgb, var(--study-purple) 45%, var(--border));
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+html.dark-mode :is(.sp-practice,.sp-course-tutor) { --study-purple: #c79aff; }
+.sp-practice { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.sp-practice h3 { margin: 0; font-size: 17px; line-height: 1.4; }
+.sp-practice small, .sp-practice .practice-subtitle {
+  display: block; color: var(--muted); font-size: 12px; line-height: 1.45; font-weight: 500;
+}
+.sp-practice .practice-subtitle { margin: 2px 0 12px; font-size: 13px; }
+.practice-center { text-align: center; align-items: center; justify-content: center; padding: 18px; gap: 12px; overflow: auto; }
+.practice-center > svg, .sp-practice .practice-label { color: var(--study-purple); }
+.practice-center p { color: var(--muted); margin: 0; }
+.practice-row, .practice-actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.practice-row { justify-content: space-between; }
+.practice-topic { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.practice-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 14px; overscroll-behavior: contain;
+}
+.practice-scroll > :first-child { margin-top: 0; }
+.sp-practice button, .practice-tools button, .sp-course-tutor button.practice-time {
+  font-family: inherit; font-size: 13px; color: var(--text); font-weight: 650; line-height: 1.3;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+  cursor: pointer; min-height: 42px; padding: 8px 12px;
+  display: inline-flex; justify-content: center; align-items: center; gap: 6px;
+}
+:is(.sp-practice,.sp-course-tutor) button:focus-visible, .sp-ai-ts-chip:focus-visible {
+  outline: 2px solid var(--primary); outline-offset: 1px;
+}
+:is(.sp-practice,.practice-tools) button:disabled { opacity: .53; cursor: default; }
+@media (hover:hover) {
+  :is(.sp-practice,.practice-tools) button:not(:disabled):hover { border-color: var(--study-purple); }
+}
+.sp-practice .practice-label {
+  font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .08em; margin: 16px 0 7px;
+}
+.sp-practice .practice-source {
+  text-align: left; width: 100%; padding: 10px 12px; gap: 12px; margin: 0 0 7px; font-size: 14px;
+}
+.practice-source > span { flex: 1; }
+.practice-source small { margin-top: 3px; }
+.sp-practice button[aria-pressed=true], .practice-palette button[aria-current] {
+  border-color: var(--practice-outline); background: var(--practice-tint); color: var(--study-purple);
+}
+.sp-practice .practice-modes { margin: 8px 0; }
+.practice-modes > button, .practice-actions > button { flex: 1 1 0; padding: 8px; }
+.practice-start input {
+  width: 100%; padding: 10px; background: var(--bg); border: 1px solid var(--border);
+  color: var(--text); font: inherit; border-radius: 9px;
+}
+.practice-actions {
+  border-top: 1px solid var(--border); padding: 10px 12px; flex-shrink: 0;
+}
+.sp-practice button.practice-primary { background: #7c3aed; border-color: transparent; color: white; }
+.sp-practice .practice-review-head { border-bottom: 1px solid var(--border); padding: 9px 13px; }
+.practice-review-head > small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 4px 0; }
+.practice-review-head > .practice-row:first-child button { min-height: 36px; font-size: 12px; }
+.practice-review-head .practice-modes { margin-bottom: 0; }
+.practice-palette { position: relative; display: flex; gap: 6px; overflow-x: auto; padding: 4px 1px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.practice-scroll, .sp-course-tutor > div { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.practice-messages button { min-height: 36px; }
+.practice-palette button { flex-shrink: 0; min-width: 38px; min-height: 38px; padding: 6px; }
+.practice-palette .answered:not([aria-current]) {
+  color: var(--study-green); background: var(--emerald-soft); border-color: var(--study-green);
+}
+.practice-question { font-size: 15px; font-weight: 650; margin: 8px 0 14px; line-height: 1.5; }
+.sp-practice .practice-option {
+  width: 100%; display: flex; gap: 10px; align-items: center; text-align: left;
+  padding: 11px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 7px;
+  font-size: 14px; font-weight: 500; background: var(--surface-2);
+}
+.practice-option > strong { color: var(--muted); font-size: 12px; }
+.practice-option > div { flex: 1; min-width: 0; }
+.sp-practice img { max-width: 100%; }
+.practice-option > small { color: inherit; font-weight: 700; font-size: 11px; }
+.practice-option.right, .sp-practice .practice-time, .sp-course-tutor .practice-time {
+  color: var(--study-green); background: var(--emerald-soft);
+}
+.practice-option.right { border-color: var(--study-green); }
+.practice-option.incorrect { color: var(--rose); background: var(--rose-soft); border-color: var(--rose); }
+.practice-result { padding: 5px 0 16px; }
+.practice-result + .practice-result { border-top: 1px solid var(--border); padding-top: 16px; }
+.practice-result summary { cursor: pointer; padding: 12px 2px; font-size: 13px; color: var(--muted); font-weight: 650; }
+.sp-practice .answer-good { color: var(--study-green); }
+.practice-result .answer-wrong { color: var(--rose); }
+.sp-practice .practice-explain, .sp-course-tutor .moment-button {
+  background: var(--emerald-soft); border-color: color-mix(in srgb,var(--study-green) 45%,transparent); color: var(--study-green);
+}
+.practice-result .practice-explain { margin-top: 6px; width: 100%; }
+.practice-confirm { text-align: center; padding-top: 8px; border-top: 1px solid var(--border); }
+.practice-confirm .practice-actions { border-top: none; }
+.practice-error, .practice-notice { margin: 8px 0; border-radius: 8px; font-size: 13px; padding: 10px; }
+.practice-error { color: var(--rose); background: var(--rose-soft); }
+.practice-notice { background: var(--practice-tint); color: var(--study-purple); }
+.practice-tools { flex-shrink: 0; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.practice-tools .practice-row { gap: 5px; margin-bottom: 6px; }
+.practice-tools .practice-row:last-child { margin-bottom: 0; }
+.sp-course-tutor .practice-time, .sp-practice .practice-time {
+  padding: 5px 8px; border-radius: 7px; font-size: 12px; font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: normal;
+}
+.sp-course-tutor button.practice-time { color: var(--study-green); margin-bottom: 6px; }
+.practice-tools button { min-height: 38px; font-size: 12px; padding: 7px; white-space: nowrap; }
+.practice-tools .practice-modes button[aria-pressed=true] {
+  border-color: var(--study-green); color: var(--study-green); background: var(--emerald-soft);
+}
+.practice-shortcuts button { flex: 1; }
+.practice-shortcuts .moment-button { flex: 2; }
+.sp-course-tutor > form :is(input,button) { min-height: 42px; }
+.sp-course-tutor > form input:not([type=file]) { font-size: 14px !important; }
+.sp-course-tutor button[title="Attach question / board screenshot"], .sp-course-tutor button[type=submit] { min-width: 42px; }
+@container course (max-width: 520px) {
+  .practice-shortcuts button > span { display: none; }
+  .practice-shortcuts button[aria-label] { flex: 0 0 38px; }
+  .practice-tools .moment-button { flex: auto; }
+  .practice-tools .practice-row { gap: 4px; }
+  .practice-tools .practice-row button { font-size: 12px; min-height: 42px; padding-inline: 5px; }
+  .practice-actions { gap: 6px; padding: 8px; }
+  .practice-actions > button { padding-inline: 5px; font-size: 12px; }
+}
+@container course (max-width: 355px) {
+  .practice-tools { padding: 8px; }
+  .practice-scroll { padding: 11px; }
+  .practice-tools .practice-row button { font-size: 11.5px; }
+  .practice-shortcuts .moment-button > svg, .practice-shortcuts button[title="Find matching exam questions"] svg { display: none; }
+  .practice-tools .practice-modes > button { flex: auto; }
+  .practice-modes { gap: 4px; }
+  .practice-modes > button { padding: 5px 3px; font-size: 12px; }
+}
+@container course (max-width: 300px) {
+  .practice-shortcuts, .practice-tools .practice-modes { flex-wrap: wrap; }
+  .practice-tools .practice-modes > button { flex: 1 0 43%; }
+}

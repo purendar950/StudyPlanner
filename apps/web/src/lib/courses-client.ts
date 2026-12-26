@@ -294,6 +294,7 @@ export async function courseAiChatStream(
     videoDescription: string;
     timestamp: number;
     activeChapter: string;
+    quizReview?: boolean;
     mode?: TutorMode;
     imageDataUrl?: string;
     messages: Array<{ role: "user" | "assistant"; content: string }>;
@@ -304,10 +305,12 @@ export async function courseAiChatStream(
     signal?: AbortSignal;
   }
 ): Promise<string> {
+  // The tutor uses the most recent 16 messages. Retain older bubbles in the UI.
+  const request = { ...body, messages: body.messages.slice(-16) };
   const res = await apiFetch("/courses/ai/stream", {
     method: "POST",
     signal: callbacks.signal,
-    body: JSON.stringify({ ...body, provider: activeProviderPayload() }),
+    body: JSON.stringify({ ...request, provider: activeProviderPayload() }),
   });
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
@@ -318,7 +321,7 @@ export async function courseAiChatStream(
     throw err;
   }
   if (!res.body) {
-    const fallback = await courseAiChat(body);
+    const fallback = await courseAiChat(request);
     callbacks.onDelta(fallback.reply);
     callbacks.onDone?.({ provider: fallback.provider, model: fallback.model });
     return fallback.reply;
@@ -687,12 +690,15 @@ export async function generateCourseQuiz(body: {
   videoTitle: string;
   videoDescription: string;
   activeChapter: string;
+  chapterStartSec?: number;
+  chapterEndSec?: number;
   mode?: QuizMode;
   chunkIndex?: number;
   count?: number;
-}): Promise<{
+}, signal?: AbortSignal): Promise<{
   success: boolean;
   mode?: QuizMode;
+  partial?: boolean;
   questions: CourseQuizQuestion[];
   chunkIndex?: number;
   nextChunkIndex?: number | null;
@@ -705,6 +711,7 @@ export async function generateCourseQuiz(body: {
 }> {
   return apiJson("/courses/quiz/generate", {
     method: "POST",
+    signal,
     body: JSON.stringify({ ...body, provider: activeProviderPayload() }),
   });
 }

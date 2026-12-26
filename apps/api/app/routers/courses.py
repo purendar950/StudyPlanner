@@ -415,34 +415,35 @@ def _extract_json_array(text: str, max_items: int | None = None) -> list[dict[st
     if not rows:
         raise ValueError("Expected list of questions")
     clean: list[dict[str, Any]] = []
-    source_rows = rows if max_items is None else rows[:max_items]
-    for q in source_rows:
+    for q in rows:
         q_text = str(q.get("question") or "").strip()
-        opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()][:4]
-        if not q_text or len(opts) < 2:
+        raw_options = q.get("options")
+        if not q_text or not isinstance(raw_options, list) or not 2 <= len(raw_options) <= 4:
             continue
-        try:
-            ans = int(q.get("correctAnswer", 0))
-        except (TypeError, ValueError):
-            ans = 0
-        ans = max(0, min(len(opts) - 1, ans))
+        # Dropping a blank option would shift the indices. Never guess an answer key.
+        opts = [str(o).strip() if isinstance(o, (str, int, float)) else "" for o in raw_options]
+        key = str(q.get("correctAnswer", "")).strip()
+        if not all(opts) or len(set(opts)) != len(opts) or not re.fullmatch(r"[0-3]", key):
+            continue
+        ans = int(key)
+        if ans >= len(opts):
+            continue
         t_str = str(q.get("timeStr") or "").strip()
-        t_sec = youtube_course.parse_clock_duration(t_str) if t_str else -1
-        if t_sec < 0 and q.get("time") is not None:
-            try:
-                t_sec = max(0, int(q.get("time")))
-            except (TypeError, ValueError):
-                t_sec = -1
+        t_sec = _parse_stamp_sec(t_str) if re.fullmatch(r"\[?(?:\d{1,3}:)?[0-5]?\d:[0-5]\d\]?", t_str) else None
+        if t_sec is None and type(q.get("time")) is int and 0 <= q["time"] <= 86400:
+            t_sec = q["time"]
         item: dict[str, Any] = {
             "question": q_text,
             "options": opts,
             "correctAnswer": ans,
             "explanation": str(q.get("explanation") or "").strip(),
         }
-        if t_sec >= 0:
+        if t_sec is not None:
             item["time"] = t_sec
             item["timeStr"] = youtube_course._fmt_stamp(t_sec)
         clean.append(item)
+        if max_items is not None and len(clean) >= max_items:
+            break
     return clean
 
 
@@ -487,6 +488,7 @@ class CourseChatReq(BaseModel):
     videoDescription: str = ""
     timestamp: float = 0
     activeChapter: str = ""
+    quizReview: bool = False
     mode: str = "simple"  # "simple" | "hinglish" | "tricks" | "socratic" | "notes"
     imageDataUrl: str = Field(default="", max_length=3_000_000)
     messages: list[ChatMessage] = Field(..., min_length=1, max_length=24)
@@ -497,7 +499,7 @@ class CoursePyqReq(BaseModel):
     videoTitle: str = ""
     activeChapter: str = ""
     topicQuery: str = ""
-    limit: int = Field(default=5, ge=1, le=8)
+    limit: int = Field(default=5, ge=1, le=15)
 
 
 class CourseNotesGenReq(BaseModel):
@@ -532,6 +534,8 @@ class CourseQuizReq(BaseModel):
     videoTitle: str = ""
     videoDescription: str = ""
     activeChapter: str = ""
+    chapterStartSec: int | None = Field(default=None, ge=0, le=86400)
+    chapterEndSec: int | None = Field(default=None, gt=0, le=86400)
     mode: str = "solved"  # "solved" (extract all teacher questions, no cap) | "concept"
     chunkIndex: int = Field(default=0, ge=0, le=200)
     count: int = Field(default=8, ge=3, le=15)
@@ -1098,7 +1102,7 @@ async def _build_course_chat_request(body: CourseChatReq) -> AiChatRequest:
     transcript = ""
     # Draft requests use only the material explicitly selected by the student.
     drafting = body.mode == "notes"
-    if not drafting and body.videoId:
+    if not drafting and not body.quizReview and body.videoId:
         try:
             meta = await youtube_course.fetch_video_metadata(body.videoId, include_transcript=True)
             meta_desc = meta_desc or str(meta.get("description") or "")
@@ -1116,15 +1120,30 @@ async def _build_course_chat_request(body: CourseChatReq) -> AiChatRequest:
     sys_parts = [
         "You are an expert StudyPlanner AI Tutor helping a student watching an exam preparation lecture.",
         f"Video title: {body.videoTitle or 'Lecture'}",
-        f"Current playback timestamp: {ts_label}",
     ]
+    if body.quizReview:
+        sys_parts.append(
+            "Review the provided quiz question and selected answer. Explain why the student's answer "
+            "works or where it goes wrong, then give a short worked solution and an exam tip. "
+            "Use the supplied problem and solution, without inventing lecture details."
+        )
+    else:
+        sys_parts.append(f"Current playback timestamp: {ts_label}")
     if body.activeChapter:
-        sys_parts.append(f"Active chapter at this timestamp: {body.activeChapter}")
-    if meta_desc:
+        sys_parts.append(f"Chapter: {body.activeChapter}")
+    if meta_desc and not body.quizReview:
         sys_parts.append(f"Video description / topics:\n{meta_desc[:2500]}")
     if transcript:
         sys_parts.append(f"Spoken caption excerpt around {ts_label}:\n{transcript[:4500]}")
     sys_parts.append(mode_instr)
+    if body.quizReview:
+        sys_parts.append("Do not write timestamps in a quiz review.")
+    elif not drafting:
+        sys_parts.append(
+            "Use only times shown in the captions or the playback timestamp for lecture links. "
+            "If the current explanation isn't in the captions, say what is missing and distinguish "
+            "your own explanation from anything the lecturer said."
+        )
 
     history = [ChatMessage(role=m.role, content=m.content) for m in body.messages[-16:]]
     img = (body.imageDataUrl or "").strip()
@@ -1311,7 +1330,7 @@ async def find_course_pyqs(body: CoursePyqReq, user: AuthUser = Depends(require_
     overrides = await load_overrides() if candidates else {}
     for uid in sorted(candidates, key=lambda uid: -candidates[uid][0]):
         _, key, entry = candidates[uid]
-        if key not in packs and len(packs) >= body.limit:
+        if key not in packs and len(packs) >= min(body.limit, 8):
             continue
         raw = (await load_pack(key)).get(uid)
         if not isinstance(raw, dict):
@@ -2004,6 +2023,28 @@ async def generate_complete_video_notes(
     return await _finish(str(ai_res.get("reply") or ""), ai_res.get("provider"), ai_res.get("model"))
 
 
+_CAPTION_TIME = re.compile(r"^\s*\[((?:\d{1,3}:)?[0-5]?\d:[0-5]\d)\]")
+
+
+def _chapter_excerpt(transcript: str, start: int, end: int | None) -> str:
+    lines = []
+    current = None
+    for line in transcript.splitlines():
+        if match := _CAPTION_TIME.match(line):
+            current = _parse_stamp_sec(match[1])
+        if current is not None and current >= start and (end is None or current < end):
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def _verify_quiz_times(items: list[dict[str, Any]], excerpt: str) -> None:
+    stamps = {_parse_stamp_sec(match[1]) for line in excerpt.splitlines() if (match := _CAPTION_TIME.match(line))}
+    for item in items:
+        if item.get("time") not in stamps:
+            item.pop("time", None)
+            item.pop("timeStr", None)
+
+
 async def _extract_window_solved_questions(
     win: dict[str, Any],
     title: str,
@@ -2041,11 +2082,7 @@ async def _extract_window_solved_questions(
         items = _extract_json_array(ai_res.get("reply") or "", max_items=None)
     except Exception:
         items = []
-    # Anchor missing timeStr onto window startSec cleanly
-    for item in items:
-        if "time" not in item:
-            item["time"] = int(win["startSec"])
-            item["timeStr"] = youtube_course._fmt_stamp(int(win["startSec"]))
+    _verify_quiz_times(items, win["text"])
     return items, str(ai_res.get("provider") or ""), str(ai_res.get("model") or "")
 
 
@@ -2053,6 +2090,8 @@ async def _extract_window_solved_questions(
 async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(require_user)) -> dict[str, Any]:
     _require_paid_pass(user, "Video Quiz Generator")
     mode = body.mode.lower().strip()
+    if body.chapterEndSec is not None and (body.chapterStartSec is None or body.chapterEndSec <= body.chapterStartSec):
+        raise HTTPException(422, "Choose a valid chapter range.")
     if mode != "solved" or body.chunkIndex == 0:
         await enforce_rate_limit(
             "course_quiz_gen",
@@ -2087,6 +2126,12 @@ async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(req
     except Exception:
         pass
 
+    if body.chapterStartSec is not None:
+        transcript = _chapter_excerpt(transcript, body.chapterStartSec, body.chapterEndSec)
+        # Don't introduce unrelated topics via the full playlist description.
+        desc = body.activeChapter
+    if mode == "solved" and not transcript.strip() and body.chunkIndex:
+        raise HTTPException(502, "Captions became unavailable while scanning.")
     if mode == "solved" and transcript.strip():
         windows = youtube_course.split_transcript_into_windows(transcript, window_sec=780, max_window_chars=7500)
         total_chunks = len(windows)
@@ -2123,7 +2168,7 @@ async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(req
             prov = prov or p_name
             mod = mod or m_name
             for it in items:
-                stem_key = re.sub(r"\W+", "", it["question"].lower())[:64]
+                stem_key = " ".join(it["question"].casefold().split())
                 if stem_key and stem_key in seen_stems:
                     continue
                 if stem_key:
@@ -2144,6 +2189,7 @@ async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(req
             "nextChunkIndex": end_idx if end_idx < total_chunks else None,
             "totalChunks": total_chunks,
             "coverageLabel": cov,
+            "partial": first_err is not None,
             "hasTranscript": True,
             "provider": prov,
             "model": mod,
@@ -2151,14 +2197,15 @@ async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(req
 
     # Concept Quiz mode OR transcript-unavailable fallback
     sampled = youtube_course.sample_transcript_for_chapters(transcript, max_chars=9000) if transcript else ""
-    q_count = body.count if mode == "concept" else 8
+    q_count = body.count
     prompt = (
         f"Generate {q_count} high-yield multiple-choice exam questions with solutions based on this lecture.\n"
         f"Lecture Title: {title or 'Lecture'}\n"
         f"Focus Topic / Chapter: {body.activeChapter or 'Full lecture'}\n"
         f"Description / Topics:\n{desc[:2500]}\n"
         + (f"Transcript Excerpts:\n{sampled}\n" if sampled else "")
-        + "\nInclude clickable timeStr ([MM:SS]) where relevant and clear step-by-step explanations.\n"
+        + "\nUse only exact caption times for timeStr. Omit it when no matching time exists. "
+        "Provide four distinct options, a zero-based correctAnswer from 0 to 3 and a clear explanation.\n"
         "Return STRICT JSON array ONLY (no prose):\n"
         '[{"timeStr":"00:00","question":"...","options":["A","B","C","D"],"correctAnswer":0,"explanation":"..."}]'
     )
@@ -2174,7 +2221,7 @@ async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(req
             ],
             provider=body.provider,
             temperature=0.35,
-            max_tokens=2600,
+            max_tokens=max(2600, q_count * 320),
         ),
         user=user,
     )
@@ -2184,13 +2231,14 @@ async def generate_course_quiz(body: CourseQuizReq, user: AuthUser = Depends(req
         raise HTTPException(status_code=502, detail="AI returned invalid quiz format — please retry.") from exc
     if not questions:
         raise HTTPException(status_code=502, detail="Could not extract quiz questions — please retry.")
+    _verify_quiz_times(questions, sampled)
     return {
         "success": True,
-        "mode": mode,
+        "mode": "concept",
         "questions": questions,
         "nextChunkIndex": None,
         "totalChunks": 1,
-        "coverageLabel": "Full Lecture",
+        "coverageLabel": body.activeChapter if body.chapterStartSec is not None else "Full lecture",
         "hasTranscript": bool(transcript.strip()),
         "transcriptUnavailable": mode == "solved" and not bool(transcript.strip()),
         "provider": ai_res.get("provider"),

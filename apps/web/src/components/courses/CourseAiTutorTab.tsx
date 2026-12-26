@@ -8,7 +8,6 @@ import {
   BookOpenCheck,
   Captions,
   Check,
-  ChevronDown,
   FileText,
   ImagePlus,
   Loader2,
@@ -31,13 +30,17 @@ import {
   getTranscriptSnippet,
   notifyCourseNoteUpdated,
   parseStoredCourseNote,
-  saveCourseNote,
   type CoursePyqItem,
   type TutorMode,
 } from "@/lib/courses-client";
 import { loadWebResearchEnabled } from "@/lib/web-research";
 
+import { appendPracticeNote, escapeText, timeTag, type TutorQuestion } from "@/lib/course-practice";
+import "./course-practice.css";
+
+type Moment = { sec?: number; chapter: string };
 interface ChatItem {
+  moment?: Moment;
   role: "user" | "assistant";
   content: string;
   imagePreview?: string;
@@ -72,7 +75,7 @@ function linkifyTimestamps(htmlStr: string): string {
   return htmlStr.replace(/(?![^<]*>)\[((?:\d{1,2}:)?[0-5]?\d:[0-5]\d)\]/g, (full, inner) => {
     const sec = parseClockSec(inner);
     if (sec === null) return full;
-    return `<button type="button" data-seek-sec="${sec}" class="sp-ai-ts-chip">[${inner}]</button>`;
+    return `<span role="button" tabindex="0" data-seek-sec="${sec}" class="sp-ai-ts-chip">[${inner}]</span>`;
   });
 }
 
@@ -214,6 +217,7 @@ export function CourseAiTutorTab({
   getTimestamp,
   onSeekTo,
   onSwitchTab,
+  quizRequest,
   isPaid,
 }: {
   enrollmentId: string;
@@ -224,10 +228,23 @@ export function CourseAiTutorTab({
   currentTimeSec: number;
   getTimestamp: () => number;
   onSeekTo: (seconds: number) => void;
+  quizRequest?: TutorQuestion | null;
   onSwitchTab?: (tab: "content" | "notes" | "ai" | "quiz") => void;
   isPaid: boolean;
 }) {
-  const [messages, setMessages] = useState<ChatItem[]>([]);
+  const chatKey = `sp_course_chat_v2:${enrollmentId}:${videoId}`;
+  const [messages, setMessages] = useState<ChatItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(chatKey) ?? localStorage.getItem(`sp_course_chat_${videoId}`);
+      const history = JSON.parse(saved || "[]");
+      return Array.isArray(history) ? history.filter(m => m?.content && typeof m.content === "string") : [];
+    } catch { return []; }
+  });
+  const [saving, setSaving] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState("");
+  const stream = useRef<AbortController | null>(null);
+  useEffect(() => () => stream.current?.abort(), []);
+  const moment = (): Moment => ({ sec: Math.max(0, Math.floor(getTimestamp() ?? currentTimeSec)), chapter: activeChapter });
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<TutorMode>(() => {
     try {
@@ -246,7 +263,7 @@ export function CourseAiTutorTab({
   // Collapsible live transcript context bar ("What Sir Just Explained")
   const [snipOpen, setSnipOpen] = useState(false);
   const [snipLoading, setSnipLoading] = useState(false);
-  const [snipData, setSnipData] = useState<{ timeStr: string; snippet: string } | null>(null);
+  const [snipData, setSnipData] = useState<{ timeStr: string; snippet: string; moment: Moment } | null>(null);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -256,28 +273,21 @@ export function CourseAiTutorTab({
   }, [isPaid]);
 
   useEffect(() => {
-    setSnipData(null);
-    setSnipOpen(false);
-    try {
-      const raw = localStorage.getItem(`sp_course_chat_${videoId}`);
-      setMessages(raw ? (JSON.parse(raw) as ChatItem[]) : []);
-    } catch {
-      setMessages([]);
-    }
-  }, [videoId]);
-
-  useEffect(() => {
-    if (!messages.length) return;
+    if (!messages.length || busy) return;
     try {
       const compact = messages.slice(-40).map((m) => ({
         role: m.role,
         content: m.content,
+        moment: m.moment,
         ...(m.pyqs ? { pyqs: m.pyqs } : {}),
         ...(m.savedToNotes ? { savedToNotes: true } : {}),
         ...(m.providerLabel ? { providerLabel: m.providerLabel } : {}),
       }));
-      localStorage.setItem(`sp_course_chat_${videoId}`, JSON.stringify(compact));
+      localStorage.setItem(chatKey, JSON.stringify(compact));
     } catch {}
+  }, [messages, chatKey, busy]);
+
+  useEffect(() => {
     requestAnimationFrame(() => {
       if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
     });
@@ -295,19 +305,20 @@ export function CourseAiTutorTab({
     setSnipOpen(nextOpen);
     if (!nextOpen) return;
     setSnipLoading(true);
+    const anchor = moment();
     try {
-      const res = await getTranscriptSnippet(videoId, getTimestamp() || currentTimeSec);
-      setSnipData({ timeStr: res.timeStr, snippet: res.snippet });
+      const res = await getTranscriptSnippet(videoId, anchor.sec ?? 0);
+      setSnipData({ timeStr: res.timeStr, snippet: res.snippet, moment: anchor });
     } catch {
-      setSnipData({ timeStr: formatHms(getTimestamp() || currentTimeSec), snippet: "" });
+      setSnipData({ timeStr: formatHms(anchor.sec ?? 0), snippet: "", moment: anchor });
     } finally {
       setSnipLoading(false);
     }
   };
 
-  const send = async (text: string) => {
+  const send = async (text: string, anchor = moment(), quizPrompt?: string) => {
     const q = text.trim();
-    if ((!q && !imageDataUrl) || busy) return;
+    if ((!q && !imageDataUrl) || busy || pyqBusy || notesBusy) return;
     if (!isPaid) {
       setLocked(true);
       return;
@@ -317,10 +328,13 @@ export function CourseAiTutorTab({
     const userMsg: ChatItem = {
       role: "user",
       content: promptText,
+      moment: anchor,
       ...(pendingImg ? { imagePreview: pendingImg } : {}),
     };
     const nextHistory = [...messages, userMsg];
-    setMessages([...nextHistory, { role: "assistant", content: "" }]);
+    setMessages([...nextHistory, { role: "assistant", content: "", moment: anchor }]);
+    const controller = new AbortController();
+    stream.current = controller;
     setInput("");
     setImageDataUrl("");
     setBusy(true);
@@ -333,13 +347,16 @@ export function CourseAiTutorTab({
           videoId,
           videoTitle,
           videoDescription,
-          timestamp: getTimestamp() || currentTimeSec,
-          activeChapter,
-          mode,
+          timestamp: anchor.sec ?? 0,
+          activeChapter: anchor.chapter,
+          mode: quizPrompt && mode === "socratic" ? "simple" : mode,
+          quizReview: !!quizPrompt,
           ...(pendingImg ? { imageDataUrl: pendingImg } : {}),
-          messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
+          messages: quizPrompt ? [{ role: "user", content: quizPrompt }] :
+            nextHistory.slice(-16).map((m) => ({ role: m.role, content: m.content })),
         },
         {
+          signal: controller.signal,
           onDelta: (chunk) => {
             streamedText += chunk;
             setMessages((cur) => {
@@ -366,7 +383,9 @@ export function CourseAiTutorTab({
           },
         }
       );
+      if (!streamedText.trim()) throw new Error("The tutor sent an empty response. Please retry.");
     } catch (err) {
+      if (controller.signal.aborted) return;
       const status = (err as { status?: number } | null)?.status;
       if (status === 403) {
         setLocked(true);
@@ -387,14 +406,30 @@ export function CourseAiTutorTab({
     }
   };
 
+  // The request is supplied only when the student asks for a review in Quiz.
+  // Delay until after mount so React's development effect replay can't send twice.
+  useEffect(() => {
+    if (!quizRequest || quizRequest.videoId !== videoId || !isPaid) return;
+    const { question: q, chapter } = quizRequest;
+    const attempt = q.userAnswer === undefined ? "I skipped this question." : "I chose **" + q.options[q.userAnswer] + "**.";
+    const summary = [q.question, attempt, "Answer key · **" + q.options[q.correctAnswer] + "**"].join("\n");
+    const prompt = [
+      summary, "Options · " + q.options.join(" / "),
+      q.explanation ? "Given solution: " + q.explanation : "",
+      "Check the reasoning, explain my choice if I made one and show the quickest reliable method. Flag a doubtful key.",
+    ].filter(Boolean).join("\n");
+    const id = window.setTimeout(() => void send(summary, { sec: q.time, chapter }, prompt), 0);
+    return () => window.clearTimeout(id);
+  }, [quizRequest, videoId, isPaid]);
+
   const fetchMatchingPyqs = async () => {
-    if (pyqBusy || busy) return;
+    if (pyqBusy || busy || notesBusy) return;
     if (!isPaid) {
       setLocked(true);
       return;
     }
     setPyqBusy(true);
-    const topicLabel = activeChapter || videoTitle || "this topic";
+    const topicLabel = input.trim() || activeChapter || videoTitle || "this topic";
     try {
       const res = await findCoursePyqs({
         videoTitle,
@@ -499,37 +534,22 @@ export function CourseAiTutorTab({
     }
   };
 
-  const saveReplyToNotes = async (msgIdx: number, content: string) => {
-    const tag = `[${formatHms(getTimestamp() || currentTimeSec)}]`;
-    const snippetHtml = `<blockquote style="border-left:3px solid #34d399;background-color:rgba(16,185,129,0.08);padding:10px 12px;border-radius:10px"><p><strong data-timestamp="${tag}" style="color:#34d399">${tag}</strong> <strong style="color:#60a5fa">${(activeChapter || "AI Tutor Insight").replace(/</g, "&lt;")}</strong></p>${formatAiMarkdown(content)}</blockquote><p></p>`;
+  const saveReplyToNotes = async (idx: number, message: ChatItem) => {
+    if (saving !== null || message.savedToNotes) return;
+    setSaving(idx);
+    setSaveError("");
     try {
-      let existingHtml = "";
-      let localOnlyNote = false;
-      try {
-        const stored = parseStoredCourseNote(
-          localStorage.getItem(courseNoteCacheKey(enrollmentId, videoId))
-        );
-        existingHtml = stored.html;
-        localOnlyNote = stored.localOnly === true;
-      } catch {}
-      if (!existingHtml && !localOnlyNote) {
-        const remote = await getCourseNote(enrollmentId, videoId).catch(() => ({ contentHtml: "" }));
-        existingHtml = remote.contentHtml || "";
-      }
-      const nextHtml = `${existingHtml}${snippetHtml}`;
-      if (localOnlyNote) {
-        notifyCourseNoteUpdated(enrollmentId, videoId, nextHtml, { localOnly: true });
-      } else {
-        const saved = await saveCourseNote(enrollmentId, videoId, nextHtml);
-        notifyCourseNoteUpdated(enrollmentId, videoId, saved.contentHtml || nextHtml, {
-          ts: saved.updatedAt ? Date.parse(saved.updatedAt) : undefined,
-        });
-      }
-      setMessages((cur) => cur.map((m, i) => (i === msgIdx ? { ...m, savedToNotes: true } : m)));
-    } catch {}
+      const anchor = message.moment;
+      const label = escapeText(anchor?.chapter || "AI Tutor");
+      const html = `<blockquote><p>${timeTag(anchor?.sec)}<strong>${label}</strong></p>${formatAiMarkdown(message.content)}</blockquote><p></p>`;
+      await appendPracticeNote(enrollmentId, videoId, html);
+      setMessages(cur => cur.map((m, i) => i === idx ? { ...m, savedToNotes: true } : m));
+    } catch {
+      setSaveError("Could not save to Notes. Check your connection or storage, then retry.");
+    } finally { setSaving(null); }
   };
 
-  const handleMessageClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleMessageClick = (e: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>) => {
     const el = e.target as HTMLElement | null;
     const btn = el?.closest("[data-seek-sec]") as HTMLElement | null;
     if (!btn) return;
@@ -592,7 +612,7 @@ export function CourseAiTutorTab({
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+    <div className="sp-course-tutor" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <style>{`
         .sp-ai-ts-chip {
           display: inline;
@@ -612,153 +632,42 @@ export function CourseAiTutorTab({
         }
       `}</style>
 
-      {/* Top Header */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "9px 12px",
-          borderBottom: "1px solid var(--border)",
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          <Sparkles size={15} style={{ color: "#34d399", flexShrink: 0 }} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 800, color: "var(--text)" }}>AI Study Mentor</div>
-            <div style={{ fontSize: 10.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              @ {formatHms(currentTimeSec || getTimestamp())} {activeChapter ? `· ${activeChapter}` : ""}
-            </div>
-          </div>
+      <div className="practice-tools">
+        <div className="practice-row">
+          <span className="practice-time">{formatHms(currentTimeSec)}</span>
+          <strong className="practice-topic" title={activeChapter || videoTitle}>{activeChapter || videoTitle}</strong>
+          {quizRequest && <button type="button" onClick={() => onSwitchTab?.("quiz")}>Back to quiz</button>}
+          {messages.length > 0 && <button type="button" title="Clear chat" aria-label="Clear chat"
+            disabled={busy || saving !== null} onClick={() => {
+              setMessages([]);
+              setSaveError("");
+              try {
+                localStorage.setItem(chatKey, "[]");
+              } catch {}
+            }}><Trash2 size={15}/></button>}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-          <button
-            type="button"
-            onClick={() => void fetchMatchingPyqs()}
-            disabled={pyqBusy}
-            title="Find matching real PYQs from DB"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              padding: "4px 8px",
-              borderRadius: 8,
-              border: "1px solid rgba(168,85,247,0.35)",
-              background: "rgba(168,85,247,0.12)",
-              color: "#c084fc",
-              fontSize: 10.5,
-              fontWeight: 700,
-              cursor: pyqBusy ? "wait" : "pointer",
-            }}
-          >
-            {pyqBusy ? <Loader2 size={11} className="animate-spin" /> : <BookOpenCheck size={11} />} PYQs
-          </button>
-          <button
-            type="button"
-            onClick={() => void buildFullNotes()}
-            disabled={notesBusy}
-            title="Generate full color-coded sequential notes"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              padding: "4px 8px",
-              borderRadius: 8,
-              border: "1px solid rgba(59,130,246,0.35)",
-              background: "rgba(59,130,246,0.12)",
-              color: "#60a5fa",
-              fontSize: 10.5,
-              fontWeight: 700,
-              cursor: notesBusy ? "wait" : "pointer",
-            }}
-          >
-            {notesBusy ? <Loader2 size={11} className="animate-spin" /> : <FileText size={11} />} Full Notes
-          </button>
-          {messages.length > 0 && (
-            <button
-              type="button"
-              title="Clear chat"
-              onClick={() => {
-                setMessages([]);
-                try {
-                  localStorage.removeItem(`sp_course_chat_${videoId}`);
-                } catch {}
-              }}
-              style={{
-                padding: 5,
-                borderRadius: 8,
-                border: "none",
-                background: "rgba(244,63,94,0.12)",
-                color: "#f87171",
-                cursor: "pointer",
-              }}
-            >
-              <Trash2 size={13} />
-            </button>
-          )}
+        <div className="practice-row practice-modes" aria-label="Tutor style">
+          {TUTOR_MODES.map(m => <button type="button" key={m.id} title={m.hint} aria-pressed={mode === m.id}
+            onClick={() => changeMode(m.id)}>{m.label}</button>)}
         </div>
-      </div>
-
-      {/* Mode Selector + Live Transcript Context Toggle */}
-      <div
-        style={{
-          padding: "6px 10px",
-          borderBottom: "1px solid var(--border)",
-          display: "flex",
-          flexDirection: "column",
-          gap: 6,
-          background: "var(--surface-2)",
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-          {TUTOR_MODES.map((m) => {
-            const active = mode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                title={m.hint}
-                onClick={() => changeMode(m.id)}
-                style={{
-                  padding: "3px 8px",
-                  borderRadius: 999,
-                  border: active ? "1px solid rgba(16,185,129,0.5)" : "1px solid var(--border)",
-                  background: active ? "rgba(16,185,129,0.16)" : "transparent",
-                  color: active ? "#34d399" : "var(--muted)",
-                  fontSize: 10.5,
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
-                {m.label}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => void loadLiveSnippet()}
-            style={{
-              marginLeft: "auto",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              padding: "3px 8px",
-              borderRadius: 999,
-              border: "1px solid var(--border)",
-              background: snipOpen ? "rgba(59,130,246,0.14)" : "transparent",
-              color: snipOpen ? "#60a5fa" : "var(--muted)",
-              fontSize: 10.5,
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            <Captions size={11} /> Transcript
-            <ChevronDown size={11} style={{ transform: snipOpen ? "rotate(180deg)" : "none" }} />
+        <div className="practice-row practice-shortcuts">
+          <button type="button" className="moment-button" onClick={() => {
+            const now = moment();
+            void send(`Explain this moment at [${formatHms(now.sec ?? 0)}] in the lecture. Give one worked example.`, now);
+          }} disabled={busy || notesBusy || pyqBusy}>
+            <Sparkles size={14}/> Explain this moment
+          </button>
+          <button type="button" title="Find matching exam questions" onClick={() => void fetchMatchingPyqs()} disabled={busy || notesBusy || pyqBusy}>
+            {pyqBusy ? <Loader2 size={14} className="animate-spin"/> : <BookOpenCheck size={14}/>} PYQs
+          </button>
+          <button type="button" title="Transcript" aria-label="Transcript" aria-expanded={snipOpen} onClick={() => void loadLiveSnippet()}>
+            <Captions size={17}/><span>Transcript</span>
+          </button>
+          <button type="button" title="Generate full notes" aria-label="Generate full notes" disabled={busy || notesBusy || pyqBusy}
+            onClick={() => void buildFullNotes()}>
+            {notesBusy ? <Loader2 size={15} className="animate-spin"/> : <FileText size={15}/>}<span>Full Notes</span>
           </button>
         </div>
-
         {snipOpen && (
           <div
             style={{
@@ -780,7 +689,7 @@ export function CourseAiTutorTab({
                 <div style={{ whiteSpace: "pre-wrap", color: "var(--muted)" }}>{snipData.snippet}</div>
                 <button
                   type="button"
-                  onClick={() => void send(`Explain clearly what the teacher just said around [${snipData.timeStr}].`)}
+                  onClick={() => void send(`Explain clearly what the teacher just said around [${snipData.timeStr}].`, snipData.moment)}
                   style={{
                     marginTop: 5,
                     padding: "3px 8px",
@@ -793,7 +702,7 @@ export function CourseAiTutorTab({
                     cursor: "pointer",
                   }}
                 >
-                  Explain what sir just said @ {snipData.timeStr}
+                  Explain this excerpt at {snipData.timeStr}
                 </button>
               </div>
             ) : (
@@ -806,7 +715,9 @@ export function CourseAiTutorTab({
       {/* Chat Stream */}
       <div
         ref={listRef}
+        className="practice-messages"
         onClick={handleMessageClick}
+        onKeyDown={e => { if (e.key === "Enter" || e.key === " ") handleMessageClick(e); }}
         style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 10 }}
       >
         {messages.length === 0 ? (
@@ -854,6 +765,11 @@ export function CourseAiTutorTab({
                 color: "var(--text)",
               }}
             >
+              {m.role === "assistant" && m.moment?.sec !== undefined && (
+                <button type="button" className="practice-time" onClick={() => onSeekTo(m.moment!.sec!)}>
+                  ▶ {formatHms(m.moment.sec)} {m.moment.chapter}
+                </button>
+              )}
               {m.imagePreview && (
                 <img
                   src={m.imagePreview}
@@ -873,7 +789,8 @@ export function CourseAiTutorTab({
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <button
                       type="button"
-                      onClick={() => void saveReplyToNotes(idx, m.content)}
+                      disabled={saving !== null || m.savedToNotes || (busy && idx === messages.length - 1)}
+                      onClick={() => void saveReplyToNotes(idx, m)}
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
@@ -888,7 +805,7 @@ export function CourseAiTutorTab({
                       }}
                     >
                       {m.savedToNotes ? <Check size={11} /> : <BookmarkPlus size={11} />}
-                      {m.savedToNotes ? "Saved to Notes" : "Save to Notes"}
+                      {saving === idx ? "Saving…" : m.savedToNotes ? "Saved to Notes" : "Save to Notes"}
                     </button>
                     {onSwitchTab && m.savedToNotes && (
                       <button
@@ -910,6 +827,7 @@ export function CourseAiTutorTab({
         )}
       </div>
 
+      {saveError && <div role="alert" className="practice-error">{saveError}</div>}
       {/* Image Preview + Input */}
       <form
         onSubmit={(e) => {
@@ -964,7 +882,8 @@ export function CourseAiTutorTab({
                 if (file) void handleImagePick(file);
               }
             }}
-            placeholder="Ask doubt or paste screenshot..."
+            aria-label="Ask the tutor"
+            placeholder="Ask or paste a screenshot"
             style={{
               flex: 1,
               minWidth: 0,
@@ -979,7 +898,8 @@ export function CourseAiTutorTab({
           />
           <button
             type="submit"
-            disabled={busy || (!input.trim() && !imageDataUrl)}
+            aria-label="Send message"
+            disabled={busy || pyqBusy || notesBusy || (!input.trim() && !imageDataUrl)}
             style={{
               display: "inline-flex",
               alignItems: "center",

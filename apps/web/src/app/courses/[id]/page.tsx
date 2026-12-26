@@ -43,6 +43,7 @@ import { CourseContentTab } from "@/components/courses/CourseContentTab";
 import { NotesTab } from "@/components/courses/NotesTab";
 import { CourseAiTutorTab } from "@/components/courses/CourseAiTutorTab";
 import { CourseQuizTab } from "@/components/courses/CourseQuizTab";
+import type { TutorQuestion } from "@/lib/course-practice";
 
 type TabKey = "content" | "notes" | "ai" | "quiz";
 type LeftMode = "videos" | "calendar";
@@ -76,6 +77,10 @@ function CourseWorkspaceInner() {
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
 
   const [tab, setTab] = useState<TabKey>("content");
+  const [quizRequest, setQuizRequest] = useState<TutorQuestion | null>(null);
+  useEffect(() => {
+    if (tab !== "ai" || quizRequest?.videoId !== currentVideoId) setQuizRequest(null);
+  }, [tab, currentVideoId, quizRequest]);
   const [leftMode, setLeftMode] = useState<LeftMode>("videos");
   // Layout modes: "none" = split (video + workbench), "video" = video-only
   // focus (workbench hidden), "notes" = Notes Focus (workbench full-size,
@@ -1218,28 +1223,40 @@ function CourseWorkspaceInner() {
               )}
               {tab === "ai" && currentVideo && (
                 <CourseAiTutorTab
+                  key={currentVideo.youtube_video_id}
+                  quizRequest={quizRequest}
                   enrollmentId={enrollmentId}
                   videoId={currentVideo.youtube_video_id}
                   videoTitle={currentVideo.title}
                   videoDescription={currentDesc}
                   activeChapter={activeChapter?.title || ""}
                   currentTimeSec={currentTimeSec}
-                  getTimestamp={() => playerRef.current?.getCurrentTime() || currentTimeSec}
+                  getTimestamp={() => playerRef.current?.getCurrentTime() ?? currentTimeSec}
                   onSeekTo={(sec) => playerRef.current?.seekTo(sec)}
                   onSwitchTab={(t) => setTab(t)}
                   isPaid={isPaid}
                 />
               )}
-              {tab === "quiz" && currentVideo && (
-                <CourseQuizTab
-                  enrollmentId={enrollmentId}
-                  videoId={currentVideo.youtube_video_id}
-                  videoTitle={currentVideo.title}
-                  videoDescription={currentDesc}
-                  activeChapter={activeChapter?.title || ""}
-                  onSeekTo={(sec) => playerRef.current?.seekTo(sec)}
-                  isPaid={isPaid}
-                />
+              {/* Preserve the review filter and scroll position during an explanation,
+                  including on devices where local storage is unavailable. */}
+              {currentVideo && (tab === "quiz" || (tab === "ai" && quizRequest)) && (
+                <div hidden={tab !== "quiz"} style={{ height: "100%", minHeight: 0 }}>
+                  <CourseQuizTab
+                    chapters={currentChapters}
+                    currentTimeSec={currentTimeSec}
+                    onExplain={(request) => {
+                      setQuizRequest(request);
+                      setTab("ai");
+                    }}
+                    enrollmentId={enrollmentId}
+                    videoId={currentVideo.youtube_video_id}
+                    videoTitle={currentVideo.title}
+                    videoDescription={currentDesc}
+                    activeChapter={activeChapter?.title || ""}
+                    onSeekTo={(sec) => playerRef.current?.seekTo(sec)}
+                    isPaid={isPaid}
+                  />
+                </div>
               )}
             </div>
           </div>

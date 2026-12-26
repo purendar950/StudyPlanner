@@ -2,808 +2,437 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  BookmarkPlus,
-  Check,
-  CheckCircle2,
-  HelpCircle,
-  ListChecks,
-  Loader2,
-  Lock,
-  Play,
-  RotateCw,
-  Sparkles,
-  Square,
-  XCircle,
-} from "lucide-react";
+import { BookOpenCheck, Check, ListChecks, Loader2, Lock, Play, RotateCw, Sparkles } from "lucide-react";
 import { MathText } from "@/components/MathText";
 import {
-  courseNoteCacheKey,
-  generateCourseQuiz,
-  getCourseNote,
-  notifyCourseNoteUpdated,
-  parseStoredCourseNote,
-  saveCourseNote,
-  type CourseQuizQuestion,
-  type QuizMode,
+  findCoursePyqs, formatHms, generateCourseQuiz, type CourseChapter, type QuizMode,
 } from "@/lib/courses-client";
+import {
+  appendPracticeNote, escapeText, fromPyq, timeTag, type PracticeQuestion, type TutorQuestion,
+} from "@/lib/course-practice";
+import "./course-practice.css";
 
-type QuizItem = CourseQuizQuestion & { userAnswer?: number };
-
-interface SavedQuizState {
-  mode: QuizMode;
-  questions: QuizItem[];
+type Mode = QuizMode | "pyq";
+const modes = [
+  { id: "solved", label: "Lecture questions", hint: "Extract problems discussed in the transcript", Icon: ListChecks },
+  { id: "concept", label: "AI practice", hint: "Generate concept questions with solutions", Icon: Sparkles },
+  { id: "pyq", label: "Exam PYQs", hint: "Find matching questions in your exam bank", Icon: BookOpenCheck },
+] as const;
+const sources = {
+  solved: "From lecture transcript", concept: "AI practice", pyq: "Exam bank PYQs", legacy: "Saved practice",
+};
+type Session = {
+  mode: Mode;
+  source: keyof typeof sources;
+  topic: string;
+  notice: string;
+  questions: PracticeQuestion[];
   idx: number;
   submitted: boolean;
-  ts: number;
-}
+};
 
-function quizStorageKey(videoId: string): string {
-  return `sp_course_quiz_data_v1:${videoId}`;
-}
-
-function loadSavedQuiz(videoId: string): SavedQuizState | null {
+function loadSession(key: string, videoId: string): Session | null {
   try {
-    const raw = localStorage.getItem(quizStorageKey(videoId));
+    const raw = localStorage.getItem(key) ?? localStorage.getItem("sp_course_quiz_data_v1:" + videoId);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SavedQuizState;
-    if (!parsed || !Array.isArray(parsed.questions) || !parsed.questions.length) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
+    const saved: Session = JSON.parse(raw);
+    if (!Array.isArray(saved?.questions) || !saved.questions.length ||
+      !saved.questions.every(q => typeof q.question === "string" && Array.isArray(q.options) &&
+        Number.isInteger(q.correctAnswer) && q.options[q.correctAnswer])) return null;
+    return {
+      ...saved, source: Object.hasOwn(sources, saved.source) ? saved.source : "legacy",
+      topic: saved.topic || "", notice: saved.notice || "",
+      idx: Math.max(0, Math.min(Math.floor(saved.idx || 0), saved.questions.length - 1)),
+    };
+  } catch { return null; }
 }
 
-function persistSavedQuiz(videoId: string, state: SavedQuizState): void {
-  try {
-    localStorage.setItem(quizStorageKey(videoId), JSON.stringify(state));
-  } catch {}
+function LectureJump({ q, onSeek }: { q: PracticeQuestion; onSeek?: (sec: number) => void }) {
+  if (q.time === undefined || !Number.isFinite(q.time) || !onSeek) return null;
+  return <button type="button" className="practice-time" onClick={() => onSeek(q.time!)}
+    title="Jump to this part of the lecture"><Play size={12} /> {formatHms(q.time)}</button>;
 }
 
-export function CourseQuizTab({
-  enrollmentId,
-  videoId,
-  videoTitle,
-  videoDescription,
-  activeChapter,
-  onSeekTo,
-  isPaid,
-}: {
+type Props = {
   enrollmentId: string;
   videoId: string;
   videoTitle: string;
   videoDescription: string;
   activeChapter: string;
+  currentTimeSec?: number;
+  chapters?: CourseChapter[];
   onSeekTo?: (seconds: number) => void;
+  onExplain?: (request: TutorQuestion) => void;
   isPaid: boolean;
-}) {
-  const [mode, setMode] = useState<QuizMode>("solved");
-  const [questions, setQuestions] = useState<QuizItem[]>([]);
-  const [idx, setIdx] = useState(0);
-  const [submitted, setSubmitted] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [scanProgress, setScanProgress] = useState("");
-  const [err, setErr] = useState("");
-  const [notice, setNotice] = useState("");
-  const [savedNotesDone, setSavedNotesDone] = useState(false);
-  const [locked, setLocked] = useState(!isPaid);
-  const [cooldown, setCooldown] = useState(0);
+};
 
-  const stopScanRef = useRef(false);
+export function CourseQuizTab(props: Props) {
+  if (!props.isPaid) {
+    return <div className="sp-practice practice-center">
+      <Lock size={24} />
+      <h3>Lecture quizzes</h3>
+      <p>Unlock lecture questions, AI practice and exam PYQs with a paid pass.</p>
+      <Link href="/my-passes" className="sp-btn sp-btn-primary">Unlock Pass</Link>
+    </div>;
+  }
+  return <QuizWorkspace key={props.enrollmentId + ":" + props.videoId} {...props} />;
+}
 
+function QuizWorkspace({
+  enrollmentId, videoId, videoTitle, videoDescription, activeChapter, chapters = [],
+  currentTimeSec = 0, onSeekTo, onExplain,
+}: Props) {
+  const key = `sp_course_quiz_v2:${enrollmentId}:${videoId}`;
+  const [session, setSession] = useState<Session | null>(() => loadSession(key, videoId));
+  const [mode, setMode] = useState<Mode>(session?.mode || "solved");
+  const [limit, setLimit] = useState(10);
+  const [allSolved, setAllSolved] = useState(true);
+  const [scope, setScope] = useState<"full" | "chapter">("full");
+  const [topicQuery, setTopicQuery] = useState("");
+  const [error, setError] = useState("");
+  const [scan, setScan] = useState("");
+  const [partial, setPartial] = useState<Session | null>(null);
+  const [confirmation, setConfirmation] = useState<"reset" | "submit" | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [storageError, setStorageError] = useState(false);
+  const [filter, setFilter] = useState<"All" | "Wrong" | "Skipped">("All");
+  const request = useRef<AbortController | null>(null);
+  const review = useRef<HTMLDivElement>(null);
+  const reviewedQuestion = useRef<HTMLElement>(null);
+  const questionPane = useRef<HTMLDivElement>(null);
+  const selectedNumber = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    setLocked(!isPaid);
-  }, [isPaid]);
-
-  useEffect(() => {
-    stopScanRef.current = true;
-    setLoading(false);
-    setScanProgress("");
-    setErr("");
-    setNotice("");
-    setSavedNotesDone(false);
-
-    const saved = loadSavedQuiz(videoId);
-    if (saved) {
-      setMode(saved.mode || "solved");
-      setQuestions(saved.questions);
-      setIdx(Math.min(saved.idx || 0, Math.max(0, saved.questions.length - 1)));
-      setSubmitted(Boolean(saved.submitted));
-    } else {
-      setQuestions([]);
-      setIdx(0);
-      setSubmitted(false);
-    }
-
+    if (!session) return;
     try {
-      const ts = Number(localStorage.getItem(`sp_course_quiz_${videoId}`) || 0);
-      const rem = Math.max(0, Math.ceil((90000 - (Date.now() - ts)) / 1000));
-      setCooldown(rem);
-    } catch {
-      setCooldown(0);
-    }
-  }, [videoId]);
+      localStorage.setItem(key, JSON.stringify(session));
+      setStorageError(false);
+    } catch { setStorageError(true); }
+  }, [key, session]);
 
   useEffect(() => {
-    if (!questions.length) return;
-    persistSavedQuiz(videoId, { mode, questions, idx, submitted, ts: Date.now() });
-  }, [videoId, mode, questions, idx, submitted]);
+    if (questionPane.current) questionPane.current.scrollTop = 0;
+    const button = selectedNumber.current;
+    if (button?.parentElement) {
+      const strip = button.parentElement;
+      strip.scrollLeft = button.offsetLeft - strip.clientWidth / 2 + button.clientWidth / 2;
+    }
+  }, [session?.idx, session?.submitted]);
 
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const t = window.setInterval(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
-    return () => window.clearInterval(t);
-  }, [cooldown]);
+    if (review.current) review.current.scrollTop = reviewedQuestion.current?.offsetTop ?? 0;
+  }, [filter, session?.submitted]);
 
-  const generate = async (chosenMode: QuizMode = mode) => {
-    if (cooldown > 0 || loading) return;
-    if (!isPaid) {
-      setLocked(true);
-      return;
+  let chapterIndex = -1;
+  for (let i = 0; i < chapters.length; i++) {
+    if (chapters[i].time <= currentTimeSec) chapterIndex = i;
+  }
+  const chapter = chapters[chapterIndex];
+  const useChapter = scope === "chapter" && !!chapter;
+  const all = mode === "solved" && allSolved;
+
+  function start(next: Session | null) {
+    setSession(next);
+    setConfirmation(null);
+    setSaved(false);
+    setError("");
+    setFilter("All");
+    setPartial(null);
+    setScan("");
+    if (!next) {
+      // A tombstone prevents an old, unscoped session reappearing after Reset.
+      try { localStorage.setItem(key, "null"); } catch { setStorageError(true); }
     }
+  }
 
-    stopScanRef.current = false;
-    setMode(chosenMode);
-    setLoading(true);
-    setErr("");
-    setNotice("");
-    setSavedNotesDone(false);
-
-    if (chosenMode === "concept") {
-      setScanProgress("Generating concept & chapter practice questions...");
-      try {
-        const res = await generateCourseQuiz({
-          enrollmentId,
-          videoId,
-          videoTitle,
-          videoDescription,
-          activeChapter,
-          mode: "concept",
-          count: 8,
-        });
-        setQuestions(res.questions || []);
-        setIdx(0);
-        setSubmitted(false);
-        setCooldown(90);
-        try {
-          localStorage.setItem(`sp_course_quiz_${videoId}`, String(Date.now()));
-        } catch {}
-      } catch (e) {
-        const status = (e as { status?: number } | null)?.status;
-        if (status === 403) {
-          setLocked(true);
-          return;
-        }
-        setErr(e instanceof Error ? e.message : "Could not generate quiz");
-      } finally {
-        setLoading(false);
-        setScanProgress("");
-      }
-      return;
-    }
-
-    // "solved" mode: scan all lecture transcript windows sequentially with NO cap on questions
-    const collected: QuizItem[] = [];
-    const seenStems = new Set<string>();
-    let chunkIdx: number | null = 0;
-
+  async function generate() {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
+    setError("");
+    setPartial(null);
+    const focus = useChapter ? chapter.title : "";
+    const topic = (mode === "pyq" && topicQuery.trim()) || focus || videoTitle;
+    const next: Session = { mode, source: mode, topic, notice: "", questions: [], idx: 0, submitted: false };
+    const seen = new Set<string>();
+    const notices = new Set<string>();
     try {
-      while (chunkIdx !== null && !stopScanRef.current) {
-        setScanProgress(
-          chunkIdx === 0
-            ? "Scanning lecture start for teacher-solved questions..."
-            : `Scanning video batch ${Math.floor(chunkIdx / 2) + 1} · Found ${collected.length} questions so far...`
-        );
-        const res = await generateCourseQuiz({
-          enrollmentId,
-          videoId,
-          videoTitle,
-          videoDescription,
-          activeChapter,
-          mode: "solved",
-          chunkIndex: chunkIdx,
-        });
-
-        for (const q of res.questions || []) {
-          const stem = q.question.toLowerCase().replace(/\W+/g, "").slice(0, 64);
-          if (stem && seenStems.has(stem)) continue;
-          if (stem) seenStems.add(stem);
-          collected.push(q);
+      if (mode === "pyq") {
+        setScan("Finding matching exam questions…");
+        const result = await findCoursePyqs({ videoTitle, activeChapter: focus, topicQuery: topic, limit });
+        if (signal.aborted) return;
+        for (const item of result.items) {
+          const q = fromPyq(item);
+          if (q && !seen.has(item.quid)) {
+            seen.add(item.quid);
+            next.questions.push(q);
+          }
         }
-
-        if (collected.length > 0) {
-          setQuestions(collected.slice());
+      } else {
+        let chunk: number | null = 0;
+        while (chunk !== null) {
+          setScan(mode === "concept" ? "Generating practice questions…" :
+            `Scanning the lecture · ${next.questions.length} questions ready`);
+          const result: Awaited<ReturnType<typeof generateCourseQuiz>> = await generateCourseQuiz({
+            enrollmentId, videoId, videoTitle, videoDescription, activeChapter: focus, mode,
+            ...(useChapter ? {chapterStartSec: chapter.time, chapterEndSec: chapters[chapterIndex + 1]?.time} : {}),
+            count: limit, chunkIndex: chunk,
+          }, signal);
+          if (signal.aborted) return;
+          if (mode === "solved" && (result.transcriptUnavailable || result.mode === "concept")) {
+            if (next.questions.length) {
+              notices.add("The transcript ended early. Only the scanned sections are included.");
+              break;
+            }
+            next.source = "concept";
+            notices.add("No usable transcript was available. These are AI practice questions based on the topic.");
+          }
+          if (result.partial) notices.add("Some sections could not be scanned. Coverage is partial.");
+          for (const q of result.questions) {
+            const stem = q.question.trim().replace(/\s+/g, " ").toLowerCase();
+            if (!stem || seen.has(stem) || !Number.isInteger(q.correctAnswer) || !q.options[q.correctAnswer]) continue;
+            seen.add(stem);
+            next.questions.push(q);
+            if (!all && next.questions.length >= limit) break;
+          }
+          if (mode !== "solved" || next.source !== "solved" || (!all && next.questions.length >= limit)) break;
+          if (result.nextChunkIndex == null) break;
+          if (result.nextChunkIndex <= chunk) throw new Error("The scan stopped progressing.");
+          chunk = result.nextChunkIndex;
+          if (next.questions.length) setPartial({ ...next, questions: next.questions.slice() });
         }
-
-        if (res.transcriptUnavailable) {
-          setNotice(
-            "YouTube blocked full-video transcript for this cloud request, so StudyPlanner generated practice questions from the lecture topics instead."
-          );
-          break;
-        }
-
-        const total = res.totalChunks || 1;
-        const doneChunks = res.nextChunkIndex ?? total;
-        setScanProgress(
-          res.nextChunkIndex != null
-            ? `Scanned ${doneChunks} / ${total} windows (${res.coverageLabel || ""}) · Extracted ${collected.length} solved questions...`
-            : `Finished scanning all ${total} windows · Extracted ${collected.length} questions.`
-        );
-        chunkIdx = res.nextChunkIndex ?? null;
       }
-
-      if (collected.length === 0 && !stopScanRef.current) {
-        setErr("No questions detected in this video transcript. Try 'Concept Quiz' mode for this lecture.");
-      } else if (collected.length > 0) {
-        setIdx(0);
-        setSubmitted(false);
-        setCooldown(90);
-        try {
-          localStorage.setItem(`sp_course_quiz_${videoId}`, String(Date.now()));
-        } catch {}
-      }
-    } catch (e) {
-      const status = (e as { status?: number } | null)?.status;
-      if (status === 403) {
-        setLocked(true);
+      if (!next.questions.length) {
+        setError(mode === "pyq" ? "No matching exam questions. Try a more specific topic." :
+          "No questions with valid answers were found. Try another topic or AI practice.");
         return;
       }
-      if (collected.length > 0) {
-        setNotice(`Stopped early (${collected.length} questions extracted).`);
-      } else {
-        setErr(e instanceof Error ? e.message : "Could not extract questions from video");
-      }
+      if (!all && next.questions.length < limit) notices.add(`Found ${next.questions.length} of ${limit} requested questions.`);
+      start({ ...next, notice: Array.from(notices).join(" ") });
+    } catch (e) {
+      if (signal.aborted) return;
+      if (next.questions.length) {
+        start({ ...next, notice: "Scan interrupted. Only questions from completed sections are shown." });
+      } else setError(e instanceof Error ? e.message : "Could not generate the quiz. Try again.");
     } finally {
-      setLoading(false);
-      setScanProgress("");
+      if (request.current === controller) {
+        request.current = null;
+        setScan("");
+        setPartial(null);
+      }
     }
-  };
-
-  const saveQuestionsToNotes = async (onlyWrong: boolean) => {
-    const picked = onlyWrong
-      ? questions.filter((q) => q.userAnswer !== q.correctAnswer)
-      : questions;
-    if (!picked.length) return;
-    const rowsHtml = picked
-      .map((q, qi) => {
-        const tsTag = q.timeStr ? `<strong data-timestamp="[${q.timeStr}]" style="color:#34d399">[${q.timeStr}]</strong> ` : "";
-        const ans = q.options[q.correctAnswer] || "";
-        return (
-          `<blockquote style="border-left:3px solid #c084fc;background-color:rgba(168,85,247,0.08);padding:10px 12px;border-radius:10px">` +
-          `<p>${tsTag}<strong>Q${qi + 1}. ${q.question.replace(/</g, "&lt;")}</strong></p>` +
-          `<p><span style="color:#34d399">Answer: ${ans.replace(/</g, "&lt;")}</span></p>` +
-          (q.explanation ? `<p>${q.explanation.replace(/</g, "&lt;")}</p>` : "") +
-          `</blockquote>`
-        );
-      })
-      .join("");
-    try {
-      let existingHtml = "";
-      let localOnlyNote = false;
-      try {
-        const stored = parseStoredCourseNote(
-          localStorage.getItem(courseNoteCacheKey(enrollmentId, videoId))
-        );
-        existingHtml = stored.html;
-        localOnlyNote = stored.localOnly === true;
-      } catch {}
-      if (!existingHtml && !localOnlyNote) {
-        const remote = await getCourseNote(enrollmentId, videoId).catch(() => ({ contentHtml: "" }));
-        existingHtml = remote.contentHtml || "";
-      }
-      const nextHtml = `${existingHtml}${rowsHtml}<p></p>`;
-      if (localOnlyNote) {
-        notifyCourseNoteUpdated(enrollmentId, videoId, nextHtml, { localOnly: true });
-      } else {
-        const saved = await saveCourseNote(enrollmentId, videoId, nextHtml);
-        notifyCourseNoteUpdated(enrollmentId, videoId, saved.contentHtml || nextHtml, {
-          ts: saved.updatedAt ? Date.parse(saved.updatedAt) : undefined,
-        });
-      }
-      setSavedNotesDone(true);
-    } catch {}
-  };
-
-  if (locked) {
-    return (
-      <div
-        style={{
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 24,
-          textAlign: "center",
-          gap: 14,
-        }}
-      >
-        <div
-          style={{
-            width: 56,
-            height: 56,
-            borderRadius: 16,
-            background: "rgba(168,85,247,0.14)",
-            color: "#c084fc",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Lock size={25} />
-        </div>
-        <div>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "var(--text)" }}>
-            Video Quiz — Paid Pass Feature
-          </h3>
-          <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--muted)", maxWidth: 310 }}>
-            Extract every question solved by the teacher across the whole lecture (with solutions &amp; clickable timestamps) or generate chapter MCQs.
-          </p>
-        </div>
-        <Link href="/my-passes" className="sp-btn sp-btn-primary">
-          Unlock Pass
-        </Link>
-      </div>
-    );
   }
 
-  // Show live scanning banner if extracting solved questions
-  if (loading) {
-    return (
-      <div
-        style={{
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 24,
-          textAlign: "center",
-          gap: 14,
-        }}
-      >
-        <div
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: 16,
-            background: "rgba(168,85,247,0.16)",
-            color: "#c084fc",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Loader2 size={24} className="animate-spin" />
-        </div>
-        <div>
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: "var(--text)" }}>
-            {mode === "solved" ? "Extracting Teacher's Questions" : "Building Concept Quiz"}
-          </h3>
-          <p style={{ margin: "6px 0 0", fontSize: 12, color: "#c084fc", maxWidth: 310 }}>
-            {scanProgress || "Reading lecture..."}
-          </p>
-        </div>
-        {questions.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              stopScanRef.current = true;
-              setLoading(false);
-            }}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "8px 14px",
-              borderRadius: 9,
-              border: "1px solid rgba(16,185,129,0.4)",
-              background: "rgba(16,185,129,0.15)",
-              color: "#34d399",
-              fontWeight: 700,
-              fontSize: 12,
-              cursor: "pointer",
-            }}
-          >
-            <Square size={12} /> Stop &amp; Start Quiz ({questions.length} ready)
-          </button>
-        )}
-      </div>
-    );
+  if (scan) {
+    return <div className="sp-practice practice-center">
+      <Loader2 className="animate-spin" size={24}/>
+      <strong role="status">{scan}</strong>
+      <p>{topicQuery && mode === "pyq" ? topicQuery : useChapter ? chapter.title : "Full lecture"}</p>
+      {partial && <button className="practice-primary" onClick={() => {
+        request.current?.abort();
+        request.current = null;
+        start({ ...partial, notice: "You stopped the scan early. Only scanned sections are included." });
+      }}>Start with {partial.questions.length} questions</button>}
+      <button onClick={() => {
+        request.current?.abort();
+        request.current = null;
+        setScan("");
+        setPartial(null);
+      }}>Cancel</button>
+    </div>;
   }
 
-  if (!questions.length) {
-    return (
-      <div
-        style={{
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 20,
-          textAlign: "center",
-          gap: 14,
-        }}
-      >
-        <div
-          style={{
-            width: 54,
-            height: 54,
-            borderRadius: 16,
-            background: "rgba(168,85,247,0.14)",
-            color: "#c084fc",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <HelpCircle size={25} />
+  if (!session) {
+    return <div className="sp-practice practice-start">
+      <div className="practice-scroll">
+        <div className="practice-row">
+          <h3>Lecture practice</h3>
+          {activeChapter && <span className="practice-time">{formatHms(currentTimeSec)}</span>}
         </div>
-        <div>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "var(--text)" }}>Lecture Practice Quiz</h3>
-          <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--muted)", maxWidth: 310 }}>
-            Extract <b>all questions solved by the teacher</b> in <b>{videoTitle || "this video"}</b> (with solutions), or generate chapter MCQs.
-          </p>
-        </div>
-
-        {/* Mode selector cards */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, width: "100%", maxWidth: 340 }}>
-          <button
-            type="button"
-            onClick={() => setMode("solved")}
-            style={{
-              padding: "10px 8px",
-              borderRadius: 10,
-              border: mode === "solved" ? "1.5px solid #a855f7" : "1px solid var(--border)",
-              background: mode === "solved" ? "rgba(168,85,247,0.16)" : "var(--surface-2)",
-              color: "var(--text)",
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 800, color: "#c084fc" }}>
-              <ListChecks size={13} /> All Solved Qs
-            </div>
-            <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 3 }}>
-              No cap · Full video PYQs + timestamps
-            </div>
+        <p className="practice-subtitle">{activeChapter || videoTitle}</p>
+        <div className="practice-label">Question source</div>
+        {modes.map(({ id, label, hint, Icon }) => (
+          <button className="practice-source" key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>
+            <Icon size={18}/><span>{label}<small>{hint}</small></span>
+            {mode === id && <Check size={18}/>}
           </button>
-
-          <button
-            type="button"
-            onClick={() => setMode("concept")}
-            style={{
-              padding: "10px 8px",
-              borderRadius: 10,
-              border: mode === "concept" ? "1.5px solid #10b981" : "1px solid var(--border)",
-              background: mode === "concept" ? "rgba(16,185,129,0.14)" : "var(--surface-2)",
-              color: "var(--text)",
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 800, color: "#34d399" }}>
-              <Sparkles size={13} /> Concept Quiz
-            </div>
-            <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 3 }}>
-              8 MCQs from {activeChapter ? "chapter" : "theory"}
-            </div>
-          </button>
+        ))}
+        {chapter && <div className="practice-row practice-modes">
+          <button aria-pressed={!useChapter} onClick={() => setScope("full")}>Full lecture</button>
+          <button aria-pressed={useChapter} onClick={() => setScope("chapter")}>Current chapter</button>
+        </div>}
+        {mode === "pyq" && <input aria-label="PYQ topic" placeholder={useChapter ? chapter.title : "Optional exam topic"}
+          value={topicQuery} onChange={e => setTopicQuery(e.target.value)} maxLength={180}/>}
+        <div className="practice-label">Questions</div>
+        <div className="practice-row practice-modes">
+          {[5,10,15].map(n => <button key={n} aria-pressed={!all && limit === n}
+            onClick={() => { setLimit(n); setAllSolved(false); }}>{n}</button>)}
+          {mode === "solved" && <button aria-pressed={all} onClick={() => setAllSolved(true)}>All</button>}
         </div>
-
-        {err && <p style={{ margin: 0, fontSize: 12, color: "#f87171" }}>{err}</p>}
-        <button
-          type="button"
-          onClick={() => void generate(mode)}
-          disabled={loading || cooldown > 0}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "10px 18px",
-            borderRadius: 10,
-            border: "none",
-            background: mode === "solved" ? "#9333ea" : "#10b981",
-            color: "#fff",
-            fontWeight: 700,
-            fontSize: 13,
-            cursor: loading || cooldown > 0 ? "not-allowed" : "pointer",
-            opacity: loading || cooldown > 0 ? 0.65 : 1,
-          }}
-        >
-          <RotateCw size={14} />
-          {cooldown > 0
-            ? `Wait ${Math.floor(cooldown / 60)}:${String(cooldown % 60).padStart(2, "0")}`
-            : mode === "solved"
-              ? "Extract All Solved Questions"
-              : "Generate 8 Concept Questions"}
+        {mode === "solved" && <small>If captions are unavailable, you’ll get up to {limit} AI practice questions.</small>}
+        {error && <div role="alert" className="practice-error">{error}</div>}
+      </div>
+      <div className="practice-actions">
+        <button className="practice-primary" onClick={() => void generate()}>
+          {mode === "pyq" ? "Find exam PYQs" : mode === "solved" ? "Extract lecture questions" : "Generate practice quiz"}
         </button>
       </div>
-    );
+    </div>;
   }
+  const { questions, submitted, source, idx } = session;
+  const wrong = questions.filter(q => q.userAnswer !== undefined && q.userAnswer !== q.correctAnswer);
+  const skipped = questions.filter(q => q.userAnswer === undefined);
+  const score = questions.length - wrong.length - skipped.length;
+  const cur = questions[idx];
+
+  async function save(items: PracticeQuestion[]) {
+    if (saving || saved) return;
+    setSaving(true);
+    setError("");
+    const fragment = items.map(q => {
+      const info = escapeText(q.examTitle || sources[source]);
+      const picked = q.userAnswer !== undefined && q.userAnswer !== q.correctAnswer
+        ? "<p>Your choice · " + escapeText(q.options[q.userAnswer]) + "</p>" : "";
+      return `<blockquote><p>${timeTag(q.time)}${info}</p><p><strong>${escapeText(q.question)}</strong></p>${picked}` +
+        `<p>Answer · ${escapeText(q.options[q.correctAnswer])}</p>` +
+        (q.explanation ? `<p>${escapeText(q.explanation)}</p>` : "") + "</blockquote>";
+    }).join("") + "<p></p>";
+    try {
+      await appendPracticeNote(enrollmentId, videoId, fragment);
+      setSaved(true);
+    } catch {
+      setError("Could not save to Notes. Check your connection or storage, then retry.");
+    } finally { setSaving(false); }
+  }
+
+  function retry(items: PracticeQuestion[]) {
+    start({ ...session!, questions: items.map(q => ({ ...q, userAnswer: undefined })), idx: 0, submitted: false });
+  }
+  function submit() {
+    setConfirmation(null);
+    setSession({ ...session!, idx: 0, submitted: true });
+  }
+
+  const status = <>
+    {storageError && <div className="practice-error" role="alert">Device storage is unavailable. This quiz may not resume.</div>}
+    {session.notice && <div className="practice-notice">{session.notice}</div>}
+    {error && <div className="practice-error" role="alert">{error}</div>}
+  </>;
 
   if (submitted) {
-    const score = questions.filter((q) => q.userAnswer === q.correctAnswer).length;
-    const wrongCount = questions.length - score;
-    return (
-      <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, overflowY: "auto", padding: 14, gap: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexShrink: 0, flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text)" }}>
-              Score: {score} / {questions.length}
-            </div>
-            <div style={{ fontSize: 11, color: "var(--muted)" }}>
-              {mode === "solved" ? "All teacher-solved questions" : "Concept quiz"} · Review solutions &amp; timestamps
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={() => void saveQuestionsToNotes(wrongCount > 0)}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-                padding: "5px 9px",
-                borderRadius: 8,
-                border: "1px solid rgba(59,130,246,0.35)",
-                background: "rgba(59,130,246,0.12)",
-                color: "#60a5fa",
-                fontSize: 11,
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              {savedNotesDone ? <Check size={12} /> : <BookmarkPlus size={12} />}
-              {savedNotesDone ? "Saved to Notes" : wrongCount > 0 ? `Save ${wrongCount} Missed to Notes` : "Save All to Notes"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setQuestions([]);
-                setSubmitted(false);
-                try {
-                  localStorage.removeItem(quizStorageKey(videoId));
-                } catch {}
-              }}
-              style={{
-                padding: "5px 9px",
-                borderRadius: 8,
-                border: "1px solid var(--border)",
-                background: "var(--surface-2)",
-                color: "var(--text)",
-                fontSize: 11,
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              New Quiz
-            </button>
-          </div>
+    const missed = questions.filter(q => q.userAnswer !== q.correctAnswer);
+    return <div className="sp-practice">
+      <div className="practice-review-head">
+        <div className="practice-row"><h3 className="answer-good">{score} / {questions.length} correct</h3>
+          <button disabled={saving} onClick={() => start(null)}>New quiz</button></div>
+        <small>{sources[source]} · {session.topic || videoTitle}</small>
+        <div className="practice-row practice-modes">
+          <button aria-pressed={filter === "All"} onClick={() => setFilter("All")}>All {questions.length}</button>
+          <button aria-pressed={filter === "Wrong"} disabled={!wrong.length} onClick={() => setFilter("Wrong")}>Wrong {wrong.length}</button>
+          <button aria-pressed={filter === "Skipped"} disabled={!skipped.length} onClick={() => setFilter("Skipped")}>Skipped {skipped.length}</button>
         </div>
-
-        {notice && (
-          <div style={{ fontSize: 11, padding: "7px 10px", borderRadius: 8, background: "rgba(251,191,36,0.12)", color: "#fbbf24", flexShrink: 0 }}>
-            {notice}
-          </div>
-        )}
-
-        {questions.map((q, qi) => {
+      </div>
+      <div className="practice-scroll" ref={review} style={{position: "relative"}}>
+        {status}
+        {questions.map((q, i) => {
           const right = q.userAnswer === q.correctAnswer;
-          return (
-            <div
-              key={qi}
-              style={{
-                flexShrink: 0,
-                padding: 12,
-                borderRadius: 12,
-                border: `1px solid ${right ? "rgba(16,185,129,0.35)" : "rgba(244,63,94,0.35)"}`,
-                background: "var(--surface-2)",
-              }}
-            >
-              <div style={{ display: "flex", gap: 8, alignItems: "flex-start", justifyContent: "space-between" }}>
-                <div style={{ display: "flex", gap: 8, alignItems: "flex-start", flex: 1 }}>
-                  {right ? <CheckCircle2 size={16} style={{ color: "#34d399", marginTop: 2, flexShrink: 0 }} /> : <XCircle size={16} style={{ color: "#f87171", marginTop: 2, flexShrink: 0 }} />}
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text)" }}>
-                    {qi + 1}. <MathText html={q.question} />
-                  </div>
-                </div>
-                {q.time !== undefined && q.timeStr && onSeekTo && (
-                  <button
-                    type="button"
-                    onClick={() => onSeekTo(q.time!)}
-                    title="Jump to where teacher solved this question"
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                      padding: "2px 7px",
-                      borderRadius: 6,
-                      border: "1px solid rgba(16,185,129,0.35)",
-                      background: "rgba(16,185,129,0.14)",
-                      color: "#34d399",
-                      fontFamily: "monospace",
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Play size={9} /> {q.timeStr}
-                  </button>
-                )}
-              </div>
-              <div style={{ fontSize: 11.5, color: "#34d399", marginTop: 6 }}>
-                Correct: <MathText html={q.options[q.correctAnswer] || ""} />
-              </div>
-              {!right && q.userAnswer !== undefined && (
-                <div style={{ fontSize: 11.5, color: "#f87171", marginTop: 2 }}>
-                  Your answer: <MathText html={q.options[q.userAnswer] || ""} />
-                </div>
-              )}
-              {q.explanation && (
-                <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 6, lineHeight: 1.5 }}>
-                  <MathText html={q.explanation} />
-                </div>
-              )}
+          const skip = q.userAnswer === undefined;
+          if (filter === "Wrong" && (skip || right) || filter === "Skipped" && !skip) return null;
+          const label = skip ? "Skipped" : right ? "Correct" : "Wrong";
+          return <section key={i} className="practice-result" ref={i === idx && i > 0 ? reviewedQuestion : undefined}>
+            <div className="practice-row">
+              <strong className={skip ? "" : right ? "answer-good" : "answer-wrong"}>Q{i + 1} · {label}</strong>
+              <LectureJump q={q} onSeek={onSeekTo}/>
             </div>
-          );
+            {q.examTitle && <small>{q.examTitle}</small>}
+            <div className="practice-question"><MathText html={q.question}/></div>
+            {q.options.map((option, n) => {
+              const chosen = q.userAnswer === n;
+              const correct = q.correctAnswer === n;
+              return <div key={n} className={"practice-option " + (correct ? "right" : chosen ? "incorrect" : "")}>
+                <strong>{String.fromCharCode(65+n)}</strong>
+                <div><MathText html={option}/></div>
+                {correct ? <small>{chosen ? "Correct ✓" : "Answer"}</small> : chosen ? <small>Your choice</small> : null}
+              </div>;
+            })}
+            {q.explanation && <details>
+              <summary>View solution</summary><MathText html={q.explanation}/>
+            </details>}
+            {onExplain && <button className="practice-explain" onClick={() => {
+              setSession({ ...session, idx: i });
+              const timestamp = q.time;
+              const fromChapter = timestamp === undefined ? undefined :
+                chapters.filter(ch => ch.time <= timestamp).pop();
+              onExplain({ videoId, chapter: fromChapter?.title || session.topic, question: q });
+            }}>
+              <Sparkles size={15}/> {right || skip ? "Explain solution" : "Explain my mistake"}
+            </button>}
+          </section>;
         })}
       </div>
-    );
+      <div className="practice-actions">
+        <button disabled={saving || saved} onClick={() => void save(missed.length ? missed : questions)}>
+          {saved ? "Saved to Notes" : saving ? "Saving…" : missed.length ? "Save missed to Notes" : "Save all to Notes"}
+        </button>
+        <button className="practice-primary" disabled={saving} onClick={() => retry(
+          filter === "Wrong" ? wrong : filter === "Skipped" ? skipped : missed.length ? missed : questions
+        )}>
+          <RotateCw size={14}/>{filter === "Wrong" ? "Retry wrong" : filter === "Skipped" ? "Retry skipped" : missed.length ? "Retry missed" : "Try again"}
+        </button>
+      </div>
+    </div>;
   }
 
-  const cur = questions[idx];
-  return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, padding: 14, gap: 10 }}>
-      {notice && (
-        <div style={{ fontSize: 11, padding: "6px 9px", borderRadius: 8, background: "rgba(251,191,36,0.12)", color: "#fbbf24", flexShrink: 0 }}>
-          {notice}
-        </div>
-      )}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "var(--muted)", fontWeight: 700, flexShrink: 0 }}>
-        <span>
-          Question {idx + 1} of {questions.length}
-        </span>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {cur.time !== undefined && cur.timeStr && onSeekTo && (
-            <button
-              type="button"
-              onClick={() => onSeekTo(cur.time!)}
-              title="Jump to teacher explanation in video"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-                padding: "2px 7px",
-                borderRadius: 6,
-                border: "1px solid rgba(16,185,129,0.35)",
-                background: "rgba(16,185,129,0.14)",
-                color: "#34d399",
-                fontFamily: "monospace",
-                fontSize: 10.5,
-                cursor: "pointer",
-              }}
-            >
-              <Play size={9} /> {cur.timeStr}
-            </button>
-          )}
-          <span>{questions.filter((q) => q.userAnswer !== undefined).length} answered</span>
-          <button
-            type="button"
-            onClick={() => {
-              setQuestions([]);
-              try {
-                localStorage.removeItem(quizStorageKey(videoId));
-              } catch {}
-            }}
-            style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 10.5, cursor: "pointer", textDecoration: "underline", padding: 0 }}
-          >
-            Reset
-          </button>
-        </div>
+  return <div className="sp-practice">
+    <div className="practice-review-head">
+      <div className="practice-row">
+        <strong>Question {idx + 1} of {questions.length}</strong>
+        <small>{questions.length - skipped.length} answered</small>
+        <button onClick={() => setConfirmation("reset")}>Reset</button>
       </div>
-
-      {/* Question palette strip when extracted set is large */}
-      {questions.length > 5 && (
-        <div style={{ display: "flex", gap: 4, overflowX: "auto", paddingBottom: 2, flexShrink: 0 }}>
-          {questions.map((q, qi) => {
-            const active = qi === idx;
-            const answered = q.userAnswer !== undefined;
-            return (
-              <button
-                key={qi}
-                type="button"
-                onClick={() => setIdx(qi)}
-                style={{
-                  minWidth: 26,
-                  height: 24,
-                  borderRadius: 6,
-                  border: active ? "1.5px solid #a855f7" : "1px solid var(--border)",
-                  background: active
-                    ? "rgba(168,85,247,0.22)"
-                    : answered
-                      ? "rgba(16,185,129,0.18)"
-                      : "var(--surface-2)",
-                  color: active ? "#c084fc" : answered ? "#34d399" : "var(--muted)",
-                  fontSize: 10.5,
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  flexShrink: 0,
-                }}
-              >
-                {qi + 1}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text)", lineHeight: 1.45, flexShrink: 0 }}>
-        <MathText html={cur.question} />
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, minHeight: 0, overflowY: "auto" }}>
-        {cur.options.map((opt, oi) => {
-          const picked = cur.userAnswer === oi;
-          return (
-            <button
-              key={oi}
-              type="button"
-              onClick={() =>
-                setQuestions((all) => all.map((item, i) => (i === idx ? { ...item, userAnswer: oi } : item)))
-              }
-              style={{
-                flexShrink: 0,
-                textAlign: "left",
-                padding: "10px 12px",
-                borderRadius: 10,
-                border: picked ? "1px solid #a855f7" : "1px solid var(--border)",
-                background: picked ? "rgba(168,85,247,0.16)" : "var(--surface-2)",
-                color: "var(--text)",
-                fontSize: 12.5,
-                cursor: "pointer",
-                display: "flex",
-                gap: 6,
-              }}
-            >
-              <b>{String.fromCharCode(65 + oi)}.</b>
-              <span style={{ flex: 1 }}>
-                <MathText html={opt} />
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexShrink: 0 }}>
-        <button
-          type="button"
-          disabled={idx === 0}
-          onClick={() => setIdx((n) => Math.max(0, n - 1))}
-          className="sp-btn"
-          style={{ opacity: idx === 0 ? 0.4 : 1 }}
-        >
-          Previous
-        </button>
-        <div style={{ display: "flex", gap: 6 }}>
-          {idx < questions.length - 1 && (
-            <button type="button" onClick={() => setSubmitted(true)} className="sp-btn">
-              Submit Now
-            </button>
-          )}
-          {idx < questions.length - 1 ? (
-            <button type="button" onClick={() => setIdx((n) => n + 1)} className="sp-btn sp-btn-primary">
-              Next
-            </button>
-          ) : (
-            <button type="button" onClick={() => setSubmitted(true)} className="sp-btn sp-btn-primary">
-              Submit Quiz
-            </button>
-          )}
-        </div>
+      <small>{sources[source]} · {session.topic || videoTitle}</small>
+      <div className="practice-palette">
+        {questions.map((item, n) => <button key={n} aria-current={n === idx ? "step" : undefined}
+          ref={n === idx ? selectedNumber : undefined}
+          aria-label={`Question ${n+1}, ${item.userAnswer === undefined ? "unanswered" : "answered"}`}
+          className={item.userAnswer === undefined ? "" : "answered"}
+          onClick={() => {setSession({ ...session, idx: n }); setConfirmation(null);}}>{n+1}</button>)}
       </div>
     </div>
-  );
+    <div className="practice-scroll" ref={questionPane}>
+      {status}
+      <div className="practice-row">
+        {cur.examTitle && <small>{cur.examTitle}</small>}
+        <LectureJump q={cur} onSeek={onSeekTo}/>
+      </div>
+      <div className="practice-question"><MathText html={cur.question}/></div>
+      {cur.options.map((option, n) => <button key={n} className="practice-option"
+        aria-pressed={cur.userAnswer === n}
+        onClick={() => {
+          setConfirmation(null);
+          setSession({...session, questions: questions.map((q, j) => j === idx ?
+            {...q, userAnswer: q.userAnswer === n ? undefined : n} : q)});
+        }}><strong>{String.fromCharCode(65+n)}</strong><div><MathText html={option}/></div>
+      </button>)}
+      <small>Tap a selected option again to clear it.</small>
+    </div>
+    {confirmation ? <div className="practice-confirm">
+      <strong>{confirmation === "reset" ? "Discard this quiz and your answers?" :
+        `${skipped.length} unanswered. Submit them as skipped?`}</strong>
+      <div className="practice-actions">
+        <button onClick={() => setConfirmation(null)}>Keep practising</button>
+        <button className="practice-primary" onClick={() => confirmation === "reset" ? start(null) : submit()}>
+          {confirmation === "reset" ? "Discard quiz" : "Submit quiz"}
+        </button>
+      </div>
+    </div> : <div className="practice-actions">
+      <button disabled={idx === 0} onClick={() => setSession({...session,idx:idx-1})}>Previous</button>
+      <button disabled={questions.length === skipped.length} className={idx === questions.length - 1 ? "practice-primary" : ""}
+        onClick={() => skipped.length ? setConfirmation("submit") : submit()}>Submit</button>
+      {idx < questions.length - 1 && <button className="practice-primary" onClick={() => setSession({...session,idx:idx+1})}>Next</button>}
+    </div>}
+  </div>;
 }
