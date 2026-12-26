@@ -9,7 +9,7 @@ import "@/components/current-affairs/monthly.css";
 import "./general-awareness.css";
 
 export type Question = { id: string; q: string; o: string[]; a: number; y?: number; e?: string[]; gid?: string; es?: number };
-export type Block = { t: string; text: string; id?: string; rows?: string[][]; note?: string; caption?: string; alt?: string; asked?: number };
+export type Block = { t: string; text?: string; src?: string; id?: string; kind?: string; rows?: string[][]; note?: string; caption?: string; alt?: string; asked?: number };
 export type Section = { id: string; title: string; blocks: Block[]; one_line?: string; freq?: number };
 export type OneLiner = { q: string; a: string; r?: number; asked?: number; note?: string; gid?: string };
 export type Topic = { id: string; title: string; group: string; questions: Question[]; sections?: Section[]; one_liners?: OneLiner[] };
@@ -66,17 +66,26 @@ function cleanInline(text?: string): string {
   return (text || "").replace(/\*\*/g, "");
 }
 
+function formatted(text = "") {
+  return text.split(/(\*\*.+?\*\*)/g).map((part, i) =>
+    i % 2 ? <strong key={i}>{part.slice(2, -2)}</strong> : part
+  );
+}
+
 function LessonContent({ blocks }: { blocks: Block[] }) {
   return <div className="ga-lesson-body">
     {(blocks || []).map((b, i) => {
       if (b.t === "h3") return <h3 key={i}>{cleanInline(b.text)}</h3>;
-      if (b.t === "li") return <p key={i} className="ga-lesson-li">• {cleanInline(b.text)}</p>;
-      if (b.t === "callout") return <div key={i} className="ga-lesson-callout">{cleanInline(b.text)}</div>;
+      if (b.t === "li") return <p key={i} className="ga-lesson-li">{formatted(b.text)}{!!b.asked && <small> {b.asked}×</small>}</p>;
+      if (b.t === "callout") return <div key={i} className="ga-lesson-callout">{b.kind === "trap" && <strong>Trap · </strong>}{formatted(b.text)}</div>;
       if (b.t === "table" && b.rows?.length) return <table key={i} className="ga-lesson-table"><tbody>
         {b.rows.map((row, r) => <tr key={r}>{row.map((cell, c) => <td key={c}>{cleanInline(cell)}</td>)}</tr>)}
       </tbody></table>;
-      if (b.t === "image") return b.caption || b.alt ? <p key={i} className="spca-sub">{cleanInline(b.caption || b.alt)}</p> : null;
-      return <p key={i}>{cleanInline(b.text)}{b.note ? <small className="ga-block-note"> Note: {cleanInline(b.note)}</small> : null}</p>;
+      if (b.t === "image" && b.src) return <figure key={i} className="ga-lesson-fig">
+        <img src={b.src} alt={b.alt || b.caption || "Lesson illustration"} loading="lazy" />
+        {(b.caption || b.alt) && <figcaption>{cleanInline(b.caption || b.alt)}</figcaption>}
+      </figure>;
+      return <p key={i}>{formatted(b.text)}{b.note ? <small className="ga-block-note"> Note: {cleanInline(b.note)}</small> : null}</p>;
     })}
   </div>;
 }
@@ -85,7 +94,8 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
   const router = useRouter();
   const [subject, setSubject] = useState<SubjectData | null>(null);
   const [tab, setTab] = useState<"Theory" | "One-liners" | "Quiz">("Theory");
-  const [lessonIdx, setLessonIdx] = useState(0);
+  const [lessonIdx, setLessonIdx] = useState(-1);
+  const [askedOnly, setAskedOnly] = useState(false);
   const [hideAnswers, setHideAnswers] = useState(false);
   const [oneFilter, setOneFilter] = useState<"all" | "new" | "learnt">("all");
   const [learned, setLearned] = useState<Set<string>>(new Set());
@@ -119,7 +129,16 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
     if (!activeTopic) return;
     try { setLearned(new Set(JSON.parse(localStorage.getItem("sp_ga_learned_" + activeTopic.id) || "[]"))); }
     catch { setLearned(new Set()); }
-    setLessonIdx(0); setTab("Theory");
+    setTab("Theory");
+    function syncLesson() {
+      const match = /^#lesson-(\d+)$/.exec(window.location.hash);
+      const index = match ? Number(match[1]) - 1 : -1;
+      setLessonIdx(activeTopic?.sections?.[index] ? index : -1);
+      setAskedOnly(false);
+    }
+    syncLesson();
+    window.addEventListener("hashchange", syncLesson);
+    return () => window.removeEventListener("hashchange", syncLesson);
   }, [activeTopic]);
 
   function toggleLearned(gid: string) {
@@ -155,6 +174,47 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
     const sections = activeTopic.sections || [];
     const oneLiners = activeTopic.one_liners || [];
     const activeSection = sections[lessonIdx];
+    if (activeSection) {
+      const facts = activeSection.blocks.filter(b => b.t === "li");
+      const asked = facts.filter(b => b.asked);
+      const questions = activeTopic.questions.filter(q => (q.es || 0) >= 6);
+      return (
+        <article className="spca ga-reader" key={lessonIdx} ref={node => {
+          if (node && !node.dataset.opened) {
+            node.dataset.opened = "true";
+            node.scrollIntoView({ block: "start" });
+          }
+        }}>
+          <header className="ga-tools">
+            <button className="spca-btn" onClick={() => {
+              history.replaceState(history.state, "", location.pathname + location.search);
+              setLessonIdx(-1);
+              requestAnimationFrame(() => document.querySelectorAll<HTMLButtonElement>(".ga-lessons button")[lessonIdx]?.focus());
+            }}>← Lessons</button>
+            <b>Lesson {lessonIdx + 1}/{sections.length}</b>
+            {!!asked.length && <button className="spca-btn" aria-pressed={askedOnly}
+              onClick={() => setAskedOnly(!askedOnly)}>Asked only</button>}
+          </header>
+          <progress value={lessonIdx + 1} max={sections.length} aria-label="Lesson position" />
+          <p className="spca-sub">{activeTopic.title}</p>
+          <h1>{activeSection.title || "Lesson " + (lessonIdx + 1)}</h1>
+          <div className="ga-stats">
+            <span>{asked.length} asked facts</span>
+            <span>{lessonMinutes(activeSection)} min</span>
+            <span>{facts.length} facts</span>
+          </div>
+          {activeSection.one_line && <p className="spca-sub">{formatted(activeSection.one_line)}</p>}
+          <LessonContent blocks={askedOnly ? asked : activeSection.blocks} />
+          <footer className="ga-lesson-actions">
+            {lessonIdx > 0 && <a className="spca-btn" href={"#lesson-" + lessonIdx}>← Previous</a>}
+            {!!questions.length && <button className="spca-btn" onClick={() => launchTest(activeTopic.title + " · Practice", activeTopic.title, questions, 10)}>
+              Topic practice · {Math.min(10, questions.length)} questions
+            </button>}
+            {lessonIdx + 1 < sections.length && <a className="spca-btn gold" href={"#lesson-" + (lessonIdx + 2)}>Next lesson →</a>}
+          </footer>
+        </article>
+      );
+    }
     const totalMin = sections.reduce((n, s) => n + lessonMinutes(s), 0);
     return (
       <div className="spca">
@@ -178,7 +238,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
           <p className="spca-sub">{sections.length} lessons · {totalMin} min</p>
           <div className="ga-lessons">
             {sections.map((s, i) => (
-              <button key={s.id || i} type="button" className={"mmh-nav-card" + (lessonIdx === i ? " on" : "")} onClick={() => setLessonIdx(i)}>
+              <button key={s.id || i} type="button" className="mmh-nav-card" onClick={() => { window.location.hash = "lesson-" + (i + 1); }}>
                 <span className="ga-lesson-no">{i + 1}</span>
                 <span className="mmh-nc-body">
                   <span className="mmh-nc-title"><span>{s.title || "Lesson " + (i + 1)}</span></span>
@@ -188,18 +248,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
               </button>
             ))}
           </div>
-          {activeSection && <section className="spca-mcard ga-lesson-panel">
-            <h2>{activeSection.title || "Lesson " + (lessonIdx + 1)}</h2>
-            {activeSection.one_line && <p className="spca-sub">{cleanInline(activeSection.one_line)}</p>}
-            <LessonContent blocks={activeSection.blocks} />
-            <div className="ga-lesson-end">End of lesson</div>
-            <div className="ga-lesson-actions">
-              <button type="button" className="spca-btn gold" onClick={() => launchTest(activeSection.title + " · Lesson test", activeTopic.title, activeTopic.questions.filter(q => (q.es || 0) >= 6), 10)}>
-                Test this lesson · 10 questions →
-              </button>
-              {lessonIdx < sections.length - 1 && <button type="button" className="spca-btn" onClick={() => setLessonIdx(lessonIdx + 1)}>Next lesson ›</button>}
-            </div>
-          </section>}
+
         </>}
         {tab === "One-liners" && (() => {
           const sorted = [...oneLiners].sort((a, b) => (b.asked || 0) - (a.asked || 0));
