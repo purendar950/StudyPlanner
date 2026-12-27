@@ -1,5 +1,6 @@
 """Exercise real private packs using isolated test identities and no production accounts."""
 import asyncio
+from contextlib import closing
 import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -18,6 +19,18 @@ async def main():
     start=time.monotonic()
     path,stats=await asyncio.to_thread(bank_search.snapshot)
     print("Verified snapshot",stats,"bytes",path.stat().st_size,"cold seconds",round(time.monotonic()-start,2))
+    from app.routers.study_banks import BANKS
+    with closing(bank_search.connect(path)) as db:
+        sources = dict(db.execute("SELECT src, count(*) FROM questions GROUP BY src"))
+        expected = {"BANK-" + route.replace("/", "-") for route in BANKS if "/exam/" not in route}
+        assert expected.issubset(sources), "Missing a topic bank"
+        assert sum(sources.values()) == stats["rows"]
+        for board in ("ssc", "railway", "english", "ga"):
+            entries = [n for src,n in sources.items() if src.startswith(f"BANK-{board}-")]
+            print("Bank coverage",board,"sources",len(entries),"questions",sum(entries))
+            assert entries
+        print("Paper entries", sum(n for src,n in sources.items() if not src.startswith("BANK-")))
+        assert dict(db.execute("SELECT kind, count(*) FROM resources GROUP BY kind")) == stats["materials"]
     overrides.load_overrides=AsyncMock(return_value={})
     catalog_policy.db.select_all=AsyncMock(return_value=[])
     user=SimpleNamespace(id="test-only",active_pkgs=["all"],is_paid=True)
@@ -43,6 +56,8 @@ async def main():
         data=await material_search.search(user,material_search.MaterialQuery(query=query,kind=kind))
         print("Materials",kind,"hits",data["total"])
         assert data["items"] and all(x["url"].startswith("/") for x in data["items"])
+    hindi=await material_search.search(user,material_search.MaterialQuery(query="छूट",kind="formula"))
+    assert hindi["items"] and all(x["url"].endswith("#formulas") for x in hindi["items"])
     combined=await builder._assemble_mock(bp,user,builder.FindQuestionsReq(query="discount",includeMaterials=True,globalSearch=True,pageSize=2))
     assert combined["report"]["search"]["materials"]["total"]>0 and combined["report"]["totalMatched"]==2
     print("Combined search passed")
