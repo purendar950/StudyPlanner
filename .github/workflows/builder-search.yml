@@ -1,0 +1,26 @@
+name: Private builder search
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '12 4 * * *'
+  workflow_run:
+    workflows: ["RWA series sync", "MMH What's New Auto-Sync Cron"]
+    types: [completed]
+permissions:
+  contents: read
+concurrency: private-search
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install 'boto3>=1.36,<2'
+      - run: python -u scripts/build_search.py
+        env:
+          PYTHONPATH: apps/api
+          STRG_ACCESS_KEY_ID: ${{ secrets.STRG_ACCESS_KEY_ID }}
+          STRG_SECRET_ACCESS_KEY: ${{ secrets.STRG_SECRET_ACCESS_KEY }}
