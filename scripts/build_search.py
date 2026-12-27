@@ -10,6 +10,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from collections import Counter
 from functools import lru_cache
+from itertools import islice
 
 from check_strg import client
 from app.services.builder_matcher import question_has_diagram
@@ -202,31 +203,46 @@ def load_paper(tid):
     if rev and all(files.get(k)==v for k,v in json.loads(rev).items()):
         return tid,None
     return tid,read(papers[tid])
-with ThreadPoolExecutor(6) as readers:
-    for tid,doc in readers.map(load_paper,sorted(papers)):
-        if doc is None:
-            seen.add(tid)
-            continue
-        keys=[paper_key(k) for k in doc.get('pack_keys',[])]
-        if not keys or None in keys or not doc.get('sections'):
-            stats['unresolved']+=1
-            continue
-        packs=[read_pack(k) for k in keys]
-        items=[]
-        for sec,part in doc['sections'].items():
-            for pair in part if isinstance(part,list) else part['questions']:
-                lid,uid=str(pair[0]),str(pair[1])
-                q=next((p[uid] for p in packs if uid in p),None)
-                if not q:
-                    stats['missing_questions']+=1
+def prepared_papers():
+    # Bound decoded pack memory while overlapping network reads across papers.
+    banks=len(seen)
+    it=iter(sorted(papers))
+    with ThreadPoolExecutor(10) as readers:
+        while batch:=list(islice(it,24)):
+            pending={}
+            jobs=[]
+            for tid,doc in readers.map(load_paper,batch):
+                if doc is None:
+                    seen.add(tid)
                     continue
-                if len(pair)>4 and isinstance(pair[4],dict):
-                    q={**q,**pair[4]}
-                items.append((sec,lid,uid,q,'',''))
-        meta={k:v for k,v in doc.get('meta',{}).items() if k in ('id','type','catalogType','pkg','live_from')}
-        write_source(tid,json.dumps({k:files[k] for k in [papers[tid],*keys]}),meta,items)
-        if len(seen)%500==0:
-            print('Processed',len(seen))
+                keys=[paper_key(k) for k in doc.get('pack_keys',[])]
+                if not keys or None in keys or not doc.get('sections'):
+                    stats['unresolved']+=1
+                    continue
+                for key in keys:
+                    if key not in pending:
+                        pending[key]=readers.submit(read_pack,key)
+                jobs.append((tid,doc,keys))
+            for tid,doc,keys in jobs:
+                yield tid,doc,keys,[pending[k].result() for k in keys]
+            print('Papers checked',len(seen)-banks+stats['unresolved'],'of',len(papers))
+
+for tid,doc,keys,packs in prepared_papers():
+    items=[]
+    for sec,part in doc['sections'].items():
+        for pair in part if isinstance(part,list) else part['questions']:
+            lid,uid=str(pair[0]),str(pair[1])
+            q=next((p[uid] for p in packs if uid in p),None)
+            if not q:
+                stats['missing_questions']+=1
+                continue
+            if len(pair)>4 and isinstance(pair[4],dict):
+                q={**q,**pair[4]}
+            items.append((sec,lid,uid,q,'',''))
+    meta={k:v for k,v in doc.get('meta',{}).items() if k in ('id','type','catalogType','pkg','live_from')}
+    write_source(tid,json.dumps({k:files[k] for k in [papers[tid],*keys]}),meta,items)
+    if len(seen)%500==0:
+        print('Processed',len(seen))
 for tid in known.keys()-seen:
     db.execute('DELETE FROM sources WHERE id=?',(tid,))
     db.execute('DELETE FROM questions WHERE src=?',(tid,))
