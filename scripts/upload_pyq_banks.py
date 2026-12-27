@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import urlopen
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
+from botocore.exceptions import ClientError
 from check_strg import client
 
 s3 = client("https://s3.us-east-1.strg.net", "us-east-1", "STRG_ACCESS_KEY_ID", "STRG_SECRET_ACCESS_KEY")
@@ -26,14 +27,26 @@ def upload(job):
     else:
         assert hashlib.sha256(data).hexdigest() == path.name.split(".")[0]
     obj = dict(Bucket="studyplanner", Key="private/" + key)
-    s3.put_object(**obj, Body=data, ContentType="application/gzip", Metadata={"origin":"production"})
-    assert s3.get_object(**obj)["Body"].read() == data
     try:
-        with urlopen("https://s3.us-east-1.strg.net/studyplanner/" + obj["Key"], timeout=20):
-            raise RuntimeError("Anonymous access")
-    except HTTPError as exc:
-        if exc.code != 403:
+        response = s3.get_object(**obj)
+    except ClientError as exc:
+        if exc.response["ResponseMetadata"]["HTTPStatusCode"] != 404:
             raise
+        s3.put_object(**obj, Body=data, ContentType="application/gzip", Metadata={"origin":"production"})
+        response = s3.get_object(**obj)
+    assert response["Body"].read() == data
+    for attempt in range(4):
+        try:
+            with urlopen("https://s3.us-east-1.strg.net/studyplanner/" + obj["Key"], timeout=15):
+                raise RuntimeError("Anonymous access")
+        except HTTPError as exc:
+            if exc.code == 403:
+                return
+            if attempt == 3 or exc.code < 500:
+                raise
+        except (TimeoutError, URLError):
+            if attempt == 3:
+                raise
 
 
 assert len(files) == len(json.loads((out / "banks.json").read_text())) + 5
