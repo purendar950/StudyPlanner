@@ -65,6 +65,8 @@ def main():
                 if isinstance(exc, ClientError):
                     print(exc.operation_name, exc.response["Error"]["Code"], exc.response["ResponseMetadata"]["HTTPStatusCode"])
                     msg = exc.response["Error"].get("Message","").lower()
+                    import re
+                    print("Diagnostic", re.sub(r"[^a-z ,.:-]|[a-z]{19,}", "", msg[:180]))
                     print("Indicators", [s for s in ("checksum","chunk","header","signature","metadata","unsupported","encoding","length","quota","limit","content","billing","account","permission","credit","card","payment") if s in msg])
             return False
 
