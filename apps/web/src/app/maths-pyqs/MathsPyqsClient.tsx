@@ -123,50 +123,53 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
       </button>
     ))}
   </div>;
-  const crumb = <nav className="spca-crumb">
-    <Link href="/maths-pyqs" className="spca-linkbtn">Maths PYQs</Link> ›{" "}
-    {mode === "exam" || mode === "topic" ? (() => {
-      const base = mode === "exam" ? "/maths-pyqs/exam" : "/maths-pyqs/topic";
-      const label = mode === "exam" ? "Exam & Year-wise" : "Topic & Year-wise";
-      if (!nodeName) return <b>{label}</b>;
-      return <>
-        <Link href={base + boardLink(board)} className="spca-linkbtn">{label}</Link> ›{" "}
-        {year ? <><Link href={base + "/" + mpSlug(nodeName) + boardLink(board)} className="spca-linkbtn">{nodeName}</Link> › <b>{year}</b></> : <b>{nodeName}</b>}
-      </>;
-    })() : <b>Maths PYQs</b>}
-  </nav>;
-
   if (mode === "exam" || mode === "topic") {
-    const base = mode === "exam" ? "/maths-pyqs/exam" : "/maths-pyqs/topic";
-    const nodes = ((mode === "exam" ? bd?.examTree : bd?.topicTree) || []);
-    const list = nodes.filter(e => !nodeName && (!query.trim() || e.name.toLowerCase().includes(query.trim().toLowerCase())));
-    const node = nodeName ? nodes.find(e => mpSlug(e.name) === mpSlug(nodeName)) : null;
-    const yearNode = node && year ? node.years.find(y => mpSlug(y.year) === mpSlug(year)) : null;
+    const isExam = mode === "exam";
+    const base = isExam ? "/maths-pyqs/exam" : "/maths-pyqs/topic";
+    const roots = (isExam ? bd?.examTree : bd?.topicTree) || [];
+    type Root = { name: string; years?: { year: string; mocks: Mock[] }[]; exams?: { name: string; years: { year: string; mocks: Mock[] }[]; total: number; questions: number }[]; total: number; questions?: number };
+    const rootList = roots as Root[];
+    const rootName = isExam ? examName : topicName;
+    const rootNode = rootName ? rootList.find(e => mpSlug(e.name) === mpSlug(rootName)) : null;
+    const examNode = !isExam && examName ? rootNode?.exams?.find(e => mpSlug(e.name) === mpSlug(examName)) : null;
+    const yearNode = isExam ? rootNode?.years?.find(y => mpSlug(y.year) === mpSlug(year || ""))
+      : examNode?.years.find(y => mpSlug(y.year) === mpSlug(year || ""));
+    const crumbs: { label: string; href?: string }[] = [{ label: isExam ? "Exam & Year-wise" : "Topic & Year-wise", href: base + boardLink(board) }];
+    if (rootNode) crumbs.push({ label: rootNode.name, href: base + "/" + mpSlug(rootNode.name) + boardLink(board) });
+    if (examNode) crumbs.push({ label: examNode.name, href: base + "/" + mpSlug(rootNode!.name) + "/" + mpSlug(examNode.name) + boardLink(board) });
+    if (yearNode) crumbs.push({ label: yearNode.year });
+    const crumb = <nav className="spca-crumb">
+      <Link href="/maths-pyqs" className="spca-linkbtn">Maths PYQs</Link> ›{" "}
+      {crumbs.map((c, i) => <span key={i}>{i > 0 ? " › " : ""}{c.href && i < crumbs.length - 1
+        ? <Link href={c.href} className="spca-linkbtn">{c.label}</Link> : <b>{c.label}</b>}</span>)}
+    </nav>;
+    const title = yearNode ? yearNode.year : examNode ? examNode.name : rootNode ? rootNode.name : crumbs[0].label;
+    const sub = yearNode
+      ? `${yearNode.mocks.length} mock sets · ${yearNode.mocks.reduce((n, m) => n + m.ids.length, 0).toLocaleString()} PYQs`
+      : examNode ? `${examNode.years.length} years · ${examNode.questions.toLocaleString()} PYQs`
+      : rootNode ? isExam ? `${rootNode.years?.length || 0} years · ${rootNode.total.toLocaleString()} mock sets`
+          : `${rootNode.exams?.length || 0} exams (all years merged) · ${(rootNode.questions || 0).toLocaleString()} PYQs`
+      : `${rootList.length} ${isExam ? "exams" : "topics"} · ${rootList.reduce((n, e) => n + (e.questions || e.total), 0).toLocaleString()} ${isExam ? "mock sets" : "PYQs"}`;
     return <div className="spca">
       {crumb}
       <header className="spca-head">
-        <div>
-          <h1>{yearNode ? year : node ? node.name : mode === "exam" ? "Exam & Year-wise" : "Topic & Year-wise"}</h1>
-          <p className="spca-sub">{yearNode ? `${yearNode.mocks.length} mock sets · ${yearNode.mocks.reduce((n, m) => n + m.ids.length, 0).toLocaleString()} PYQs`
-            : node ? `${node.years.length} years · ${node.total.toLocaleString()} mock sets`
-            : `${nodes.length} ${mode === "exam" ? "exams" : "topics"} · ${nodes.reduce((n, e) => n + e.total, 0).toLocaleString()} mock sets`}</p>
-        </div>
+        <div><h1>{title}</h1><p className="spca-sub">{sub}</p></div>
         {yearNode && <div className="spca-ctrls">
-          <button type="button" className="spca-btn gold" onClick={() => askTest(nodeName + " · " + year, nodeName, qsOf(yearNode.mocks.flatMap(m => m.ids)))}>
+          <button type="button" className="spca-btn gold" onClick={() => askTest((examNode ? examNode.name + " · " : rootNode?.name + " · ") + yearNode.year, examNode?.name || rootNode?.name || "Maths", qsOf(yearNode.mocks.flatMap(m => m.ids)))}>
             Start year test (50 Qs) →
           </button>
         </div>}
       </header>
       {tabs}
-      {!node && <div className="spca-searchbar"><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={mode === "exam" ? "Search exams…" : "Search topics…"} aria-label="Search" /></div>}
+      {!rootNode && <div className="spca-searchbar"><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={isExam ? "Search exams…" : "Search topics…"} aria-label="Search" /></div>}
       {loading && <p className="spca-sub">Loading questions…</p>}
       {error && <p className="mp-err">{error}</p>}
       {yearNode ? (
         <div style={{ display: "grid", gap: 10 }}>
           {yearNode.mocks.map(m => (
             <div key={m.id} className="mmh-nav-card" role="button" tabIndex={0}
-              onClick={() => askTest(m.title, nodeName, qsOf(m.ids))}
-              onKeyDown={e => { if (e.key === "Enter") askTest(m.title, nodeName, qsOf(m.ids)); }}>
+              onClick={() => askTest(m.title, examNode?.name || rootNode?.name || "Maths", qsOf(m.ids))}
+              onKeyDown={e => { if (e.key === "Enter") askTest(m.title, examNode?.name || rootNode?.name || "Maths", qsOf(m.ids)); }}>
               <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
               <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{m.title}</span></span>
                 <span className="mmh-nc-meta">{[m.exam, m.ids.length + " PYQs", Math.max(5, Math.round(m.ids.length * 0.72)) + " Min"].filter(Boolean).join(" · ")}</span></span>
@@ -174,11 +177,11 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
             </div>
           ))}
         </div>
-      ) : node ? (
+      ) : examNode ? (
         <div className="ga-hcards">
-          {node.years.map(y => {
+          {examNode.years.map(y => {
             const n = y.mocks.reduce((a, m) => a + m.ids.length, 0);
-            return <Link key={y.year} href={base + "/" + mpSlug(node.name) + "/" + mpSlug(y.year) + boardLink(board)} className="mmh-nav-card">
+            return <Link key={y.year} href={base + "/" + mpSlug(rootNode!.name) + "/" + mpSlug(examNode.name) + "/" + mpSlug(y.year) + boardLink(board)} className="mmh-nav-card">
               <span className="mmh-ico-wrap mmh-ico-amber"><CalendarDays size={19} /></span>
               <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{y.year}</span></span>
                 <span className="mmh-nc-meta">{y.mocks.length} mock sets · {n.toLocaleString()} PYQs</span></span>
@@ -186,12 +189,33 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
             </Link>;
           })}
         </div>
+      ) : rootNode && isExam ? (
+        <div className="ga-hcards">
+          {(rootNode.years || []).map(y => {
+            const n = y.mocks.reduce((a, m) => a + m.ids.length, 0);
+            return <Link key={y.year} href={base + "/" + mpSlug(rootNode.name) + "/" + mpSlug(y.year) + boardLink(board)} className="mmh-nav-card">
+              <span className="mmh-ico-wrap mmh-ico-amber"><CalendarDays size={19} /></span>
+              <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{y.year}</span></span>
+                <span className="mmh-nc-meta">{y.mocks.length} mock sets · {n.toLocaleString()} PYQs</span></span>
+              <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
+            </Link>;
+          })}
+        </div>
+      ) : rootNode ? (
+        <div className="ga-hcards">
+          {(rootNode.exams || []).map(e => <Link key={e.name} href={base + "/" + mpSlug(rootNode.name) + "/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">
+            <span className="mmh-ico-wrap mmh-ico-blue"><BookOpen size={19} /></span>
+            <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{e.name}</span></span>
+              <span className="mmh-nc-meta">{e.years.length} years merged · {e.questions.toLocaleString()} PYQs</span></span>
+            <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
+          </Link>)}
+        </div>
       ) : (
         <div className="ga-hcards">
-          {list.map(e => <Link key={e.name} href={base + "/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">
-            <span className="mmh-ico-wrap mmh-ico-violet">{mode === "exam" ? <BookOpen size={19} /> : <Sparkles size={19} />}</span>
+          {rootList.filter(e => !query.trim() || e.name.toLowerCase().includes(query.trim().toLowerCase())).map(e => <Link key={e.name} href={base + "/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">
+            <span className="mmh-ico-wrap mmh-ico-violet">{isExam ? <BookOpen size={19} /> : <Sparkles size={19} />}</span>
             <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{e.name}</span><span className="mmh-nc-badge new">NEW</span></span>
-              <span className="mmh-nc-meta">{e.years.length} years · {e.total.toLocaleString()} mock sets</span></span>
+              <span className="mmh-nc-meta">{isExam ? `${e.years?.length || 0} years · ${e.total.toLocaleString()} mock sets` : `${e.exams?.length || 0} exams · ${(e.questions || 0).toLocaleString()} PYQs`}</span></span>
             <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
           </Link>)}
         </div>
