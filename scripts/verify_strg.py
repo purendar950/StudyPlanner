@@ -1,0 +1,47 @@
+"""Compare inventories and check a protected pack through the production Worker."""
+import hashlib
+import os
+import re
+import sys
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from migrate_strg import listing, clients, DEST
+
+
+def verify():
+    src, dst = clients()
+    actual = {o["Key"]: o for o in listing(dst, DEST)}
+    expected = {}
+    for scope in ("public", "private"):
+        bucket = os.environ["B2_" + scope.upper() + "_BUCKET"]
+        expected.update({scope + "/" + o["Key"]: o for o in listing(src, bucket)})
+    missing = expected.keys() - actual.keys()
+    extra = actual.keys() - expected.keys()
+    changed = [k for k in expected.keys() & actual.keys()
+               if any(expected[k][field] != actual[k][field] for field in ("Size", "ETag"))]
+    print("Inventory:", len(actual), "bytes", sum(o["Size"] for o in actual.values()),
+          "missing", len(missing), "extra", len(extra), "changed tags or sizes", len(changed))
+    if missing or changed or extra:
+        sys.exit(1)
+    key = next(k for k in actual if re.fullmatch("private/qb/indexed/[a-f0-9]{64}[.]json[.]gz", k))
+    url = "https://studyplanner-pack-cache.purendarchauhan70.workers.dev/" + key[len("private/"):]
+    for anonymous in (url, "https://s3.us-east-1.strg.net/studyplanner/" + key):
+        try:
+            with urlopen(anonymous, timeout=20):
+                sys.exit("Unexpected public access")
+        except HTTPError as e:
+            if e.code != 403:
+                raise
+    signed = dst.generate_presigned_url("get_object", Params={"Bucket": DEST, "Key": key}, ExpiresIn=90)
+    headers = {"Authorization": "Bearer " + os.environ["PACK_SECRET"], "X-Signed-Source": signed}
+    with urlopen(Request(url, headers=headers, method="POST"), timeout=30) as res:
+        if hashlib.sha256(res.read()).hexdigest() != key.split("/")[-1].split(".")[0]:
+            sys.exit("Worker hash mismatch")
+    print("Verified private delivery and denied anonymous requests")
+
+
+if __name__ == "__main__":
+    try:
+        verify()
+    except Exception as exc:
+        sys.exit(type(exc).__name__ + " " + str(getattr(exc, "code", "")))
