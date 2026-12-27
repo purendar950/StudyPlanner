@@ -43,9 +43,9 @@ def snapshot():
         return {"utc_day": _day, "instance": dict(_counts), "shared": get_settings().b2_shared_budget}
 
 
-def reserve():
+def reserve(*, fallback=False):
     s = get_settings()
-    if getattr(s, "strg_enabled", False):
+    if not fallback and getattr(s, "strg_enabled", False):
         record("strg_read")
         return
     route = feature.get()

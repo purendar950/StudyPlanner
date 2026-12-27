@@ -140,6 +140,12 @@ class BackblazeStorage:
         if self._client is None and getattr(settings, "strg_enabled", False):
             from .strg import Strg
             self._client = Strg(settings)
+            if settings.b2_key_id and settings.b2_application_key:
+                self._client.fallback = boto3.client(
+                    "s3", endpoint_url=settings.b2_endpoint, region_name=settings.b2_region,
+                    aws_access_key_id=settings.b2_key_id, aws_secret_access_key=settings.b2_application_key,
+                    config=Config(signature_version="s3v4", retries={"total_max_attempts": 1}),
+                )
         if self._client is None:
             self._client = boto3.client(
                 "s3",

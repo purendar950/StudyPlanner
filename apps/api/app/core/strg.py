@@ -1,10 +1,12 @@
 """Map the two application buckets into separate protected STRG prefixes."""
 import boto3
+from botocore.exceptions import ClientError
 from botocore.config import Config
 
 
 class Strg:
     def __init__(self, settings):
+        self.fallback = None
         self.scopes = {settings.b2_public_bucket: "public/", settings.b2_private_bucket: "private/"}
         if len(self.scopes) != 2:
             raise ValueError("Storage namespaces must differ")
@@ -22,7 +24,14 @@ class Strg:
         return {**args, "Bucket": "studyplanner", field: self.scopes[args["Bucket"]] + key}
 
     def get_object(self, **args):
-        return self.s3.get_object(**self.mapped(args))
+        try:
+            return self.s3.get_object(**self.mapped(args))
+        except ClientError as exc:
+            if self.fallback is None or exc.response["Error"]["Code"] not in ("NoSuchKey", "404"):
+                raise
+            from .read_budget import reserve
+            reserve(fallback=True)
+            return self.fallback.get_object(**args)
 
     def put_object(self, **args):
         return self.s3.put_object(**self.mapped(args))

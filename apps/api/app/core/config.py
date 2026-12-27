@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""
 
-    storage_origin: str = "b2"
+    storage_origin: str = "strg"
     strg_access_key_id: str = ""
     strg_secret_access_key: str = ""
     b2_endpoint: str = "https://s3.us-west-004.backblazeb2.com"

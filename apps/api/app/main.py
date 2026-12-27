@@ -142,7 +142,11 @@ async def health():
             checks["general_awareness"] = "ok" if manifest.startswith(b"\x1f\x8b") else "error"
         except Exception:
             checks["general_awareness"] = "error"
-        checks["b2"] = checks["general_awareness"]
+        if settings.strg_enabled:
+            checks.pop("b2", None)
+            checks["strg"] = checks["general_awareness"]
+        else:
+            checks["b2"] = checks["general_awareness"]
 
     if not settings.strg_enabled and settings.strg_access_key_id and settings.strg_secret_access_key:
         import asyncio

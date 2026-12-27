@@ -28,14 +28,14 @@ jobs:
         with:
           node-version: "20"
 
+      - run: python -m pip install 'boto3>=1.36,<2'
       - name: Sync RWA series
         env:
           RWA_LOGIN_ID: ${{ secrets.RWA_LOGIN_ID }}
           RWA_PASSWORD: ${{ secrets.RWA_PASSWORD }}
-          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
-          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
-          B2_PUBLIC_BUCKET: ${{ secrets.B2_PUBLIC_BUCKET }}
-          B2_PRIVATE_BUCKET: ${{ secrets.B2_PRIVATE_BUCKET }}
+          STORAGE_ORIGIN: strg
+          STRG_ACCESS_KEY_ID: ${{ secrets.STRG_ACCESS_KEY_ID }}
+          STRG_SECRET_ACCESS_KEY: ${{ secrets.STRG_SECRET_ACCESS_KEY }}
         run: python3 scripts/sync_rwa_series.py --upload
 
       - name: Rebuild catalog index
