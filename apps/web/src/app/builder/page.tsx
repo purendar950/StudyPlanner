@@ -88,6 +88,7 @@ interface SourceUsedItem {
 }
 
 interface GenerateReport {
+  resultPages?: {offset: number; nextOffset: number|null; total: number; coverage: {rows: number; papers: number; catalog: number}}[];
   totalRequested: number;
   totalMatched: number;
   totalPoolMatched?: number;
@@ -380,7 +381,7 @@ function AiBuilderInner() {
   };
 
   const generateFromBlueprint = useCallback(
-    async (bp: QuizBlueprint, broaden = false) => {
+    async (bp: QuizBlueprint, broaden = false, resultOffset = 0) => {
       setGenerating(true);
       setResult(null);
       setShowQPreview(false);
@@ -389,7 +390,7 @@ function AiBuilderInner() {
       try {
         const res = await apiJson<GenerateResponse>("/builder/generate", {
           method: "POST",
-          body: JSON.stringify({ ...bp, broadenIfShort: broaden }),
+          body: JSON.stringify({ ...bp, broadenIfShort: broaden, resultOffset, globalSearch: !broaden && bp.difficulty === "all" }),
         });
         setResult(res);
         if (res.status === "ready") {
@@ -659,7 +660,7 @@ function AiBuilderInner() {
                 disabled={busy}
                 onClick={() => applyQuickCount("all")}
               >
-                Up to 500 per section
+                All matches in sets
               </button>
               {(blueprint.excludedTests?.length || 0) > 0 && (
                 <button
@@ -675,6 +676,14 @@ function AiBuilderInner() {
             </div>
           )}
 
+          {result.report.resultPages?.length ? <div className="pyq-index-status">
+            <strong>{result.report.totalPoolMatched?.toLocaleString("en-IN")} matches across sections</strong>
+            <span>{result.report.resultPages[0].coverage.papers} of {result.report.resultPages[0].coverage.catalog} catalogue papers indexed · Includes eligible study banks</span>
+            {result.report.returnAll && <div className="pyq-links">
+              {result.report.resultPages[0].offset>0 && <button type="button" className="sp-btn" disabled={busy} onClick={()=>generateFromBlueprint(blueprint,false,Math.max(0,result.report.resultPages![0].offset-100))}>Previous set</button>}
+              {result.report.resultPages.some(p=>p.nextOffset!==null) && <button type="button" className="sp-btn" disabled={busy} onClick={()=>generateFromBlueprint(blueprint,false,result.report.resultPages![0].offset+100)}>Next set</button>}
+            </div>}
+          </div>:null}
           {/* Locked / Upgrade Notice for Free Users */}
           {result.report.lockedTestsCount > 0 && (
             <div className={`bld-lock-banner ${result.status === "locked" ? "is-hard" : ""}`}>
@@ -934,7 +943,7 @@ function AiBuilderInner() {
               <button type="button" className="pyq-link" onClick={clearSources}><RotateCcw size={14}/>Reset filters</button>
             </div>
             <a className="pyq-jump" href="#builder-summary">
-              {blueprint.returnAll ? "Up to 500 per section" : requested + " questions"} · {timeLabel}
+              {blueprint.returnAll ? "All matches in sets" : requested + " questions"} · {timeLabel}
               <span>Blueprint <ArrowRight size={14}/></span>
             </a>
             <div className="pyq-between pyq-source-head">
@@ -982,7 +991,7 @@ function AiBuilderInner() {
                   {facets?.subjects.map(sb => <option key={sb}>{sb}</option>)}
                 </select></label>
                 <label>Questions<input type="number" min={1} max={500} disabled={blueprint.returnAll}
-                  value={blueprint.returnAll ? 500 : s.count || ""} onBlur={() => { if (!s.count) updateSection(i, {count: 1}); }}
+                  value={blueprint.returnAll ? (blueprint.difficulty==="all"?100:500) : s.count || ""} onBlur={() => { if (!s.count) updateSection(i, {count: 1}); }}
                   onChange={e => updateSection(i, {count: Math.max(0, Math.min(500, Math.floor(Number(e.target.value))))})}/></label>
                 <button type="button" className="pyq-remove" disabled={blueprint.sections.length < 2}
                   aria-label={`Remove section ${i+1}`} onClick={() => removeSection(i)}><Trash2 size={16}/></button>
@@ -992,7 +1001,7 @@ function AiBuilderInner() {
                     onDraftEdit={clearResult} onChange={topics => updateSection(i, {topics})}/>
                 </div>
               </div>)}
-            <label className="pyq-check"><input type="checkbox" checked={!!blueprint.returnAll} onChange={e => change({returnAll:e.target.checked})}/>Use up to 500 matches per section</label>
+            <label className="pyq-check"><input type="checkbox" checked={!!blueprint.returnAll} onChange={e => change({returnAll:e.target.checked})}/>{blueprint.difficulty==="all"?"All matches · 100 per section per set":"Up to 500 matches per section"}</label>
           </section>
 
           <section className="sp-card pyq-box">
@@ -1021,7 +1030,7 @@ function AiBuilderInner() {
                     ...(key === "onlyMistakes" && e.target.checked && { excludeAttempted:false }),
                     ...(key === "excludeAttempted" && e.target.checked && { onlyMistakes:false })})}/>{label}</label>)}
             </div>
-            {blueprint.difficulty !== "all" && <p>Difficulty uses peer accuracy. Questions without a rating can still appear.</p>}
+            {blueprint.difficulty !== "all" && <p>Rated searches use the paper collection and peer accuracy. Questions without a rating can still appear.</p>}
           </section>
         </div>
 
@@ -1034,7 +1043,7 @@ function AiBuilderInner() {
             <label className="pyq-name">Test title<input value={blueprint.title} placeholder="My practice test" onChange={e => change({ title:e.target.value })}/></label>
             <div className="pyq-stats">
               <div className="pyq-ring" style={{background: ring}}>
-                <div><b><output aria-label="Requested questions">{blueprint.returnAll ? "Max" : requested}</output></b><small>{blueprint.returnAll ? "500 / section" : "Questions"}</small></div>
+                <div><b><output aria-label="Requested questions">{blueprint.returnAll ? "Max" : requested}</output></b><small>{blueprint.returnAll ? (blueprint.difficulty==="all"?"100 / set per section":"500 / section") : "Questions"}</small></div>
               </div>
               <div className="pyq-metrics">
                 <div><Clock3 size={16}/><div><small>Duration</small><b>{timeLabel}</b></div></div>
@@ -1043,7 +1052,7 @@ function AiBuilderInner() {
             </div>
             <div className="pyq-legend">
               {blueprint.sections.map((s,i) => <div key={i}>
-                <i style={{background:colors[i%colors.length]}}/>{s.name || s.subject}<b>{blueprint.returnAll ? "≤500" : s.count} Q</b>
+                <i style={{background:colors[i%colors.length]}}/>{s.name || s.subject}<b>{blueprint.returnAll ? (blueprint.difficulty==="all"?"≤100":"≤500") : s.count} Q</b>
               </div>)}
             </div>
             <dl>
@@ -1081,7 +1090,7 @@ function AiBuilderInner() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <b style={{ display: "block", fontSize: 13.5 }}>{pr.label}</b>
                   <small style={{ color: "var(--muted)", fontSize: 11.5 }}>
-                    {pr.blueprint.returnAll ? "Up to 500 per section" : pr.blueprint.sections.reduce((a, s) => a + s.count, 0) + " Qs"} ·{" "}
+                    {pr.blueprint.returnAll ? "All matches in sets" : pr.blueprint.sections.reduce((a, s) => a + s.count, 0) + " Qs"} ·{" "}
                     {pr.blueprint.exams.length ? pr.blueprint.exams.join(", ").toUpperCase() : "All Exams"}
                   </small>
                 </div>

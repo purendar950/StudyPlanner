@@ -6,9 +6,10 @@ import type { QuizQuestion } from "@/lib/types";
 import { MathText, pickImg, pickLang, pickQuestionHtml } from "@/components/MathText";
 
 type Exam = { id: string; label: string };
-type Mode = "similar" | "exact";
+type Mode = "similar" | "exact" | "pattern";
 type Hit = QuizQuestion & {
   matchType: "exact" | "similar";
+  repeatCount?: number;
   sourceTitle: string;
   sourceExam: string;
   sourceYear: string;
@@ -22,7 +23,7 @@ interface SearchResult {
     totalTestsMatched: number;
     lockedTestsCount: number;
     totalPoolMatched: number;
-    search: { exams: string[]; years: string[]; offset: number; previousOffset: number; nextOffset: number | null; batchSize: number; missingPacks: number };
+    search: { globalIndex?: boolean; total?: number; coverage?: { rows: number; papers: number; catalog: number }; exams: string[]; years: string[]; offset: number; previousOffset: number; nextOffset: number | null; batchSize: number; missingPacks: number };
   };
 }
 
@@ -35,6 +36,7 @@ function unpack(html: string) {
 }
 
 const samples = {
+  pattern: ["Find 20% of 500", "A shopkeeper offers a discount of 15%"],
   similar: ["A train crosses a platform", "Two successive discounts", "लाभ और हानि"],
   exact: ["price of sugar", "written by", "भारत का संविधान"],
 };
@@ -79,7 +81,7 @@ function QuestionCard({ hit, index, exam, lang, checked, onToggle }: {
       <div className="pyq-between">
         <label className="pyq-check">
           <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select question ${index}`}/>
-          Q{index} <span>{hit.matchType === "exact" ? "Exact wording" : "Similar"}</span>
+          Q{index} {(hit.repeatCount || 0)>1 && <span title="Matching entries including this question">×{hit.repeatCount}</span>} <span>{hit.matchType === "exact" ? "Exact wording" : "Similar"}</span>
         </label>
         <small>{[exam, hit.sourceYear !== "all" && hit.sourceYear, typeof hit.topic === "string" && hit.topic !== "Matches" && hit.topic].filter(Boolean).join(" · ")}</small>
       </div>
@@ -101,6 +103,10 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
 }) {
   const [mode, setMode] = useState<Mode>("similar");
   const [query, setQuery] = useState("");
+  const [source, setSource] = useState("");
+  const [groupPatterns,setGroupPatterns] = useState(false);
+  const [repeatedFirst,setRepeatedFirst] = useState(false);
+  const [pageSize,setPageSize] = useState(25);
   const [exam, setExam] = useState("");
   const [year, setYear] = useState("");
   const [lang, setLang] = useState<"en" | "hi">("en");
@@ -139,9 +145,9 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
         setStatus("Finding related wording…");
         concepts = await expandSearch(query.trim());
       }
-      setStatus("Searching papers…");
+      setStatus("Searching your question banks…");
       const res = await apiJson<SearchResult>("/builder/find", {
-        method: "POST", body: JSON.stringify({ query: query.trim(), mode, exam, year, concepts, offset: offset || 0 }),
+        method: "POST", body: JSON.stringify({ query: query.trim(), mode, exam, year, concepts, globalSearch: source !== "legacy", source: source === "legacy" ? "" : source, groupPatterns, repeatedFirst, pageSize, offset: offset || 0 }),
       });
       setTerms(concepts);
       setResult(res);
@@ -186,7 +192,7 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
     <form className="pyq-find-grid" onSubmit={e => { e.preventDefault(); void search(); }}>
       <section className="sp-card pyq-composer">
         <h2><Search size={21}/>Find a question</h2>
-        <p>Paste a fragment or describe the problem in English or Hindi.</p>
+        <p>Search by wording, topic or a numerical example in English or Hindi.</p>
         <div className="pyq-find-prompt">
           <textarea ref={field} aria-label="Search question text" rows={2} maxLength={600} disabled={busy}
             placeholder={mode === "exact" ? "Paste a few words in the original order…" : "Find questions where a train crosses a platform…"}
@@ -198,9 +204,9 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
             }}/>
           <div className="pyq-between">
             <div className="pyq-years">
-              {(["similar","exact"] as const).map(m => <button key={m} type="button" disabled={busy}
-                aria-pressed={mode === m} onClick={() => { reset(); setMode(m); }}>
-                {m === "exact" ? "Exact wording" : "Similar type"}
+              {(["similar","exact","pattern"] as const).map(m => <button key={m} type="button" disabled={busy}
+                aria-pressed={mode === m} onClick={() => { reset(); setMode(m); if (m==="pattern" && source==="legacy") setSource(""); }}>
+                {m === "exact" ? "Exact wording" : m === "pattern" ? "Same template" : "Similar type"}
               </button>)}
             </div>
             <button className="pyq-action" type="submit" disabled={busy || query.trim().length < 2}>
@@ -208,6 +214,7 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
             </button>
           </div>
         </div>
+        {mode === "pattern" && <p>Paste the complete question. Numbers can change while the words and operations stay in order.</p>}
         <div className="pyq-samples">
           {samples[mode].map(sample => <button type="button" key={sample} disabled={busy} onClick={() => {
             reset(); setQuery(sample); field.current?.focus();
@@ -216,24 +223,42 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
       </section>
       <section className="sp-card pyq-box pyq-find-scope">
         <h2>Search filters</h2>
+        <label>Source<select disabled={busy} value={source} onChange={e=>{reset();setSource(e.target.value)}}>
+          <option value="">All indexed sources</option><option value="papers">Exam papers</option>
+          <option value="ssc">SSC Maths</option><option value="railway">Railway Maths</option>
+          <option value="english">English PYQs</option><option value="ga">General Awareness</option>
+          {mode!=="pattern" && <option value="legacy">Other papers · batch search</option>}
+        </select></label>
         <label>Exam<select disabled={busy} value={exam} onChange={e => { reset(); setExam(e.target.value); }}>
           <option value="">All exams</option>{exams.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
         </select></label>
         <label>Year<select disabled={busy} value={year} onChange={e => { reset(); setYear(e.target.value); }}>
           <option value="">All years</option>{years.map(x => <option key={x}>{x}</option>)}
         </select></label>
+        {source!=="legacy" && <label>Results per page<select value={pageSize} disabled={busy} onChange={e=>{reset();setPageSize(Number(e.target.value))}}>
+          {[25,50,100].map(n=><option key={n}>{n}</option>)}</select></label>}
         {mode === "similar" ? <div>
           <label className="pyq-check"><input type="checkbox" disabled={busy} checked={useAi} onChange={e => {
             reset(); setUseAi(e.target.checked);
           }}/><Sparkles size={15}/>AI search</label>
           <small>{useAi ? `Sends your description to ${aiLabel} for related phrases.` : "Search with keywords only."}</small>
-        </div> : <small>Matches consecutive words in a question. AI is off.</small>}
+        </div> : <small>AI expansion is off for this search.</small>}
       </section>
     </form>
+    {source!=="legacy" && <section className="pyq-index-controls">
+      <div className="pyq-years">{["Unique questions","Group patterns"].map((label,i)=>
+        <button type="button" key={label} disabled={busy} aria-pressed={groupPatterns===Boolean(i)} onClick={()=>{reset();setGroupPatterns(Boolean(i))}}>{label}</button>)}</div>
+      <label className="pyq-check"><input type="checkbox" checked={repeatedFirst} disabled={busy} onChange={e=>{reset();setRepeatedFirst(e.target.checked)}}/>Most repeated first</label>
+    </section>}
     <div ref={results} className="pyq-find-results" aria-busy={busy}>
       {error && <div role="alert" className="pyq-error">{error}</div>}
       {status && <p role="status">{status}</p>}
       {result && report && page && <>
+        {page.coverage && <div className="pyq-index-status">
+          <strong>{page.coverage.rows.toLocaleString("en-IN")} indexed entries</strong>
+          <span>{page.coverage.papers.toLocaleString("en-IN")} of {page.coverage.catalog.toLocaleString("en-IN")} catalogue papers indexed · Pass filters apply</span>
+          {page.coverage.papers<page.coverage.catalog && <button className="pyq-link" disabled={busy} onClick={()=>{reset();setSource("legacy");if(mode==="pattern")setMode("similar")}}>Switch to paper-by-paper search</button>}
+        </div>}
         <div className="pyq-between">
           <h2>{hits.length === 0 ? "No matches in this batch" : hits.length === 1 ? "1 matching question" : `${hits.length} matching questions`}</h2>
           {hits.length > 0 && <div className="pyq-years">
@@ -243,9 +268,9 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
         </div>
         <p>
           {[...page.exams.map(nameFor), ...page.years].map(t => t + " · ")}
-          {page.batchSize ? `Papers ${page.offset + 1}–${page.offset + page.batchSize} of ${report.totalTestsMatched.toLocaleString("en-IN")} candidates` : "No candidate papers in this selection"}
-          {page.batchSize > 0 && ` · ${report.totalTestsScanned} loaded`}
-          {report.totalPoolMatched > hits.length && ` · Showing the best ${hits.length} of ${report.totalPoolMatched} matches`}
+          {page.globalIndex ? (page.total ? `Showing ${page.offset+1}–${page.offset+hits.length} of ${page.total.toLocaleString("en-IN")} ${groupPatterns?"patterns":"questions"}` : "No indexed matches") : page.batchSize ? `Papers ${page.offset + 1}–${page.offset + page.batchSize} of ${report.totalTestsMatched.toLocaleString("en-IN")} candidates` : "No candidate papers in this selection"}
+          {!page.globalIndex && page.batchSize > 0 && ` · ${report.totalTestsScanned} loaded`}
+          {!page.globalIndex && report.totalPoolMatched > hits.length && ` · Showing the best ${hits.length} of ${report.totalPoolMatched} matches`}
           {page.missingPacks > 0 && ` · ${page.missingPacks} question packs unavailable`}
           {report.lockedTestsCount > 0 && " · Pass restrictions apply"}
         </p>
@@ -253,7 +278,7 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
         {!hits.length && <p>Try a shorter phrase or change the exam or year.</p>}
         {hits.length > 0 && <div className="pyq-between pyq-find-actions">
           <button type="button" className="pyq-link" disabled={busy} onClick={() => select(selection.length === hits.length ? [] : hits.map(h => h.id))}>
-            {selection.length === hits.length ? "Clear selection" : "Select all"}
+            {selection.length === hits.length ? "Clear selection" : page.globalIndex ? "Select this page" : "Select all"}
           </button>
           <div className="pyq-links">
             <button type="button" className="sp-btn" disabled={busy || !selection.length || !!savedId} onClick={() => practice(true)}>
@@ -264,18 +289,21 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
             </button>
           </div>
         </div>}
-        {hits.map((q,i) => <QuestionCard key={`${page.offset}-${q.id}`} hit={q} lang={lang} index={i+1} exam={nameFor(q.sourceExam)}
+        {hits.map((q,i) => <QuestionCard key={`${page.offset}-${q.id}`} hit={q} lang={lang} index={i+1+(page.globalIndex?page.offset:0)} exam={nameFor(q.sourceExam)}
           checked={selection.includes(q.id)} onToggle={() => {
             if (!busy) select(selection.includes(q.id) ? selection.filter(x => x !== q.id) : [...selection,q.id]);
           }}/>)}
         {(page.offset > 0 || page.nextOffset !== null) && <div className="pyq-between pyq-find-pager">
-          <small>Changing batches clears your selection. Save a test to keep it.</small>
+          {page.globalIndex && page.total && <label>Result page <input type="number" min={1} max={Math.ceil(page.total/pageSize)} key={page.offset} defaultValue={1+Math.floor(page.offset/pageSize)} disabled={busy}
+            style={{width:80}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur()}}}
+            onBlur={e=>{const n=e.currentTarget.valueAsNumber; if(Number.isInteger(n)&&n>=1&&n<=Math.ceil((page.total||0)/pageSize)&&(n-1)*pageSize!==page.offset) search((n-1)*pageSize);else e.currentTarget.value=String(1+Math.floor(page.offset/pageSize))}}/> of {Math.ceil(page.total/pageSize)}</label>}
+          <small>Save this selection before changing pages.</small>
           <div className="pyq-links">
             {page.offset > 0 && <button type="button" className="sp-btn" disabled={busy} onClick={() => search(page.previousOffset)}>
-              <ArrowLeft size={15}/>Previous papers
+              <ArrowLeft size={15}/>{page.globalIndex?"Previous results":"Previous papers"}
             </button>}
             {page.nextOffset !== null && <button type="button" className="sp-btn" disabled={busy} onClick={() => search(page.nextOffset!)}>
-              Search next papers<ArrowRight size={15}/>
+              {page.globalIndex?"Next results":"Search next papers"}<ArrowRight size={15}/>
             </button>}
           </div>
         </div>}

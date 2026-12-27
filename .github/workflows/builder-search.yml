@@ -4,14 +4,14 @@ on:
   schedule:
     - cron: '12 4 * * *'
   workflow_run:
-    workflows: ["RWA series sync", "MMH What's New Auto-Sync Cron"]
+    workflows: ["Copy B2 to protected STRG", "RWA series sync", "MMH What's New Auto-Sync Cron"]
     types: [completed]
 permissions:
   contents: read
 concurrency: private-search
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.name == 'Copy B2 to protected STRG')
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:

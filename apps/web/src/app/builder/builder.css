@@ -294,3 +294,14 @@ html.dark-mode .pyq-check input { color-scheme: dark }
   .pyq-find-actions .sp-btn { padding-inline: 10px }
   .pyq-find-results { scroll-margin-top: 86px }
 }
+
+.pyq-index-controls, .pyq-index-status {
+  display:flex; align-items:center; flex-wrap:wrap; gap:12px 20px;
+  padding:14px 18px; border:1px solid var(--edge); border-radius:16px;
+  background:var(--surface); margin:14px 0;
+}
+.pyq-index-controls {justify-content:space-between}
+.pyq-index-status {font-size:13px; color:var(--quiet); background:var(--wash)}
+.pyq-index-status strong {color:var(--mint); font-size:15px}
+.pyq-index-status button {margin-left:auto}
+.pyq-find-prompt .pyq-years {flex-wrap:wrap}

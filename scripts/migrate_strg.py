@@ -35,7 +35,13 @@ def main():
     # Bound new B2 downloads. Resume existing uploads without reading B2.
     limit = int(os.getenv("COPY_LIMIT", "1500"))
     pending = [j for j in jobs if j[2] not in existing]
-    jobs = [j for j in jobs if j[2] in existing] + pending[:limit]
+    print("Missing before transfer", len(pending))
+    # Every uploaded object is verified immediately. Run the complete audit
+    # when all remaining objects fit into this batch.
+    existing_jobs = [j for j in jobs if j[2] in existing]
+    if len(pending) > limit:
+        existing_jobs = [j for j in existing_jobs if j[2].startswith("public/")][:1]
+    jobs = existing_jobs + pending[:limit]
     print("Remaining after batch", max(0, len(pending) - limit))
 
     def transfer(job):
