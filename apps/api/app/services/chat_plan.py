@@ -22,7 +22,7 @@ class Draft(BaseModel):
 class Turn(BaseModel):
     message: str = Field(min_length=1, max_length=600)
     draft: Draft | None = None
-    intent: Literal["auto", "quiz", "ask"] = "auto"
+    intent: Literal["auto", "quiz", "ask", "teacher", "progress"] = "auto"
 
 
 _QUIZ = re.compile(r"\b(?:quiz|mock(?: test)?|practice|test|drill|pyqs|questions|mcqs|sawal|sawaal|अभ्यास|क्विज़?|टेस्ट|सवाल|प्रश्न)\b")
@@ -47,6 +47,9 @@ _FILLER = re.compile(r"\b(?:please|give me|show me|find me|make me|make it|make 
 def plan(turn: Turn) -> tuple[str, Draft]:
     text = " ".join(turn.message.lower().translate(str.maketrans("०१२३४५६७८९", "0123456789")).split())
     previous = turn.draft
+    personal = re.fullmatch(r"(?:search|look in|find in|show|check) my (?:notes|courses)(?: for| about| on)?[ :]+(.+)", text)
+    if personal and turn.intent != "quiz":
+        return "personal", Draft(topic=personal[1].strip())
     count = _COUNT.search(text)
     # In "20 SSC CGL discount questions" the count is separated from the noun.
     # Don't consume percentages, amounts, exam years or a time limit as counts.

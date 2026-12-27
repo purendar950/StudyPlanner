@@ -7,7 +7,7 @@ import BuilderPage from "./page";
 
 vi.mock("@/lib/api", () => ({ apiJson: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => ({ id: "test" }) }));
-vi.mock("@/lib/ai-client", () => ({ loadAiConfig: () => ({}), getActiveProvider: () => null, getActiveBuiltinId: () => "pollinations", callAiChat: vi.fn() }));
+vi.mock("@/lib/ai-client", () => ({ formatAiMarkdown: (s: string) => s, loadAiConfig: () => ({}), getActiveProvider: () => null, getActiveBuiltinId: () => "pollinations", callAiChat: vi.fn() }));
 vi.mock("@/components/ai/AiSettingsModal", () => ({ AiSettingsModal: () => null }));
 vi.mock("@/components/ai/FreeAiProviderStrip", () => ({
   FreeAiProviderStrip: () => null, useAiShortLabel: () => "Test AI",

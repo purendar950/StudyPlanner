@@ -37,6 +37,7 @@ import { clearLocalAiConfig, syncAiConfigFromAccount } from "@/lib/ai-client";
 import type { UserProfile } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
 import { AiSettingsModal } from "./ai/AiSettingsModal";
+import { FloatingAskAI } from "./ai/FloatingAskAI";
 import { AiQuickMenu } from "./ai/AiQuickMenu";
 import { NotificationCenter } from "./NotificationCenter";
 import { OnboardingModal } from "./OnboardingModal";
@@ -746,6 +747,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <AuthModal open={authOpen} initialStage={authStage} initialMode={authMode} onClose={() => setAuthOpen(false)} />
+      {authChecked && profile?.id && !onboardingActive && !pathname?.startsWith("/admin") &&
+        <FloatingAskAI key={profile.id} pathname={pathname || "/"} aiLabel={aiShortLabel}
+          settingsOpen={aiSettingsOpen} onSettings={()=>setAiSettingsOpen(true)}/>}
       <OnboardingModal
         open={onboardingActive && Boolean(profile) && !hideShell}
         profile={profile}

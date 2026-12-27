@@ -15,7 +15,13 @@ export function useAiShortLabel(): string {
     const sync = () => setLabel(getActiveProviderShortLabel());
     sync();
     window.addEventListener("spAiConfigUpdated", sync);
-    return () => window.removeEventListener("spAiConfigUpdated", sync);
+    window.addEventListener("spProfileUpdated", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("spAiConfigUpdated", sync);
+      window.removeEventListener("spProfileUpdated", sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
   return label;
 }

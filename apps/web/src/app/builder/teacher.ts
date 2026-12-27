@@ -1,0 +1,96 @@
+import { callAiChat, getActiveBuiltinId, getActiveProvider, loadAiConfig, type ChatMsg } from "@/lib/ai-client";
+import { getLocalProfile } from "@/lib/supabase";
+
+export type Language = "Auto" | "English" | "Hindi" | "Hinglish";
+export type Style = "Step by step" | "Hints only" | "Check my work" | "Quick revision";
+export type TeacherTurn = { request: { message: string }; reply: string; teacherKey?: string };
+export type Progress = {
+  kind: "progress"; attempts: number; right: number; wrong: number; accuracy: number | null;
+  sections: { name: string; accuracy: number; right: number; wrong: number; skipped: number }[];
+};
+
+export const styles: Record<Style, string> = {
+  "Step by step": "Explain the idea in simple steps, then use a worked example. End with one short check for understanding. Wait for the student's answer before solving that check.",
+  "Hints only": "Give exactly one helpful hint at a time. Do not give the final answer or a worked solution. Ask the student for the next step and wait.",
+  "Check my work": "Check the student's reasoning. Identify the first incorrect step, explain why, then invite a retry. If they haven't shared their work, ask to see it.",
+  "Quick revision": "Give a short exam revision note with the key rule, a memory aid, a common trap and one recall question. If asked for a schedule, give a concrete time-boxed study plan.",
+};
+
+export function selectedModel() {
+  const cfg = loadAiConfig();
+  const provider = getActiveProvider(cfg) ?? getActiveBuiltinId(cfg);
+  if (!provider || (cfg.activeId && cfg.activeId !== "builtin" && cfg.activeId !== (typeof provider === "string" ? provider : provider.id))) {
+    throw new Error("Select an available AI provider in your account settings.");
+  }
+  // Keep follow-ups inside one provider thread. No keys or credentials in chat state.
+  const key = typeof provider === "string" ? provider : JSON.stringify([provider.id, provider.baseUrl, provider.model]);
+  return { provider, key };
+}
+
+export function teacherMessages(
+  entries: TeacherTurn[], message: string, key: string, style: Style, language: Language,
+): ChatMsg[] {
+  const history: ChatMsg[] = [];
+  // Never forward the library feed, quiz previews, progress records or other providers' replies.
+  for (let i = entries.length - 1; i >= 0 && history.length < 6 && entries[i].teacherKey === key; i--) {
+    history.unshift({ role: "user", content: entries[i].request.message },
+      { role: "assistant", content: entries[i].reply.slice(0, 1800) });
+  }
+  const lang = language === "Auto" ? "Match the student's language, including Hindi or Hinglish." : "Respond in "+language+".";
+  return [
+    { role: "system", content: [
+      "You are the student's personal exam teacher in StudyPlanner. "+lang,
+      styles[style],
+      "Be concise, supportive and accurate. Use under 200 words unless the student requests a longer answer.",
+      "Use plain text or simple Markdown. Show maths with \\( ... \\). Check arithmetic and units.",
+      "Ask for missing information. Never claim a fact came from a real exam, an account, or a database.",
+      "You cannot perform actions, start tests or access account data. Refer to Quiz for real PYQs.",
+    ].join(" ") },
+    ...history,
+    { role: "user", content: message },
+  ];
+}
+
+export async function callSelectedModel(model: ReturnType<typeof selectedModel>, owner: string, messages: ChatMsg[]) {
+  function checkSelection() {
+    if (!owner || getLocalProfile()?.id !== owner || selectedModel().key !== model.key) {
+      throw new Error("Your account or AI selection changed. Please send your message again.");
+    }
+  }
+  checkSelection();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const answer = await Promise.race([
+      callAiChat(messages, model.provider).catch(() => null),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 45000); }),
+    ]);
+    checkSelection();
+    if (!answer?.reply?.trim()) throw new Error("Your AI didn’t respond. Retry or check the provider in AI settings. Library search and quizzes still work.");
+    return answer;
+  } finally { clearTimeout(timer); }
+}
+
+export function asksForProgress(input: string) {
+  return /^(?:(?:show|check|review|analyse|analyze) )?(?:me )?(?:my )?(?:progress|performance|weak (?:areas|topics|sections)|recent results|weaknesses|what should i revise|meri progress|मेरी प्रगति)[.?!।]*$/i.test(input);
+}
+
+export function asksForTeacher(input: string) {
+  return /^(?:please |can you )?(?:teach me\b|explain\b|help me\b|solve\b|why\b|how (?:do|can|does|to)\b|check my (?:work|solution|answer)|give me a hint|(?:make|create) (?:me )?a (?:study|revision) plan|samjhao\b|समझाओ|सिखाओ)|(?:samjha(?:o| do)|समझाओ|समझा दो)[.?!।]*$/i.test(input);
+}
+
+export function asksForQuiz(input: string) {
+  return /\b(?:quiz|mock|practice|test|drill|pyqs|mcqs|sawaal|sawal)\b|\d+\s*(?:questions?|qs?\b)|(?:अभ्यास|क्विज़?|टेस्ट|सवाल|प्रश्न)/i.test(input);
+}
+
+export function asksForNotes(input: string) {
+  return /^(?:search|look in|find in|show|check) my (?:notes|courses)\b/i.test(input);
+}
+
+// Derive a suggested search topic only from a short user-supplied lesson request.
+// Never interpret the model's response as a command or a question-bank identifier.
+export function lessonTopic(input: string) {
+  const topic = input.match(/^(?:please )?(?:teach me|explain|help me understand|give me a 15-minute revision plan for) (.+)$/i)?.[1]
+    ?.split(/\s+(?:using|with|in (?:hindi|english|hinglish))\b/i)[0].trim().replace(/[.?!।]+$/, "");
+  if (!topic || topic.length > 65 || topic.split(/\s+/).length > 6 || /^(?:this|that|it|why|how|the answer)\b/i.test(topic)) return;
+  return topic;
+}

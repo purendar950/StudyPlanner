@@ -886,7 +886,7 @@ function AiBuilderInner() {
         <button type="button" aria-pressed={mode==="find"} disabled={busy} onClick={() => switchMode("find")}>
           <Search size={16}/>Find questions
         </button>
-        <button type="button" aria-pressed={mode==="chat"} disabled={busy} onClick={() => switchMode("chat")}>
+        <button type="button" data-open-study-chat aria-pressed={mode==="chat"} disabled={busy} onClick={() => switchMode("chat")}>
           <Sparkles size={16}/>Ask AI
         </button>
       </div>

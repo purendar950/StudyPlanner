@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
+from app.core.supabase_db import db
 from app.routers import builder
 from app.services import answer_access, bank_search, material_search, overrides
 from app.services.chat_plan import Turn, plan
@@ -156,11 +157,56 @@ async def ensure_study(user):
         raise HTTPException(403, "Study chat is paused during a timed test. Finish the test to continue.")
 
 
+async def recent_progress(user):
+    """Use scored totals only. Avoid opening manifests, question packs or answers."""
+    rows, _ = await db.select(
+        "attempts", select="correct,wrong,sections",
+        filters={"user_id": db.eq_(user.id), "status": "eq.completed"},
+        order="created_at.desc,at_no.desc", limit=10,
+    )
+
+    def count(value):
+        return value if type(value) is int and 0 <= value <= 2000 else 0
+
+    sections = {}
+    right = wrong = 0
+    for row in rows:
+        right += count(row.get("correct"))
+        wrong += count(row.get("wrong"))
+        if not isinstance(row.get("sections"), dict):
+            continue
+        for name, stats in row["sections"].items():
+            label = " ".join(name.split())[:80]
+            if not label or not isinstance(stats, dict):
+                continue
+            section = sections.setdefault(label.casefold(), dict(name=label, right=0, wrong=0, skipped=0))
+            section["right"] += count(stats.get("correct"))
+            section["wrong"] += count(stats.get("wrong"))
+            section["skipped"] += count(stats.get("unattempted"))
+    ranked = []
+    for section in sections.values():
+        attempted = section["right"] + section["wrong"]
+        if attempted:
+            section["accuracy"] = round(section["right"] * 100 / attempted, 1)
+            ranked.append(section)
+    # A single wrong answer is less informative than a repeatedly tested section.
+    ranked.sort(key=lambda s: (s["right"] + s["wrong"] < 3, s["accuracy"], -s["wrong"]))
+    return dict(kind="progress", attempts=len(rows), right=right, wrong=wrong,
+                accuracy=round(right * 100 / (right + wrong), 1) if right + wrong else None,
+                sections=ranked[:3])
+
+
 @router.post("/chat")
 async def chat(turn: Turn, response: Response, user: AuthUser = Depends(require_user)):
     response.headers["Cache-Control"] = "private, no-store"
     await enforce_rate_limit("builder_chat", user.id, limit=15, window_sec=60.0)
     await ensure_study(user)
+    if turn.intent == "teacher":
+        # Only the browser talks to the selected provider. Check the signed-in
+        # account and live exam lock first, even for a conversational follow-up.
+        return dict(kind="teacher", accountId=user.id)
+    if turn.intent == "progress":
+        return await recent_progress(user)
     kind, draft = plan(turn)
     if kind == "quiz":
         return await preview(user, draft)

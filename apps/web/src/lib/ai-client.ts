@@ -289,8 +289,8 @@ export function loadAiConfig(): AiConfigStore {
   try {
     const raw = localStorage.getItem(AI_CFG_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as AiConfigStore;
-      if (parsed && Array.isArray(parsed.providers)) {
+      const parsed = JSON.parse(raw) as AiConfigStore & { owner?: string };
+      if (parsed && Array.isArray(parsed.providers) && (!parsed.owner || parsed.owner === getLocalProfile()?.id)) {
         return sanitizeConfigStore(parsed);
       }
     }
@@ -299,6 +299,7 @@ export function loadAiConfig(): AiConfigStore {
 }
 
 let _cloudSyncTimer: number | null = null;
+let configRevision = 0;
 
 export async function saveAiConfigToAccount(cfg: AiConfigStore): Promise<{ ok: boolean; error?: string }> {
   if (typeof window === "undefined" || !getLocalProfile()) {
@@ -317,14 +318,19 @@ export async function saveAiConfigToAccount(cfg: AiConfigStore): Promise<{ ok: b
 }
 
 export async function syncAiConfigFromAccount(): Promise<AiConfigStore | null> {
-  if (typeof window === "undefined" || !getLocalProfile()) return null;
+  const owner = getLocalProfile()?.id;
+  if (typeof window === "undefined" || !owner) return null;
+  const revision = configRevision;
   try {
     const res = await apiJson<{ ok: boolean; config?: AiConfigStore | null }>("/ai/config");
+    if (owner !== getLocalProfile()?.id) return null;
+    if (revision !== configRevision || _cloudSyncTimer !== null) return loadAiConfig();
     const remote = res?.config ? sanitizeConfigStore(res.config) : null;
     const local = loadAiConfig();
 
-    if (!remote || (remote.providers.length === 0 && remote.activeId === "pollinations")) {
+    if (!remote) {
       if (local.providers.length > 0 || local.activeId !== "pollinations") {
+        writeLocalAiConfig(local);
         void saveAiConfigToAccount(local);
       }
       return local;
@@ -363,8 +369,7 @@ export async function syncAiConfigFromAccount(): Promise<AiConfigStore | null> {
     }
 
     const merged: AiConfigStore = sanitizeConfigStore({
-      activeId:
-        remote.activeId !== "pollinations" || byId.has(remote.activeId) ? remote.activeId : local.activeId,
+      activeId: remote.activeId,
       autoFallback: remote.autoFallback,
       providers: Array.from(byId.values()),
     });
@@ -383,13 +388,17 @@ function writeLocalAiConfig(cfg: AiConfigStore): void {
   if (typeof window === "undefined") return;
   try {
     const clean = sanitizeConfigStore(cfg);
-    localStorage.setItem(AI_CFG_KEY, JSON.stringify(clean));
+    configRevision++;
+    localStorage.setItem(AI_CFG_KEY, JSON.stringify({ ...clean, owner: getLocalProfile()?.id }));
     window.dispatchEvent(new Event("spAiConfigUpdated"));
   } catch {}
 }
 
 export function clearLocalAiConfig(): void {
   if (typeof window === "undefined") return;
+  if (_cloudSyncTimer !== null) window.clearTimeout(_cloudSyncTimer);
+  _cloudSyncTimer = null;
+  configRevision++;
   try {
     localStorage.removeItem(AI_CFG_KEY);
     window.dispatchEvent(new Event("spAiConfigUpdated"));
@@ -399,11 +408,12 @@ export function clearLocalAiConfig(): void {
 export function saveAiConfig(cfg: AiConfigStore, syncCloud = true): void {
   writeLocalAiConfig(cfg);
   if (syncCloud && typeof window !== "undefined" && getLocalProfile()) {
+    const owner = getLocalProfile()?.id;
     if (_cloudSyncTimer) window.clearTimeout(_cloudSyncTimer);
     const snapshot = sanitizeConfigStore(cfg);
     _cloudSyncTimer = window.setTimeout(() => {
       _cloudSyncTimer = null;
-      void saveAiConfigToAccount(snapshot);
+      if (owner && owner === getLocalProfile()?.id) void saveAiConfigToAccount(snapshot);
     }, 350);
   }
 }

@@ -113,3 +113,54 @@ async def test_preview_roundtrip(library, monkeypatch):
     assert filtered["available"] == 1 and filtered["manifest"]["sections"]["Matches"][0][1] == "1"
     library.active_pkgs = {"rrb"}
     assert not (await chat.chat(turn, Response(), library))["manifest"]
+
+
+@pytest.mark.anyio
+async def test_teacher_and_progress_are_scoped_and_blocked_during_a_test(library):
+    async def request(intent):
+        return await chat.chat(Turn(message="Check study access", intent=intent), Response(), library)
+
+    assert await request("teacher") == {"kind":"teacher", "accountId":"student"}
+    assert (await request("progress"))["accuracy"] is None
+    builder.db.select.return_value = ([{"resume_state":{"runMode":"cbt"}}], None)
+    for intent in ["teacher", "progress"]:
+        with pytest.raises(HTTPException) as exc:
+            await request(intent)
+        assert exc.value.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_progress_only_counts_scored_answers_and_never_opens_packs(library):
+    rows = [
+        dict(correct=5, wrong=2, sections={
+            "Maths":dict(correct=3, wrong=1, unattempted=4),
+            "English":dict(correct=2, wrong=0), "Reasoning":dict(correct=0, wrong=1),
+        }),
+        dict(correct=3, wrong=3, sections={
+            "MATHS":dict(correct=1, wrong=3), "English":dict(correct=2, wrong=0),
+        }),
+    ]
+    builder.db.select.side_effect = [([], None), (rows, None)]
+    response = Response()
+    result = await chat.chat(Turn(message="Review my progress", intent="progress"), response, library)
+    assert response.headers["Cache-Control"] == "private, no-store"
+    query = builder.db.select.await_args
+    assert query.args == ("attempts",)
+    assert query.kwargs["filters"] == {"user_id":"eq.student", "status":"eq.completed"}
+    assert query.kwargs["select"] == "correct,wrong,sections" and query.kwargs["limit"] == 10
+    assert result["attempts"] == 2 and result["accuracy"] == 61.5
+    assert result["sections"][0] == dict(name="Maths", right=4, wrong=4, skipped=4, accuracy=50)
+    assert result["sections"][-1]["name"] == "Reasoning"
+    builder.b2_storage.get_json.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_find_my_notes_only_uses_personal_search(library, monkeypatch):
+    notes = AsyncMock(return_value={"items":[dict(kind="note", text="Class notes", url="/courses/my-course")]})
+    monkeypatch.setattr(chat.material_search, "search", notes)
+    result = await chat.chat(Turn(message="Search my notes for discount"), Response(), library)
+    assert result["cards"][0]["kind"] == "note"
+    assert notes.await_args.args[0] is library
+    req = notes.await_args.args[1]
+    assert (req.kind, req.query) == ("personal","discount")
+    builder._get_catalog_index.assert_not_awaited()
