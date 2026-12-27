@@ -30,7 +30,7 @@ _cache = None
 def snapshot():
     global _cache
     with _lock:
-        if _cache and _cache[0] > time.monotonic():
+        if _cache and _cache[0] > time.monotonic() and _cache[1].is_file():
             return _cache[1:]
         client = b2_storage._get_client()
         bucket = get_settings().b2_private_bucket
@@ -54,19 +54,27 @@ def snapshot():
                     return body.read()
 
             checksum = hashlib.sha256()
+            with ThreadPoolExecutor(8) as workers:
+                blocks = list(workers.map(fetch, range(0, size, chunk)))
+            for block in blocks:
+                checksum.update(block)
+            if checksum.hexdigest() != digest:
+                raise ValueError("Invalid search catalogue")
+            # A single snapshot is ~400 MiB. Verify the new compressed bytes before
+            # evicting the expired file, then expand only one copy on local disk.
+            # Already-open read-only SQLite connections retain their file handles.
+            if _cache and _cache[1] != path:
+                _cache[1].unlink(missing_ok=True)
+                _cache = None
             with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
                 try:
                     inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
-                    with ThreadPoolExecutor(8) as workers:
-                        for block in workers.map(fetch, range(0, size, chunk)):
-                            checksum.update(block)
-                            for pos in range(0, len(block), 65536):
-                                out.write(inflater.decompress(block[pos:pos+65536]))
+                    for block in blocks:
+                        for pos in range(0, len(block), 65536):
+                            out.write(inflater.decompress(block[pos:pos+65536]))
                     out.write(inflater.flush())
                     if not inflater.eof:
                         raise ValueError("Truncated search catalogue")
-                    if checksum.hexdigest() != digest:
-                        raise ValueError("Invalid search catalogue")
                     out.flush()
                     os.replace(out.name, path)
                 finally:

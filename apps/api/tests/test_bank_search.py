@@ -1,13 +1,52 @@
 import asyncio
 import gzip
 import hashlib
+import io
 import json
 import sqlite3
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
+
 from app.routers import builder
 from app.services import bank_search, overrides
+
+
+def test_snapshot_refresh_verifies_before_replacing_one_local_copy(monkeypatch, tmp_path):
+    old = tmp_path / "old.sqlite"
+    old.write_bytes(b"old")
+    payload = gzip.compress(b"new snapshot")
+    digest = hashlib.sha256(payload).hexdigest()
+    pointer = {"digest": digest, "schema": 1, "stats": {"rows": 7}}
+    data = bytes(len(payload))
+
+    def get_object(**params):
+        if params["Key"] == "search/current.json":
+            return {"Body": io.BytesIO(json.dumps(pointer).encode())}
+        start, end = map(int, params["Range"][6:].split("-"))
+        block = data[start:end+1]
+        return {"Body": io.BytesIO(block), "ContentLength": len(block)}
+
+    client = SimpleNamespace(get_object=get_object, mapped=lambda args: args,
+                             s3=SimpleNamespace(head_object=lambda **kw: {"ContentLength": len(data)}))
+    monkeypatch.setattr(bank_search.b2_storage, "_get_client", lambda: client)
+    monkeypatch.setattr(bank_search.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(bank_search, "_cache", (0, old, {}))
+    with pytest.raises(ValueError, match="Invalid search catalogue"):
+        bank_search.snapshot()
+    assert old.read_bytes() == b"old"
+    data = payload
+    create_file = bank_search.tempfile.NamedTemporaryFile
+
+    def check_space(**kwargs):
+        assert not old.exists()
+        return create_file(**kwargs)
+
+    monkeypatch.setattr(bank_search.tempfile, "NamedTemporaryFile", check_space)
+    path, stats = bank_search.snapshot()
+    assert path.read_bytes() == b"new snapshot" and stats == pointer["stats"]
+    assert bank_search.snapshot() == (path, stats)
 
 
 def test_question_paging_and_boundaries(monkeypatch, tmp_path):
