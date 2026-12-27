@@ -18,7 +18,7 @@ from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.core.supabase_db import db
 
-DEFAULT_PUBLIC_CDN_BASE = "https://cdn.jsdelivr.net/gh/purendar950/StudyPlanner@main/b2-seed/public"
+DEFAULT_PUBLIC_CDN_BASE = ""  # Only use an explicitly configured external mirror.
 _CACHE_LOCK = Lock()
 _MEM_CACHE: dict[str, tuple[float, Any]] = {}
 _MAX_CACHE_ITEMS = 400

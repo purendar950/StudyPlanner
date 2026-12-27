@@ -55,8 +55,3 @@ jobs:
           fi
           git commit -m "chore(catalog): sync new RWA COP mocks"
           git push
-
-      - name: Purge jsDelivr cache
-        run: |
-          curl -sS "https://purge.jsdelivr.net/gh/purendar950/StudyPlanner@main/b2-seed/public/catalog/v2/rwa-cop-data.json" || true
-          curl -sS "https://purge.jsdelivr.net/gh/purendar950/StudyPlanner@main/b2-seed/public/catalog/v2/cop.json" || true
