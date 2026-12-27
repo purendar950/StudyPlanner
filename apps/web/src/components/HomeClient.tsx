@@ -77,6 +77,15 @@ const DEFAULT_FEATURED: FeaturedCardItem[] = [
     href: "/english-pyqs",
     tone: "violet",
   },
+  {
+    id: "maths-pyqs-tool",
+    title: "MATHS PYQS (SSC · RAILWAY)",
+    subtitle: "Exam & Year-wise · Topic & Year-wise · PYQs with solutions",
+    icon: "calculator",
+    badge: "NEW",
+    href: "/maths-pyqs",
+    tone: "teal",
+  },
 ];
 
 function mergeFeaturedCards(apiCards: FeaturedCardItem[]): FeaturedCardItem[] {

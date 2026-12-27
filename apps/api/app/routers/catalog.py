@@ -74,6 +74,17 @@ DEFAULT_FEATURED_CARDS = {
             "comingSoon": False,
             "hidden": False,
         },
+        {
+            "id": "maths-pyqs-tool",
+            "title": "MATHS PYQS (SSC · RAILWAY)",
+            "subtitle": "Exam & Year-wise · Topic & Year-wise · PYQs with solutions",
+            "icon": "calculator",
+            "badge": "NEW",
+            "href": "/maths-pyqs",
+            "tone": "teal",
+            "comingSoon": False,
+            "hidden": False,
+        },
     ]
 }
 

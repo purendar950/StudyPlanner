@@ -54,6 +54,17 @@
       "tone": "violet",
       "comingSoon": false,
       "hidden": false
+    },
+    {
+      "id": "maths-pyqs-tool",
+      "title": "MATHS PYQS (SSC · RAILWAY)",
+      "subtitle": "Exam & Year-wise · Topic & Year-wise · PYQs with solutions",
+      "icon": "calculator",
+      "badge": "NEW",
+      "href": "/maths-pyqs",
+      "tone": "teal",
+      "comingSoon": false,
+      "hidden": false
     }
   ]
 }
