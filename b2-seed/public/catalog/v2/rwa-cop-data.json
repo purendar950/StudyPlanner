@@ -10,34 +10,7 @@
    "title": "2026",
    "view": "chips",
    "unit": "months",
-   "config": {
-    "sections": [
-     {
-      "id": "COMPUTER",
-      "name": "Computer",
-      "backendName": "Computer",
-      "qs": 80,
-      "time": "60 Min",
-      "marks": 100.0
-     },
-     {
-      "id": "GA",
-      "name": "General Awareness",
-      "backendName": "General Awareness",
-      "qs": 40,
-      "time": "30 Min",
-      "marks": 50.0
-     },
-     {
-      "id": "REASONING",
-      "name": "Mental Reasoning and Intelligence",
-      "backendName": "Mental Reasoning and Intelligence",
-      "qs": 40,
-      "time": "30 Min",
-      "marks": 50.0
-     }
-    ]
-   },
+   "config": {},
    "children": [
     {
      "id": "2026-12",
@@ -47,6 +20,16 @@
        "label": "DEC 2026",
        "kind": "full",
        "items": [
+        {
+         "id": "2936641",
+         "title": "UP Police Computer Operator (27 December 2026)",
+         "type": "free",
+         "releaseDate": "",
+         "qs": 160,
+         "time": "120 Min",
+         "marks": 200.0,
+         "pkg": "cop"
+        },
         {
          "id": "2934902",
          "title": "UP Police Computer Operator (13 December 2026)",
