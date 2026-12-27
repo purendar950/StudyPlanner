@@ -41,23 +41,25 @@ def snapshot():
         if not path.exists():
             key = "search/" + digest + ".sqlite.gz"
             stream = client.get_object(Bucket=bucket, Key=key)["Body"]
-            with tempfile.TemporaryFile() as compressed:
-                checksum = hashlib.sha256()
-                for block in stream.iter_chunks(1024 * 1024):
-                    checksum.update(block)
-                    compressed.write(block)
-                if checksum.hexdigest() != digest:
-                    raise ValueError("Invalid search catalogue")
-                compressed.seek(0)
-                with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
-                    try:
-                        with gzip.GzipFile(fileobj=compressed) as src:
-                            while block := src.read(1024 * 1024):
-                                out.write(block)
-                        out.flush()
-                        os.replace(out.name, path)
-                    finally:
-                        Path(out.name).unlink(missing_ok=True)
+            checksum = hashlib.sha256()
+
+            class Reader:
+                def read(self, size=-1):
+                    data = stream.read(size)
+                    checksum.update(data)
+                    return data
+
+            with closing(stream), tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
+                try:
+                    with gzip.GzipFile(fileobj=Reader(), mode="rb") as src:
+                        while block := src.read(1024 * 1024):
+                            out.write(block)
+                    if checksum.hexdigest() != digest:
+                        raise ValueError("Invalid search catalogue")
+                    out.flush()
+                    os.replace(out.name, path)
+                finally:
+                    Path(out.name).unlink(missing_ok=True)
         if _cache and _cache[1] != path:
             _cache[1].unlink(missing_ok=True)
         _cache = (time.monotonic()+600, path, info["stats"])
