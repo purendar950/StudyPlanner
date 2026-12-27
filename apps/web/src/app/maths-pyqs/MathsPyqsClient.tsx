@@ -10,10 +10,10 @@ import "@/components/current-affairs/monthly.css";
 import "./maths-pyqs.css";
 
 type Q = { id: string; q: string; o: string[]; a: number; s?: string; e?: string; y?: string; chap?: string; topic?: string };
-type Mock = { id: string; title: string; ids: string[] };
+type Mock = { id: string; title: string; ids: string[]; exam?: string };
 type ExamNode = { name: string; total: number; years: { year: string; mocks: Mock[] }[] };
 type TopicGroup = { name: string; year: string; ids: string[] };
-type BoardData = { examTree: ExamNode[]; exam: TopicGroup[]; topic: TopicGroup[]; questions: Record<string, Q> };
+type BoardData = { examTree: ExamNode[]; topicTree: ExamNode[]; exam: TopicGroup[]; topic: TopicGroup[]; questions: Record<string, Q> };
 
 export function mpSlug(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -35,7 +35,8 @@ function buildQuiz(title: string, section: string, questions: Q[]): AssembledQui
     sections: { [section]: list } };
 }
 
-export function MathsPyqsClient({ mode, examName, year }: { mode?: "exam" | "topic"; examName?: string; year?: string } = {}) {
+export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "exam" | "topic"; examName?: string; topicName?: string; year?: string } = {}) {
+  const nodeName = examName || topicName || "";
   const router = useRouter();
   const [board, setBoard] = useState<"ssc" | "railway">("ssc");
   const [data, setData] = useState<Record<string, BoardData>>({});
@@ -124,68 +125,73 @@ export function MathsPyqsClient({ mode, examName, year }: { mode?: "exam" | "top
   </div>;
   const crumb = <nav className="spca-crumb">
     <Link href="/maths-pyqs" className="spca-linkbtn">Maths PYQs</Link> ›{" "}
-    {mode === "exam" ? (
-      examName ? <>
-        <Link href={"/maths-pyqs/exam" + boardLink(board)} className="spca-linkbtn">Exam &amp; Year-wise</Link> ›{" "}
-        {year ? <><Link href={"/maths-pyqs/exam/" + mpSlug(examName) + boardLink(board)} className="spca-linkbtn">{examName}</Link> › <b>{year}</b></> : <b>{examName}</b>}
-      </> : <b>Exam &amp; Year-wise</b>
-    ) : <b>Topic &amp; Year-wise</b>}
+    {mode === "exam" || mode === "topic" ? (() => {
+      const base = mode === "exam" ? "/maths-pyqs/exam" : "/maths-pyqs/topic";
+      const label = mode === "exam" ? "Exam & Year-wise" : "Topic & Year-wise";
+      if (!nodeName) return <b>{label}</b>;
+      return <>
+        <Link href={base + boardLink(board)} className="spca-linkbtn">{label}</Link> ›{" "}
+        {year ? <><Link href={base + "/" + mpSlug(nodeName) + boardLink(board)} className="spca-linkbtn">{nodeName}</Link> › <b>{year}</b></> : <b>{nodeName}</b>}
+      </>;
+    })() : <b>Maths PYQs</b>}
   </nav>;
 
-  if (mode === "exam") {
-    const exams = (bd?.examTree || []).filter(e => !query.trim() || e.name.toLowerCase().includes(query.trim().toLowerCase()));
-    const examNode = examName ? bd?.examTree.find(e => mpSlug(e.name) === mpSlug(examName)) : null;
-    const yearNode = examNode && year ? examNode.years.find(y => mpSlug(y.year) === mpSlug(year)) : null;
+  if (mode === "exam" || mode === "topic") {
+    const base = mode === "exam" ? "/maths-pyqs/exam" : "/maths-pyqs/topic";
+    const nodes = ((mode === "exam" ? bd?.examTree : bd?.topicTree) || []);
+    const list = nodes.filter(e => !nodeName && (!query.trim() || e.name.toLowerCase().includes(query.trim().toLowerCase())));
+    const node = nodeName ? nodes.find(e => mpSlug(e.name) === mpSlug(nodeName)) : null;
+    const yearNode = node && year ? node.years.find(y => mpSlug(y.year) === mpSlug(year)) : null;
     return <div className="spca">
       {crumb}
       <header className="spca-head">
         <div>
-          <h1>{yearNode ? year : examNode ? examName : "Exam & Year-wise"}</h1>
-          <p className="spca-sub">{yearNode ? `${yearNode.mocks.length} mocks · ${yearNode.mocks.reduce((n, m) => n + m.ids.length, 0).toLocaleString()} PYQs`
-            : examNode ? `${examNode.years.length} years · ${examNode.total.toLocaleString()} mocks`
-            : `${bd?.examTree.length || 0} exams · ${bd?.examTree.reduce((n, e) => n + e.total, 0).toLocaleString()} mocks`}</p>
+          <h1>{yearNode ? year : node ? node.name : mode === "exam" ? "Exam & Year-wise" : "Topic & Year-wise"}</h1>
+          <p className="spca-sub">{yearNode ? `${yearNode.mocks.length} mock sets · ${yearNode.mocks.reduce((n, m) => n + m.ids.length, 0).toLocaleString()} PYQs`
+            : node ? `${node.years.length} years · ${node.total.toLocaleString()} mock sets`
+            : `${nodes.length} ${mode === "exam" ? "exams" : "topics"} · ${nodes.reduce((n, e) => n + e.total, 0).toLocaleString()} mock sets`}</p>
         </div>
         {yearNode && <div className="spca-ctrls">
-          <button type="button" className="spca-btn gold" onClick={() => askTest(examName + " · " + year, examName || "Maths", qsOf(yearNode.mocks.flatMap(m => m.ids)))}>
+          <button type="button" className="spca-btn gold" onClick={() => askTest(nodeName + " · " + year, nodeName, qsOf(yearNode.mocks.flatMap(m => m.ids)))}>
             Start year test (50 Qs) →
           </button>
         </div>}
       </header>
       {tabs}
-      {!examNode && <div className="spca-searchbar"><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search exams…" aria-label="Search exams" /></div>}
+      {!node && <div className="spca-searchbar"><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={mode === "exam" ? "Search exams…" : "Search topics…"} aria-label="Search" /></div>}
       {loading && <p className="spca-sub">Loading questions…</p>}
       {error && <p className="mp-err">{error}</p>}
       {yearNode ? (
         <div style={{ display: "grid", gap: 10 }}>
           {yearNode.mocks.map(m => (
             <div key={m.id} className="mmh-nav-card" role="button" tabIndex={0}
-              onClick={() => askTest(m.title, examName || "Maths", qsOf(m.ids))}
-              onKeyDown={e => { if (e.key === "Enter") askTest(m.title, examName || "Maths", qsOf(m.ids)); }}>
+              onClick={() => askTest(m.title, nodeName, qsOf(m.ids))}
+              onKeyDown={e => { if (e.key === "Enter") askTest(m.title, nodeName, qsOf(m.ids)); }}>
               <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
               <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{m.title}</span></span>
-                <span className="mmh-nc-meta">{m.ids.length} PYQs · {Math.max(5, Math.round(m.ids.length * 0.72))} Min</span></span>
+                <span className="mmh-nc-meta">{[m.exam, m.ids.length + " PYQs", Math.max(5, Math.round(m.ids.length * 0.72)) + " Min"].filter(Boolean).join(" · ")}</span></span>
               <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
             </div>
           ))}
         </div>
-      ) : examNode ? (
+      ) : node ? (
         <div className="ga-hcards">
-          {examNode.years.map(y => {
+          {node.years.map(y => {
             const n = y.mocks.reduce((a, m) => a + m.ids.length, 0);
-            return <Link key={y.year} href={"/maths-pyqs/exam/" + mpSlug(examNode.name) + "/" + mpSlug(y.year) + boardLink(board)} className="mmh-nav-card">
+            return <Link key={y.year} href={base + "/" + mpSlug(node.name) + "/" + mpSlug(y.year) + boardLink(board)} className="mmh-nav-card">
               <span className="mmh-ico-wrap mmh-ico-amber"><CalendarDays size={19} /></span>
               <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{y.year}</span></span>
-                <span className="mmh-nc-meta">{y.mocks.length} mocks · {n.toLocaleString()} PYQs</span></span>
+                <span className="mmh-nc-meta">{y.mocks.length} mock sets · {n.toLocaleString()} PYQs</span></span>
               <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
             </Link>;
           })}
         </div>
       ) : (
         <div className="ga-hcards">
-          {exams.map(e => <Link key={e.name} href={"/maths-pyqs/exam/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">
-            <span className="mmh-ico-wrap mmh-ico-violet"><BookOpen size={19} /></span>
+          {list.map(e => <Link key={e.name} href={base + "/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">
+            <span className="mmh-ico-wrap mmh-ico-violet">{mode === "exam" ? <BookOpen size={19} /> : <Sparkles size={19} />}</span>
             <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{e.name}</span><span className="mmh-nc-badge new">NEW</span></span>
-              <span className="mmh-nc-meta">{e.years.length} years · {e.total.toLocaleString()} mocks</span></span>
+              <span className="mmh-nc-meta">{e.years.length} years · {e.total.toLocaleString()} mock sets</span></span>
             <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
           </Link>)}
         </div>
@@ -193,39 +199,4 @@ export function MathsPyqsClient({ mode, examName, year }: { mode?: "exam" | "top
       {pickerModal}
     </div>;
   }
-
-  const groups = useMemo(() => {
-    const list = bd?.topic || [];
-    const q = query.trim().toLowerCase();
-    const filtered = q ? list.filter(g => g.name.toLowerCase().includes(q) || g.year.toLowerCase().includes(q)) : list;
-    return filtered.map(g => ({ name: g.name, year: g.year, questions: qsOf(g.ids) }));
-  }, [bd, query, board]);
-  const allQs = groups.flatMap(g => g.questions);
-  return <div className="spca">
-    {crumb}
-    <header className="spca-head">
-      <div><h1>Topic &amp; Year-wise</h1>
-        <p className="spca-sub">{bd?.topic?.reduce((n, g) => n + g.ids.length, 0).toLocaleString()} PYQs · {groups.length} groups</p></div>
-      {allQs.length > 0 && <div className="spca-ctrls">
-        <button type="button" className="spca-btn gold" onClick={() => askTest("Maths PYQs · Mixed 25", "Mixed PYQs", allQs, 25)}>Mixed 25 Qs →</button>
-      </div>}
-    </header>
-    {tabs}
-    {loading && <p className="spca-sub">Loading questions…</p>}
-    {error && <p className="mp-err">{error}</p>}
-    <div className="spca-searchbar"><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search topic or year…" aria-label="Search groups" /></div>
-    <div style={{ display: "grid", gap: 10 }}>
-      {groups.map(g => (
-        <div key={board + ":" + g.name + ":" + g.year} className="mmh-nav-card" role="button" tabIndex={0}
-          onClick={() => askTest(g.name + " · " + g.year, g.name, g.questions)}
-          onKeyDown={e => { if (e.key === "Enter") askTest(g.name + " · " + g.year, g.name, g.questions); }}>
-          <span className="mmh-ico-wrap mmh-ico-emerald"><Sparkles size={19} /></span>
-          <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{g.name}</span></span>
-            <span className="mmh-nc-meta">{g.year} · {g.questions.length.toLocaleString()} PYQs · {Math.max(5, Math.round(g.questions.length * 0.72))} Min</span></span>
-          <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
-        </div>
-      ))}
-    </div>
-    {pickerModal}
-  </div>;
 }
