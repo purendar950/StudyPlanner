@@ -9,6 +9,12 @@ from app.services.quiz_assembler import assemble_question_bank_v4
 
 
 async def main():
+    client=bank_search.b2_storage._get_client()
+    pages=client.s3.get_paginator("list_objects_v2").paginate(Bucket="studyplanner", Prefix="private/qb/indexed/")
+    packs=[o for page in pages for o in page.get("Contents",[])]
+    print("Private packs",len(packs),"bytes",sum(o["Size"] for o in packs))
+    if not client.s3.list_objects_v2(Bucket="studyplanner",Prefix="private/search/current.json").get("Contents"):
+        raise RuntimeError("Snapshot publication pending")
     start=time.monotonic()
     path,stats=await asyncio.to_thread(bank_search.snapshot)
     print("Verified snapshot",stats,"bytes",path.stat().st_size,"cold seconds",round(time.monotonic()-start,2))
