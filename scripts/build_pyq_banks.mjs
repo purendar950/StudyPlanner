@@ -35,6 +35,7 @@ for(const board of ['ssc','railway']){
       }
       pack(board+'/'+mode+'/'+slug(root.name),{examTree:mode==='exam'?[root]:[],topicTree:mode==='topic'?[root]:[],questions});
     }
+    assert.equal(covered.size,Object.keys(raw.questions).length);
     console.log(board,mode,covered.size,Object.keys(raw.questions).length);
   }
 }

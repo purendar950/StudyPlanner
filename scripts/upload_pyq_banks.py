@@ -34,7 +34,11 @@ def upload(job):
             raise
         s3.put_object(**obj, Body=data, ContentType="application/gzip", Metadata={"origin":"production"})
         response = s3.get_object(**obj)
-    assert response["Body"].read() == data
+    stored = response["Body"].read()
+    if archive:
+        assert gzip.decompress(stored) == path.read_bytes()
+    else:
+        assert stored == data
     for attempt in range(4):
         try:
             with urlopen("https://s3.us-east-1.strg.net/studyplanner/" + obj["Key"], timeout=15):
