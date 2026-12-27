@@ -1,6 +1,6 @@
 {
   "month": "December 2026",
-  "total": 210,
+  "total": 217,
   "topics": [
     {
       "id": "polity",
@@ -71,9 +71,21 @@
           "date": "25 December 2026",
           "summary": "The Lok Sabha on 24 December 2026 passed three GST (Amendment) Bills (CGST, IGST, UTGST) that remove GST officers' arrest powers and raise the prosecution threshold to Rs 5 crore.",
           "url": "https://blackbook.co.in/current-affairs/news/lok-sabha-passes-three-gst-amendment-bills-2026-arrest-powers-officers-u0zyeb"
+        },
+        {
+          "date": "27 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/pm-modi-chairs-sixth-national-conference-chief-secretaries-new-delhi-83ltlc",
+          "summary": "Prime Minister Narendra Modi chaired the sixth National Conference of Chief Secretaries in New Delhi on 26 December 2026. The two-day conference of the Centre, States and Union Territories is being held on 26 and 27 December 2026.",
+          "weight": 1
+        },
+        {
+          "date": "27 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/karnataka-assembly-passes-state-symbols-bill-giving-legal-status-state-tz2zts",
+          "summary": "The Karnataka Legislative Assembly unanimously passed the Karnataka State Symbols (Prevention of Improper Use) Bill on 21 December 2026. Karnataka becomes the first State to protect its state flag, emblem and anthem through a law.",
+          "weight": 1
         }
       ],
-      "count": 13
+      "count": 15
     },
     {
       "id": "appointments",
@@ -781,9 +793,21 @@
           "url": "https://blackbook.co.in/current-affairs/news/india-win-2-000th-international-match-cuttack-lead-sri-lanka-2-0-t20is-36nkqs",
           "summary": "India beat Sri Lanka by 30 runs in the second T20 International at Barabati Stadium, Cuttack on 24 December 2026. It was India's 2,000th international match and gave India an unassailable 2-0 lead in the three-match series.",
           "weight": 2
+        },
+        {
+          "date": "27 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/sourav-kothari-wins-asian-billiards-championship-bangkok-completes-hzz5ul",
+          "summary": "India's Sourav Kothari beat Min Sithu Tun of Myanmar 4-2 in the final of the Asian Billiards Championship in Bangkok on 26 December 2026. He became the second Indian after Pankaj Advani to win the National, Asian and World billiards titles in the same calendar year.",
+          "weight": 2
+        },
+        {
+          "date": "27 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/shreyanka-patil-hits-31-runs-womens-list-world-record-d299sj",
+          "summary": "Karnataka's Shreyanka Patil scored 31 runs in one over against Tripura in a Senior Women's One-Day Trophy match in Jaipur, a world record in women's List A cricket. She broke the record of 29 runs held by Australia's Annabel Sutherland.",
+          "weight": 1
         }
       ],
-      "count": 24
+      "count": 26
     },
     {
       "id": "awards-honours",
@@ -819,9 +843,15 @@
           "date": "23 December 2026",
           "summary": "Azim Premji of Wipro was named on 22 December 2026 for the Indira Gandhi Prize for Peace, Disarmament and Development 2026 by a jury chaired by Shivshankar Menon.",
           "url": "https://blackbook.co.in/current-affairs/news/azim-premji-wipro-chosen-indira-gandhi-prize-peace-2026-4bui41"
+        },
+        {
+          "date": "27 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/president-murmu-confers-pradhan-mantri-rashtriya-bal-puraskar-2026-22-mncipt",
+          "summary": "President Droupadi Murmu gave the Pradhan Mantri Rashtriya Bal Puraskar (PMRBP) 2026 to 22 children from 16 States and Union Territories at Vigyan Bhawan, New Delhi, on Veer Baal Diwas, 26 December 2026. Three of the awards were given posthumously.",
+          "weight": 3
         }
       ],
-      "count": 6
+      "count": 7
     },
     {
       "id": "art-culture",
@@ -999,9 +1029,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/amit-shah-unveils-lachit-borphukan-statue-crpf-group-centre-neemuch-d5q5jq",
           "summary": "Union Home Minister Amit Shah unveiled a statue of Ahom General Lachit Borphukan at the CRPF Group Centre in Neemuch, Madhya Pradesh on 25 December 2026. The campus will be named Lachit Borphukan Group Centre.",
           "weight": 2
+        },
+        {
+          "date": "27 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/gandhinagar-becomes-indias-first-tehsil-all-villages-piped-natural-gas-f8mow5",
+          "summary": "Gandhinagar tehsil in Gujarat became the first tehsil in the country to have 100% of its villages connected to a Piped Natural Gas (PNG) network on 26 December 2026. Union Home Minister Amit Shah inaugurated the gas connection of Ranasan, its 58th and last village.",
+          "weight": 1
         }
       ],
-      "count": 11
+      "count": 12
     },
     {
       "id": "important-days",
@@ -1169,9 +1205,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/sashastra-seema-bal-marks-63rd-raising-day-bhopal-amit-shah-chief-cpt20r",
           "summary": "Union Home Minister Amit Shah was chief guest at the 63rd Raising Day celebrations of the Sashastra Seema Bal (SSB) in Bhopal, Madhya Pradesh on 25 December 2026. SSB guards India's borders with Nepal and Bhutan.",
           "weight": 1
+        },
+        {
+          "date": "27 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/veer-baal-diwas-observed-26-december-national-programme-held-bharat-f3cvud",
+          "summary": "Veer Baal Diwas was observed on 26 December 2026 in memory of the Sahibzadas, the sons of Guru Gobind Singh. The Ministry of Women and Child Development held the national programme at Bharat Mandapam, New Delhi.",
+          "weight": 2
         }
       ],
-      "count": 32
+      "count": 33
     }
   ],
   "pdfs": [
