@@ -45,6 +45,9 @@ def snapshot():
 
 def reserve():
     s = get_settings()
+    if getattr(s, "strg_enabled", False):
+        record("strg_read")
+        return
     route = feature.get()
     cap = {"background": 2000, "active": 2500}.get(route, 2250)
     if s.b2_shared_budget:

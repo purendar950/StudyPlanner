@@ -111,6 +111,15 @@ async def ping():
     return {"ok": True}
 
 
+def _check_target():
+    from app.core.strg import Strg
+    target = Strg(settings)
+    for bucket in (settings.b2_private_bucket, settings.b2_public_bucket):
+        if not target.list_objects_v2(Bucket=bucket, MaxKeys=1).get("Contents"):
+            return "empty"
+    return "verified"
+
+
 @app.get("/health")
 @app.get("/api/health")
 async def health():
@@ -135,10 +144,20 @@ async def health():
             checks["general_awareness"] = "error"
         checks["b2"] = checks["general_awareness"]
 
+    if not settings.strg_enabled and settings.strg_access_key_id and settings.strg_secret_access_key:
+        import asyncio
+        if not hasattr(app.state, "migration_probe"):
+            try:
+                app.state.migration_probe = await asyncio.to_thread(_check_target)
+            except Exception:
+                app.state.migration_probe = "unavailable"
+        checks["migration_target"] = app.state.migration_probe
+
     latency_ms = round((time.perf_counter() - t0) * 1000, 1)
     payload = {
         "status": "degraded" if (supa_failed or "error" in checks.values()) else "ok",
         "b2_enabled": settings.b2_enabled,
+        "storage_origin": "strg" if settings.strg_enabled else ("b2" if settings.b2_enabled else "local"),
         "checks": checks,
         "latency_ms": latency_ms,
     }

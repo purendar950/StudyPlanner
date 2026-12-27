@@ -137,6 +137,9 @@ class BackblazeStorage:
         settings = get_settings()
         if not settings.b2_enabled:
             return None
+        if self._client is None and getattr(settings, "strg_enabled", False):
+            from .strg import Strg
+            self._client = Strg(settings)
         if self._client is None:
             self._client = boto3.client(
                 "s3",

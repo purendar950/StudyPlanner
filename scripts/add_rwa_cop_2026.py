@@ -458,7 +458,20 @@ def main() -> None:
         ]
         for tid in manifests:
             jobs.append(('private', f'tests/{tid}.json', PRIV / 'tests' / f'{tid}.json'))
-        upload_to_b2([("private", pack_key, pack_file), *jobs[2:], *jobs[:2]])
+        ordered = [("private", pack_key, pack_file), *jobs[2:], *jobs[:2]]
+        if os.getenv("STORAGE_ORIGIN") == "strg":
+            import sys
+            from types import SimpleNamespace
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps/api"))
+            from app.core.strg import Strg
+            client = Strg(SimpleNamespace(b2_public_bucket="public", b2_private_bucket="private",
+                strg_access_key_id=os.environ["STRG_ACCESS_KEY_ID"],
+                strg_secret_access_key=os.environ["STRG_SECRET_ACCESS_KEY"]))
+            for scope, key, path in ordered:
+                client.put_object(Bucket=scope, Key=key, Body=path.read_bytes(),
+                                  ContentType="application/gzip" if key.endswith(".gz") else "application/json")
+        else:
+            upload_to_b2(ordered)
 
 
 if __name__ == '__main__':

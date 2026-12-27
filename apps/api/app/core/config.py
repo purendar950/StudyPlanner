@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""
 
+    storage_origin: str = "b2"
+    strg_access_key_id: str = ""
+    strg_secret_access_key: str = ""
     b2_endpoint: str = "https://s3.us-west-004.backblazeb2.com"
     b2_region: str = "us-west-004"
     b2_key_id: str = ""
@@ -66,8 +69,12 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
+    def strg_enabled(self) -> bool:
+        return self.storage_origin == "strg" and bool(self.strg_access_key_id and self.strg_secret_access_key)
+
+    @property
     def b2_enabled(self) -> bool:
-        return bool(self.b2_key_id and self.b2_application_key and self.b2_endpoint)
+        return self.strg_enabled or bool(self.b2_key_id and self.b2_application_key and self.b2_endpoint)
 
     @property
     def fallback_root(self) -> Path:
