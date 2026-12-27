@@ -32,6 +32,12 @@ def main():
     if sum(existing.values()) + sum(o["Size"] for _,o,k in jobs if k not in existing) > 9_900_000_000:
         raise ValueError("capacity")
 
+    # Bound new B2 downloads. Resume existing uploads without reading B2.
+    limit = int(os.getenv("COPY_LIMIT", "1500"))
+    pending = [j for j in jobs if j[2] not in existing]
+    jobs = [j for j in jobs if j[2] in existing] + pending[:limit]
+    print("Remaining after batch", max(0, len(pending) - limit))
+
     def transfer(job):
         bucket, obj, key = job
         if stop.is_set():
@@ -41,12 +47,16 @@ def main():
             if key in existing:
                 current = dst.head_object(Bucket=DEST, Key=key)["Metadata"]
                 if "sourceetag" not in current:
+                    # New production uploads take priority over the old snapshot.
+                    if current.get("origin") == "production":
+                        return True
                     raise FileExistsError()
                 if current["sourceetag"] == tag:
                     payload = dst.get_object(Bucket=DEST, Key=key)["Body"].read()
                     if len(payload) == obj["Size"] and hashlib.sha256(payload).hexdigest() == current["sha256"]:
                         return True
                     raise IOError()
+                raise ValueError("Source changed since staging")
             raw = src.get_object(Bucket=bucket, Key=obj["Key"], IfMatch=obj["ETag"])
             payload = raw["Body"].read()
             if len(payload) != obj["Size"]:
@@ -54,7 +64,7 @@ def main():
             attrs = {x: raw[x] for x in ("ContentType","ContentEncoding","ContentDisposition","CacheControl","ContentLanguage") if x in raw}
             meta = dict(raw.get("Metadata", {}), sha256=hashlib.sha256(payload).hexdigest())
             meta["sourceetag"] = tag
-            dst.put_object(Bucket=DEST, Key=key, Body=payload, Metadata=meta, **attrs)
+            dst.put_object(Bucket=DEST, Key=key, Body=payload, IfNoneMatch="*", Metadata=meta, **attrs)
             if dst.get_object(Bucket=DEST, Key=key)["Body"].read() != payload:
                 raise IOError()
             return True
@@ -64,10 +74,6 @@ def main():
                 print("Stopped:", type(exc).__name__)
                 if isinstance(exc, ClientError):
                     print(exc.operation_name, exc.response["Error"]["Code"], exc.response["ResponseMetadata"]["HTTPStatusCode"])
-                    msg = exc.response["Error"].get("Message","").lower()
-                    import re
-                    print("Diagnostic", re.sub(r"[^a-z ,.:-]|[a-z]{19,}", "", msg[:180]))
-                    print("Indicators", [s for s in ("checksum","chunk","header","signature","metadata","unsupported","encoding","length","quota","limit","content","billing","account","permission","credit","card","payment") if s in msg])
             return False
 
     # Use one real public object for the access check before transferring private data.
@@ -89,7 +95,7 @@ def main():
             if ok and verified % 500 == 0:
                 print("Verified", verified)
     print("Verified total", verified)
-    if verified != len(jobs)+1:
+    if verified != len(jobs)+1 or len(pending) > limit:
         sys.exit(1)
 
 

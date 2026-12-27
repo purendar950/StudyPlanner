@@ -1,25 +1,41 @@
 name: Copy B2 to protected STRG
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 0 * * *"
 concurrency: strg-transfer
 permissions:
   contents: read
+  actions: read
 jobs:
   inventory:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      - name: Stop after a fully verified migration
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/strg-copy.yml/runs?status=success&branch=main" --jq .total_count)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.count == '0'
         with:
           persist-credentials: false
-      - run: python -m pip install 'boto3>=1.35,<2'
+      - run: python -m pip install 'boto3>=1.36,<2'
+        if: steps.gate.outputs.count == '0'
       - name: Copy and verify current objects
+        if: steps.gate.outputs.count == '0'
         env:
+          PACK_SECRET: ${{ secrets.PACK_SECRET }}
           STRG_ACCESS_KEY_ID: ${{ secrets.STRG_ACCESS_KEY_ID }}
           STRG_SECRET_ACCESS_KEY: ${{ secrets.STRG_SECRET_ACCESS_KEY }}
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           B2_PUBLIC_BUCKET: ${{ secrets.B2_PUBLIC_BUCKET }}
           B2_PRIVATE_BUCKET: ${{ secrets.B2_PRIVATE_BUCKET }}
-        run: python -u scripts/migrate_strg.py
+        run: |
+          python -u scripts/migrate_strg.py
+          python -u scripts/verify_strg.py

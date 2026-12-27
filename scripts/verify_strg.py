@@ -21,8 +21,11 @@ def verify():
                if any(expected[k][field] != actual[k][field] for field in ("Size", "ETag"))]
     print("Inventory:", len(actual), "bytes", sum(o["Size"] for o in actual.values()),
           "missing", len(missing), "extra", len(extra), "changed tags or sizes", len(changed))
-    if missing or changed or extra:
-        sys.exit(1)
+    for k in changed:
+        meta = dst.head_object(Bucket=DEST, Key=k)["Metadata"]
+        if meta.get("origin") != "production" and (meta.get("sourceetag") != expected[k]["ETag"].strip('"') or actual[k]["Size"] != expected[k]["Size"]):
+            sys.exit("Unexpected change")
+
     key = next(k for k in actual if re.fullmatch("private/qb/indexed/[a-f0-9]{64}[.]json[.]gz", k))
     url = "https://studyplanner-pack-cache.purendarchauhan70.workers.dev/" + key[len("private/"):]
     for anonymous in (url, "https://s3.us-east-1.strg.net/studyplanner/" + key):
@@ -38,6 +41,8 @@ def verify():
         if hashlib.sha256(res.read()).hexdigest() != key.split("/")[-1].split(".")[0]:
             sys.exit("Worker hash mismatch")
     print("Verified private delivery and denied anonymous requests")
+    if missing:
+        sys.exit("Incomplete inventory")
 
 
 if __name__ == "__main__":

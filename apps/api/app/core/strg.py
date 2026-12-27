@@ -34,6 +34,7 @@ class Strg:
             return self.fallback.get_object(**args)
 
     def put_object(self, **args):
+        args["Metadata"] = {**args.get("Metadata", {}), "origin": "production"}
         return self.s3.put_object(**self.mapped(args))
 
     def generate_presigned_url(self, method, *, Params, ExpiresIn):
