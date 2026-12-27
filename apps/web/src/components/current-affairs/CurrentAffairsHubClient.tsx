@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CurrentAffairsTabs, type CaTab } from "./CurrentAffairsTabs";
 import { CurrentAffairsDateStrip } from "./CurrentAffairsDateStrip";
 import { CurrentAffairsQuizzesClient } from "./CurrentAffairsQuizzesClient";
@@ -8,8 +8,7 @@ import { MonthlyCurrentAffairsClient } from "./MonthlyCurrentAffairsClient";
 import { dates, editions } from "./daily-editions";
 import { loadReadSet, saveReadSet } from "./monthly-utils";
 import { DailyReader } from "./DailyReader";
-import { editionCalendar, editionCutoff, editionLink } from "./blackbook-links";
-import { useEditionCutoff } from "./useEditionCutoff";
+import { editionLink } from "./blackbook-links";
 import "./hub.css";
 
 export function CurrentAffairsHubClient() {
@@ -19,11 +18,6 @@ export function CurrentAffairsHubClient() {
   const [oneLiner, setOneLiner] = useState(false);
   const sessionRead = useRef(new Set<string>());
   const [read, setRead] = useState(new Set<string>());
-  const cutoff = useEditionCutoff();
-  const calendar = useMemo(() => {
-    const last = dates[dates.length - 1];
-    return editionCalendar(dates[0], cutoff > last ? cutoff : last);
-  }, [cutoff]);
   const [ready, setReady] = useState(false);
   const items = editions.get(date) ?? [];
   const active = items[index];
@@ -36,8 +30,6 @@ export function CurrentAffairsHubClient() {
     if (list) {
       setDate(day);
       setIndex(Math.max(0, list.findIndex(a => a.id === query.get("article"))));
-    } else if (editionCalendar(dates[0], editionCutoff(Date.now())).includes(day)) {
-      setDate(day);
     }
     setReady(true);
   }, []);
@@ -70,11 +62,13 @@ export function CurrentAffairsHubClient() {
   }
 
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-  const days = calendar.map(day => {
-    const list = editions.get(day);
+  // The strip lists only editions stored in the app archive. Dates with no
+  // imported edition (including today before the daily import runs) never
+  // appear here, so a strip date never redirects away from StudyPlanner.
+  const days = dates.map(day => {
+    const list = editions.get(day)!;
     const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(day).getUTCDay()];
-    if (!list) return { date: day, weekday, externalUrl: editionLink(day) };
-    return { date: day, weekday, today: day === today && day === cutoff,
+    return { date: day, weekday, today: day === today,
       done: list.every(a => read.has(a.id)), part: list.some(a => read.has(a.id)) };
   });
 

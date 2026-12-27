@@ -32,6 +32,7 @@ jobs:
       - name: Test importer and check archive
         run: |
           python scripts/test_sync_current_affairs.py
+          python scripts/test_import_blackbook_daily.py
           python scripts/sync_current_affairs.py --check
       - name: Fetch authorized Blackbook export
         env:
@@ -39,14 +40,23 @@ jobs:
           BLACKBOOK_FEED_TOKEN: ${{ secrets.BLACKBOOK_FEED_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          if [ -z "$BLACKBOOK_FEED_URL" ]; then
-            echo "::warning::No BLACKBOOK_FEED_URL configured. Archive checked, import skipped."
-            echo "Waiting for BLACKBOOK_FEED_URL. No import performed." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           args=()
           if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
-          python scripts/sync_current_affairs.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$BLACKBOOK_FEED_URL" ]; then
+            python scripts/sync_current_affairs.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No BLACKBOOK_FEED_URL configured; importing new daily editions from Blackbook." >> "$GITHUB_STEP_SUMMARY"
+            EXPORT_DIR="$RUNNER_TEMP/ca-export"
+            rm -rf "$EXPORT_DIR"; mkdir -p "$EXPORT_DIR"
+            python scripts/import_blackbook_daily.py --out "$EXPORT_DIR" | tee -a "$GITHUB_STEP_SUMMARY"
+            shopt -s nullglob
+            exports=("$EXPORT_DIR"/*.json)
+            if [ ${#exports[@]} -eq 0 ]; then
+              echo "No new published editions to import." >> "$GITHUB_STEP_SUMMARY"
+            else
+              python scripts/sync_current_affairs.py "${args[@]}" --file "${exports[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
           python scripts/sync_current_affairs.py --check
         shell: bash
       - name: Publish changed editions
@@ -59,6 +69,6 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(current-affairs): sync authorized daily editions"
+          git commit -m "chore(current-affairs): sync daily editions"
           git pull --rebase origin main
           git push origin HEAD:main

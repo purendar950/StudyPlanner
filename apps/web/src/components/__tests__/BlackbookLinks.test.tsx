@@ -25,22 +25,27 @@ it("advances at 6 AM in India and assigns the first edition to the previous news
   expect(editionCalendar("2028-02-28", "2028-03-01")).toEqual(["2028-02-28", "2028-02-29", "2028-03-01"]);
 });
 
-it("offers direct publisher links without replacing imported articles or marking them read", () => {
+it("shows only imported editions in the strip and keeps publisher links in the tabs/monthly views", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-26T00:35:00Z"));
+  // 2026-11-05 is not stored in the mocked archive: the hub must stay on the
+  // latest imported edition instead of redirecting to the publisher.
   history.replaceState(null, "", "?date=2026-11-05");
   const { container } = render(<CurrentAffairsHubClient />);
   expect(screen.getByText("Latest on Blackbook ↗").getAttribute("href")).toBe("https://blackbook.co.in/current-affairs");
-  expect(screen.getByText("Open edition on Blackbook ↗").getAttribute("href"))
-    .toBe("https://blackbook.co.in/current-affairs/5-november-2026");
-  expect(screen.queryByText("Remember for the exam")).toBeNull();
+  expect(screen.queryByText("Open edition on Blackbook ↗")).toBeNull();
+  expect(container.querySelectorAll('.ca-datebar a[href*="blackbook.co.in"]')).toHaveLength(0);
+  expect(screen.getByText("Remember for the exam")).toBeTruthy();
+  expect(location.search).toContain("date=2026-12-26");
   fireEvent.click(screen.getByLabelText("Pick an edition date"));
   const days = within(container.querySelector(".ca-cal-grid") as HTMLElement);
-  expect(days.getByLabelText("2026-11-30 edition on Blackbook").getAttribute("href"))
-    .toBe("https://blackbook.co.in/current-affairs/30-november-2026");
-  fireEvent.click(days.getByRole("button", { name: "1" }));
+  // Unimported days render as plain greyed numbers, never as publisher links.
+  expect(days.getByText("1").tagName).toBe("SPAN");
+  expect(days.getByText("27").tagName).toBe("SPAN");
+  expect(days.getByRole("button", { name: "26" })).toBeTruthy();
+  fireEvent.click(days.getByRole("button", { name: "2" }));
   expect(screen.getByText("Remember for the exam")).toBeTruthy();
-  expect(location.search).toContain("2026-11-01");
+  expect(location.search).toContain("2026-12-02");
   fireEvent.click(screen.getByText("Monthly"));
   expect(screen.getByText("Read on Blackbook ↗").getAttribute("href")).toContain("november-2026");
   expect(screen.getByText("December 2026").getAttribute("href")).toBe("/current-affairs/december-2026");
