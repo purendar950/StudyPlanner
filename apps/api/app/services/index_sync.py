@@ -142,6 +142,10 @@ async def run(args, *, local=None, max_seconds=None):
     # A missing source must not keep stale private content searchable.
     if args.publish and not args.local_only:
         missing = known.keys() - tests.keys()
+        if getattr(s, "strg_enabled", False) and missing:
+            # During migration a missing key is not evidence of deletion.
+            stats["deferred_reconciliation"] = len(missing)
+            missing = set()
         if len(missing) > max(10, len(known) // 10):
             raise RuntimeError("Unexpected inventory shrink. Reconcile manually.")
         for tid in missing:
@@ -219,7 +223,7 @@ async def scheduled_batch(*, check_only=False):
     if size >= 380_000_000:
         return {"paused": "database_size", "database_bytes": size}
     usage, _ = await db.select("sp_read_usage", filters={"day": db.eq_(_today())}, limit=1)
-    if usage and usage[0]["reads"] >= 2000:
+    if not getattr(s, "strg_enabled", False) and usage and usage[0]["reads"] >= 2000:
         return {"paused": "read_budget"}
     if check_only:
         return {"ready": True, "database_bytes": size}

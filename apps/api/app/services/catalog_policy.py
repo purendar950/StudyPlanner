@@ -474,6 +474,12 @@ async def enforce_effective_quiz_access(
             await enforce_effective_quiz_access(src["id"], {"meta": src["meta"]}, user, src["section"])
         return _meta_effective_type(meta), _normalize_pkg_list(meta.get("pkg"))
 
+    if clean_q.startswith("BANK-") and meta.get("board") in ("ssc", "railway", "english", "ga") and meta.get("id") == clean_q:
+        packages = [meta["board"]] if meta["board"] in ("ssc", "railway") else []
+        if not _user_has_pkg_access(packages, user):
+            raise HTTPException(402, "Premium pass required")
+        return "paid", packages
+
     base_id = str(meta.get("id") or clean_q)
     effective_id = clean_q
     if resolved_section:

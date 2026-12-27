@@ -172,6 +172,8 @@ class QuizBlueprint(BaseModel):
     onlyMistakes: bool = False
     onlyWithDiagram: bool = False
     returnAll: bool = False
+    resultOffset: int = Field(default=0, ge=0)
+    globalSearch: bool = False
     excludedTests: list[str] = Field(default_factory=list)
     shuffle: bool = True
     durationMinutes: int = Field(default=0, ge=0, le=300)
@@ -1004,7 +1006,12 @@ FIND_LIMIT = 25
 
 class FindQuestionsReq(BaseModel):
     query: str = Field(..., min_length=2, max_length=600)
-    mode: Literal["exact", "similar"] = "similar"
+    mode: Literal["exact", "similar", "pattern"] = "similar"
+    globalSearch: bool = False
+    source: Literal["", "ssc", "railway", "english", "ga", "papers"] = ""
+    groupPatterns: bool = False
+    repeatedFirst: bool = False
+    pageSize: int = Field(default=25, ge=1, le=100)
     concepts: list[str] = Field(default_factory=list)
     exam: str = Field(default="", max_length=60)
     year: str = Field(default="", max_length=4)
@@ -1109,7 +1116,13 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
     sem = asyncio.Semaphore(24)
 
     paper_info: dict[str, Any] = {}
-    if finder:
+    extended = None
+    if (finder.globalSearch if finder else bp.globalSearch) and getattr(get_settings(), "strg_enabled", False):
+        from app.services import bank_search
+        extended = await bank_search.open_index(index, user)
+    used_groups = set()
+    result_pages = []
+    if finder and not extended:
         search = prepare_search(finder.query, finder.mode, finder.concepts)
         hits = await matching_papers(search)
         prompt = " ".join([finder.query, *finder.concepts]).lower()
@@ -1132,6 +1145,60 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
         sec_seen_stems: set[str] = set()
         cand_keys: dict[int, tuple[str, str, str, list[str]]] = {}
         scored_allowed: list[tuple[int, dict[str, Any]]] = []
+
+        if extended:
+            selected, page = await bank_search.select(
+                extended,user,bp,sec,finder,_norm_subject,attempted_quids,mistake_quids,
+                global_seen_quids,used_groups)
+            result_pages.append(page)
+            paper_info = page
+            total_pool_matched += page["total"]
+            total_tests_matched = len(extended[2])
+            total_tests_scanned = total_tests_matched
+            indexed_count = total_tests_scanned
+            from app.services.overrides import load_overrides
+            patches = await load_overrides() if selected else {}
+
+            async def hydrate(key):
+                async with sem:
+                    return key, await b2_storage.get_json("private", key, ttl=BUILDER_B2_TTL_SEC)
+
+            needed = sorted({src["pack"] for _,src,_ in selected})
+            bodies = dict(await asyncio.gather(*(hydrate(k) for k in needed)))
+            sections_out[sec_title] = []
+            section_order.append(sec_title)
+            for pos, (q,src,key) in enumerate(selected, 1):
+                uid = q["quid"]
+                raw = bodies[src["pack"]].get(uid)
+                if not raw:
+                    raise HTTPException(503, "Search pack unavailable. Please retry.")
+                raw = {**raw, **(patches.get(uid, {}).get("patch") or {})}
+                for field in LANG_FIELDS:
+                    if not field.startswith("solution"):
+                        q[field] = _fill_lang(raw.get(field))
+                for field in STR_FIELDS:
+                    if not field.startswith("solution"):
+                        q[field] = raw.get(field, "")
+                q.update(id=f"ab-{s_idx+1}-{pos}", answer="", solution_text={"en":"","hi":""},
+                         solution_image="",solution_video="")
+                sections_out[sec_title].append(q)
+                used_groups.add(key)
+                global_seen_quids.add(uid)
+                used_pack_keys.add(src["pack"])
+                selected_sources[q["id"]] = src
+                if src["access"] == "paid":
+                    any_paid_picked = True
+                    used_paid_pkgs.update(src["packages"])
+                rec = sources_used.setdefault(src["id"],dict(testId=src["id"], title=q["sourceTitle"],
+                                                picked=0,available=0,matchType=q["matchType"]))
+                rec["picked"] += 1
+                rec["available"] += q["repeatCount"]
+                if q["matchType"] in match_breakdown:
+                    match_breakdown[q["matchType"]] += 1
+            total_matched += len(selected)
+            if len(selected)<sec.count and not finder and not bp.returnAll:
+                warnings.append(f"{sec_title}: found {len(selected)} of {sec.count} requested.")
+            continue
 
         for entry in index:
             if finder:
@@ -1535,6 +1602,7 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
             "lockedQsEstimate": locked_qs_est,
             "lockedPkgs": sorted(locked_pkgs),
             **({"search": paper_info} if finder else {}),
+            **({"resultPages": result_pages} if extended else {}),
             "totalSourcesUsed": len(sources_used),
             "sourcesUsed": sorted(sources_used.values(), key=lambda x: -x["picked"])[:40],
             "warnings": warnings,
@@ -1653,7 +1721,7 @@ async def save_custom_mock(body: SaveCustomMockReq, user: AuthUser = Depends(req
         # Filter the verified server-issued list. Never accept replacement question or pack IDs.
         selected = set(body.selectedIds)
         matches = sections.get("Matches")
-        if not selected or len(selected) > FIND_LIMIT or not isinstance(matches, list) or len(sections) != 1:
+        if not selected or len(selected) > 100 or not isinstance(matches, list) or len(sections) != 1:
             raise HTTPException(status_code=400, detail="Select questions from one search result.")
         rows = [row for row in matches if row[0] in selected]
         if len(rows) != len(selected):
