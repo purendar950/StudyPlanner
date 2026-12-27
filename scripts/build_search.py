@@ -6,12 +6,13 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from collections import Counter
 from functools import lru_cache
 
 from check_strg import client
-from app.services.builder_matcher import clean_html_text, question_has_diagram
+from app.services.builder_matcher import question_has_diagram
 from app.services.question_finder import _clean, _TOKEN, _terms
 
 store = client("https://s3.us-east-1.strg.net", "us-east-1", "STRG_ACCESS_KEY_ID", "STRG_SECRET_ACCESS_KEY")
@@ -94,13 +95,21 @@ def write_source(tid,rev,meta,items):
             continue
         if size>500000 or (uid in pack and pack[uid]!=q):
             flush()
+        method=q.pop('_method',None)
         pack[uid]=q
         size+=len(encode(q))
         terms=_terms(tokens)|_terms(_TOKEN.findall(_clean(topic+' '+str(q.get('tags','')))))
         fp=' '.join(tokens) or str(uid)
         pattern=re.sub(r'\d+(?:\.\d+)?','#',fp)
+        template=sha(pattern.encode())[:24]
+        identity=fp
+        if tid.startswith('BANK-'):
+            if meta['board']=='english' or question_has_diagram(q) or 'following' in fp:
+                identity+=json.dumps(sorted(text(q.get('option_'+str(j))) for j in range(1,6)))
+            group=method or sha(identity.encode())[:24]
+            template+=':'+group
         rows.append((tid,sec,str(lid),uid,text(q.get('subject')) or sec,topic,exam,yr,
-                     ' '+fp+' ',' '+' '.join(sorted(terms))+' ',int(question_has_diagram(q)),sha(fp.encode())[:24],sha(pattern.encode())[:24]))
+                     ' '+fp+' ',' '+' '.join(sorted(terms))+' ',int(question_has_diagram(q)),sha(identity.encode())[:24],template))
     flush()
     stats['updated']+=1
 
@@ -129,13 +138,16 @@ def bank_items(groups,subject,board):
             for j,v in enumerate(opts,1):
                 body['option_'+str(j)]={'en':v,'hi':''} if j<5 else v
             uid='bank-'+sha(encode([q.get('id'),stem,opts,a]))[:24]
+            if q.get('_method'):
+                body['_method']=q['_method']
             yield subject,i,uid,body,examid,year
 
 def bank(route,k):
     board,_,slug=route.split('/')
     tid='BANK-'+route.replace('/','-')
     meta={'id':tid,'type':'paid','pkg':board if board in ('ssc','railway') else [],'board':board,'title':slug.replace('-',' ').title()}
-    if known.get(tid)==files[k]:
+    revision='methods-v2:'+files[k]
+    if known.get(tid)==revision:
         seen.add(tid)
         return
     doc=read(k)
@@ -147,9 +159,23 @@ def bank(route,k):
         groups=[(slug+' '+str(t.get('group','')),t['questions']) for t in doc]
         subject='General Awareness'
     else:
-        groups=[(doc['topicTree'][0]['name'],doc['questions'].values())]
+        root=doc['topicTree'][0]
+        questions=doc['questions']
+        methods=json.loads(subprocess.check_output(['node','--no-warnings','scripts/builder_patterns.mjs'],
+                                                    input=encode([root['name'],questions])))
+        for ref,rep in methods.items():
+            questions[ref]['_method']=sha(encode([tid,rep]))[:24]
+        for exam in root.get('exams',[]):
+            for yr in exam['years']:
+                for mock in yr['mocks']:
+                    for ref in mock['ids']:
+                        q=questions.get(str(ref))
+                        if q is not None:
+                            q['e']=q.get('e') or exam['name']
+                            q['y']=q.get('y') or yr['year']
+        groups=[(root['name'],questions.values())]
         subject='Maths'
-    write_source(tid,files[k],meta,bank_items(groups,subject,board))
+    write_source(tid,revision,meta,bank_items(groups,subject,board))
 
 for route,h in json.loads(Path('apps/api/app/routers/banks.json').read_text()).items():
     if '/exam/' not in route:
@@ -213,6 +239,9 @@ stats['papers']=sum(not k.startswith('BANK-') for k in seen)
 print('Coverage',dict(stats))
 if stats['rows']<150000 or stats['rows']<previous.get('stats',{}).get('rows',0)*0.95:
     raise ValueError('Incomplete index')
+if not stats['updated'] and set(known)==seen:
+    print('Unchanged snapshot')
+    raise SystemExit(0)
 db.execute('VACUUM')
 db.close()
 payload=gzip.compress(tmp.read_bytes(),compresslevel=4,mtime=0)

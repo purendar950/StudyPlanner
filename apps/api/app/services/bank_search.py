@@ -107,7 +107,7 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
             clauses.append("instr(stem,?)")
             args.append(" "+search.phrase+" ")
         elif finder.mode == "pattern":
-            clauses.append("pattern=?")
+            clauses.append("substr(pattern,1,24)=?")
             args.append(hashlib.sha256(re.sub(r"\d+(?:\.\d+)?","#",search.phrase).encode()).hexdigest()[:24])
         elif search.terms:
             required = len(search.terms)-len(search.terms)//4
@@ -154,7 +154,7 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
                 if not kind:
                     continue
                 score = 2 if kind=="topic" else 1
-            key = pattern if finder and finder.groupPatterns else fp
+            key = pattern.split(":")[-1] if finder and finder.groupPatterns else fp
             matches.append((score,key,tid,name,lid,uid,pack,subject,topic,exam,yr,kind,diagram))
     return matches
 
