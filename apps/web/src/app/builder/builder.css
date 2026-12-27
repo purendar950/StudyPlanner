@@ -305,3 +305,16 @@ html.dark-mode .pyq-check input { color-scheme: dark }
 .pyq-index-status strong {color:var(--mint); font-size:15px}
 .pyq-index-status button {margin-left:auto}
 .pyq-find-prompt .pyq-years {flex-wrap:wrap}
+
+.pyq-study { gap: 15px; overflow-wrap: anywhere }
+.pyq-study h2, .pyq-study .pyq-link { display:inline-flex; align-items:center; gap:7px }
+.pyq-study .pyq-link:disabled { opacity:.45; cursor:default }
+.pyq-study-grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,295px),1fr)); gap:10px; align-items:start }
+.pyq-study details { border:1px solid var(--edge); background:var(--field); border-radius:13px; padding:14px 16px }
+.pyq-study details[open] { border-color:var(--mint); grid-column:1/-1 }
+.pyq-study summary { cursor:pointer; color:var(--mint) }
+.pyq-study summary span { font-size:12px; font-weight:650 }
+.pyq-study summary strong { display:block; margin:6px 0; font-size:15px; color:var(--text); line-height:1.45 }
+.pyq-study summary small { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+.pyq-study details[open] small { display:none }
+.pyq-study details p { white-space:pre-wrap; font-size:15px; line-height:1.65; color:var(--text); margin:12px 0 }

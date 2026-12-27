@@ -180,3 +180,19 @@ it("still searches when the provider fails", async () => {
   await screen.findByText(/Searched with keywords/);
   expect(bodyFor("/builder/find").concepts).toEqual([]);
 });
+
+it("searches study material without sending notes to an AI provider or creating a mock", async () => {
+  render(<BuilderPage/>);
+  await screen.findByText("Show all 7 exams");
+  fireEvent.click(screen.getByText("Find questions"));
+  fireEvent.change(screen.getByLabelText("Source"), { target: { value: "study:personal" } });
+  fireEvent.change(screen.getByLabelText("Search question text"), { target: { value: "successive discount" } });
+  api.mockResolvedValueOnce({total:1, offset:0, nextOffset:null, items:[
+    {kind:"note",title:"Maths revision",text:"Successive discount",url:"/courses/abc?video=lecture"},
+  ]});
+  fireEvent.click(screen.getByText("Search materials"));
+  expect((await screen.findByText("Open source")).getAttribute("href")).toBe("/courses/abc?video=lecture");
+  expect(bodyFor("/builder/materials")).toMatchObject({kind:"personal",query:"successive discount"});
+  expect(screen.queryByText("Save test")).toBeNull();
+  expect(callAiChat).not.toHaveBeenCalled();
+});

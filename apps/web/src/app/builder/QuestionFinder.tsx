@@ -5,6 +5,8 @@ import { callAiChat, getActiveBuiltinId, getActiveProvider, loadAiConfig } from 
 import type { QuizQuestion } from "@/lib/types";
 import { MathText, pickImg, pickLang, pickQuestionHtml } from "@/components/MathText";
 
+import { StudyResults, type StudyPage } from "./StudyResults";
+
 type Exam = { id: string; label: string };
 type Mode = "similar" | "exact" | "pattern";
 type Hit = QuizQuestion & {
@@ -23,7 +25,7 @@ interface SearchResult {
     totalTestsMatched: number;
     lockedTestsCount: number;
     totalPoolMatched: number;
-    search: { globalIndex?: boolean; total?: number; coverage?: { rows: number; papers: number; catalog: number }; exams: string[]; years: string[]; offset: number; previousOffset: number; nextOffset: number | null; batchSize: number; missingPacks: number };
+    search: { materials?: StudyPage; globalIndex?: boolean; total?: number; coverage?: { rows: number; papers: number; catalog: number }; exams: string[]; years: string[]; offset: number; previousOffset: number; nextOffset: number | null; batchSize: number; missingPacks: number };
   };
 }
 
@@ -124,22 +126,39 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
   const page = report?.search;
   const busy = !!status;
   const nameFor = (id: string) => exams.find(e => e.id === id)?.label || id;
-  const aiEnabled = mode === "similar" && useAi;
+  const [materials,setMaterials] = useState<StudyPage | null>(null);
+  const studyOnly = source.startsWith("study:");
+  const library = source.startsWith("my:") ? source.slice(3) : "";
+  const aiEnabled = !studyOnly && !library && mode === "similar" && useAi;
 
   function select(ids: string[]) {
     setSelection(ids);
     setSavedId("");
   }
   function reset() {
+    setMaterials(null);
     setResult(null);
     select([]);
     setError("");
   }
-  async function search(offset?: number) {
+  async function getMaterials(offset: number) {
+    setStatus("Searching study materials…");
+    const response = await apiJson<StudyPage>("/builder/materials", {
+      method: "POST", body: JSON.stringify({ query:query.trim(), exact:mode==="exact",
+        kind:studyOnly ? source.slice(6) : "", offset }),
+    });
+    setMaterials(response);
+    requestAnimationFrame(() => results.current?.scrollIntoView?.({block:"start"}));
+  }
+  async function search(offset?: number, materialsOnly = false) {
     if (busy || query.trim().length < 2) return;
     setError("");
     onBusy(true);
     try {
+      if (studyOnly || materialsOnly) {
+        await getMaterials(offset ?? 0);
+        return;
+      }
       let concepts = offset === undefined ? [] : terms;
       if (offset === undefined && aiEnabled) {
         setStatus("Finding related wording…");
@@ -147,9 +166,10 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
       }
       setStatus("Searching your question banks…");
       const res = await apiJson<SearchResult>("/builder/find", {
-        method: "POST", body: JSON.stringify({ query: query.trim(), mode, exam, year, concepts, globalSearch: source !== "legacy", source: source === "legacy" ? "" : source, groupPatterns, repeatedFirst, pageSize, offset: offset || 0 }),
+        method: "POST", body: JSON.stringify({ query: query.trim(), mode, exam, year, concepts, globalSearch: source !== "legacy", source: source === "legacy" || library ? "" : source, library, includeMaterials: !source && offset===undefined, groupPatterns, repeatedFirst, pageSize, offset: offset || 0 }),
       });
       setTerms(concepts);
+      if (offset===undefined) setMaterials(res.report.search.materials ?? null);
       setResult(res);
       select(res.quiz.sections.Matches.map(q => q.id));
       if (offset === undefined) setLang(/[\u0900-\u097f]/.test(query) ? "hi" : "en");
@@ -191,8 +211,8 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
   return <div className="pyq-finder">
     <form className="pyq-find-grid" onSubmit={e => { e.preventDefault(); void search(); }}>
       <section className="sp-card pyq-composer">
-        <h2><Search size={21}/>Find a question</h2>
-        <p>Search by wording, topic or a numerical example in English or Hindi.</p>
+        <h2><Search size={21}/>Search the library</h2>
+        <p>Find PYQs, formulas, lessons and more in English or Hindi.</p>
         <div className="pyq-find-prompt">
           <textarea ref={field} aria-label="Search question text" rows={2} maxLength={600} disabled={busy}
             placeholder={mode === "exact" ? "Paste a few words in the original order…" : "Find questions where a train crosses a platform…"}
@@ -205,12 +225,12 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
           <div className="pyq-between">
             <div className="pyq-years">
               {(["similar","exact","pattern"] as const).map(m => <button key={m} type="button" disabled={busy}
-                aria-pressed={mode === m} onClick={() => { reset(); setMode(m); if (m==="pattern" && source==="legacy") setSource(""); }}>
+                aria-pressed={mode === m} onClick={() => { reset(); setMode(m); if (m==="pattern" && (source==="legacy" || studyOnly)) setSource(""); }}>
                 {m === "exact" ? "Exact wording" : m === "pattern" ? "Same template" : "Similar type"}
               </button>)}
             </div>
             <button className="pyq-action" type="submit" disabled={busy || query.trim().length < 2}>
-              <Search size={16}/>{busy && !result ? "Searching…" : "Search PYQs"}
+              <Search size={16}/>{busy && !result ? "Searching…" : studyOnly ? "Search materials" : "Search PYQs"}
             </button>
           </div>
         </div>
@@ -223,12 +243,25 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
       </section>
       <section className="sp-card pyq-box pyq-find-scope">
         <h2>Search filters</h2>
-        <label>Source<select disabled={busy} value={source} onChange={e=>{reset();setSource(e.target.value)}}>
+        <label>Source<select disabled={busy} value={source} onChange={e=>{reset();setSource(e.target.value);if(e.target.value.startsWith("study:")){setExam("");setYear("")}}}>
           <option value="">All indexed sources</option><option value="papers">Exam papers</option>
           <option value="ssc">SSC Maths</option><option value="railway">Railway Maths</option>
           <option value="english">English PYQs</option><option value="ga">General Awareness</option>
+          {mode!=="pattern" && <optgroup label="Study materials">
+            <option value="study:">All study materials</option>
+            <option value="study:formula">Maths formulas &amp; methods</option>
+            <option value="study:lesson">GK lessons</option><option value="study:fact">GK one-liners</option>
+            <option value="study:word">Vocabulary</option><option value="study:news">Current Affairs</option>
+          </optgroup>}
+          <optgroup label="My library">
+            {mode!=="pattern" && <option value="study:personal">My courses &amp; notes</option>}
+            <option value="my:saved">My saved PYQs</option>
+            <option value="my:attempted">My attempted PYQs</option>
+            <option value="my:mistakes">My mistakes</option>
+          </optgroup>
           {mode!=="pattern" && <option value="legacy">Other papers · batch search</option>}
         </select></label>
+        {!studyOnly && <>
         <label>Exam<select disabled={busy} value={exam} onChange={e => { reset(); setExam(e.target.value); }}>
           <option value="">All exams</option>{exams.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
         </select></label>
@@ -237,7 +270,12 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
         </select></label>
         {source!=="legacy" && <label>Results per page<select value={pageSize} disabled={busy} onChange={e=>{reset();setPageSize(Number(e.target.value))}}>
           {[25,50,100].map(n=><option key={n}>{n}</option>)}</select></label>}
-        {mode === "similar" ? <div>
+        </>}
+        {studyOnly || library ? <small>{source==="study:personal"
+          ? "Search lecture titles, chapters, saved notes and recently cached transcripts."
+          : library ? "Search your accessible indexed PYQs. AI expansion is off for your library."
+          : "Open a result to read the excerpt and visit its source."}</small>
+          : mode === "similar" ? <div>
           <label className="pyq-check"><input type="checkbox" disabled={busy} checked={useAi} onChange={e => {
             reset(); setUseAi(e.target.checked);
           }}/><Sparkles size={15}/>AI search</label>
@@ -245,7 +283,7 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
         </div> : <small>AI expansion is off for this search.</small>}
       </section>
     </form>
-    {source!=="legacy" && <section className="pyq-index-controls">
+    {!studyOnly && source!=="legacy" && <section className="pyq-index-controls">
       <div className="pyq-years">{["Unique questions","Group patterns"].map((label,i)=>
         <button type="button" key={label} disabled={busy} aria-pressed={groupPatterns===Boolean(i)} onClick={()=>{reset();setGroupPatterns(Boolean(i))}}>{label}</button>)}</div>
       <label className="pyq-check"><input type="checkbox" checked={repeatedFirst} disabled={busy} onChange={e=>{reset();setRepeatedFirst(e.target.checked)}}/>Most repeated first</label>
@@ -253,14 +291,16 @@ export function QuestionFinder({ exams, years, aiLabel, onSaved, onBusy }: {
     <div ref={results} className="pyq-find-results" aria-busy={busy}>
       {error && <div role="alert" className="pyq-error">{error}</div>}
       {status && <p role="status">{status}</p>}
+      {materials && <StudyResults data={materials} standalone={studyOnly} busy={busy}
+        onPage={n=>void search(n,true)}/>}
       {result && report && page && <>
         {page.coverage && <div className="pyq-index-status">
-          <strong>{page.coverage.rows.toLocaleString("en-IN")} indexed entries</strong>
+          <strong>{page.coverage.rows.toLocaleString("en-IN")} indexed question entries</strong>
           <span>{page.coverage.papers.toLocaleString("en-IN")} of {page.coverage.catalog.toLocaleString("en-IN")} catalogue papers indexed · Pass filters apply</span>
           {page.coverage.papers<page.coverage.catalog && <button className="pyq-link" disabled={busy} onClick={()=>{reset();setSource("legacy");if(mode==="pattern")setMode("similar")}}>Switch to paper-by-paper search</button>}
         </div>}
         <div className="pyq-between">
-          <h2>{hits.length === 0 ? "No matches in this batch" : hits.length === 1 ? "1 matching question" : `${hits.length} matching questions`}</h2>
+          <h2>{hits.length === 0 ? "No matching PYQs" : hits.length === 1 ? "1 matching question" : `${hits.length} matching questions`}</h2>
           {hits.length > 0 && <div className="pyq-years">
             <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
             <button type="button" aria-pressed={lang === "hi"} onClick={() => setLang("hi")}>हिन्दी</button>
