@@ -40,9 +40,9 @@ def main():
             tag = obj["ETag"].strip('"')
             if key in existing:
                 current = dst.head_object(Bucket=DEST, Key=key)["Metadata"]
-                if "b2-etag" not in current:
+                if "sourceetag" not in current:
                     raise FileExistsError()
-                if current["b2-etag"] == tag:
+                if current["sourceetag"] == tag:
                     payload = dst.get_object(Bucket=DEST, Key=key)["Body"].read()
                     if len(payload) == obj["Size"] and hashlib.sha256(payload).hexdigest() == current["sha256"]:
                         return True
@@ -53,7 +53,7 @@ def main():
                 raise IOError()
             attrs = {x: raw[x] for x in ("ContentType","ContentEncoding","ContentDisposition","CacheControl","ContentLanguage") if x in raw}
             meta = dict(raw.get("Metadata", {}), sha256=hashlib.sha256(payload).hexdigest())
-            meta["b2-etag"] = tag
+            meta["sourceetag"] = tag
             dst.put_object(Bucket=DEST, Key=key, Body=payload, Metadata=meta, **attrs)
             if dst.get_object(Bucket=DEST, Key=key)["Body"].read() != payload:
                 raise IOError()
