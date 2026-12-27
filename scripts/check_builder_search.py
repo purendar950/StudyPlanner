@@ -69,7 +69,12 @@ async def main():
     fact = await ask("Who wrote Indica?")
     print("Chat citation count", len(fact["cards"]))
     assert any("megasthenes" in card.get("answer","").lower() for card in fact["cards"])
-    for message in ("SSC CGL discount ke 10 sawal do", "Make 5 questions on synonyms", "RRB NTPC 5 questions on discount"):
+    assert "megasthenes" in fact["cards"][0].get("answer","").lower()
+    formula = await ask("Show me successive discount formulas")
+    assert formula["cards"] and formula["cards"][0]["kind"] == "formula"
+    dockyard = await ask("Which Harappan site is known for its dockyard?")
+    print("Dockyard reference found",any("lothal" in card.get("answer","").lower() for card in dockyard["cards"]))
+    for message in ("SSC CGL discount ke 10 sawal do", "Make 5 English synonyms questions", "RRB NTPC 5 questions on discount"):
         quiz = await ask(message)
         print("Chat preview",quiz["draft"]["topic"],quiz["draft"]["exam"],len(quiz["questions"]),quiz["available"])
         assert quiz["questions"] and builder._verify_builder_manifest(user.id,quiz["manifest"])

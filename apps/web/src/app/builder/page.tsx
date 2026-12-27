@@ -1,6 +1,7 @@
 "use client";
 
 import "./builder.css";
+import { StudyChat } from "./StudyChat";
 import { QuestionFinder } from "./QuestionFinder";
 import { PaperArt } from "./PaperArt";
 import { TopicField } from "./TopicField";
@@ -202,15 +203,16 @@ function AiBuilderInner() {
   const [showQPreview, setShowQPreview] = useState(false);
 
   const [finding, setFinding] = useState(false);
-  const [finderOpen, setFinderOpen] = useState(false);
+  const [mode, setMode] = useState<"build" | "find" | "chat">("build");
   const busy = parsing || generating || savingCloud || finding;
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("mode") === "find") setFinderOpen(true);
+    const view = new URLSearchParams(window.location.search).get("mode");
+    if (view === "find" || view === "chat") setMode(view);
   }, []);
-  function switchMode(open: boolean) {
-    setFinderOpen(open);
+  function switchMode(view: typeof mode) {
+    setMode(view);
     const url = new URL(window.location.href);
-    if (open) url.searchParams.set("mode", "find");
+    if (view !== "build") url.searchParams.set("mode", view);
     else url.searchParams.delete("mode");
     url.hash = "";
     window.history.replaceState(window.history.state, "", url);
@@ -867,7 +869,7 @@ function AiBuilderInner() {
       <header className="pyq-heading">
         <div>
           <h1>AI PYQ Mock Builder</h1>
-          <p>Build a practice test from previous exam papers.</p>
+          <p>{mode==="chat" ? "Ask a question, check the source or prepare a practice test." : "Build a practice test from previous exam papers."}</p>
         </div>
         <div className="pyq-links">
           {facets && (facets.isPaid
@@ -878,19 +880,26 @@ function AiBuilderInner() {
       </header>
 
       <div className="pyq-modes" role="group" aria-label="Builder mode">
-        <button type="button" aria-pressed={!finderOpen} disabled={busy} onClick={() => switchMode(false)}>
+        <button type="button" aria-pressed={mode==="build"} disabled={busy} onClick={() => switchMode("build")}>
           <Wand2 size={16}/>Build a mock
         </button>
-        <button type="button" aria-pressed={finderOpen} disabled={busy} onClick={() => switchMode(true)}>
+        <button type="button" aria-pressed={mode==="find"} disabled={busy} onClick={() => switchMode("find")}>
           <Search size={16}/>Find questions
         </button>
+        <button type="button" aria-pressed={mode==="chat"} disabled={busy} onClick={() => switchMode("chat")}>
+          <Sparkles size={16}/>Ask AI
+        </button>
       </div>
-      {facets && <div hidden={!finderOpen}>
+      {facets && <div hidden={mode!=="chat"}>
+        <StudyChat key={profileId} aiLabel={aiShortLabel} onSettings={()=>setAiSettingsOpen(true)}
+          iface={iface} setIface={setIface} onBusy={setFinding} onSaved={fetchSavedMocks}/>
+      </div>}
+      {facets && <div hidden={mode!=="find"}>
         <QuestionFinder key={profileId} exams={facets.exams} years={facets.years} aiLabel={aiShortLabel}
           onSaved={fetchSavedMocks} onBusy={setFinding}/>
       </div>}
-      {finderOpen && loadingFacets && <p role="status">Loading exam catalogue…</p>}
-      <div hidden={finderOpen && !!facets}>
+      {mode!=="build" && loadingFacets && <p role="status">Loading exam catalogue…</p>}
+      <div hidden={mode!=="build" && !!facets}>
       <div ref={resultRef} className="pyq-output">
         {error && <div role="alert" className="pyq-error"><AlertTriangle size={17}/>{error}
           {!facets && <button className="sp-btn" onClick={fetchFacets}>Retry</button>}</div>}
@@ -1101,7 +1110,7 @@ function AiBuilderInner() {
                     style={{ padding: "5px 10px", fontSize: 12 }}
                     disabled={busy || !facets}
                     onClick={() => {
-                      switchMode(false);
+                      switchMode("build");
                       setBlueprint(pr.blueprint);
                       generateFromBlueprint(pr.blueprint, false);
                     }}
@@ -1224,7 +1233,7 @@ function AiBuilderInner() {
                         className="sp-btn"
                         style={{ padding: "6px 9px", fontSize: 11.5 }}
                         onClick={() => {
-                          switchMode(false);
+                          switchMode("build");
                           setBlueprint(m.blueprint);
                           setExamSearch("");
                           requestAnimationFrame(() => filtersRef.current?.scrollIntoView?.({ block: "start" }));

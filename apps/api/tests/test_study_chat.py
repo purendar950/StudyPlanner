@@ -25,7 +25,12 @@ def test_follow_up():
     assert plan(Turn(message="What happened in 2020?"))[1].topic.endswith("2020")
     assert plan(Turn(message="Show me discount formulas"))[1].topic == "discount"
     assert plan(Turn(message="Make 15 questions on discount from SSC CGL 2025"))[1].year == "2025"
-    assert plan(Turn(message="छूट के १२ सवाल दो"))[1].count == 12
+    hindi = plan(Turn(message="छूट के १२ सवाल दो"))[1]
+    assert hindi.count == 12 and hindi.topic == "छूट"
+    separated = plan(Turn(message="Give me 20 SSC CGL discount questions"))[1]
+    assert separated.count == 20 and separated.topic == "discount"
+    assert plan(Turn(message="10 English synonyms questions"))[1].subject == "English"
+    assert plan(Turn(message="Make a 15-question quiz on discount"))[1].count == 15
     with pytest.raises(HTTPException):
         plan(Turn(message="101 questions on discounts"))
 
@@ -92,7 +97,10 @@ async def test_preview_roundtrip(library, monkeypatch):
     manifest = json.loads(json.dumps(result["manifest"]), parse_float=lambda n: int(float(n)) if float(n).is_integer() else float(n))
     save = builder.SaveCustomMockReq(title="My quiz", manifest=manifest)
     a = await builder.save_custom_mock(save, library)
+    builder.db.insert.return_value = []
+    builder.db.select.return_value = ([{"id":a["id"]}], None)
     b = await builder.save_custom_mock(save, library)
+    builder.db.select.return_value = ([], None)
     assert a["id"] == b["id"] and a["id"].startswith("CUSTOM-")
     saved = builder.db.insert.await_args.args[1]["manifest"]
     assert saved["sections"] == manifest["sections"] and saved["meta"]["duration_seconds"] == 480

@@ -38,7 +38,7 @@ async def preview(user, draft):
         title=("Practice · " + draft.topic)[:115], globalSearch=True,
         exams=exams, years=[draft.year] if draft.year else [], durationMinutes=draft.minutes,
         correctScore=correct, negativeScore=penalty, excludeAttempted=draft.skip, shuffle=False,
-        sections=[builder.BlueprintSection(name="Matches", count=draft.count)],
+        sections=[builder.BlueprintSection(name="Matches", subject=draft.subject, count=draft.count)],
     )
     finder = builder.FindQuestionsReq(query=draft.topic, globalSearch=True, strictTopic=True, pageSize=draft.count)
     result = await builder._assemble_mock(bp, user, finder)
@@ -185,7 +185,19 @@ async def chat(turn: Turn, response: Response, user: AuthUser = Depends(require_
         return 2
     if not cards or not any(rank(card) == 0 for card in cards):
         cards.extend(await question_cards(user, index, phrase))
-    cards.sort(key=rank)
+    # A user's short question often appears with a trailing qualifier in a fact.
+    needle = " ".join(_TOKEN.findall(_clean(phrase)))
+    def quality(card):
+        prompt = " ".join(_TOKEN.findall(_clean(card["text"])))
+        return rank(card), not prompt.startswith(needle + " "), len(prompt)
+    cards.sort(key=quality)
+    if not cards and not re.search(r"\d", phrase):
+        short = re.sub(r"\b(?:site|town|city|known|famous|name|called|located|associated|considered|regarded|best)\b", "", phrase)
+        terms = _terms(_TOKEN.findall(_clean(short)))
+        if len(short.strip()) >= 2 and terms and terms != _terms(_TOKEN.findall(_clean(phrase))):
+            req = material_search.MaterialQuery(query=short, kind="fact")
+            related = await asyncio.to_thread(material_search.lookup, index[0], user, req)
+            cards = [study_card(x) for x in related["items"]]
     if not cards:
         req = material_search.MaterialQuery(query=phrase)
         more = await asyncio.to_thread(material_search.lookup, index[0], user, req)

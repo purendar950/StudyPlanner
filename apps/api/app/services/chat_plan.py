@@ -10,6 +10,7 @@ from app.services.question_finder import _clean, _terms, _TOKEN
 
 class Draft(BaseModel):
     topic: str = Field(default="", max_length=600)
+    subject: Literal["ALL", "English", "Maths", "Reasoning", "General Awareness"] = "ALL"
     exam: str = Field(default="", max_length=50)
     year: str = Field(default="", max_length=4)
     count: int = Field(default=10, ge=1, le=100)
@@ -24,8 +25,8 @@ class Turn(BaseModel):
     intent: Literal["auto", "quiz", "ask"] = "auto"
 
 
-_CONTACT = re.compile(r"\b(?:quiz|mock(?: test)?|practice|test|drill|pyqs|questions|mcqs|sawal|sawaal|अभ्यास|क्विज़?|टेस्ट|सवाल|प्रश्न)\b")
-_COUNT = re.compile(r"(?<![\d.])(\d+)\s*(?:questions?|ques|qs?|pyqs?|mcqs?|sawaal|sawal|प्रश्न|सवाल|का टेस्ट|question quiz)\b")
+_QUIZ = re.compile(r"\b(?:quiz|mock(?: test)?|practice|test|drill|pyqs|questions|mcqs|sawal|sawaal|अभ्यास|क्विज़?|टेस्ट|सवाल|प्रश्न)\b")
+_COUNT = re.compile(r"(?<![\d.])(\d+)[ -]*(?:questions?|ques|qs?|pyqs?|mcqs?|sawaal|sawal|प्रश्न|सवाल|का टेस्ट|question quiz)\b")
 _DURATION = re.compile(r"(?<![\d.])(\d+)\s*(?:mins?|minutes?|मिनट)\b")
 _SKIP = re.compile(r"\b(?:exclude|skip|remove|hide|avoid|without)\s+(?:my |the |already |previously )*(?:attempted|answered|solved)|\b(?:unattempted|unseen)\b|(?:attempt|solve|हल).*?(?:hatao|hata do|हटा|छोड़)")
 _ALL = re.compile(r"\b(?:include|allow|keep)\s+(?:my |already )*(?:attempted|answered|solved)")
@@ -47,15 +48,25 @@ def plan(turn: Turn) -> tuple[str, Draft]:
     text = " ".join(turn.message.lower().translate(str.maketrans("०१२३४५६७८९", "0123456789")).split())
     previous = turn.draft
     count = _COUNT.search(text)
+    # In "20 SSC CGL discount questions" the count is separated from the noun.
+    # Don't consume percentages, amounts, exam years or a time limit as counts.
+    if not count and _QUIZ.search(text):
+        count = re.search(
+            r"^(?:please )?(?:(?:give|show|find|get|create|build|make|generate|prepare) (?:me |a )?)?"
+            r"(\d{1,3})\s+(?!%|percent\b|rs\b|rupees\b|min(?:ute)?s?\b|km\b|kg\b)", text,
+        )
+    if count:
+        text = text[:count.start()] + " " + text[count.end():]
     duration = _DURATION.search(text)
-    update = bool(previous and (_FOLLOW.search(text) or _SKIP.search(text) or _ALL.search(text)
+    update = bool(previous and (text in ("all exams", "all years", "any exam", "any year") or _FOLLOW.search(text) or _SKIP.search(text) or _ALL.search(text)
                                 or _EXAM.fullmatch(text) or _YEAR.fullmatch(text)
                                 or _DURATION.fullmatch(text) or text.isdigit()))
-    quiz = turn.intent == "quiz" or (turn.intent == "auto" and (count or update or _CONTACT.search(text)))
+    quiz = turn.intent == "quiz" or (turn.intent == "auto" and (count or update or _QUIZ.search(text)))
     if turn.intent == "ask" or not quiz:
         phrase = re.sub(r"^(?:(?:please |can you )?(?:show me|give me|explain|tell me about|find|show|tell me)\s+)", "", text)
         phrase = re.sub(r"\s+in (?:hindi|english|hinglish)$", "", phrase)
         phrase = re.sub(r"\b(?:kisne likh[ia]|ke lekhak(?: kaun hai)?)\b", "author", phrase)
+        phrase = re.sub(r"(?<!\S)(?:किसने लिखा|किसने लिखी|के लेखक कौन हैं|के लेखक कौन है)(?=\s|[?।]|$)", "author", phrase)
         kind = "ask"
         if re.search(r"\b(?:formulas?|formulae|सूत्र)\b", phrase):
             kind = "formula"
@@ -84,9 +95,10 @@ def plan(turn: Turn) -> tuple[str, Draft]:
         text = _EXAM.sub(" ", text)
     if not count and previous:
         count = re.fullmatch(r"(?:(?:make it|make that|change to|set count to)\s+)?(\d{1,3})[.!]?", text.strip())
+        if count:
+            text = ""
     if count:
         draft.count = int(count[1])
-        text = _COUNT.sub(" ", text, count=1) if _COUNT.search(text) else ""
     if duration:
         draft.minutes = int(duration[1])
         text = _DURATION.sub(" ", text)
@@ -113,9 +125,22 @@ def plan(turn: Turn) -> tuple[str, Draft]:
     elif re.search(r"\b(?:timed|practice)\b", text):
         draft.run = "practice" if duration or draft.minutes or "timed" in text else "practice_notimer"
     text = re.sub(r"\b(?:untimed|no timer|without timer|timed|cbt|in hindi|in english|exam year|exam|year)\b", "", text)
-    topic = " ".join(_FILLER.sub(" ", text).split()).strip(" ,:;.!?–-")
+    text = re.sub(r"(?<!\S)(?:सिर्फ|से|पर|के|की|का|दो|बनाओ|मुझे|प्रश्न|सवाल|अभ्यास|टेस्ट|क्विज़?)(?=\s|[?।,]|$)", " ", text)
+    text = re.sub(r"\b(?:get me|quiz me|related to|based on|please|asked|previous year)\b", " ", text)
+    topic = " ".join(_FILLER.sub(" ", text).split()).strip(" ,:;.!?–-।")
+    subject = re.search(r"\b(english|maths?|quantitative aptitude|reasoning|general awareness|gk)\b", topic)
+    if subject:
+        draft.subject = {"english":"English", "reasoning":"Reasoning", "general awareness":"General Awareness",
+                         "gk":"General Awareness"}.get(subject[1],"Maths")
+        topic = (topic[:subject.start()] + topic[subject.end():]).strip()
+        if not topic and not previous:
+            raise HTTPException(400, "Add a topic within that subject, such as synonyms, discount or history.")
+    elif topic and not update:
+        draft.subject = "ALL"
     if topic:
         draft.topic = topic
     if len(draft.topic) < 2 or not _terms(_TOKEN.findall(_clean(draft.topic))):
         raise HTTPException(400, "Which topic should I use? Try ‘10 questions on discount’.")
+    if len(_TOKEN.findall(_clean(draft.topic))) > 50:
+        raise HTTPException(400, "Please use a shorter quiz topic.")
     return "quiz", draft

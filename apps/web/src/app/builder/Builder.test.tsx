@@ -196,3 +196,51 @@ it("searches study material without sending notes to an AI provider or creating 
   expect(screen.queryByText("Save test")).toBeNull();
   expect(callAiChat).not.toHaveBeenCalled();
 });
+
+it("answers with a source and only shares the selected record on an explicit explanation", async () => {
+  history.replaceState(null,"","/builder?mode=chat");
+  render(<BuilderPage/>);
+  await screen.findByText("Show all 7 exams");
+  expect(screen.getByText("Ask AI").closest("button")?.getAttribute("aria-pressed")).toBe("true");
+  const source = {kind:"study",exact:true,topic:"indica",cards:[{
+    kind:"fact", title:"History", text:"Who wrote Indica?", answer:"Megasthenes", url:"/general-awareness/history#fact-5",
+  }]};
+  api.mockResolvedValueOnce(source);
+  fireEvent.click(screen.getByText("Find an answer"));
+  await screen.findByText("Megasthenes");
+  expect(screen.getByText("Open source").getAttribute("href")).toBe(source.cards[0].url);
+  expect(callAiChat).not.toHaveBeenCalled();
+  api.mockResolvedValueOnce(source);
+  vi.mocked(callAiChat).mockResolvedValue({reply:"Explanation here",provider:"Test model",model:"test"});
+  fireEvent.click(screen.getByText("हिन्दी में समझाएँ"));
+  await screen.findByText("Explanation here");
+  const messages = vi.mocked(callAiChat).mock.calls[0][0];
+  expect(messages[0].content).toContain("Hindi");
+  expect(JSON.parse(messages[1].content)).toEqual({text:"Who wrote Indica?",answer:"Megasthenes"});
+  fireEvent.click(screen.getByText("New chat"));
+  expect(screen.queryByText("Megasthenes")).toBeNull();
+});
+
+it("keeps the quiz context for follow-ups, starts only on confirmation and saves the revised preview", async () => {
+  render(<BuilderPage/>);
+  await screen.findByText("Show all 7 exams");
+  fireEvent.click(screen.getByText("Ask AI"));
+  const draft = {topic:"discount",year:"2025",exam:"cgl",count:10,minutes:0,skip:false,run:"practice_notimer"};
+  const quiz = {kind:"quiz",draft,questions:[{text:"First question",source:"CGL"}],available:1,
+    coverage:{papers:1,catalog:3},correct:2,penalty:0.5,seconds:300,manifest:{meta:{title:"Original"}}};
+  api.mockResolvedValueOnce(quiz);
+  fireEvent.click(screen.getByText("Make a quiz"));
+  await screen.findByText(/I found only 1 of 10/);
+  expect(api.mock.calls.some(([path])=>path==="/builder/save")).toBe(false);
+  const updated = {...quiz,draft:{...draft,minutes:8,run:"practice"},seconds:480,manifest:{meta:{title:"Updated"}}};
+  api.mockResolvedValueOnce(updated);
+  fireEvent.click(screen.getByText("8 minutes"));
+  await screen.findByText(/8 min · \+2/);
+  const turns = api.mock.calls.filter(([path])=>path==="/builder/chat");
+  expect(JSON.parse(String(turns[1][1]?.body))).toMatchObject({draft,message:"8 minutes"});
+  api.mockRejectedValueOnce(Error("Network unavailable"));
+  fireEvent.click(screen.getByText("Start 1 question"));
+  await screen.findByText("Network unavailable");
+  expect(bodyFor("/builder/save")).toMatchObject({manifest:updated.manifest, totalQuestions:1});
+  expect(callAiChat).not.toHaveBeenCalled();
+});

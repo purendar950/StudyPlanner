@@ -1,0 +1,102 @@
+.ask-grid {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(305px,31%);
+  grid-template-areas:"heading panel" "feed panel" "compose panel";
+  grid-template-rows:auto minmax(310px,clamp(350px,46dvh,625px)) auto;
+  border:1px solid var(--edge); border-radius:20px; background:var(--surface);
+  min-width:0; overflow:hidden; margin-bottom:22px;
+}
+.ask-grid > * {min-width:0}
+.ask-head {grid-area:heading; padding:17px 22px; border-bottom:1px solid var(--border)}
+.ask-grid small {display:block; font-size:12px; line-height:1.55; color:var(--quiet)}
+.ask-feed {grid-area:feed; overflow:auto; position:relative; scrollbar-width:thin; padding:0 22px; scroll-padding:16px}
+.ask-welcome {display:grid; align-content:center; margin:auto; min-height:100%; max-width:550px; padding:20px 0;
+  background:radial-gradient(ellipse 70% 60% at 34% 38%,color-mix(in srgb,var(--mint) 7%,transparent),transparent)}
+.ask-welcome > span {display:flex; align-items:center;gap:7px;font-weight:650;color:var(--mint); font-size:13px}
+.bld-wrap .ask-welcome h2 {font-size:clamp(21px,2.6vw,28px);letter-spacing:-.035em;margin:10px 0 4px}
+.ask-welcome > div {display:grid; gap:8px; margin-top:19px}
+.ask-welcome button {display:flex; align-items:center; text-align:left; gap:13px; width:100%; padding:12px 15px;
+  background:var(--field); border:1px solid var(--edge); border-radius:13px; font-size:13px; color:var(--quiet);line-height:1.45}
+.ask-welcome button svg {flex:none; color:var(--mint)}
+.ask-welcome button:nth-child(2) svg:first-child {color:var(--primary)}
+.ask-welcome button:nth-child(3) svg:first-child {color:var(--amber)}
+.ask-welcome button svg:last-child {margin-left:auto; color:var(--muted)}
+.ask-welcome strong {display:block; color:var(--text); font-size:14px}
+.ask-turn {padding:18px 0 10px; display:grid; gap:18px}
+.ask-user {max-width:87%; justify-self:end; padding:11px 16px; background:var(--wash);
+  color:var(--text); white-space:pre-wrap; border-radius:16px 16px 4px 16px}
+.ask-reply {display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr)}
+.ask-reply h3,.ask-reply article small {color:var(--mint)}
+.ask-reply article {background:var(--field); border:1px solid var(--edge); border-radius:14px; padding:14px; display:grid; gap:8px}
+.ask-reply p {white-space:pre-wrap; font-size:15px; line-height:1.6; color:var(--text)}
+.ask-answer {display:block; color:var(--mint); font-size:18px; margin-block:5px}
+.ask-reply > button {justify-self:start}
+.ask-grid summary {cursor:pointer; font-weight:600; color:var(--mint); font-size:13px; padding-block:5px}
+.ask-tools, .ask-marks {display:flex; align-items:center; gap:8px 16px; flex-wrap:wrap}
+.ask-compose {grid-area:compose; padding:14px 20px}
+.ask-compose .pyq-samples {margin-bottom:10px}
+.ask-input {background:var(--field); border:1px solid var(--edge); border-radius:15px; padding:12px 12px 10px}
+.ask-input:focus-within {border-color:var(--mint); box-shadow:0 0 0 3px var(--wash)}
+.ask-input textarea {outline:none; padding:2px; font-size:16px; color:var(--text); line-height:1.45; background:none;
+  border:0; width:100%; resize:vertical; display:block; margin-bottom:8px}
+.ask-input .ask-tools {gap:4px}
+.ask-input .ask-tools button {display:flex; align-items:center; gap:4px; border:1px solid transparent;
+  border-radius:8px; padding:6px 10px; color:var(--quiet); background:transparent; font-size:13px; font-weight:600}
+.ask-input .ask-tools button[aria-pressed=true] {background:var(--wash); color:var(--mint); border-color:var(--edge)}
+.ask-input .pyq-action {padding:10px; width:41px; border-radius:50%}
+.ask-compose .pyq-provider {display:inline-flex; vertical-align:middle; font-size:12px; color:var(--mint); max-width:100%}
+.ask-compose small {margin-top:5px}
+.ask-panel {grid-area:panel; border-left:1px solid var(--edge); padding:20px; background:var(--field);
+  display:flex; flex-direction:column; gap:14px; overflow:auto; scrollbar-width:thin}
+.ask-panel h3 {font-size:19px; text-transform:capitalize}
+.ask-panel .pyq-between {padding-bottom:14px; border-bottom:1px solid var(--edge)}
+.ask-panel p {line-height:1.65}
+.ask-empty .sp-btn {margin-top:16px}
+.ask-count b {color:var(--mint);font-size:18px}
+.ask-panel details {border:1px solid var(--edge); background:var(--surface); border-radius:11px; padding:7px 12px}
+.ask-panel ol {padding-left:22px; margin:0; max-height:23dvh; overflow:auto; scrollbar-width:thin}
+.ask-panel li {font-size:13px; padding-block:9px; border-top:1px solid var(--edge)}
+.ask-panel li small {margin-top:4px}
+.ask-fields {display:grid; grid-template-columns:1.4fr 1fr; gap:8px}
+.ask-fields select {width:100%; font-size:13px; padding:9px 4px; border:1px solid var(--edge); border-radius:9px;
+  background:var(--surface); color:var(--text)}
+.ask-marks {gap:6px; font-size:13px; color:var(--quiet)}
+.ask-pending {font-size:13px; padding:15px 0}
+.ask-pending::before {content:"";display:inline-block;width:8px;height:8px;background:var(--mint);border-radius:50%;margin-right:8px}
+@container builder (max-width: 800px) {
+  .ask-grid {grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(280px,45dvh) auto auto;
+    grid-template-areas:"heading" "feed" "panel" "compose"}
+  .ask-panel {border-left:0; border-top:1px solid var(--edge); padding:14px; gap:9px}
+  .ask-panel:has(.ask-empty) {display:none}
+  .ask-panel .pyq-between {padding:0; border:0}
+  .ask-compose {padding:12px}
+  .ask-head {padding:12px 14px}
+  .ask-feed {padding:0 14px}
+  .ask-welcome {padding-block:14px}
+  .ask-welcome > div {margin-top:12px}
+  .ask-welcome button {padding:9px; gap:8px}
+  .ask-head h2,.ask-panel h2 {font-size:15px}
+  .ask-input .ask-tools button {padding-inline:7px}
+  .ask-compose .pyq-samples button {font-size:12px}
+}
+@container builder (max-width: 460px) {
+  .pyq-modes button svg {display:none}
+  .pyq-modes button {flex:auto;white-space:nowrap; font-size:12px}
+  .ask-grid {border-radius:14px}
+  .ask-head .pyq-link {font-size:12px}
+  .ask-input {padding:8px}
+  .ask-welcome > span {display:none}
+}
+.ask-panel .ask-fold {display:none}
+@container builder (max-width:800px) {
+  .ask-grid[data-preview=true] {grid-template-rows:auto minmax(145px,29dvh) auto auto}
+  .ask-panel .ask-fold {display:inline-flex; align-self:flex-start; min-height:35px}
+  .ask-panel[data-expanded=false]:has(.ask-fold) {flex-direction:row; flex-wrap:wrap; justify-content:space-between; align-items:center; padding-block:10px}
+  .ask-panel[data-expanded=false]:has(.ask-fold) > :not(.ask-fold,.pyq-action) {display:none}
+  .ask-panel[data-expanded=true] .pyq-between h2 {display:none}
+  .ask-panel[data-expanded=true] .pyq-between {position:absolute; right:14px; top:16px}
+  .ask-panel {position:relative}
+  .ask-panel .pyq-action {font-size:13px; padding-inline:10px; flex:1}
+  .ask-panel[data-expanded=true] .pyq-action {flex:none}
+  .ask-compose .pyq-samples {flex-wrap:wrap}
+  .ask-compose .pyq-samples button:not(.pyq-link) {padding:6px 8px; font-size:12px}
+}

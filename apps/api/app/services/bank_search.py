@@ -164,6 +164,8 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
                 continue
             if finder:
                 if finder.strictTopic:
+                    if sec.subject != "ALL" and norm(subject, name) != sec.subject:
+                        continue
                     # A word in a distractor alone does not establish the question topic.
                     content = _terms(stem.split() + _TOKEN.findall(_clean(topic or "")))
                     if not search.terms.issubset(content):
