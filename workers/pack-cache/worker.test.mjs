@@ -44,5 +44,8 @@ test("require authorization on hits and misses, reject alternate origins, never 
   data.clear()
   globalThis.fetch = async () => new Response(null, { status: 302 })
   assert.equal((await send("POST")).status, 502)
+  const target = src.replace("s3.example.org", "s3.us-east-1.strg.net/studyplanner")
+  assert.equal((await send("POST", target)).status, 502)
+  assert.equal((await send("POST", target.replace("/private/", "/public/"))).status, 403)
   assert.equal(data.size, 0)
 })

@@ -23,6 +23,7 @@ export default {
     catch { return reply(400) }
     if (!src.searchParams.has("X-Amz-Signature") || src.username || src.password ||
         !((src.origin === "https://" + env.B2_HOST && src.pathname === "/" + env.B2_BUCKET + "/" + key)
+        || (src.origin === "https://s3.us-east-1.strg.net" && src.pathname === "/studyplanner/private/" + key)
         || (src.origin === "https://" + env.B2_BUCKET + "." + env.B2_HOST && src.pathname === "/" + key))) {
       return reply(403)
     }
