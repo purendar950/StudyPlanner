@@ -1,4 +1,7 @@
 """Preflight only. Print aggregate counts without object names or credentials."""
+import base64
+import json
+import urllib.request
 import os
 import sys
 import boto3
@@ -27,7 +30,17 @@ def inventory(storage, bucket):
 def main():
     target = client("https://s3.us-east-1.strg.net", "us-east-1",
                     "STRG_ACCESS_KEY_ID", "STRG_SECRET_ACCESS_KEY")
-    source = client("https://s3.us-west-004.backblazeb2.com", "us-west-004",
+    creds = os.environ["B2_KEY_ID"] + ":" + os.environ["B2_APPLICATION_KEY"]
+    req = urllib.request.Request(
+        "https://api.backblazeb2.com/b2api/v3/b2_authorize_account",
+        headers={"Authorization": "Basic " + base64.b64encode(creds.encode()).decode()},
+    )
+    with urllib.request.urlopen(req, timeout=30) as response:
+        api = json.load(response)["apiInfo"]["storageApi"]
+    endpoint = api["s3ApiUrl"]
+    print("B2 listFiles permission:", "listFiles" in api.get("capabilities", api.get("allowed", {}).get("capabilities", [])))
+    failed = False
+    source = client(endpoint, endpoint.split(".")[1],
                     "B2_KEY_ID", "B2_APPLICATION_KEY")
     for label, storage, bucket in [
         ("STRG", target, "studyplanner"),
@@ -37,8 +50,12 @@ def main():
         try:
             count, size = inventory(storage, bucket)
         except ClientError as exc:
-            sys.exit(f"{label} listing failed ({exc.response['ResponseMetadata']['HTTPStatusCode']})")
+            print(label, "listing failed", exc.response["Error"]["Code"])
+            failed = True
+            continue
         print(f"{label}: {count} current objects, {size} bytes", flush=True)
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
