@@ -261,7 +261,7 @@ for f in uploads:
     f.result()
 pool.shutdown()
 # Existing immutable packs do not need to be rewritten to backfill option words.
-if previous.get("stats",{}).get("optionIndex") != 1:
+if previous and previous.get("stats",{}).get("optionIndex") != 1:
     packs_needed={}
     for rid,key,uid in db.execute("SELECT rowid,pack,uid FROM questions"):
         if key in files:
@@ -278,6 +278,9 @@ if previous.get("stats",{}).get("optionIndex") != 1:
     material_changed=True
 stats['optionIndex']=1
 stats['materials']=material_counts
+for kind,total in previous.get('stats',{}).get('materials',{}).items():
+    if material_counts.get(kind,0) < total * 0.95:
+        raise ValueError('Unexpected decrease in study materials: '+kind)
 db.commit()
 stats['rows']=db.execute('SELECT count(*) FROM questions').fetchone()[0]
 stats['papers']=sum(not k.startswith('BANK-') for k in seen)
@@ -287,6 +290,8 @@ if stats['rows']<150000 or stats['rows']<previous.get('stats',{}).get('rows',0)*
 if not material_changed and not stats['updated'] and set(known)==seen and previous.get('stats',{}).get('catalog')==stats['catalog']:
     print('Unchanged snapshot')
     raise SystemExit(0)
+if db.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
+    raise ValueError('Failed SQLite integrity check')
 db.execute('VACUUM')
 db.close()
 payload=gzip.compress(tmp.read_bytes(),compresslevel=4,mtime=0)

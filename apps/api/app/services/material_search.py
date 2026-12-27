@@ -110,6 +110,8 @@ def lookup(path, user, req):
             body = conn.execute("SELECT excerpt FROM resources WHERE rowid=?", (rid,)).fetchone()[0]
             if access=="railway" or (access=="maths" and "ssc" not in scopes):
                 url += "?board=railway"
+            if kind=="formula":
+                url += "#formulas"
             hits.append(dict(kind=kind,title=title,text=zlib.decompress(body).decode(),url=url))
         result["items"] = hits
         return result

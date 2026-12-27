@@ -206,8 +206,8 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
 
   useEffect(() => {
     if (!activeTopic) return;
-    setTab("Theory");
     function syncLesson() {
+      setTab(/^#fact-\d+$/.test(window.location.hash) ? "One-liners" : "Theory");
       const match = /^#lesson-(\d+)$/.exec(window.location.hash);
       const index = match ? Number(match[1]) - 1 : -1;
       setLessonIdx(activeTopic?.sections?.[index] ? index : -1);

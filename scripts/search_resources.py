@@ -45,7 +45,7 @@ def lessons(key, data):
     link = "/general-awareness/" + key.split("/topics/", 1)[1].removesuffix(".json.gz")
     for t in data["topics"]:
         topic = plain(t["title"])
-        for section in t.get("sections") or []:
+        for n, section in enumerate(t.get("sections") or [],1):
             lines = []
             for block in section.get("blocks") or []:
                 lines.extend(block.get(k) for k in ("text", "note", "caption"))
@@ -54,10 +54,10 @@ def lessons(key, data):
             if not any(lines):
                 lines.append(section.get("one_line"))
             for part in chunks(lines):
-                yield "lesson", "paid", topic + " · " + plain(section["title"]), part, link
-        for fact in t.get("one_liners") or []:
+                yield "lesson", "paid", topic + " · " + plain(section["title"]), part, link + f"#lesson-{n}"
+        for i, fact in enumerate(t.get("one_liners") or []):
             if fact.get("q") and fact.get("a"):
-                yield "fact", "paid", topic, plain(fact["q"]) + "\n" + plain(fact["a"]), link
+                yield "fact", "paid", topic, plain(fact["q"]) + "\n" + plain(fact["a"]), link + f"#fact-{i}"
 
 
 def resources(path, routes):
@@ -77,12 +77,12 @@ def resources(path, routes):
                 for key in ("items", "senses"):
                     lines.extend(" · ".join(map(str, row)) for row in entry.get(key, []))
                 lines.extend(x[0] for x in entry.get("sw", []))
-                yield "word", "public", entry["w"], " · ".join(plain(s) for s in lines if s), "/vocab"
+                yield "word", "public", entry["w"], " · ".join(plain(s) for s in lines if s), "/vocab?" + urlencode({"q":entry["w"]})
     elif path.name == "vocab-quiz.json":
         for topic in data["topics"].values():
             for uid in topic["all"]:
                 row = data["qbank"][uid]
-                yield "word", "public", topic["label"] + " · PYQ", plain(row["q"]), "/vocab"
+                yield "word", "public", topic["label"] + " · PYQ", plain(row["q"]), "/vocab?view=quiz"
     else:
         if path.name == "discount-notes.json":
             data = {"Discount": {"items": [note for c in data for note in c["notes"]]}}

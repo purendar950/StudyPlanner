@@ -71,7 +71,7 @@ function VocabMatrixInner() {
   const [prog, setProg] = useState<VocabProg>({ known: {}, revise: {} });
 
   // Filters & search
-  const [hubSearch, setHubSearch] = useState("");
+  const [hubSearch, setHubSearch] = useState(() => (sp.get("q") || "").slice(0, 250));
   const [azSearch, setAzSearch] = useState("");
   const [azFilter, setAzFilter] = useState<"all" | "star" | "known" | "revise" | "unseen">("all");
   const [azLetter, setAzLetter] = useState("");

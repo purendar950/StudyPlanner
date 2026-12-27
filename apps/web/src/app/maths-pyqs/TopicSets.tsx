@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useRef, useState, useEffect, type ReactNode } from "react";
 import { ArrowDownWideNarrow, Bookmark, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Layers, ListChecks, NotebookPen, Play, Sigma, Zap } from "lucide-react";
 import { MathText } from "@/components/MathText";
 import { getLocalProfile } from "@/lib/supabase";
@@ -39,6 +39,9 @@ export default function TopicSets({ topic, board, exams, questions, boards, chil
   const bank = useMemo(() => topicBank(topic, board, exams, questions), [topic, board, exams, questions]);
   const { methods, sources, listings, types, extra, other } = bank;
   const [view, setView] = useState<View>(methods.length ? "methods" : "exams");
+  useEffect(() => {
+    if (window.location.hash === "#formulas") setView("formulas");
+  }, [topic]);
   const [page, setPage] = useState(0);
   const [openType, setOpenType] = useState<DiscountType | null>(null);
   const [practice, setPractice] = useState(false);

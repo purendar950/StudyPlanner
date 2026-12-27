@@ -33,7 +33,10 @@ export function OneLiners({ topic, onTest }: { topic: Topic; onTest: (questions:
   const [exam, setExam] = useState("");
   const [year, setYear] = useState("");
   const [sort, setSort] = useState("Most asked");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => {
+    const match = typeof window !== "undefined" && /^#fact-(\d+)$/.exec(window.location.hash);
+    return (match && topic.one_liners?.[Number(match[1])]?.q) || "";
+  });
   const [coverage, setCoverage] = useState(100);
   const { exams, years, rows } = useMemo(() => {
     const byFact = new Map<string, Question[]>();
