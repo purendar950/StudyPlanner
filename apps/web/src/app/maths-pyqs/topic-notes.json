@@ -1,0 +1,4646 @@
+{
+  "Age Problems": {
+    "guide": "An age difference stays fixed. Add the same number of years to each person.",
+    "items": [
+      {
+        "pattern": "average|mean",
+        "title": "Average age",
+        "formula": "Total age = Average × Count",
+        "question": "Four children average 12 years. Find their total age.",
+        "hindi": "चार बच्चों की औसत आयु 12 वर्ष है। कुल आयु कितनी है?",
+        "choices": [
+          "47",
+          "46",
+          "48",
+          "49"
+        ],
+        "correct": 2,
+        "steps": [
+          "Count = 4",
+          "Mean = 12 years"
+        ],
+        "answer": "Total = 4 × 12 = 48 years"
+      },
+      {
+        "pattern": "ago|earlier|years? back|before|past",
+        "title": "Ages in the past",
+        "formula": "Past age = Present age − t",
+        "question": "Ravi is 26. How old was he 7 years ago?",
+        "hindi": "रवि की आयु 26 वर्ष है। 7 वर्ष पहले उसकी आयु कितनी थी?",
+        "choices": [
+          "18",
+          "21",
+          "20",
+          "19"
+        ],
+        "correct": 3,
+        "steps": [
+          "Present age = 26",
+          "Subtract 7 years"
+        ],
+        "answer": "26 − 7 = 19 years"
+      },
+      {
+        "pattern": "hence|after|later|from now|will be",
+        "title": "Ages in the future",
+        "formula": "Future sum = Current sum + n × t",
+        "question": "Two ages total 36. What is their sum in 5 years?",
+        "hindi": "दो आयुओं का योग 36 है। 5 वर्ष बाद योग कितना होगा?",
+        "choices": [
+          "47",
+          "48",
+          "45",
+          "46"
+        ],
+        "correct": 3,
+        "steps": [
+          "Both grow by 5 years",
+          "Total increase = 2 × 5 = 10"
+        ],
+        "answer": "36 + 10 = 46 years"
+      },
+      {
+        "pattern": "difference|older|younger|elder",
+        "title": "Fixed age gap",
+        "formula": "One part = [Age gap/Larger ratio − Smaller ratio]",
+        "question": "Ages are in the ratio 5 ∶ 3 with a gap of 12 years. Find the younger age.",
+        "hindi": "आयु का अनुपात 5 ∶ 3 है और अंतर 12 वर्ष है। छोटे की आयु ज्ञात करें।",
+        "choices": [
+          "18",
+          "17",
+          "19",
+          "21"
+        ],
+        "correct": 0,
+        "steps": [
+          "5 − 3 = 2 parts",
+          "2 parts → 12 years"
+        ],
+        "answer": "3 parts → 18 years"
+      },
+      {
+        "pattern": "*",
+        "title": "Present age ratio",
+        "formula": "First age = [a × Total/a + b]",
+        "question": "Two ages total 35 in the ratio 3 ∶ 4. Find the first age.",
+        "hindi": "दो आयुओं का योग 35 और अनुपात 3 ∶ 4 है। पहली आयु ज्ञात करें।",
+        "choices": [
+          "18",
+          "15",
+          "16",
+          "13"
+        ],
+        "correct": 1,
+        "steps": [
+          "3 + 4 = 7 parts",
+          "One part = 35 ÷ 7 = 5"
+        ],
+        "answer": "First age = 3 × 5 = 15 years"
+      }
+    ]
+  },
+  "Algebra": {
+    "guide": "Use the signs in the question. Denominators must be nonzero.",
+    "items": [
+      {
+        "pattern": "\\bn(?:ull|il) matrix|matrix is zero|element of a matrix|zero matrix",
+        "title": "Zero matrix",
+        "formula": "A + B = 0 → B = −A",
+        "question": "If A + B is a zero matrix and entry (1,2) of A is −7, find that entry of B.",
+        "hindi": "A + B शून्य आव्यूह है। यदि A की प्रविष्टि (1,2) का मान −7 है, तो B की उसी प्रविष्टि का मान ज्ञात करें।",
+        "choices": [
+          "10",
+          "5",
+          "7",
+          "8"
+        ],
+        "correct": 2,
+        "steps": [
+          "Add corresponding entries",
+          "−7 + b = 0"
+        ],
+        "answer": "b = 7"
+      },
+      {
+        "pattern": "polynomial.*degree|degree of (?:the )?polynomial",
+        "title": "Degree of a polynomial",
+        "formula": "Degree = largest exponent with a nonzero coefficient",
+        "question": "Find the degree of 4x⁵ − 3x² + 1.",
+        "hindi": "4x⁵ − 3x² + 1 की घात ज्ञात करें।",
+        "choices": [
+          "3",
+          "5",
+          "7",
+          "4"
+        ],
+        "correct": 1,
+        "steps": [
+          "Exponents are 5, 2 and 0",
+          "The coefficient of x⁵ is 4"
+        ],
+        "answer": "Highest power = 5"
+      },
+      {
+        "pattern": "(\\d[\\d.]*)\\s*(?:×|\\\\times|\\*)\\s*\\1\\s*(?:×|\\\\times|\\*)\\s*\\1\\s*\\+",
+        "title": "Factor a sum of cubes",
+        "formula": "[a³ + b³/a² − ab + b²] = a + b",
+        "question": "Evaluate (12³ + 8³) ÷ (12² − 12 × 8 + 8²).",
+        "hindi": "(12³ + 8³) ÷ (12² − 12 × 8 + 8²) का मान ज्ञात करें।",
+        "choices": [
+          "19",
+          "22",
+          "23",
+          "20"
+        ],
+        "correct": 3,
+        "steps": [
+          "Take a = 12, b = 8",
+          "Factor numerator as (a + b)(a² − ab + b²)"
+        ],
+        "answer": "Cancel the common factor → 12 + 8 = 20"
+      },
+      {
+        "pattern": "logarithm|\\blog\\b",
+        "title": "Logarithm laws",
+        "formula": "log(ab) = log a + log b ; log(aⁿ) = n log a",
+        "question": "If log₁₀ x = 2, find x.",
+        "hindi": "यदि log₁₀ x = 2 है तो x ज्ञात करें।",
+        "choices": [
+          "80",
+          "100",
+          "130",
+          "120"
+        ],
+        "correct": 1,
+        "steps": [
+          "Base = 10",
+          "Exponent = 2"
+        ],
+        "answer": "x = 10² = 100"
+      },
+      {
+        "pattern": "quadratic|roots? of",
+        "title": "Quadratic roots",
+        "formula": "x = [−b ± √(b² − 4ac)/2a]",
+        "question": "Find the larger root of x² − 5x + 6 = 0.",
+        "hindi": "x² − 5x + 6 = 0 का बड़ा मूल ज्ञात करें।",
+        "choices": [
+          "1",
+          "3",
+          "6",
+          "4"
+        ],
+        "correct": 1,
+        "steps": [
+          "a = 1, b = −5, c = 6",
+          "Discriminant = 25 − 24 = 1"
+        ],
+        "answer": "Larger root = (5 + 1) ÷ 2 = 3"
+      },
+      {
+        "pattern": "polynomial|factor theorem|remainder",
+        "title": "Remainder theorem",
+        "formula": "Remainder on division by (x − a) = P(a)",
+        "question": "Find the remainder when x² + 3x + 1 is divided by x − 2.",
+        "hindi": "x² + 3x + 1 को x − 2 से भाग देने पर शेषफल ज्ञात करें।",
+        "choices": [
+          "11",
+          "14",
+          "12",
+          "15"
+        ],
+        "correct": 0,
+        "steps": [
+          "x − 2 = 0 gives x = 2",
+          "P(2) = 4 + 6 + 1"
+        ],
+        "answer": "Remainder = 11"
+      },
+      {
+        "pattern": "linear.*(?:2|two|more|3) variable|simultaneous",
+        "title": "Eliminate a variable",
+        "formula": "(x + y) + (x − y) = 2x",
+        "question": "If x + y = 16 and x − y = 4, find x.",
+        "hindi": "यदि x + y = 16 और x − y = 4 है तो x ज्ञात करें।",
+        "choices": [
+          "11",
+          "10",
+          "14",
+          "13"
+        ],
+        "correct": 1,
+        "steps": [
+          "Add the two equations",
+          "2x = 16 + 4 = 20"
+        ],
+        "answer": "x = 20 ÷ 2 = 10"
+      },
+      {
+        "pattern": "pencils|linear|inequal|solve for",
+        "title": "Linear equation",
+        "formula": "ax + b = c  →  x = [c − b/a]",
+        "question": "If 4x + 7 = 35, find x.",
+        "hindi": "यदि 4x + 7 = 35 है तो x ज्ञात करें।",
+        "choices": [
+          "6",
+          "7",
+          "9",
+          "5"
+        ],
+        "correct": 1,
+        "steps": [
+          "4x = 35 − 7",
+          "4x = 28"
+        ],
+        "answer": "x = 7"
+      },
+      {
+        "pattern": "xyz|a\\s*\\+\\s*b\\s*\\+\\s*c|x\\s*\\+\\s*y\\s*\\+\\s*z|yz\\s*\\+|bc\\s*\\+",
+        "title": "Three variables",
+        "formula": "(a + b + c)² = a² + b² + c² + 2(ab + bc + ca)",
+        "question": "If a + b + c = 9 and ab + bc + ca = 26, find a² + b² + c².",
+        "hindi": "यदि a + b + c = 9 और ab + bc + ca = 26 है तो a² + b² + c² ज्ञात करें।",
+        "choices": [
+          "30",
+          "29",
+          "31",
+          "27"
+        ],
+        "correct": 1,
+        "steps": [
+          "Square the sum to get 81",
+          "Twice the pair sum = 52"
+        ],
+        "answer": "81 − 52 = 29"
+      },
+      {
+        "pattern": "³|\\b(?:x|a|b|y) 3\\b|\\^3|\\^\\{3\\}|cub",
+        "title": "Sum of cubes",
+        "formula": "a³ + b³ = (a + b)³ − 3ab(a + b)",
+        "question": "If a + b = 5 and ab = 6, find a³ + b³.",
+        "hindi": "a + b = 5 और ab = 6 है। a³ + b³ ज्ञात करें।",
+        "choices": [
+          "33",
+          "34",
+          "35",
+          "39"
+        ],
+        "correct": 2,
+        "steps": [
+          "5³ = 125",
+          "3ab(a + b) = 3 × 6 × 5 = 90"
+        ],
+        "answer": "125 − 90 = 35"
+      },
+      {
+        "pattern": "reciprocal|1\\s*/\\s*x|frac\\s*\\{1\\}\\s*\\{x",
+        "title": "Reciprocal pairs",
+        "formula": "x² + [1/x²] = (x + [1/x])² − 2",
+        "question": "If x + 1/x = 7, find x² + 1/x².",
+        "hindi": "यदि x + 1/x = 7 है तो x² + 1/x² ज्ञात करें।",
+        "choices": [
+          "49",
+          "47",
+          "45",
+          "51"
+        ],
+        "correct": 1,
+        "steps": [
+          "Square both sides",
+          "x² + 2 + 1/x² = 49"
+        ],
+        "answer": "49 − 2 = 47"
+      },
+      {
+        "pattern": "difference of squares|[axyz](?:²|\\^\\{?2\\}?| 2)\\s*[-−]\\s*[bxyz](?:²|\\^\\{?2\\}?| 2)",
+        "title": "Difference of squares",
+        "formula": "a² − b² = (a + b)(a − b)",
+        "question": "Find 52² − 48².",
+        "hindi": "52² − 48² ज्ञात करें।",
+        "choices": [
+          "410",
+          "400",
+          "430",
+          "440"
+        ],
+        "correct": 1,
+        "steps": [
+          "52 + 48 = 100",
+          "52 − 48 = 4"
+        ],
+        "answer": "100 × 4 = 400"
+      },
+      {
+        "pattern": "*",
+        "title": "Square identities",
+        "formula": "(a ± b)² = a² + b² ± 2ab",
+        "question": "If a + b = 13 and ab = 40, find a² + b².",
+        "hindi": "यदि a + b = 13 और ab = 40 है तो a² + b² ज्ञात करें।",
+        "choices": [
+          "89",
+          "87",
+          "93",
+          "91"
+        ],
+        "correct": 0,
+        "steps": [
+          "13² = 169",
+          "2ab = 2 × 40 = 80"
+        ],
+        "answer": "169 − 80 = 89"
+      }
+    ]
+  },
+  "Average": {
+    "guide": "n is the number of observations. Changes in the total must use the correct group size.",
+    "items": [
+      {
+        "pattern": "wrong|incorrect|misread|mistak|recorded|instead",
+        "title": "Correct a reading",
+        "formula": "Correct mean = Old mean + [Correct − Wrong/n]",
+        "question": "The mean of 10 values is 25. Replace an incorrect 30 with 50. Find the mean.",
+        "hindi": "10 मानों का औसत 25 है। गलत मान 30 की जगह 50 रखने पर औसत ज्ञात करें।",
+        "choices": [
+          "27",
+          "30",
+          "25",
+          "28"
+        ],
+        "correct": 0,
+        "steps": [
+          "Total increases by 20",
+          "Mean increases by 20 ÷ 10 = 2"
+        ],
+        "answer": "25 + 2 = 27"
+      },
+      {
+        "pattern": "cricket|innings|batsman|runs",
+        "title": "Score in the last innings",
+        "formula": "Score = n × New mean − (n − 1) × Old mean",
+        "question": "A batter averages 40 after 4 innings. What fifth score raises it to 44?",
+        "hindi": "4 पारियों का औसत 40 है। औसत 44 करने के लिए पाँचवीं पारी में कितने रन चाहिए?",
+        "choices": [
+          "59",
+          "60",
+          "63",
+          "58"
+        ],
+        "correct": 1,
+        "steps": [
+          "Old total = 4 × 40 = 160",
+          "Target = 5 × 44 = 220"
+        ],
+        "answer": "220 − 160 = 60 runs"
+      },
+      {
+        "pattern": "replac|substitut|in place of",
+        "title": "Replacement",
+        "formula": "New value = Old value + n × Change in mean",
+        "question": "Replacing 42 increases a group average by 3 for 8 people. Find the new value.",
+        "hindi": "8 व्यक्तियों में 42 को बदलने पर औसत 3 बढ़ा। नया मान ज्ञात करें।",
+        "choices": [
+          "64",
+          "67",
+          "69",
+          "66"
+        ],
+        "correct": 3,
+        "steps": [
+          "Increase = 8 × 3 = 24",
+          "Add it to the outgoing value"
+        ],
+        "answer": "42 + 24 = 66"
+      },
+      {
+        "pattern": "consecutive|multiples|first \\d+ (?:even|odd|natural)",
+        "title": "Evenly spaced numbers",
+        "formula": "Mean = [First + Last/2]",
+        "question": "Find the average of the even numbers from 8 to 24 inclusive.",
+        "hindi": "8 से 24 तक की सम संख्याओं का औसत ज्ञात करें।",
+        "choices": [
+          "18",
+          "17",
+          "14",
+          "16"
+        ],
+        "correct": 3,
+        "steps": [
+          "First = 8 and last = 24",
+          "Sum of endpoints = 32"
+        ],
+        "answer": "32 ÷ 2 = 16"
+      },
+      {
+        "pattern": "remaining|rest of|combined|weighted|boys|girls|groups|classes|sections",
+        "title": "Combined average",
+        "formula": "Mean = [n₁a₁ + n₂a₂/n₁ + n₂]",
+        "question": "5 boys average 60 marks and 3 girls average 76. Find the remaining|rest of|combined mean.",
+        "hindi": "5 लड़कों का औसत 60 और 3 लड़कियों का 76 है। संयुक्त औसत ज्ञात करें।",
+        "choices": [
+          "64",
+          "67",
+          "69",
+          "66"
+        ],
+        "correct": 3,
+        "steps": [
+          "5 × 60 = 300",
+          "3 × 76 = 228"
+        ],
+        "answer": "528 ÷ 8 = 66"
+      },
+      {
+        "pattern": "join|include|added|leaves|excluded|removed|except",
+        "title": "Join or leave",
+        "formula": "New mean = [Old total ± Value/New count]",
+        "question": "Five scores average 20. A sixth score of 32 is added. Find the mean.",
+        "hindi": "5 अंकों का औसत 20 है। छठा अंक 32 जोड़ने पर नया औसत कितना होगा?",
+        "choices": [
+          "22",
+          "25",
+          "23",
+          "21"
+        ],
+        "correct": 0,
+        "steps": [
+          "Old total = 100",
+          "New total = 132"
+        ],
+        "answer": "132 ÷ 6 = 22"
+      },
+      {
+        "pattern": "*",
+        "title": "Sum and mean",
+        "formula": "Mean = [Sum/n] ; Sum = n × Mean",
+        "question": "Eight observations have a mean of 13. Find their sum.",
+        "hindi": "8 प्रेक्षणों का औसत 13 है। योग ज्ञात करें।",
+        "choices": [
+          "84",
+          "104",
+          "114",
+          "94"
+        ],
+        "correct": 1,
+        "steps": [
+          "Count = 8",
+          "Mean = 13"
+        ],
+        "answer": "Sum = 8 × 13 = 104"
+      }
+    ]
+  },
+  "Boat and Stream": {
+    "guide": "b is speed in still water and u is stream speed. Use b > u for upstream travel.",
+    "items": [
+      {
+        "pattern": "(?:find|what|determine|calculate|how fast).*?(?:speed of (?:the )?(?:stream|current|river|water)|rate of (?:the )?current)",
+        "title": "Stream speed",
+        "formula": "u = [Downstream speed − Upstream speed/2]",
+        "question": "Downstream speed is 18 km/h and upstream speed is 10 km/h. Find the current.",
+        "hindi": "अनुकूल चाल 18 और प्रतिकूल चाल 10 किमी प्रति घंटा है। धारा की चाल बताएं।",
+        "choices": [
+          "8",
+          "5",
+          "7",
+          "4"
+        ],
+        "correct": 3,
+        "steps": [
+          "Speed difference = 18 − 10",
+          "2u = 8"
+        ],
+        "answer": "u = 4 km/h"
+      },
+      {
+        "pattern": "(?:find|what|determine|calculate|how fast).*?(?:still water|standing water)",
+        "title": "Speed in still water",
+        "formula": "b = [Downstream speed + Upstream speed/2]",
+        "question": "A boat travels at 20 km/h downstream and 12 km/h upstream. Find b.",
+        "hindi": "नाव की अनुकूल चाल 20 और प्रतिकूल चाल 12 किमी प्रति घंटा है। शांत जल में चाल ज्ञात करें।",
+        "choices": [
+          "16",
+          "20",
+          "17",
+          "19"
+        ],
+        "correct": 0,
+        "steps": [
+          "Add both speeds",
+          "2b = 32"
+        ],
+        "answer": "b = 16 km/h"
+      },
+      {
+        "pattern": "returns?|back|total time|round trip",
+        "title": "Return journey",
+        "formula": "Time = [D/b + u] + [D/b − u]",
+        "question": "A boat goes 24 km and returns. If b = 10 and u = 2 km/h, find the total hours.",
+        "hindi": "नाव 24 किमी जाकर लौटती है। b = 10 और u = 2 किमी प्रति घंटा है। कुल घंटे ज्ञात करें।",
+        "choices": [
+          "3",
+          "4",
+          "5",
+          "6"
+        ],
+        "correct": 2,
+        "steps": [
+          "Downstream time = 24 ÷ 12 = 2",
+          "Upstream time = 24 ÷ 8 = 3"
+        ],
+        "answer": "Time = 2 + 3 = 5 h"
+      },
+      {
+        "pattern": "*",
+        "title": "Travel with or against the stream",
+        "formula": "Downstream = b + u ; Upstream = b − u",
+        "question": "A boat moves at 15 km/h in still water against a 3 km/h current. Find its upstream speed.",
+        "hindi": "शांत जल में नाव की चाल 15 और धारा की चाल 3 किमी प्रति घंटा है। प्रतिकूल चाल ज्ञात करें।",
+        "choices": [
+          "14",
+          "10",
+          "12",
+          "15"
+        ],
+        "correct": 2,
+        "steps": [
+          "b = 15 and u = 3",
+          "Against the current, subtract"
+        ],
+        "answer": "15 − 3 = 12 km/h"
+      }
+    ]
+  },
+  "Compound Interest (CI)": {
+    "guide": "P is the principal and A is the final amount. Use annual rate r as a percentage number.",
+    "items": [
+      {
+        "pattern": "instal+ments?|equal payments?|equated annual",
+        "title": "Equal annual instalments",
+        "formula": "P = [x/1 + i] + [x/(1 + i)²] + … ; i = [r/100]",
+        "question": "A loan of ₹2,100 at 10% compound interest is repaid in two equal year-end instalments. Find each instalment.",
+        "hindi": "₹2,100 का ऋण 10% वार्षिक चक्रवृद्धि ब्याज पर दो बराबर वर्षांत किस्तों में चुकाया जाता है। हर किस्त ज्ञात करें।",
+        "choices": [
+          "1510",
+          "1110",
+          "1210",
+          "1010"
+        ],
+        "correct": 2,
+        "steps": [
+          "At year two the debt is 2,100 × 1.1² = 2,541",
+          "The first instalment earns one year of interest → 1.1x + x = 2,541"
+        ],
+        "answer": "x = 2,541 ÷ 2.1 = ₹1,210"
+      },
+      {
+        "pattern": "(?:difference|simple and compound|compound and simple).*(?:3|three) years?|(?:3|three) years?.*(?:difference|simple interest)",
+        "title": "Three-year difference",
+        "formula": "CI − SI = P × i²(3 + i) ; i = [r/100]",
+        "question": "Find the difference between compound and simple interest on ₹5,000 for 3 years at 10% compounded annually.",
+        "hindi": "₹5,000 पर 10% वार्षिक दर से 3 वर्षों के चक्रवृद्धि और साधारण ब्याज का अंतर ज्ञात करें।",
+        "choices": [
+          "155",
+          "185",
+          "145",
+          "175"
+        ],
+        "correct": 0,
+        "steps": [
+          "i = 10 ÷ 100 = 0.1",
+          "P × i² = 5,000 × 0.01 = 50"
+        ],
+        "answer": "Difference = 50 × 3.1 = ₹155"
+      },
+      {
+        "pattern": "difference|simple and compound|compound and simple",
+        "title": "Two-year difference",
+        "formula": "CI − SI = P × ([r/100])²",
+        "question": "At 10% annually, how much more than SI is CI on ₹5,000 for 2 years?",
+        "hindi": "₹5,000 पर 10% वार्षिक दर से 2 वर्ष में चक्रवृद्धि और साधारण ब्याज का अंतर कितना है?",
+        "choices": [
+          "50",
+          "52",
+          "51",
+          "54"
+        ],
+        "correct": 0,
+        "steps": [
+          "First year interest = ₹500",
+          "Interest on ₹500 = 500 × 10 ÷ 100"
+        ],
+        "answer": "Difference = ₹50"
+      },
+      {
+        "pattern": "half.year|semi.annual|six.month|quarter|monthl",
+        "title": "Compounding within a year",
+        "formula": "A = P(1 + [r/100 × k])ᵏⁿ",
+        "question": "₹1,000 at 20% annually compounds half-yearly for one year. Find the amount.",
+        "hindi": "₹1,000 पर 20% वार्षिक दर से अर्धवार्षिक चक्रवृद्धि पर एक वर्ष का मिश्रधन कितना है?",
+        "choices": [
+          "1210",
+          "1510",
+          "1110",
+          "1610"
+        ],
+        "correct": 0,
+        "steps": [
+          "k = 2 periods per year",
+          "Rate per period = 10%"
+        ],
+        "answer": "1,000 × 1.1 × 1.1 = ₹1,210"
+      },
+      {
+        "pattern": "depreciat|decrease|population|different rates|successive|first year",
+        "title": "Changing rates",
+        "formula": "A = P × [100 + r₁/100] × [100 + r₂/100]",
+        "question": "A machine worth ₹8,000 loses 10% then 20%. Find its value.",
+        "hindi": "₹8,000 की मशीन का मूल्य पहले 10% फिर 20% घटता है। शेष मूल्य ज्ञात करें।",
+        "choices": [
+          "6160",
+          "5760",
+          "6060",
+          "5660"
+        ],
+        "correct": 1,
+        "steps": [
+          "Use negative rates for falls",
+          "8,000 × 0.90 = 7,200"
+        ],
+        "answer": "7,200 × 0.80 = ₹5,760"
+      },
+      {
+        "pattern": "find (?:the )?(?:sum|principal)|what (?:sum|principal)|original sum",
+        "title": "Recover the principal",
+        "formula": "P = [A/(1 + r ÷ 100)ⁿ]",
+        "question": "A sum grows to ₹1,210 in 2 years at 10% compound interest. Find the principal.",
+        "hindi": "10% वार्षिक चक्रवृद्धि ब्याज से 2 वर्ष में राशि ₹1,210 हो गई। मूलधन ज्ञात करें।",
+        "choices": [
+          "1100",
+          "1000",
+          "1300",
+          "800"
+        ],
+        "correct": 1,
+        "steps": [
+          "Factor = 1.1 × 1.1 = 1.21",
+          "P × 1.21 = 1,210"
+        ],
+        "answer": "P = ₹1,000"
+      },
+      {
+        "pattern": "rate of interest|what rate|find the rate|per cent per annum will",
+        "title": "Annual growth factor",
+        "formula": "1 + [r/100] = ⁿ√(A ÷ P)",
+        "question": "₹1,000 grows to ₹1,440 in two years. Find the annual compound rate.",
+        "hindi": "₹1,000 दो वर्ष में ₹1,440 हो जाते हैं। वार्षिक चक्रवृद्धि दर ज्ञात करें।",
+        "choices": [
+          "20",
+          "23",
+          "19",
+          "22"
+        ],
+        "correct": 0,
+        "steps": [
+          "A ÷ P = 1.44",
+          "Square root = 1.2"
+        ],
+        "answer": "r = 0.2 × 100 = 20%"
+      },
+      {
+        "pattern": "*",
+        "title": "Annual compounding",
+        "formula": "A = P(1 + [r/100])ⁿ ; CI = A − P",
+        "question": "Find CI on ₹2,000 at 10% for 2 years.",
+        "hindi": "₹2,000 पर 10% वार्षिक दर से 2 वर्ष का चक्रवृद्धि ब्याज ज्ञात करें।",
+        "choices": [
+          "410",
+          "400",
+          "420",
+          "440"
+        ],
+        "correct": 2,
+        "steps": [
+          "Year 1 → ₹2,200",
+          "Year 2 → ₹2,420"
+        ],
+        "answer": "CI = 2,420 − 2,000 = ₹420"
+      }
+    ]
+  },
+  "Data Interpretation (DI)": {
+    "guide": "Read the scale and units before combining entries. Use the base specified in the question.",
+    "items": [
+      {
+        "pattern": "degree|central angle|angle at|sector angle",
+        "title": "Pie chart angle",
+        "formula": "Angle = [Part/Total] × 360°",
+        "question": "A category has 30 out of 120 entries. Find its sector angle.",
+        "hindi": "120 में से 30 प्रविष्टियाँ एक वर्ग की हैं। वृत्त आलेख में उसका कोण कितना है?",
+        "choices": [
+          "90",
+          "91",
+          "88",
+          "93"
+        ],
+        "correct": 0,
+        "steps": [
+          "Fraction = 30 ÷ 120",
+          "Share = 1/4"
+        ],
+        "answer": "360° ÷ 4 = 90°"
+      },
+      {
+        "pattern": "increase|decrease|growth|decline",
+        "title": "Change from a base year",
+        "formula": "Change % = [New − Old/Old] × 100",
+        "question": "Sales rise from 150 to 180 units. Find the percentage growth.",
+        "hindi": "बिक्री 150 से 180 इकाई हो गई। प्रतिशत वृद्धि ज्ञात करें।",
+        "choices": [
+          "21",
+          "24",
+          "20",
+          "23"
+        ],
+        "correct": 2,
+        "steps": [
+          "Increase = 30",
+          "Compare with 150"
+        ],
+        "answer": "30 × 100 ÷ 150 = 20%"
+      },
+      {
+        "pattern": "average|mean",
+        "title": "Average across entries",
+        "formula": "Average = [Sum of entries/Number of entries]",
+        "question": "Three bars show 12, 18 and 24. Find the average.",
+        "hindi": "तीन स्तंभ 12, 18 और 24 दिखाते हैं। औसत कितना है?",
+        "choices": [
+          "21",
+          "18",
+          "16",
+          "22"
+        ],
+        "correct": 1,
+        "steps": [
+          "Sum = 54",
+          "Count = 3"
+        ],
+        "answer": "54 ÷ 3 = 18"
+      },
+      {
+        "pattern": "ratio|proportion",
+        "title": "Ratio between groups",
+        "formula": "A ∶ B = [A/HCF] ∶ [B/HCF]",
+        "question": "Two categories have 45 and 60 students. Find the first term of their simplest ratio.",
+        "hindi": "दो वर्गों में 45 और 60 छात्र हैं। सरलतम अनुपात का पहला पद क्या है?",
+        "choices": [
+          "6",
+          "3",
+          "1",
+          "7"
+        ],
+        "correct": 1,
+        "steps": [
+          "HCF = 15",
+          "45 ∶ 60 = 3 ∶ 4"
+        ],
+        "answer": "First term = 3"
+      },
+      {
+        "pattern": "percent|per cent|%|pie chart",
+        "title": "Percentage share",
+        "formula": "Share % = [Part/Total] × 100",
+        "question": "Out of 800 units, 240 were exported. What percentage was exported?",
+        "hindi": "800 इकाइयों में से 240 का निर्यात हुआ। प्रतिशत ज्ञात करें।",
+        "choices": [
+          "30",
+          "31",
+          "34",
+          "33"
+        ],
+        "correct": 0,
+        "steps": [
+          "Part = 240, total = 800",
+          "240 ÷ 800 = 0.3"
+        ],
+        "answer": "0.3 × 100 = 30%"
+      },
+      {
+        "pattern": "difference|more than|less than|exceed",
+        "title": "Compare totals",
+        "formula": "Gap = Larger total − Smaller total",
+        "question": "Two annual outputs are 480 and 325. Find the gap.",
+        "hindi": "दो वर्षों का उत्पादन 480 और 325 है। अंतर ज्ञात करें।",
+        "choices": [
+          "195",
+          "185",
+          "135",
+          "155"
+        ],
+        "correct": 3,
+        "steps": [
+          "Larger value = 480",
+          "Smaller value = 325"
+        ],
+        "answer": "480 − 325 = 155"
+      },
+      {
+        "pattern": "*",
+        "title": "Read and combine data",
+        "formula": "Total = Entry₁ + Entry₂ + …",
+        "question": "A table shows 80 morning and 125 evening tickets. Find the total.",
+        "hindi": "तालिका में सुबह 80 और शाम 125 टिकट हैं। कुल टिकट कितने हैं?",
+        "choices": [
+          "185",
+          "245",
+          "205",
+          "225"
+        ],
+        "correct": 2,
+        "steps": [
+          "Morning = 80",
+          "Evening = 125"
+        ],
+        "answer": "Total = 80 + 125 = 205"
+      }
+    ]
+  },
+  "Elementary Statistics": {
+    "guide": "Sort the observations before finding the median. Use population variance unless a sample is specified.",
+    "items": [
+      {
+        "pattern": "percentile|\\bp\\s*_?\\{?\\d{1,2}\\b",
+        "title": "Percentile by nearest rank",
+        "formula": "Rank = round [k × n/100] up to an integer",
+        "question": "Using nearest rank, find the 60th percentile of 4, 7, 9, 12, 15.",
+        "hindi": "निकटतम रैंक विधि से 4, 7, 9, 12, 15 का 60वाँ प्रतिशतक ज्ञात करें।",
+        "choices": [
+          "7",
+          "10",
+          "11",
+          "9"
+        ],
+        "correct": 3,
+        "steps": [
+          "Sort the 5 values",
+          "Rank = 60 × 5 ÷ 100 = 3"
+        ],
+        "answer": "Third value = 9"
+      },
+      {
+        "pattern": "histogram|class width|frequency density",
+        "title": "Histogram area",
+        "formula": "Frequency = Class width × Frequency density",
+        "question": "A class from 10 to 15 has frequency density 6. Find frequency.",
+        "hindi": "10 से 15 के वर्ग का आवृत्ति घनत्व 6 है। आवृत्ति ज्ञात करें।",
+        "choices": [
+          "30",
+          "33",
+          "31",
+          "34"
+        ],
+        "correct": 0,
+        "steps": [
+          "Width = 15 − 10 = 5",
+          "Density = 6"
+        ],
+        "answer": "Frequency = 5 × 6 = 30"
+      },
+      {
+        "pattern": "inter.?quartile|quartile deviation",
+        "title": "Quartile spread",
+        "formula": "IQR = Q₃ − Q₁ ; Quartile deviation = [IQR/2]",
+        "question": "If the lower quartile is 8 and upper quartile 24, find the interquartile range.",
+        "hindi": "निम्न चतुर्थक 8 और उच्च चतुर्थक 24 है। अंतरचतुर्थक परास ज्ञात करें।",
+        "choices": [
+          "15",
+          "19",
+          "18",
+          "16"
+        ],
+        "correct": 3,
+        "steps": [
+          "Q₁ = 8",
+          "Q₃ = 24"
+        ],
+        "answer": "IQR = 24 − 8 = 16"
+      },
+      {
+        "pattern": "standard deviation|variance",
+        "title": "Population variance",
+        "formula": "σ² = [Σ(x − μ)²/n] ; σ = √(σ²)",
+        "question": "Find the population variance of 1, 3, 5, 7.",
+        "hindi": "1, 3, 5, 7 का समष्टि प्रसरण ज्ञात करें।",
+        "choices": [
+          "4",
+          "5",
+          "3",
+          "8"
+        ],
+        "correct": 1,
+        "steps": [
+          "Mean = 4",
+          "Squared deviations = 9 + 1 + 1 + 9"
+        ],
+        "answer": "Variance = 20 ÷ 4 = 5"
+      },
+      {
+        "pattern": "range|maximum.*minimum",
+        "title": "Range",
+        "formula": "Range = Maximum − Minimum",
+        "question": "Find the range of 7, 13, 1 and 18.",
+        "hindi": "7, 13, 1 और 18 का परिसर ज्ञात करें।",
+        "choices": [
+          "17",
+          "19",
+          "15",
+          "21"
+        ],
+        "correct": 0,
+        "steps": [
+          "Largest = 18",
+          "Smallest = 1"
+        ],
+        "answer": "Range = 18 − 1 = 17"
+      },
+      {
+        "pattern": "mode.*mean|mean.*mode",
+        "title": "Empirical relationship",
+        "formula": "Mode ≈ 3 × Median − 2 × Mean",
+        "question": "For a moderately skewed distribution, estimate the mode if median = 16 and mean = 15.",
+        "hindi": "मध्यम विषम वितरण में माध्यिका 16 और माध्य 15 है। बहुलक का अनुमान लगाएँ।",
+        "choices": [
+          "18",
+          "17",
+          "19",
+          "20"
+        ],
+        "correct": 0,
+        "steps": [
+          "3 × 16 = 48",
+          "2 × 15 = 30"
+        ],
+        "answer": "Estimated mode = 48 − 30 = 18"
+      },
+      {
+        "pattern": "median.*(?:class|frequency|interval)|grouped.*median",
+        "title": "Grouped median",
+        "formula": "Median = L + [(N ÷ 2) − C/f] × h",
+        "question": "For a median class starting at 20, N = 40, previous cumulative frequency C = 15, f = 10 and width h = 10. Find the median.",
+        "hindi": "माध्यिका वर्ग की निचली सीमा 20, N = 40, पूर्व संचयी आवृत्ति 15, f = 10 और चौड़ाई 10 है। माध्यिका ज्ञात करें।",
+        "choices": [
+          "29",
+          "25",
+          "24",
+          "26"
+        ],
+        "correct": 1,
+        "steps": [
+          "N ÷ 2 = 20",
+          "Fraction = (20 − 15) ÷ 10 = 0.5"
+        ],
+        "answer": "Median = 20 + 5 = 25"
+      },
+      {
+        "pattern": "median",
+        "title": "Middle observation",
+        "formula": "Odd n → position [n + 1/2] ; Even n → mean of middle pair",
+        "question": "Find the median of 9, 2, 4, 8.",
+        "hindi": "9, 2, 4, 8 की माध्यिका ज्ञात करें।",
+        "choices": [
+          "7",
+          "8",
+          "6",
+          "10"
+        ],
+        "correct": 2,
+        "steps": [
+          "Sorted data → 2, 4, 8, 9",
+          "Middle pair → 4 and 8"
+        ],
+        "answer": "12 ÷ 2 = 6"
+      },
+      {
+        "pattern": "\\bmode\\b|modal",
+        "title": "Most common observation",
+        "formula": "Mode = value with highest frequency",
+        "question": "Find the mode of 4, 7, 4, 8, 4, 7.",
+        "hindi": "4, 7, 4, 8, 4, 7 का बहुलक ज्ञात करें।",
+        "choices": [
+          "2",
+          "3",
+          "4",
+          "6"
+        ],
+        "correct": 2,
+        "steps": [
+          "4 occurs 3 times",
+          "7 occurs twice and 8 once"
+        ],
+        "answer": "Mode = 4"
+      },
+      {
+        "pattern": "*",
+        "title": "Mean with frequencies",
+        "formula": "Mean = [Σfx/Σf]",
+        "question": "Values 5 and 10 have frequencies 2 and 3. Find the mean.",
+        "hindi": "5 और 10 की आवृत्तियाँ 2 और 3 हैं। माध्य ज्ञात करें।",
+        "choices": [
+          "11",
+          "10",
+          "8",
+          "9"
+        ],
+        "correct": 2,
+        "steps": [
+          "Σfx = 10 + 30 = 40",
+          "Σf = 2 + 3 = 5"
+        ],
+        "answer": "40 ÷ 5 = 8"
+      }
+    ]
+  },
+  "Geometry": {
+    "guide": "Angles are in degrees. Use perpendicular distances when working with chords.",
+    "items": [
+      {
+        "pattern": "(?:intersect.*chord|chords?.*(?:intersect|cut each other))",
+        "title": "Intersecting chords",
+        "formula": "PA × PB = PC × PD",
+        "question": "Chords AB and CD meet at P. PA = 3, PB = 8 and PC = 4. Find PD.",
+        "hindi": "जीवाएँ AB और CD बिंदु P पर मिलती हैं। PA = 3, PB = 8 और PC = 4 है। PD ज्ञात करें।",
+        "choices": [
+          "10",
+          "4",
+          "6",
+          "7"
+        ],
+        "correct": 2,
+        "steps": [
+          "Equate the two products",
+          "3 × 8 = 4 × PD"
+        ],
+        "answer": "PD = 24 ÷ 4 = 6"
+      },
+      {
+        "pattern": "centroid|medians? (?:of|meet)",
+        "title": "Centroid on a median",
+        "formula": "Vertex to centroid = [2/3] × Median",
+        "question": "A triangle has median AM of length 18 cm and centroid G. Find AG in cm.",
+        "hindi": "त्रिभुज की माध्यिका AM की लंबाई 18 सेमी और केन्द्रक G है। AG कितने सेमी है?",
+        "choices": [
+          "14",
+          "16",
+          "11",
+          "12"
+        ],
+        "correct": 3,
+        "steps": [
+          "AG ∶ GM = 2 ∶ 1",
+          "One part = 18 ÷ 3 = 6"
+        ],
+        "answer": "AG = 2 × 6 = 12 cm"
+      },
+      {
+        "pattern": "incent|in-cent|bisectors? of.*(?:and|meet)",
+        "title": "Two internal angle bisectors",
+        "formula": "∠BIC = 90° + [∠A/2]",
+        "question": "In triangle ABC, I is the incentre and A is 70°. Find angle BIC.",
+        "hindi": "त्रिभुज ABC का अंतःकेंद्र I है और A = 70° है। कोण BIC ज्ञात करें।",
+        "choices": [
+          "125",
+          "155",
+          "115",
+          "105"
+        ],
+        "correct": 0,
+        "steps": [
+          "Half of 70° = 35°",
+          "Add 90°"
+        ],
+        "answer": "∠BIC = 125°"
+      },
+      {
+        "pattern": "two circles|common tangent",
+        "title": "Direct common tangent",
+        "formula": "Length = √(d² − (R − r)²)",
+        "question": "Two disjoint circles have radii 7 and 2 cm and centres 13 cm apart. Find the direct common tangent segment length.",
+        "hindi": "दो अलग वृत्तों की त्रिज्याएँ 7 और 2 सेमी हैं। केंद्रों में दूरी 13 सेमी है। सीधी उभयनिष्ठ स्पर्श रेखा खंड की लंबाई ज्ञात करें।",
+        "choices": [
+          "15",
+          "12",
+          "16",
+          "13"
+        ],
+        "correct": 1,
+        "steps": [
+          "R − r = 5",
+          "Length² = 169 − 25"
+        ],
+        "answer": "Length = 12 cm"
+      },
+      {
+        "pattern": "perpendicular.*line|horizontal line|vertical line|lines.*parallel.*axis",
+        "title": "Horizontal and vertical lines",
+        "formula": "Horizontal → y = k ; Vertical → x = k",
+        "question": "The horizontal line y = k passes through (3, 7). Find k.",
+        "hindi": "क्षैतिज रेखा y = k बिंदु (3, 7) से जाती है। k ज्ञात करें।",
+        "choices": [
+          "5",
+          "7",
+          "6",
+          "11"
+        ],
+        "correct": 1,
+        "steps": [
+          "Vertical position is constant",
+          "Read the second coordinate"
+        ],
+        "answer": "k = 7"
+      },
+      {
+        "pattern": "slope|gradient|equation of.*line",
+        "title": "Slope of a line",
+        "formula": "m = [y₂ − y₁/x₂ − x₁]",
+        "question": "Find the slope through (1, 2) and (3, 10).",
+        "hindi": "(1, 2) और (3, 10) से गुजरने वाली रेखा की ढाल ज्ञात करें।",
+        "choices": [
+          "8",
+          "2",
+          "4",
+          "6"
+        ],
+        "correct": 2,
+        "steps": [
+          "Vertical change = 8",
+          "Horizontal change = 2"
+        ],
+        "answer": "Slope = 8 ÷ 2 = 4"
+      },
+      {
+        "pattern": "mid.point|midpoint|divides.*join",
+        "title": "Midpoint",
+        "formula": "x = [x₁ + x₂/2] ; y = [y₁ + y₂/2]",
+        "question": "Find the x-coordinate of the midpoint of (3, 6) and (9, 2).",
+        "hindi": "(3, 6) और (9, 2) के मध्यबिंदु का x निर्देशांक ज्ञात करें।",
+        "choices": [
+          "5",
+          "10",
+          "6",
+          "7"
+        ],
+        "correct": 2,
+        "steps": [
+          "x values are 3 and 9",
+          "Sum = 12"
+        ],
+        "answer": "x = 12 ÷ 2 = 6"
+      },
+      {
+        "pattern": "co-ordinate|coordinate|axes|axis",
+        "title": "Distance between points",
+        "formula": "D = √((x₂ − x₁)² + (y₂ − y₁)²)",
+        "question": "Find the distance from (1, 2) to (4, 6).",
+        "hindi": "(1, 2) और (4, 6) के बीच दूरी ज्ञात करें।",
+        "choices": [
+          "6",
+          "5",
+          "4",
+          "3"
+        ],
+        "correct": 1,
+        "steps": [
+          "Coordinate differences are 3 and 4",
+          "D² = 9 + 16 = 25"
+        ],
+        "answer": "D = 5"
+      },
+      {
+        "pattern": "polygon|exterior angle.*regular|hexagon",
+        "title": "Polygons",
+        "formula": "Interior sum = (n − 2) × 180° ; Regular exterior angle = [360°/n]",
+        "question": "Find the exterior angle of a regular octagon.",
+        "hindi": "सम अष्टभुज का बाह्य कोण ज्ञात करें।",
+        "choices": [
+          "45",
+          "47",
+          "44",
+          "46"
+        ],
+        "correct": 0,
+        "steps": [
+          "Exterior sum = 360°",
+          "Sides = 8"
+        ],
+        "answer": "360° ÷ 8 = 45°"
+      },
+      {
+        "pattern": "tangent|touches.*circle",
+        "title": "Tangent from an external point",
+        "formula": "PT = √(OP² − r²)",
+        "question": "A point is 13 cm from the centre of a circle of radius 5 cm. Find the tangent length.",
+        "hindi": "एक बिंदु 5 सेमी त्रिज्या वाले वृत्त के केंद्र से 13 सेमी दूर है। स्पर्श रेखा की लंबाई ज्ञात करें।",
+        "choices": [
+          "15",
+          "16",
+          "12",
+          "10"
+        ],
+        "correct": 2,
+        "steps": [
+          "Radius is perpendicular to tangent",
+          "PT² = 169 − 25 = 144"
+        ],
+        "answer": "PT = 12 cm"
+      },
+      {
+        "pattern": "chord",
+        "title": "Chord length",
+        "formula": "Chord = 2√(r² − d²)",
+        "question": "A chord lies 3 cm from the centre of a circle of radius 5 cm. Find its length.",
+        "hindi": "5 सेमी त्रिज्या वाले वृत्त की जीवा केंद्र से 3 सेमी दूर है। लंबाई ज्ञात करें।",
+        "choices": [
+          "12",
+          "6",
+          "8",
+          "7"
+        ],
+        "correct": 2,
+        "steps": [
+          "Perpendicular bisects the chord",
+          "Half chord = √(25 − 9) = 4"
+        ],
+        "answer": "Length = 8 cm"
+      },
+      {
+        "pattern": "cyclic|quadrilateral|parallelogram|rhombus|trapez",
+        "title": "Quadrilateral angles",
+        "formula": "A + B + C + D = 360° ; Cyclic → A + C = 180°",
+        "question": "One angle of a cyclic quadrilateral is 118°. Find the opposite angle.",
+        "hindi": "चक्रीय चतुर्भुज का एक कोण 118° है। सम्मुख कोण ज्ञात करें।",
+        "choices": [
+          "65",
+          "62",
+          "66",
+          "60"
+        ],
+        "correct": 1,
+        "steps": [
+          "Opposite angles are supplementary",
+          "118° + x = 180°"
+        ],
+        "answer": "x = 62°"
+      },
+      {
+        "pattern": "circle|arc|semicircle",
+        "title": "Angles on the same arc",
+        "formula": "Central angle = 2 × Inscribed angle",
+        "question": "An arc subtends 110° at the centre. Find the angle on the remaining circle.",
+        "hindi": "एक चाप केंद्र पर 110° का कोण बनाता है। शेष परिधि पर बना कोण ज्ञात करें।",
+        "choices": [
+          "59",
+          "58",
+          "57",
+          "55"
+        ],
+        "correct": 3,
+        "steps": [
+          "Both angles subtend the same arc",
+          "2x = 110°"
+        ],
+        "answer": "x = 55°"
+      },
+      {
+        "pattern": "similar|congruen|parallel.*(?:ab|bc|ac)",
+        "title": "Similar triangles",
+        "formula": "[AB/DE] = [BC/EF] = [AC/DF]",
+        "question": "For similar triangles ABC and DEF, AB = 4, DE = 6 and BC = 10. Find EF.",
+        "hindi": "समरूप त्रिभुज ABC और DEF में AB = 4, DE = 6 और BC = 10 है। EF ज्ञात करें।",
+        "choices": [
+          "16",
+          "13",
+          "15",
+          "18"
+        ],
+        "correct": 2,
+        "steps": [
+          "Scale factor = 6 ÷ 4",
+          "EF = 10 × 1.5"
+        ],
+        "answer": "EF = 15"
+      },
+      {
+        "pattern": "right.angled|hypotenuse|pythag",
+        "title": "Right triangles",
+        "formula": "c² = a² + b²",
+        "question": "Find the hypotenuse of a right triangle with legs 8 and 15.",
+        "hindi": "समकोण त्रिभुज की भुजाएँ 8 और 15 हैं। कर्ण ज्ञात करें।",
+        "choices": [
+          "15",
+          "20",
+          "18",
+          "17"
+        ],
+        "correct": 3,
+        "steps": [
+          "8² = 64",
+          "15² = 225"
+        ],
+        "answer": "√289 = 17"
+      },
+      {
+        "pattern": "triangle|Δ|∆|△|bisect|incentre|centroid",
+        "title": "Triangle angles",
+        "formula": "A + B + C = 180°",
+        "question": "Two angles of a triangle are 56° and 69°. Find the third.",
+        "hindi": "त्रिभुज के दो कोण 56° और 69° हैं। तीसरा कोण ज्ञात करें।",
+        "choices": [
+          "55",
+          "57",
+          "58",
+          "54"
+        ],
+        "correct": 0,
+        "steps": [
+          "Known sum = 125°",
+          "C = 180° − 125°"
+        ],
+        "answer": "C = 55°"
+      },
+      {
+        "pattern": "*",
+        "title": "Lines and angles",
+        "formula": "Linear pair = 180° ; Complementary pair = 90°",
+        "question": "One angle in a linear pair is 72°. Find the other.",
+        "hindi": "रैखिक युग्म का एक कोण 72° है। दूसरा कोण कितना है?",
+        "choices": [
+          "108",
+          "88",
+          "98",
+          "148"
+        ],
+        "correct": 0,
+        "steps": [
+          "Sum = 180°",
+          "Other = 180° − 72°"
+        ],
+        "answer": "Angle = 108°"
+      }
+    ]
+  },
+  "Height and Distance": {
+    "guide": "Measure the vertical height above the observer. Ground distance is horizontal.",
+    "items": [
+      {
+        "pattern": "shadow",
+        "title": "Object and shadow",
+        "formula": "[Height/Shadow] = tan θ",
+        "question": "A vertical tree casts a 16 m shadow at 45° elevation. Find its height.",
+        "hindi": "45° उन्नयन पर पेड़ की छाया 16 मीटर है। ऊँचाई ज्ञात करें।",
+        "choices": [
+          "19",
+          "15",
+          "17",
+          "16"
+        ],
+        "correct": 3,
+        "steps": [
+          "tan 45° = 1",
+          "Height ÷ 16 = 1"
+        ],
+        "answer": "Height = 16 m"
+      },
+      {
+        "pattern": "ladder|rope|wire|kite|line of sight",
+        "title": "Sloping length",
+        "formula": "Height = Length × sin θ",
+        "question": "A 20 m ladder makes 30° with the ground. How high does it reach?",
+        "hindi": "20 मीटर की सीढ़ी भूमि से 30° बनाती है। वह कितनी ऊँचाई तक पहुँचती है?",
+        "choices": [
+          "10",
+          "11",
+          "9",
+          "12"
+        ],
+        "correct": 0,
+        "steps": [
+          "Length is the hypotenuse",
+          "sin 30° = 1/2"
+        ],
+        "answer": "Height = 20 ÷ 2 = 10 m"
+      },
+      {
+        "pattern": "depression|distance (?:between|from)|how far",
+        "title": "Horizontal distance",
+        "formula": "D = [Height/tan θ]",
+        "question": "From a 40 m tower the angle of depression is 45°. Find ground distance.",
+        "hindi": "40 मीटर की मीनार से अवनमन कोण 45° है। क्षैतिज दूरी ज्ञात करें।",
+        "choices": [
+          "38",
+          "40",
+          "41",
+          "39"
+        ],
+        "correct": 1,
+        "steps": [
+          "Elevation also equals 45°",
+          "tan 45° = 1"
+        ],
+        "answer": "D = 40 ÷ 1 = 40 m"
+      },
+      {
+        "pattern": "*",
+        "title": "Elevation and height",
+        "formula": "Height = D × tan θ + Eye height",
+        "question": "At 24 m distance the elevation is 45° from eye level 2 m. Find the tower height.",
+        "hindi": "24 मीटर दूरी से 2 मीटर आँख की ऊँचाई पर उन्नयन 45° है। मीनार की ऊँचाई ज्ञात करें।",
+        "choices": [
+          "27",
+          "28",
+          "26",
+          "29"
+        ],
+        "correct": 2,
+        "steps": [
+          "tan 45° = 1",
+          "Rise = 24 × 1 = 24 m"
+        ],
+        "answer": "Height = 24 + 2 = 26 m"
+      }
+    ]
+  },
+  "LCM and HCF": {
+    "guide": "HCF divides each number. LCM is a multiple of every number.",
+    "items": [
+      {
+        "pattern": "fraction|decimal|frac\\{",
+        "title": "LCM of reduced fractions",
+        "formula": "LCM = [LCM of numerators/HCF of denominators]",
+        "question": "Find the LCM of 2/3 and 4/5.",
+        "hindi": "2/3 और 4/5 का लघुत्तम समापवर्त्य ज्ञात करें।",
+        "choices": [
+          "2",
+          "5",
+          "4",
+          "8"
+        ],
+        "correct": 2,
+        "steps": [
+          "LCM of 2 and 4 = 4",
+          "HCF of 3 and 5 = 1"
+        ],
+        "answer": "4 ÷ 1 = 4"
+      },
+      {
+        "pattern": "same remainder|equal remainder",
+        "title": "Common remainder",
+        "formula": "Greatest divisor = HCF of pairwise differences",
+        "question": "Find the greatest divisor leaving the same remainder for 17, 29 and 47.",
+        "hindi": "17, 29 और 47 को समान शेष देने वाला सबसे बड़ा भाजक ज्ञात करें।",
+        "choices": [
+          "9",
+          "5",
+          "6",
+          "8"
+        ],
+        "correct": 2,
+        "steps": [
+          "29 − 17 = 12",
+          "47 − 29 = 18"
+        ],
+        "answer": "HCF(12,18) = 6"
+      },
+      {
+        "pattern": "remainder|leaves|remains",
+        "title": "Specified remainders",
+        "formula": "Dividend − Remainder = Multiple of divisor",
+        "question": "Find the least number above 10 leaving remainder 3 on division by both 4 and 6.",
+        "hindi": "10 से बड़ी सबसे छोटी संख्या ज्ञात करें जो 4 और 6 से भाग देने पर 3 शेष दे।",
+        "choices": [
+          "15",
+          "16",
+          "18",
+          "13"
+        ],
+        "correct": 0,
+        "steps": [
+          "LCM(4,6) = 12",
+          "Add common remainder 3"
+        ],
+        "answer": "12 + 3 = 15"
+      },
+      {
+        "pattern": "product|other number|two numbers.*(?:lcm|l\\.c\\.m)",
+        "title": "Product of two positive integers",
+        "formula": "a × b = HCF × LCM",
+        "question": "Two numbers have HCF 6 and LCM 60. One is 12. Find the other.",
+        "hindi": "दो संख्याओं का म.स. 6 और ल.स. 60 है। एक संख्या 12 है। दूसरी ज्ञात करें।",
+        "choices": [
+          "34",
+          "30",
+          "32",
+          "29"
+        ],
+        "correct": 1,
+        "steps": [
+          "Product = 6 × 60 = 360",
+          "Divide by 12"
+        ],
+        "answer": "Other number = 30"
+      },
+      {
+        "pattern": "greatest|largest|highest|h\\.?c\\.?f|maximum",
+        "title": "Greatest common factor",
+        "formula": "HCF → smallest shared prime powers",
+        "question": "Find the HCF of 36 and 60.",
+        "hindi": "36 और 60 का महत्तम समापवर्तक ज्ञात करें।",
+        "choices": [
+          "12",
+          "10",
+          "14",
+          "13"
+        ],
+        "correct": 0,
+        "steps": [
+          "36 = 2² × 3²",
+          "60 = 2² × 3 × 5"
+        ],
+        "answer": "HCF = 2² × 3 = 12"
+      },
+      {
+        "pattern": "*",
+        "title": "Least common multiple",
+        "formula": "LCM → highest prime powers",
+        "question": "Bells ring every 12 and 18 minutes. After how many minutes will they ring together again?",
+        "hindi": "घंटियाँ 12 और 18 मिनट पर बजती हैं। कितने मिनट बाद साथ बजेंगी?",
+        "choices": [
+          "35",
+          "40",
+          "34",
+          "36"
+        ],
+        "correct": 3,
+        "steps": [
+          "12 = 2² × 3",
+          "18 = 2 × 3²"
+        ],
+        "answer": "LCM = 2² × 3² = 36"
+      }
+    ]
+  },
+  "Mensuration (2D)": {
+    "guide": "Use one unit throughout. Area is in square units and perimeter is in linear units.",
+    "items": [
+      {
+        "pattern": "regular hexagon",
+        "title": "Regular hexagon",
+        "formula": "Area = [3√3/2] × a²",
+        "question": "A regular hexagon has side 4 cm. Find its area divided by √3.",
+        "hindi": "सम षट्भुज की भुजा 4 सेमी है। क्षेत्रफल को √3 से भाग देने पर क्या मिलेगा?",
+        "choices": [
+          "28",
+          "25",
+          "22",
+          "24"
+        ],
+        "correct": 3,
+        "steps": [
+          "Split into 6 equal triangles",
+          "Area of one = 4√3"
+        ],
+        "answer": "Total ÷ √3 = 24"
+      },
+      {
+        "pattern": "ring|annul|concentric|circular path",
+        "title": "Circular ring",
+        "formula": "A = π(R² − r²)",
+        "question": "Find the area between circles of radii 14 and 7 cm. Use π = 22/7.",
+        "hindi": "14 और 7 सेमी त्रिज्या वाले संकेंद्री वृत्तों के बीच क्षेत्रफल ज्ञात करें। π = 22/7 लें।",
+        "choices": [
+          "442",
+          "462",
+          "482",
+          "502"
+        ],
+        "correct": 1,
+        "steps": [
+          "Difference of squares = 196 − 49",
+          "A = 147 × 22 ÷ 7"
+        ],
+        "answer": "Area = 462 cm²"
+      },
+      {
+        "pattern": "sector|arc length|quadrant|semicircle",
+        "title": "Sector and arc",
+        "formula": "A = [θ/360] × πr² ; Arc = [θ/360] × 2πr",
+        "question": "Find the area of a 90° sector of radius 14 cm. Use π = 22/7.",
+        "hindi": "14 सेमी त्रिज्या और 90° कोण वाले त्रिज्यखंड का क्षेत्रफल ज्ञात करें। π = 22/7 लें।",
+        "choices": [
+          "134",
+          "154",
+          "164",
+          "194"
+        ],
+        "correct": 1,
+        "steps": [
+          "Full area = 616 cm²",
+          "90° is a quarter turn"
+        ],
+        "answer": "Area = 616 ÷ 4 = 154 cm²"
+      },
+      {
+        "pattern": "circle|circular|diameter|circumference|wheel",
+        "title": "Circle",
+        "formula": "A = πr² ; C = 2πr",
+        "question": "Find the circumference for radius 7 cm using π = 22/7.",
+        "hindi": "7 सेमी त्रिज्या वाले वृत्त की परिधि ज्ञात करें। π = 22/7 लें।",
+        "choices": [
+          "43",
+          "48",
+          "42",
+          "44"
+        ],
+        "correct": 3,
+        "steps": [
+          "Diameter = 14 cm",
+          "C = 14 × 22 ÷ 7"
+        ],
+        "answer": "C = 44 cm"
+      },
+      {
+        "pattern": "equilateral",
+        "title": "Equilateral triangle",
+        "formula": "A = [√3/4] × a² ; Height = [√3/2] × a",
+        "question": "Find the square of the altitude of an equilateral triangle of side 6 cm.",
+        "hindi": "6 सेमी भुजा वाले समबाहु त्रिभुज की ऊँचाई का वर्ग ज्ञात करें।",
+        "choices": [
+          "26",
+          "29",
+          "27",
+          "28"
+        ],
+        "correct": 2,
+        "steps": [
+          "Height = 3√3",
+          "Square = 9 × 3"
+        ],
+        "answer": "Height² = 27 cm²"
+      },
+      {
+        "pattern": "heron|sides of (?:a|the) triangle|triangle.*sides",
+        "title": "Heron’s formula",
+        "formula": "s = [a + b + c/2] ; A = √(s(s−a)(s−b)(s−c))",
+        "question": "Find the area of a triangle with sides 5, 12 and 13 cm.",
+        "hindi": "5, 12 और 13 सेमी भुजाओं वाले त्रिभुज का क्षेत्रफल ज्ञात करें।",
+        "choices": [
+          "34",
+          "33",
+          "30",
+          "31"
+        ],
+        "correct": 2,
+        "steps": [
+          "s = 15",
+          "A² = 15 × 10 × 3 × 2"
+        ],
+        "answer": "A = 30 cm²"
+      },
+      {
+        "pattern": "triangle|Δ|∆|△",
+        "title": "Triangle area",
+        "formula": "A = [Base × Height/2]",
+        "question": "Find the area of a triangle with base 12 and height 7 cm.",
+        "hindi": "12 सेमी आधार और 7 सेमी ऊँचाई वाले त्रिभुज का क्षेत्रफल ज्ञात करें।",
+        "choices": [
+          "46",
+          "42",
+          "45",
+          "43"
+        ],
+        "correct": 1,
+        "steps": [
+          "Base × Height = 84",
+          "Divide by 2"
+        ],
+        "answer": "A = 42 cm²"
+      },
+      {
+        "pattern": "trapez|parallel sides",
+        "title": "Trapezium",
+        "formula": "A = [a + b/2] × h",
+        "question": "Parallel sides are 10 and 16 cm. Height is 6 cm. Find area.",
+        "hindi": "समांतर भुजाएँ 10 और 16 सेमी हैं। ऊँचाई 6 सेमी है। क्षेत्रफल ज्ञात करें।",
+        "choices": [
+          "81",
+          "82",
+          "78",
+          "76"
+        ],
+        "correct": 2,
+        "steps": [
+          "Mean of parallel sides = 13",
+          "A = 13 × 6"
+        ],
+        "answer": "A = 78 cm²"
+      },
+      {
+        "pattern": "rhombus|kite",
+        "title": "Rhombus and kite",
+        "formula": "A = [d₁ × d₂/2]",
+        "question": "A rhombus has diagonals 8 and 15 cm. Find area.",
+        "hindi": "समचतुर्भुज के विकर्ण 8 और 15 सेमी हैं। क्षेत्रफल ज्ञात करें।",
+        "choices": [
+          "62",
+          "60",
+          "61",
+          "63"
+        ],
+        "correct": 1,
+        "steps": [
+          "Product = 8 × 15 = 120",
+          "Halve the product"
+        ],
+        "answer": "Area = 60 cm²"
+      },
+      {
+        "pattern": "parallelogram",
+        "title": "Parallelogram",
+        "formula": "A = Base × Perpendicular height",
+        "question": "A parallelogram has base 12 and height 9 cm. Find its area.",
+        "hindi": "समांतर चतुर्भुज का आधार 12 और ऊँचाई 9 सेमी है। क्षेत्रफल ज्ञात करें।",
+        "choices": [
+          "98",
+          "108",
+          "88",
+          "138"
+        ],
+        "correct": 1,
+        "steps": [
+          "Base = 12",
+          "Perpendicular height = 9"
+        ],
+        "answer": "A = 12 × 9 = 108 cm²"
+      },
+      {
+        "pattern": "square (?:field|plot|park|of|whose|has|with)|a square\\b|the square\\b",
+        "title": "Square",
+        "formula": "A = a² ; P = 4a ; Diagonal = a√2",
+        "question": "Find the area of a square with perimeter 36 cm.",
+        "hindi": "36 सेमी परिमाप वाले वर्ग का क्षेत्रफल ज्ञात करें।",
+        "choices": [
+          "84",
+          "79",
+          "83",
+          "81"
+        ],
+        "correct": 3,
+        "steps": [
+          "4a = 36",
+          "a = 9"
+        ],
+        "answer": "Area = 9² = 81 cm²"
+      },
+      {
+        "pattern": "*",
+        "title": "Rectangle and paths",
+        "formula": "A = Length × Width ; P = 2(Length + Width)",
+        "question": "Find the area of a rectangle of perimeter 90 cm and width 20 cm.",
+        "hindi": "आयत का परिमाप 90 और चौड़ाई 20 सेमी है। क्षेत्रफल ज्ञात करें।",
+        "choices": [
+          "500",
+          "530",
+          "510",
+          "540"
+        ],
+        "correct": 0,
+        "steps": [
+          "Length + Width = 45",
+          "Length = 45 − 20 = 25"
+        ],
+        "answer": "Area = 25 × 20 = 500 cm²"
+      }
+    ]
+  },
+  "Mensuration (3D)": {
+    "guide": "r is radius, h is perpendicular height and l is slant height. V means volume and TSA means total surface area.",
+    "items": [
+      {
+        "pattern": "drawn into a wire|wire.*diameter",
+        "title": "Metal drawn into a wire",
+        "formula": "Length = [Metal volume/πr²]",
+        "question": "22 cm³ of metal is drawn into a wire of radius 0.1 cm. Find its length in cm using π = 22/7.",
+        "hindi": "22 सेमी³ धातु को 0.1 सेमी त्रिज्या के तार में खींचा गया। π = 22/7 लेकर लंबाई सेमी में ज्ञात करें।",
+        "choices": [
+          "690",
+          "730",
+          "680",
+          "700"
+        ],
+        "correct": 3,
+        "steps": [
+          "Area of cross section = (22 ÷ 7) × 0.01",
+          "Length = volume ÷ area"
+        ],
+        "answer": "Length = 22 × 7 ÷ 0.22 = 700 cm"
+      },
+      {
+        "pattern": "roller|revolution",
+        "title": "Road roller",
+        "formula": "Area covered = 2πrh × Turns",
+        "question": "A roller covers 2 m per turn and is 3 m wide. Find area in 10 turns in m².",
+        "hindi": "रोलर एक चक्कर में 2 मी चलता है और 3 मी चौड़ा है। 10 चक्करों में क्षेत्रफल ज्ञात करें।",
+        "choices": [
+          "62",
+          "61",
+          "58",
+          "60"
+        ],
+        "correct": 3,
+        "steps": [
+          "One turn covers 2 × 3",
+          "Area per turn = 6 m²"
+        ],
+        "answer": "10 turns → 60 m²"
+      },
+      {
+        "pattern": "melt|recast|convert.*solid|formed from|cut into",
+        "title": "Recasting without loss",
+        "formula": "Count = [Original volume/Volume of one piece]",
+        "question": "A cube of side 6 cm is cut into cubes of side 2 cm. How many result?",
+        "hindi": "6 सेमी भुजा वाले घन से 2 सेमी भुजा के कितने घन बनेंगे?",
+        "choices": [
+          "26",
+          "25",
+          "27",
+          "30"
+        ],
+        "correct": 2,
+        "steps": [
+          "Original volume = 216",
+          "One piece = 8"
+        ],
+        "answer": "216 ÷ 8 = 27"
+      },
+      {
+        "pattern": "frustum",
+        "title": "Frustum of a cone",
+        "formula": "V = [πh/3] × (R² + Rr + r²)",
+        "question": "The radii are 5 and 2 cm and height is 3 cm. Find V divided by π.",
+        "hindi": "त्रिज्याएँ 5 और 2 सेमी व ऊँचाई 3 सेमी है। आयतन को π से भाग देने पर मान ज्ञात करें।",
+        "choices": [
+          "39",
+          "37",
+          "42",
+          "41"
+        ],
+        "correct": 0,
+        "steps": [
+          "h ÷ 3 = 1",
+          "25 + 10 + 4 = 39"
+        ],
+        "answer": "V ÷ π = 39"
+      },
+      {
+        "pattern": "hemisph|bowl",
+        "title": "Hemisphere",
+        "formula": "V = [2πr³/3] ; TSA = 3πr²",
+        "question": "Find the total surface area divided by π of a solid hemisphere of radius 6 cm.",
+        "hindi": "6 सेमी त्रिज्या वाले ठोस अर्धगोले के कुल पृष्ठीय क्षेत्रफल को π से भाग दें।",
+        "choices": [
+          "88",
+          "108",
+          "128",
+          "138"
+        ],
+        "correct": 1,
+        "steps": [
+          "r² = 36",
+          "Include the circular base"
+        ],
+        "answer": "TSA ÷ π = 3 × 36 = 108"
+      },
+      {
+        "pattern": "sphere|spherical|ball",
+        "title": "Sphere",
+        "formula": "V = [4πr³/3] ; Surface = 4πr²",
+        "question": "For a sphere of radius 3 cm, find V divided by π.",
+        "hindi": "3 सेमी त्रिज्या वाले गोले का आयतन π से भाग देने पर क्या होगा?",
+        "choices": [
+          "35",
+          "39",
+          "36",
+          "34"
+        ],
+        "correct": 2,
+        "steps": [
+          "r³ = 27",
+          "4 × 27 = 108"
+        ],
+        "answer": "V ÷ π = 108 ÷ 3 = 36"
+      },
+      {
+        "pattern": "cone|conical",
+        "title": "Cone",
+        "formula": "V = [πr²h/3] ; Curved area = πrl ; l = √(r² + h²)",
+        "question": "A right cone has radius 5 and height 12 cm. Find the slant height.",
+        "hindi": "शंकु की त्रिज्या 5 और ऊँचाई 12 सेमी है। तिर्यक ऊँचाई ज्ञात करें।",
+        "choices": [
+          "17",
+          "13",
+          "15",
+          "11"
+        ],
+        "correct": 1,
+        "steps": [
+          "l² = 25 + 144",
+          "l² = 169"
+        ],
+        "answer": "l = 13 cm"
+      },
+      {
+        "pattern": "cylinder|cylindrical|roller|pipe|well",
+        "title": "Cylinder",
+        "formula": "V = πr²h ; TSA = 2πr(r + h)",
+        "question": "Find the volume of a cylinder of radius 7 and height 10 cm. Use π = 22/7.",
+        "hindi": "बेलन की त्रिज्या 7 और ऊँचाई 10 सेमी है। आयतन ज्ञात करें। π = 22/7 लें।",
+        "choices": [
+          "1940",
+          "1340",
+          "1540",
+          "1440"
+        ],
+        "correct": 2,
+        "steps": [
+          "Base area = 154 cm²",
+          "Height = 10 cm"
+        ],
+        "answer": "Volume = 1,540 cm³"
+      },
+      {
+        "pattern": "pyramid",
+        "title": "Pyramid",
+        "formula": "V = [Base area × Height/3]",
+        "question": "A pyramid has base area 48 cm² and height 9 cm. Find its volume.",
+        "hindi": "पिरामिड के आधार का क्षेत्रफल 48 वर्ग सेमी और ऊँचाई 9 सेमी है। आयतन ज्ञात करें।",
+        "choices": [
+          "174",
+          "164",
+          "154",
+          "144"
+        ],
+        "correct": 3,
+        "steps": [
+          "Base × Height = 432",
+          "Divide by 3"
+        ],
+        "answer": "V = 144 cm³"
+      },
+      {
+        "pattern": "\\bcubes?\\b|cubical",
+        "title": "Cube",
+        "formula": "V = a³ ; TSA = 6a² ; Diagonal = a√3",
+        "question": "Find the total surface area of a cube of edge 5 cm.",
+        "hindi": "5 सेमी किनारे वाले घन का कुल पृष्ठीय क्षेत्रफल ज्ञात करें।",
+        "choices": [
+          "150",
+          "160",
+          "190",
+          "140"
+        ],
+        "correct": 0,
+        "steps": [
+          "One face = 25 cm²",
+          "There are six faces"
+        ],
+        "answer": "TSA = 150 cm²"
+      },
+      {
+        "pattern": "*",
+        "title": "Cuboid and prism",
+        "formula": "V = Base area × h ; Cuboid TSA = 2(lb + bh + hl)",
+        "question": "Find the volume of a cuboid of dimensions 8, 6 and 4 cm.",
+        "hindi": "8, 6 और 4 सेमी माप वाले घनाभ का आयतन ज्ञात करें।",
+        "choices": [
+          "182",
+          "222",
+          "232",
+          "192"
+        ],
+        "correct": 3,
+        "steps": [
+          "Base area = 48",
+          "Height = 4"
+        ],
+        "answer": "V = 192 cm³"
+      }
+    ]
+  },
+  "Miscellaneous": {
+    "guide": "These questions use different operations. Choose the rule that fits the information given.",
+    "items": [
+      {
+        "pattern": "clock.*(?:gain|los|fast|slow|synchron)|(?:gain|loses).*clock",
+        "title": "Clock drift",
+        "formula": "Reading gap = Difference in daily changes × Days",
+        "question": "One clock gains 3 minutes a day. Another loses 2 minutes. Starting together, how many minutes apart are they after 4 days?",
+        "hindi": "एक घड़ी रोज़ 3 मिनट आगे और दूसरी 2 मिनट पीछे होती है। एक साथ शुरू होने के 4 दिन बाद कितने मिनट का अंतर होगा?",
+        "choices": [
+          "20",
+          "18",
+          "19",
+          "22"
+        ],
+        "correct": 0,
+        "steps": [
+          "Use signed changes +3 and −2",
+          "Daily gap = 3 − (−2) = 5"
+        ],
+        "answer": "After 4 days → 5 × 4 = 20 minutes"
+      },
+      {
+        "pattern": "switch(?:ed)? (?:on|off)|minutes and seconds",
+        "title": "Elapsed time",
+        "formula": "Seconds since midnight = 3,600h + 60m + s",
+        "question": "How many seconds pass from 10∶02∶40 to 10∶04∶15 on the same day?",
+        "hindi": "एक ही दिन में 10∶02∶40 से 10∶04∶15 तक कितने सेकंड बीतते हैं?",
+        "choices": [
+          "96",
+          "94",
+          "93",
+          "95"
+        ],
+        "correct": 3,
+        "steps": [
+          "The hour is the same",
+          "Minute change = 2 × 60 = 120"
+        ],
+        "answer": "Elapsed = 120 + 15 − 40 = 95 s"
+      },
+      {
+        "pattern": "knock.?out",
+        "title": "Knockout matches",
+        "formula": "Matches = Players − 1",
+        "question": "A knockout chess event has 93 players. How many decisive games are needed to find one winner?",
+        "hindi": "नॉकआउट शतरंज प्रतियोगिता में 93 खिलाड़ी हैं। एक विजेता के लिए कितने निर्णायक खेल चाहिए?",
+        "choices": [
+          "92",
+          "90",
+          "93",
+          "94"
+        ],
+        "correct": 0,
+        "steps": [
+          "Each decisive game eliminates one player",
+          "One winner stays in the tournament"
+        ],
+        "answer": "Matches = 93 − 1 = 92"
+      },
+      {
+        "pattern": "both days|inclusive dates",
+        "title": "Inclusive calendar days",
+        "formula": "Days counted = Elapsed days + 1",
+        "question": "Count the dates from 27 February to 2 March 2024, inclusive.",
+        "hindi": "27 फ़रवरी से 2 मार्च 2024 तक दोनों दिन मिलाकर कितने दिन हैं?",
+        "choices": [
+          "9",
+          "5",
+          "6",
+          "7"
+        ],
+        "correct": 1,
+        "steps": [
+          "2024 is a leap year",
+          "February contributes 27, 28 and 29"
+        ],
+        "answer": "Total = 3 + 2 = 5 days"
+      },
+      {
+        "pattern": "letter|number.pair|odd one|alike",
+        "title": "Pattern checks",
+        "formula": "Step = Current position − Previous position",
+        "question": "In the pattern B, E, H, K, find the jump in alphabet positions.",
+        "hindi": "B, E, H, K में वर्णमाला के स्थान कितने बढ़ते हैं?",
+        "choices": [
+          "7",
+          "6",
+          "3",
+          "4"
+        ],
+        "correct": 2,
+        "steps": [
+          "Positions → 2, 5, 8, 11",
+          "Differences → 3, 3, 3"
+        ],
+        "answer": "Jump = 3"
+      },
+      {
+        "pattern": "statement|conclusion|assumption",
+        "title": "Logical conclusions",
+        "formula": "All A are B, all B are C → all A are C",
+        "question": "All 12 roses are flowers. All flowers are plants. How many of these roses are plants?",
+        "hindi": "सभी 12 गुलाब फूल हैं। सभी फूल पौधे हैं। इन गुलाबों में कितने पौधे हैं?",
+        "choices": [
+          "14",
+          "12",
+          "10",
+          "16"
+        ],
+        "correct": 1,
+        "steps": [
+          "Roses form a subset of flowers",
+          "Flowers form a subset of plants"
+        ],
+        "answer": "All 12 are plants"
+      },
+      {
+        "pattern": "clock|hour hand|minute hand",
+        "title": "Clock hands",
+        "formula": "For 0 ≤ h < 12, gap = abs(30h − 5.5m) ; Smaller angle = min(gap, 360° − gap)",
+        "question": "Find the smaller angle at 3 o’clock.",
+        "hindi": "3 बजे घड़ी की सुइयों के बीच छोटा कोण कितना है?",
+        "choices": [
+          "90",
+          "89",
+          "94",
+          "91"
+        ],
+        "correct": 0,
+        "steps": [
+          "Minute hand = 0°",
+          "Hour hand = 3 × 30°"
+        ],
+        "answer": "Gap = 90°"
+      },
+      {
+        "pattern": "arrang|rank|position|left|right",
+        "title": "Counting positions",
+        "formula": "Total = Left rank + Right rank − 1",
+        "question": "A pupil ranks 8th from the left and 12th from the right. Find the total.",
+        "hindi": "एक छात्र बाएँ से आठवाँ और दाएँ से बारहवाँ है। कुल संख्या कितनी है?",
+        "choices": [
+          "19",
+          "21",
+          "22",
+          "20"
+        ],
+        "correct": 0,
+        "steps": [
+          "Add both ranks → 20",
+          "The pupil was counted twice"
+        ],
+        "answer": "20 − 1 = 19"
+      },
+      {
+        "pattern": "*",
+        "title": "Unit conversion and totals",
+        "formula": "Total = Number of equal groups × Value per group",
+        "question": "How many minutes are in 7 hours?",
+        "hindi": "7 घंटे में कितने मिनट होते हैं?",
+        "choices": [
+          "400",
+          "420",
+          "460",
+          "450"
+        ],
+        "correct": 1,
+        "steps": [
+          "1 hour = 60 minutes",
+          "7 hours = 7 × 60"
+        ],
+        "answer": "420 minutes"
+      }
+    ]
+  },
+  "Mixture and Alligation": {
+    "guide": "Use the same units for both ingredients. For alligation, L < M < H.",
+    "items": [
+      {
+        "pattern": "replace|taken out|withdraw|removed|drawn",
+        "title": "Repeated replacement",
+        "formula": "Original left = Initial × (1 − [Removed/Total])ⁿ",
+        "question": "A 40 L milk can has 10 L replaced by water twice. How much milk remains?",
+        "hindi": "40 लीटर दूध में से दो बार 10 लीटर निकालकर पानी भरा। कितना दूध बचा?",
+        "choices": [
+          "22.1",
+          "22.7",
+          "22.5",
+          "23.3"
+        ],
+        "correct": 2,
+        "steps": [
+          "Fraction kept = 30 ÷ 40",
+          "After one round → 30 L"
+        ],
+        "answer": "After two → 30 × 0.75 = 22.5 L"
+      },
+      {
+        "pattern": "water.*added|add.*water|dilut",
+        "title": "Dilution",
+        "formula": "C₁V₁ = C₂V₂",
+        "question": "How many litres of water reduce 10 L of 60% acid to 40%?",
+        "hindi": "10 लीटर 60% अम्ल को 40% बनाने के लिए कितना पानी मिलाएँ?",
+        "choices": [
+          "3",
+          "4",
+          "9",
+          "5"
+        ],
+        "correct": 3,
+        "steps": [
+          "Pure acid = 6 L",
+          "Final volume = 6 ÷ 0.40 = 15 L"
+        ],
+        "answer": "Water = 15 − 10 = 5 L"
+      },
+      {
+        "pattern": "ratio|proportion|alligation",
+        "title": "Alligation",
+        "formula": "Low quantity ∶ High quantity = (H − M) ∶ (M − L)",
+        "question": "Mix ₹20 and ₹50 rice for a ₹30 average. How many low-price parts per high-price part?",
+        "hindi": "₹20 और ₹50 के चावल का औसत ₹30 है। महँगे चावल के एक भाग पर सस्ते के कितने भाग हैं?",
+        "choices": [
+          "2",
+          "3",
+          "6",
+          "1"
+        ],
+        "correct": 0,
+        "steps": [
+          "H − M = 20",
+          "M − L = 10"
+        ],
+        "answer": "20 ∶ 10 = 2 ∶ 1"
+      },
+      {
+        "pattern": "*",
+        "title": "Weighted mixture",
+        "formula": "Mean = [q₁p₁ + q₂p₂/q₁ + q₂]",
+        "question": "Mix 3 kg at ₹40 per kg with 2 kg at ₹60 per kg. Find cost per kg.",
+        "hindi": "₹40 प्रति किलो के 3 किलो और ₹60 प्रति किलो के 2 किलो मिलाएँ। प्रति किलो लागत ज्ञात करें।",
+        "choices": [
+          "50",
+          "49",
+          "48",
+          "52"
+        ],
+        "correct": 2,
+        "steps": [
+          "Total cost = 120 + 120",
+          "Weight = 5 kg"
+        ],
+        "answer": "240 ÷ 5 = ₹48 per kg"
+      }
+    ]
+  },
+  "Number Analogy": {
+    "guide": "Check the same operation on each pair before choosing the missing value.",
+    "items": [
+      {
+        "pattern": "*",
+        "title": "Equal ratios",
+        "formula": "a ∶ b ∷ c ∶ x  →  x = [bc/a]",
+        "question": "Find x in 20 ∶ 12 ∷ 15 ∶ x.",
+        "hindi": "20 ∶ 12 ∷ 15 ∶ x में x ज्ञात करें।",
+        "choices": [
+          "9",
+          "7",
+          "11",
+          "12"
+        ],
+        "correct": 0,
+        "steps": [
+          "20x = 12 × 15",
+          "20x = 180"
+        ],
+        "answer": "x = 9"
+      }
+    ]
+  },
+  "Number Series": {
+    "guide": "Look for a repeated difference, a common multiplier or two interleaved patterns.",
+    "items": [
+      {
+        "pattern": "wrong|incorrect|odd one",
+        "title": "Check a faulty term",
+        "formula": "Expected term = Previous term + Common difference",
+        "question": "Which term is wrong in 4, 8, 12, 17, 20?",
+        "hindi": "4, 8, 12, 17, 20 में गलत पद कौन सा है?",
+        "choices": [
+          "21",
+          "17",
+          "18",
+          "19"
+        ],
+        "correct": 1,
+        "steps": [
+          "Common difference = 4",
+          "Fourth term should be 16"
+        ],
+        "answer": "Wrong term = 17"
+      },
+      {
+        "pattern": "multipli|geometric|product",
+        "title": "Multiplying pattern",
+        "formula": "Next = Previous × Common ratio",
+        "question": "Find the next term after 2, 6, 18, 54.",
+        "hindi": "2, 6, 18, 54 का अगला पद ज्ञात करें।",
+        "choices": [
+          "202",
+          "162",
+          "192",
+          "172"
+        ],
+        "correct": 1,
+        "steps": [
+          "6 ÷ 2 = 3",
+          "18 ÷ 6 = 3"
+        ],
+        "answer": "54 × 3 = 162"
+      },
+      {
+        "pattern": "*",
+        "title": "Missing term",
+        "formula": "Difference = Next term − Current term",
+        "question": "Find the next term after 3, 7, 13, 21.",
+        "hindi": "3, 7, 13, 21 का अगला पद ज्ञात करें।",
+        "choices": [
+          "30",
+          "34",
+          "35",
+          "31"
+        ],
+        "correct": 3,
+        "steps": [
+          "Differences → 4, 6, 8",
+          "Next difference = 10"
+        ],
+        "answer": "21 + 10 = 31"
+      }
+    ]
+  },
+  "Number System": {
+    "guide": "For division by positive d, the remainder r satisfies 0 ≤ r < d.",
+    "items": [
+      {
+        "pattern": "divisib(?:le|ility) (?:by|of) 11\\b",
+        "title": "Divisibility by 11",
+        "formula": "Alternating digit sum = 0 or a multiple of 11",
+        "question": "If 43x6 is divisible by 11, find digit x.",
+        "hindi": "यदि 43x6 संख्या 11 से विभाज्य है तो अंक x ज्ञात करें।",
+        "choices": [
+          "9",
+          "5",
+          "8",
+          "3"
+        ],
+        "correct": 1,
+        "steps": [
+          "Alternate sums are 4 + x and 3 + 6",
+          "4 + x − 9 = x − 5"
+        ],
+        "answer": "Only possible multiple is 0 → x = 5"
+      },
+      {
+        "pattern": "divisible by (?:4|8)\\b",
+        "title": "Divisibility by 4 and 8",
+        "formula": "4 → last two digits ; 8 → last three digits",
+        "question": "What is the smallest digit x for which 12x4 is divisible by 8?",
+        "hindi": "12x4 को 8 से विभाज्य बनाने वाला सबसे छोटा अंक x क्या है?",
+        "choices": [
+          "3",
+          "4",
+          "5",
+          "2"
+        ],
+        "correct": 3,
+        "steps": [
+          "Check 2x4",
+          "204 and 214 leave remainders 4 and 6"
+        ],
+        "answer": "224 = 28 × 8 → x = 2"
+      },
+      {
+        "pattern": "divisible by (?:3|9)\\b",
+        "title": "Divisibility by 3 and 9",
+        "formula": "Use the digit sum for divisors 3 and 9",
+        "question": "Which digit x makes 7x5 divisible by 9?",
+        "hindi": "7x5 को 9 से विभाज्य बनाने के लिए अंक x क्या होगा?",
+        "choices": [
+          "5",
+          "9",
+          "6",
+          "7"
+        ],
+        "correct": 2,
+        "steps": [
+          "Digit sum = 7 + x + 5",
+          "12 + x = 18"
+        ],
+        "answer": "x = 6"
+      },
+      {
+        "pattern": "irrational|rational numbers?|complex number|(?:statements? is true)",
+        "title": "Number families",
+        "formula": "Natural ⊂ Integer ⊂ Rational ⊂ Real ⊂ Complex",
+        "question": "How many numbers in −2, 0, ⅓, √2, π are rational?",
+        "hindi": "−2, 0, ⅓, √2, π में कितनी संख्याएँ परिमेय हैं?",
+        "choices": [
+          "7",
+          "3",
+          "6",
+          "2"
+        ],
+        "correct": 1,
+        "steps": [
+          "Write −2 and 0 with denominator 1",
+          "⅓ is a fraction, while √2 and π are irrational"
+        ],
+        "answer": "Rational numbers = 3"
+      },
+      {
+        "pattern": "trailing zero",
+        "title": "Trailing zeros of a factorial",
+        "formula": "Zeros in n! = ⌊[n/5]⌋ + ⌊[n/25]⌋ + …",
+        "question": "Find the number of trailing zeros in 76 factorial.",
+        "hindi": "76 के क्रमगुणित के अंत में कितने शून्य हैं?",
+        "choices": [
+          "21",
+          "20",
+          "19",
+          "18"
+        ],
+        "correct": 3,
+        "steps": [
+          "Multiples of 5 → 15",
+          "Extra factors from 25 → 3"
+        ],
+        "answer": "15 + 3 = 18"
+      },
+      {
+        "pattern": "unit.?s? digit|last digit|ones digit",
+        "title": "Last digit cycles",
+        "formula": "Last digit = remainder on division by 10",
+        "question": "Find the units digit of 7¹⁰.",
+        "hindi": "7¹⁰ का इकाई अंक ज्ञात करें।",
+        "choices": [
+          "8",
+          "10",
+          "12",
+          "9"
+        ],
+        "correct": 3,
+        "steps": [
+          "Cycle → 7, 9, 3, 1",
+          "10 leaves 2 on division by 4"
+        ],
+        "answer": "Second digit = 9"
+      },
+      {
+        "pattern": "remainder|leaves|remains",
+        "title": "Division and remainder",
+        "formula": "Dividend = Divisor × Quotient + Remainder",
+        "question": "Find the remainder when 157 is divided by 12.",
+        "hindi": "157 को 12 से भाग देने पर शेषफल ज्ञात करें।",
+        "choices": [
+          "5",
+          "1",
+          "2",
+          "4"
+        ],
+        "correct": 1,
+        "steps": [
+          "12 × 13 = 156",
+          "157 − 156 = 1"
+        ],
+        "answer": "Remainder = 1"
+      },
+      {
+        "pattern": "divisible|divisibility|divided by",
+        "title": "Multiples and divisibility",
+        "formula": "N is divisible by d if N = d × k for an integer k",
+        "question": "Find the least multiple of 13 above 100.",
+        "hindi": "100 से बड़ा 13 का सबसे छोटा गुणज ज्ञात करें।",
+        "choices": [
+          "104",
+          "94",
+          "114",
+          "134"
+        ],
+        "correct": 0,
+        "steps": [
+          "100 ÷ 13 gives 7 with remainder 9",
+          "Next integer multiplier = 8"
+        ],
+        "answer": "13 × 8 = 104"
+      },
+      {
+        "pattern": "prime|factor|divisor|distributed equally",
+        "title": "Prime factors and divisors",
+        "formula": "N = pᵃqᵇ, p and q distinct primes → divisors = (a + 1)(b + 1)",
+        "question": "How many positive divisors does 72 have?",
+        "hindi": "72 के कितने धनात्मक भाजक हैं?",
+        "choices": [
+          "16",
+          "15",
+          "12",
+          "13"
+        ],
+        "correct": 2,
+        "steps": [
+          "72 = 2³ × 3²",
+          "Exponent choices = 4 and 3"
+        ],
+        "answer": "Divisors = 4 × 3 = 12"
+      },
+      {
+        "pattern": "cube|∛",
+        "title": "Cube roots",
+        "formula": "∛(a³b³) = ab",
+        "question": "Find the cube root of 1,728.",
+        "hindi": "1,728 का घनमूल ज्ञात करें।",
+        "choices": [
+          "13",
+          "11",
+          "12",
+          "16"
+        ],
+        "correct": 2,
+        "steps": [
+          "1,728 = 64 × 27",
+          "Cube roots = 4 and 3"
+        ],
+        "answer": "4 × 3 = 12"
+      },
+      {
+        "pattern": "square|√|sqrt",
+        "title": "Perfect squares",
+        "formula": "(n + 1)² − n² = 2n + 1",
+        "question": "Find 26² − 25².",
+        "hindi": "26² − 25² ज्ञात करें।",
+        "choices": [
+          "54",
+          "51",
+          "50",
+          "52"
+        ],
+        "correct": 1,
+        "steps": [
+          "n = 25",
+          "2n = 50"
+        ],
+        "answer": "Gap = 51"
+      },
+      {
+        "pattern": "digit|place value|face value",
+        "title": "Place values",
+        "formula": "Two-digit number = 10a + b",
+        "question": "Tens digit is 7 and units digit is 4. Find the number.",
+        "hindi": "दहाई अंक 7 और इकाई अंक 4 है। संख्या ज्ञात करें।",
+        "choices": [
+          "74",
+          "75",
+          "72",
+          "73"
+        ],
+        "correct": 0,
+        "steps": [
+          "Tens → 70",
+          "Units → 4"
+        ],
+        "answer": "70 + 4 = 74"
+      },
+      {
+        "pattern": "rational|fraction|decimal",
+        "title": "Fraction operations",
+        "formula": "[a/b] + [c/d] = [ad + bc/bd]",
+        "question": "What is the numerator of 1/3 + 1/4 in lowest terms?",
+        "hindi": "1/3 + 1/4 के सरलतम रूप का अंश ज्ञात करें।",
+        "choices": [
+          "5",
+          "7",
+          "9",
+          "10"
+        ],
+        "correct": 1,
+        "steps": [
+          "Common denominator = 12",
+          "4/12 + 3/12 = 7/12"
+        ],
+        "answer": "Numerator = 7"
+      },
+      {
+        "pattern": "*",
+        "title": "Counting integers",
+        "formula": "Inclusive count = Last − First + 1",
+        "question": "How many integers lie from 11 through 30 inclusive?",
+        "hindi": "11 से 30 तक दोनों सहित कितने पूर्णांक हैं?",
+        "choices": [
+          "19",
+          "22",
+          "18",
+          "20"
+        ],
+        "correct": 3,
+        "steps": [
+          "Difference = 19",
+          "Include both endpoints"
+        ],
+        "answer": "19 + 1 = 20"
+      }
+    ]
+  },
+  "Partnership": {
+    "guide": "Compare capital multiplied by the time it stays invested. Use the same time unit for all partners.",
+    "items": [
+      {
+        "pattern": "withdraw|increase|decrease|added|additional|changes|more capital",
+        "title": "Changing investments",
+        "formula": "Weight = C₁t₁ + C₂t₂ + …",
+        "question": "₹100 is invested for 4 months and ₹200 for 8 more months. Find the weight in rupee-months.",
+        "hindi": "4 माह ₹100 और अगले 8 माह ₹200 लगाए। पूँजी और समय के गुणनफलों का योग ज्ञात करें।",
+        "choices": [
+          "2100",
+          "2000",
+          "1800",
+          "2200"
+        ],
+        "correct": 1,
+        "steps": [
+          "100 × 4 = 400",
+          "200 × 8 = 1,600"
+        ],
+        "answer": "Weight = 2,000"
+      },
+      {
+        "pattern": "salary|manag|commission|charity",
+        "title": "Share after a deduction",
+        "formula": "Pool = Profit − Fixed payment",
+        "question": "From ₹9,000 profit a manager gets ₹1,000. Two partners split the balance equally. Find each share.",
+        "hindi": "₹9,000 लाभ में प्रबंधक को ₹1,000 दिए। बाकी दो साझेदारों में बराबर बाँटा। प्रत्येक का हिस्सा कितना है?",
+        "choices": [
+          "4000",
+          "4100",
+          "4400",
+          "4300"
+        ],
+        "correct": 0,
+        "steps": [
+          "Pool = 9,000 − 1,000",
+          "Two equal shares"
+        ],
+        "answer": "8,000 ÷ 2 = ₹4,000"
+      },
+      {
+        "pattern": "ratio|how many months|time period",
+        "title": "Ratio of profits",
+        "formula": "Profit₁ ∶ Profit₂ = C₁t₁ ∶ C₂t₂",
+        "question": "A invests ₹600 for 6 months, B invests ₹300 for 4 months. How many times B’s share does A get?",
+        "hindi": "A ने ₹600 छह माह और B ने ₹300 चार माह लगाए। A का लाभ B का कितने गुना है?",
+        "choices": [
+          "3",
+          "4",
+          "1",
+          "6"
+        ],
+        "correct": 0,
+        "steps": [
+          "A → 3,600",
+          "B → 1,200"
+        ],
+        "answer": "3,600 ÷ 1,200 = 3"
+      },
+      {
+        "pattern": "*",
+        "title": "Divide the profit",
+        "formula": "Share = [Own weight/Total weight] × Profit",
+        "question": "Split ₹6,000 in weights 2 ∶ 3. Find the first share.",
+        "hindi": "₹6,000 को 2 ∶ 3 में बाँटें। पहला भाग ज्ञात करें।",
+        "choices": [
+          "2500",
+          "2800",
+          "2400",
+          "2200"
+        ],
+        "correct": 2,
+        "steps": [
+          "Total parts = 5",
+          "One part = ₹1,200"
+        ],
+        "answer": "2 parts = ₹2,400"
+      }
+    ]
+  },
+  "Percentage": {
+    "guide": "Choose the base first. For changes use a positive number for a rise and a negative number for a fall.",
+    "items": [
+      {
+        "pattern": "original|initial|before.*(?:rise|increase|reduction)|what was|population.*ago",
+        "title": "Recover the base",
+        "formula": "Original = [100 × Final/100 + Change %]",
+        "question": "After a 20% drop the price is ₹640. Find the old price.",
+        "hindi": "20% कमी के बाद मूल्य ₹640 है। पुराना मूल्य ज्ञात करें।",
+        "choices": [
+          "840",
+          "800",
+          "810",
+          "820"
+        ],
+        "correct": 1,
+        "steps": [
+          "Final = 80%",
+          "80 parts → ₹640"
+        ],
+        "answer": "100 parts → ₹800"
+      },
+      {
+        "pattern": "vot|election|candidate.*won",
+        "title": "Election margin",
+        "formula": "Margin = [Winner % − Runner-up %/100] × Valid votes",
+        "question": "Two candidates get 60% and 40% of 2,000 valid votes. Find the margin.",
+        "hindi": "2,000 वैध मतों में दो प्रत्याशियों को 60% और 40% मत मिले। अंतर ज्ञात करें।",
+        "choices": [
+          "400",
+          "380",
+          "410",
+          "430"
+        ],
+        "correct": 0,
+        "steps": [
+          "Gap = 20 percentage points",
+          "Base = 2,000 votes"
+        ],
+        "answer": "Margin = 2,000 × 0.20 = 400"
+      },
+      {
+        "pattern": "marks|pass(?:ed|ing)?|fail|scored",
+        "title": "Examination marks",
+        "formula": "Marks = [Percentage/100] × Maximum marks",
+        "question": "An exam requires 35% of 600 marks to pass. Find the pass mark.",
+        "hindi": "600 अंकों की परीक्षा में 35% उत्तीर्णांक हैं। आवश्यक अंक ज्ञात करें।",
+        "choices": [
+          "190",
+          "210",
+          "250",
+          "230"
+        ],
+        "correct": 1,
+        "steps": [
+          "1% = 6 marks",
+          "Required = 35%"
+        ],
+        "answer": "35 × 6 = 210"
+      },
+      {
+        "pattern": "consum|expenditure.*constant|spending.*same|price.*quantity",
+        "title": "Fixed spending",
+        "formula": "Reduction % = [100 × Price rise %/100 + Price rise %]",
+        "question": "A price rises by 25%. Find the consumption cut for unchanged spending.",
+        "hindi": "मूल्य 25% बढ़ा। खर्च समान रखने के लिए खपत में कितने प्रतिशत कमी करें?",
+        "choices": [
+          "20",
+          "22",
+          "19",
+          "21"
+        ],
+        "correct": 0,
+        "steps": [
+          "Old price index = 100",
+          "New price index = 125"
+        ],
+        "answer": "Cut = 25 ÷ 125 × 100 = 20%"
+      },
+      {
+        "pattern": "income|salar|spend|saving|expenditure",
+        "title": "Income and savings",
+        "formula": "Savings = Income − Spending",
+        "question": "A person spends 70% of ₹8,000. Find savings.",
+        "hindi": "₹8,000 आय में से 70% खर्च है। बचत ज्ञात करें।",
+        "choices": [
+          "2200",
+          "2500",
+          "2400",
+          "2800"
+        ],
+        "correct": 2,
+        "steps": [
+          "Saved percentage = 100 − 70",
+          "30% of 8,000"
+        ],
+        "answer": "Savings = ₹2,400"
+      },
+      {
+        "pattern": "population|annual growth",
+        "title": "Repeated growth",
+        "formula": "Final = Initial × (1 + [r/100])ⁿ",
+        "question": "A town of 5,000 grows 10% annually for two years. Find its population.",
+        "hindi": "5,000 की जनसंख्या दो वर्ष तक सालाना 10% बढ़ती है। अंतिम जनसंख्या ज्ञात करें।",
+        "choices": [
+          "6450",
+          "6050",
+          "6150",
+          "5950"
+        ],
+        "correct": 1,
+        "steps": [
+          "First year → 5,500",
+          "Second gain = 550"
+        ],
+        "answer": "Final = 6,050"
+      },
+      {
+        "pattern": "successive|then.*(?:decrease|increase|reduc)|followed",
+        "title": "Successive changes",
+        "formula": "Net change % = x + y + [xy/100]",
+        "question": "After a 20% rise and a 10% fall, find the net percentage increase.",
+        "hindi": "20% वृद्धि और 10% कमी के बाद शुद्ध प्रतिशत वृद्धि ज्ञात करें।",
+        "choices": [
+          "8",
+          "7",
+          "11",
+          "9"
+        ],
+        "correct": 0,
+        "steps": [
+          "x = 20 and y = −10",
+          "xy ÷ 100 = −2"
+        ],
+        "answer": "20 − 10 − 2 = 8%"
+      },
+      {
+        "pattern": "more than|less than|greater than|fewer than",
+        "title": "Reverse comparison",
+        "formula": "If A is x% above B, B is [100x/100 + x]% below A",
+        "question": "A earns 25% more than B. What percent less does B earn than A?",
+        "hindi": "A की आय B से 25% अधिक है। B की आय A से कितने प्रतिशत कम है?",
+        "choices": [
+          "20",
+          "23",
+          "22",
+          "19"
+        ],
+        "correct": 0,
+        "steps": [
+          "B = 100 and A = 125",
+          "Difference = 25"
+        ],
+        "answer": "25 ÷ 125 × 100 = 20%"
+      },
+      {
+        "pattern": "increase|decrease|chang|reduc",
+        "title": "Change in a quantity",
+        "formula": "Change % = [Final − Initial/Initial] × 100",
+        "question": "A price moves from ₹80 to ₹100. Find the percentage increase.",
+        "hindi": "मूल्य ₹80 से ₹100 हो गया। प्रतिशत वृद्धि ज्ञात करें।",
+        "choices": [
+          "29",
+          "28",
+          "24",
+          "25"
+        ],
+        "correct": 3,
+        "steps": [
+          "Change = 20",
+          "Base = 80"
+        ],
+        "answer": "20 × 100 ÷ 80 = 25%"
+      },
+      {
+        "pattern": "*",
+        "title": "Part and whole",
+        "formula": "Percentage = [Part/Whole] × 100 ; Part = [p × Whole/100]",
+        "question": "What percent of 250 is 45?",
+        "hindi": "250 का कितना प्रतिशत 45 है?",
+        "choices": [
+          "22",
+          "18",
+          "21",
+          "17"
+        ],
+        "correct": 1,
+        "steps": [
+          "Fraction = 45 ÷ 250",
+          "Multiply by 100"
+        ],
+        "answer": "Percentage = 18%"
+      }
+    ]
+  },
+  "Permutation and Combination": {
+    "guide": "Check whether order matters. Factorial 0! is 1.",
+    "items": [
+      {
+        "pattern": "repeat|letter|word",
+        "title": "Repeated letters",
+        "formula": "Arrangements = [n!/a! × b! × …]",
+        "question": "How many different arrangements of the letters of MAMA are possible?",
+        "hindi": "MAMA के अक्षरों को कितने अलग तरीकों से सजाया जा सकता है?",
+        "choices": [
+          "10",
+          "6",
+          "8",
+          "9"
+        ],
+        "correct": 1,
+        "steps": [
+          "4 letters give 4! = 24",
+          "M and A repeat twice each"
+        ],
+        "answer": "24 ÷ (2 × 2) = 6"
+      },
+      {
+        "pattern": "arrang|seated|permut|digit|order",
+        "title": "Order matters",
+        "formula": "ⁿPᵣ = [n!/(n − r)!]",
+        "question": "Choose a captain and deputy from 5 players. How many ways?",
+        "hindi": "5 खिलाड़ियों से कप्तान और उपकप्तान कितने तरीकों से चुन सकते हैं?",
+        "choices": [
+          "22",
+          "20",
+          "19",
+          "24"
+        ],
+        "correct": 1,
+        "steps": [
+          "Captain → 5 choices",
+          "Deputy → 4 remaining"
+        ],
+        "answer": "5 × 4 = 20"
+      },
+      {
+        "pattern": "*",
+        "title": "Unordered selections",
+        "formula": "ⁿCᵣ = [n!/r!(n − r)!]",
+        "question": "Choose 2 of 6 players. How many teams are possible?",
+        "hindi": "6 खिलाड़ियों में से 2 की कितनी टीमें बन सकती हैं?",
+        "choices": [
+          "18",
+          "16",
+          "14",
+          "15"
+        ],
+        "correct": 3,
+        "steps": [
+          "Ordered choices = 6 × 5",
+          "Each pair counted twice"
+        ],
+        "answer": "30 ÷ 2 = 15"
+      }
+    ]
+  },
+  "Pipe and Cistern": {
+    "guide": "Take a full tank as 1 unit. Inlets add water and outlets subtract it.",
+    "items": [
+      {
+        "pattern": "alternat|turns|one after|one by one",
+        "title": "Alternating taps",
+        "formula": "Water per cycle = Rate₁ × t₁ + Rate₂ × t₂",
+        "question": "Taps taking 6 and 3 hours run alternately for one hour each, slower first. How many hours to fill?",
+        "hindi": "6 और 3 घंटे वाले नल बारी-बारी एक-एक घंटा चलते हैं। धीमा पहले चलता है। टंकी कितने घंटे में भरेगी?",
+        "choices": [
+          "3",
+          "7",
+          "2",
+          "4"
+        ],
+        "correct": 3,
+        "steps": [
+          "Two hours fill 1/6 + 1/3 = 1/2",
+          "Two cycles fill the tank"
+        ],
+        "answer": "Time = 4 h"
+      },
+      {
+        "pattern": "leak|outlet|drain|empt(?:ies|y|ied)|waste",
+        "title": "Filling with an outlet",
+        "formula": "Net rate = [1/Inlet time] − [1/Outlet time]",
+        "question": "An inlet fills in 6 hours and a leak empties in 12 hours. Find fill time together.",
+        "hindi": "नल 6 घंटे में भरता है और रिसाव 12 घंटे में खाली करता है। दोनों साथ हों तो कितने घंटे लगेंगे?",
+        "choices": [
+          "13",
+          "12",
+          "16",
+          "14"
+        ],
+        "correct": 1,
+        "steps": [
+          "Net rate = 1/6 − 1/12",
+          "Rate = 1/12 tank per hour"
+        ],
+        "answer": "Time = 12 h"
+      },
+      {
+        "pattern": "closed|shut|opened after|remaining",
+        "title": "Changing taps",
+        "formula": "Time left = [Unfilled part/Active rate]",
+        "question": "A tap fills 1/4 of a tank. A second tap alone fills the rest at 1/8 tank per hour. Find the extra hours.",
+        "hindi": "पहले नल ने चौथाई टंकी भरी। दूसरा नल एक घंटे में 1/8 भरता है। शेष भरने में कितने घंटे लगेंगे?",
+        "choices": [
+          "7",
+          "6",
+          "8",
+          "5"
+        ],
+        "correct": 1,
+        "steps": [
+          "Remaining = 3/4",
+          "Rate = 1/8"
+        ],
+        "answer": "Time = 3/4 × 8 = 6 h"
+      },
+      {
+        "pattern": "*",
+        "title": "Inlets working together",
+        "formula": "Rate = [1/a] + [1/b] ; Time = [ab/a + b]",
+        "question": "Two taps fill a tank in 12 and 24 minutes separately. Find their combined time.",
+        "hindi": "दो नल अलग-अलग 12 और 24 मिनट में टंकी भरते हैं। साथ में कितना समय लगेगा?",
+        "choices": [
+          "11",
+          "10",
+          "6",
+          "8"
+        ],
+        "correct": 3,
+        "steps": [
+          "Rates = 2/24 and 1/24",
+          "Together = 3/24"
+        ],
+        "answer": "Time = 8 minutes"
+      }
+    ]
+  },
+  "Probability": {
+    "guide": "For equally likely outcomes use favourable count divided by total count. All examples give the unit in the question.",
+    "items": [
+      {
+        "pattern": "at least|none|neither|not ",
+        "title": "Use the complement",
+        "formula": "P(at least one) = 1 − P(none)",
+        "question": "Toss two fair coins. Find the percentage chance of at least one head.",
+        "hindi": "दो निष्पक्ष सिक्के उछाले। कम से कम एक चित की प्रतिशत प्रायिकता कितनी है?",
+        "choices": [
+          "79",
+          "78",
+          "76",
+          "75"
+        ],
+        "correct": 3,
+        "steps": [
+          "No heads → TT",
+          "P(TT) = 1/4"
+        ],
+        "answer": "1 − 1/4 = 75%"
+      },
+      {
+        "pattern": "without replacement|one after|successively|both|two balls",
+        "title": "Dependent draws",
+        "formula": "P(A and B) = P(A) × P(B given A)",
+        "question": "A bag has 3 red and 2 white balls. Draw twice without replacement. Find the percentage chance of two reds.",
+        "hindi": "थैले में 3 लाल और 2 सफेद गेंदें हैं। बिना लौटाए दो बार निकालने पर दोनों लाल होने की प्रतिशत प्रायिकता कितनी है?",
+        "choices": [
+          "29",
+          "34",
+          "31",
+          "30"
+        ],
+        "correct": 3,
+        "steps": [
+          "First red → 3/5",
+          "Second red → 2/4"
+        ],
+        "answer": "6/20 = 30%"
+      },
+      {
+        "pattern": "*",
+        "title": "Equally likely outcomes",
+        "formula": "P(E) = [Favourable outcomes/Total outcomes]",
+        "question": "A fair die is rolled. What percentage of outcomes are even?",
+        "hindi": "निष्पक्ष पासा फेंका। कितने प्रतिशत परिणाम सम हैं?",
+        "choices": [
+          "49",
+          "54",
+          "50",
+          "48"
+        ],
+        "correct": 2,
+        "steps": [
+          "Even → 2, 4, 6",
+          "3 out of 6 outcomes"
+        ],
+        "answer": "3 ÷ 6 = 50%"
+      }
+    ]
+  },
+  "Problems on Trains": {
+    "guide": "Convert km/h to m/s by multiplying by 5/18. Use metres and seconds together.",
+    "items": [
+      {
+        "pattern": "opposite|towards each other|toward each other",
+        "title": "Opposite directions",
+        "formula": "Time = [L₁ + L₂/v₁ + v₂]",
+        "question": "Trains of 100 m and 150 m approach at 10 and 15 m/s. Find crossing time in seconds.",
+        "hindi": "100 मी और 150 मी की ट्रेनें 10 और 15 मी प्रति सेकंड की चाल से आमने-सामने आती हैं। पार करने का समय ज्ञात करें।",
+        "choices": [
+          "9",
+          "13",
+          "10",
+          "14"
+        ],
+        "correct": 2,
+        "steps": [
+          "Distance = 250 m",
+          "Combined speed = 25 m/s"
+        ],
+        "answer": "250 ÷ 25 = 10 s"
+      },
+      {
+        "pattern": "same direction|overtak",
+        "title": "Same direction",
+        "formula": "Time = [L₁ + L₂/Faster speed − Slower speed]",
+        "question": "Two 120 m trains move in the same direction at 25 and 15 m/s. Find overtaking time in seconds.",
+        "hindi": "120 मी की दो ट्रेनें एक ही दिशा में 25 और 15 मी प्रति सेकंड से चलती हैं। पार करने का समय सेकंड में ज्ञात करें।",
+        "choices": [
+          "27",
+          "22",
+          "24",
+          "28"
+        ],
+        "correct": 2,
+        "steps": [
+          "Distance = 120 + 120",
+          "Relative speed = 10 m/s"
+        ],
+        "answer": "240 ÷ 10 = 24 s"
+      },
+      {
+        "pattern": "platform|tunnel|bridge",
+        "title": "Cross a long object",
+        "formula": "Time = [Train length + Object length/Speed]",
+        "question": "A 180 m train at 20 m/s crosses a 120 m bridge. Find seconds taken.",
+        "hindi": "180 मी लंबी ट्रेन 20 मी प्रति सेकंड की चाल से 120 मी पुल पार करती है। कितने सेकंड लगेंगे?",
+        "choices": [
+          "15",
+          "14",
+          "17",
+          "18"
+        ],
+        "correct": 0,
+        "steps": [
+          "Distance = 180 + 120",
+          "Speed = 20 m/s"
+        ],
+        "answer": "300 ÷ 20 = 15 s"
+      },
+      {
+        "pattern": "*",
+        "title": "Pass a stationary point",
+        "formula": "Time = [Train length/Speed] ; m/s = km/h × [5/18]",
+        "question": "A 200 m train travels at 72 km/h. In how many seconds does it pass a pole?",
+        "hindi": "200 मी लंबी ट्रेन 72 किमी प्रति घंटा की गति से खंभा कितने सेकंड में पार करेगी?",
+        "choices": [
+          "10",
+          "9",
+          "11",
+          "14"
+        ],
+        "correct": 0,
+        "steps": [
+          "72 × 5 ÷ 18 = 20 m/s",
+          "Distance = 200 m"
+        ],
+        "answer": "200 ÷ 20 = 10 s"
+      }
+    ]
+  },
+  "Profit and Loss": {
+    "guide": "CP is cost price including expenses, SP is selling price. Use profit p as a percentage and use a negative p for loss.",
+    "items": [
+      {
+        "pattern": "(?:(?:loss|profit).*(?:same selling price|each)|(?:same selling price|each).*(?:loss|profit)).*(?:loss|profit|gain)",
+        "title": "Two articles sold at the same price",
+        "formula": "For common SP S, gain p% and loss l% ; Total CP = [100S/100 + p] + [100S/100 − l]",
+        "question": "Two books sell for ₹120 each. One gains 20% and the other loses 25%. Find the total loss in rupees.",
+        "hindi": "दो पुस्तकें ₹120 प्रति पुस्तक बिकती हैं। एक पर 20% लाभ और दूसरी पर 25% हानि है। कुल हानि कितने रुपये है?",
+        "choices": [
+          "24",
+          "19",
+          "21",
+          "20"
+        ],
+        "correct": 3,
+        "steps": [
+          "First CP = 120 × 100 ÷ 120 = 100",
+          "Second CP = 120 × 100 ÷ 75 = 160"
+        ],
+        "answer": "Loss = 100 + 160 − 240 = ₹20"
+      },
+      {
+        "pattern": "sales tax|\\bgst\\b|value added tax",
+        "title": "Tax on the selling price",
+        "formula": "Bill = SP × [100 + Tax %/100]",
+        "question": "A ₹500 item attracts 12% tax. Find the bill.",
+        "hindi": "₹500 की वस्तु पर 12% कर लगता है। कुल बिल ज्ञात करें।",
+        "choices": [
+          "550",
+          "570",
+          "560",
+          "580"
+        ],
+        "correct": 2,
+        "steps": [
+          "Tax = 500 × 0.12",
+          "Tax = ₹60"
+        ],
+        "answer": "Bill = ₹560"
+      },
+      {
+        "pattern": "equal to.*(?:selling price|cost price)|selling price of.*equal to",
+        "title": "Equal cost and sale totals",
+        "formula": "If a × CP = b × SP, gain % = [a − b/b] × 100",
+        "question": "Cost of 12 pens equals the sale price of 10. Find gain percent.",
+        "hindi": "12 कलमों का क्रय मूल्य 10 के विक्रय मूल्य के बराबर है। लाभ प्रतिशत ज्ञात करें।",
+        "choices": [
+          "23",
+          "21",
+          "20",
+          "18"
+        ],
+        "correct": 2,
+        "steps": [
+          "12 CP = 10 SP",
+          "SP ∶ CP = 6 ∶ 5"
+        ],
+        "answer": "Gain = 1 ÷ 5 × 100 = 20%"
+      },
+      {
+        "pattern": "faulty|dishonest|false|instead of.*(?:kg|gram)|weight|cheat",
+        "title": "False weights",
+        "formula": "Gain % = ([Billed weight/Actual weight] − 1) × 100",
+        "question": "At cost price a seller gives 800 g for 1 kg. Find the gain percent.",
+        "hindi": "व्यापारी क्रय मूल्य पर 1 किलो के बदले 800 ग्राम देता है। लाभ प्रतिशत ज्ञात करें।",
+        "choices": [
+          "26",
+          "24",
+          "25",
+          "29"
+        ],
+        "correct": 2,
+        "steps": [
+          "Receipts correspond to 1,000 g",
+          "Extra = 1,000 − 800"
+        ],
+        "answer": "200 ÷ 800 × 100 = 25%"
+      },
+      {
+        "pattern": "(?:same|equal).*(?:profit|gain).*(?:same|equal|identical).*(?:loss)|same percent(?:age)?.*loss",
+        "title": "Equal SP with equal gain and loss rates",
+        "formula": "Overall loss % = [p²/100]",
+        "question": "Two articles sell for ₹120 each, one at 20% gain and one at 20% loss. Find overall loss percent.",
+        "hindi": "दो वस्तुएँ ₹120 प्रति वस्तु बिकीं। एक पर 20% लाभ और दूसरी पर 20% हानि हुई। कुल हानि प्रतिशत ज्ञात करें।",
+        "choices": [
+          "4",
+          "7",
+          "5",
+          "3"
+        ],
+        "correct": 0,
+        "steps": [
+          "Costs = 120 ÷ 1.2 and 120 ÷ 0.8",
+          "Total cost = 250 and sales = 240"
+        ],
+        "answer": "Loss = 10 ÷ 250 × 100 = 4%"
+      },
+      {
+        "pattern": "resell|resold|sells (?:it|the .*?) to|sold (?:it )?to|successiv",
+        "title": "Successive sales",
+        "formula": "Final SP = CP × [100 + p₁/100] × [100 + p₂/100]",
+        "question": "An item costing ₹500 is sold twice, first at 20% and then at 10% gain. Find the final price.",
+        "hindi": "₹500 की वस्तु पहले 20% और फिर 10% लाभ पर बेची गई। अंतिम मूल्य ज्ञात करें।",
+        "choices": [
+          "660",
+          "690",
+          "700",
+          "680"
+        ],
+        "correct": 0,
+        "steps": [
+          "First sale = 500 × 1.20",
+          "Second cost = 600"
+        ],
+        "answer": "600 × 1.10 = ₹660"
+      },
+      {
+        "pattern": "damag|spoil|rotten|remain|rest (?:at|of)",
+        "title": "Remaining stock",
+        "formula": "Required SP per unit = [Target sales − Sales so far/Units left]",
+        "question": "10 items cost ₹500 in all. Five sell for ₹300. What price per remaining item gives no loss or gain?",
+        "hindi": "10 वस्तुओं की कुल लागत ₹500 है। पाँच को ₹300 में बेचा। बिना लाभ हानि के शेष का प्रति वस्तु मूल्य क्या है?",
+        "choices": [
+          "38",
+          "43",
+          "44",
+          "40"
+        ],
+        "correct": 3,
+        "steps": [
+          "Target = ₹500",
+          "Still needed = ₹200"
+        ],
+        "answer": "200 ÷ 5 = ₹40"
+      },
+      {
+        "pattern": "repair|transport|overhead|expense|freight",
+        "title": "Additional expenses",
+        "formula": "Total CP = Purchase + Expenses",
+        "question": "A bike costs ₹4,000 with ₹500 repairs. Find the selling price for a 20% gain.",
+        "hindi": "₹4,000 की बाइक पर ₹500 मरम्मत खर्च है। 20% लाभ पर विक्रय मूल्य कितना है?",
+        "choices": [
+          "5200",
+          "5800",
+          "5600",
+          "5400"
+        ],
+        "correct": 3,
+        "steps": [
+          "Total CP = 4,500",
+          "Gain = 900"
+        ],
+        "answer": "SP = ₹5,400"
+      },
+      {
+        "pattern": "(?:more|less|higher|lower) .*?(?:profit|gain|loss)|instead|had (?:he|she|it)|would have",
+        "title": "Two possible selling prices",
+        "formula": "CP = [100 × Difference in SP/Difference in rates]",
+        "question": "The selling price rises ₹90 when gain rises from 10% to 25%. Find cost.",
+        "hindi": "लाभ 10% से 25% करने पर विक्रय मूल्य ₹90 बढ़ता है। लागत ज्ञात करें।",
+        "choices": [
+          "630",
+          "640",
+          "600",
+          "620"
+        ],
+        "correct": 2,
+        "steps": [
+          "Difference = 15 percentage points",
+          "15% → ₹90"
+        ],
+        "answer": "100% → ₹600"
+      },
+      {
+        "pattern": "(?:find|what|calculate|determine).*?(?:cost price|purchase price|buying price)|cost price of (?:the|an) (?:article|item) is\\?",
+        "title": "Recover the cost",
+        "formula": "CP = [100 × SP/100 + p]",
+        "question": "An item sells for ₹540 at 10% loss. Find CP.",
+        "hindi": "10% हानि पर विक्रय मूल्य ₹540 है। क्रय मूल्य ज्ञात करें।",
+        "choices": [
+          "610",
+          "590",
+          "580",
+          "600"
+        ],
+        "correct": 3,
+        "steps": [
+          "p = −10",
+          "90 parts → ₹540"
+        ],
+        "answer": "100 parts → ₹600"
+      },
+      {
+        "pattern": "selling price|should .*sell|must .*sell|sell .*gain|sold for how much",
+        "title": "Target selling price",
+        "formula": "SP = [100 + p/100] × CP",
+        "question": "An item costs ₹800. Find its selling price for a 15% gain.",
+        "hindi": "₹800 की वस्तु पर 15% लाभ हेतु विक्रय मूल्य ज्ञात करें।",
+        "choices": [
+          "910",
+          "920",
+          "940",
+          "950"
+        ],
+        "correct": 1,
+        "steps": [
+          "CP ∶ SP = 100 ∶ 115",
+          "100 parts → ₹800"
+        ],
+        "answer": "115 parts → ₹920"
+      },
+      {
+        "pattern": "*",
+        "title": "Gain or loss on cost",
+        "formula": "Profit % = [SP − CP/CP] × 100 ; Loss % = [CP − SP/CP] × 100",
+        "question": "An article costs ₹600 and sells at ₹720. Find profit percent.",
+        "hindi": "₹600 की वस्तु ₹720 में बिकी। लाभ प्रतिशत ज्ञात करें।",
+        "choices": [
+          "23",
+          "20",
+          "22",
+          "21"
+        ],
+        "correct": 1,
+        "steps": [
+          "Gain = 720 − 600 = 120",
+          "Base = 600"
+        ],
+        "answer": "120 ÷ 600 × 100 = 20%"
+      }
+    ]
+  },
+  "Progression": {
+    "guide": "a is the first term, d the common difference, r the common ratio and n the number of terms.",
+    "items": [
+      {
+        "pattern": "geometric.*sum|sum.*geometric|sum.*g\\.?p",
+        "title": "Geometric sum for r ≠ 1",
+        "formula": "Sₙ = [a(rⁿ − 1)/r − 1]",
+        "question": "Find the sum of 3, 6, 12, 24.",
+        "hindi": "3, 6, 12, 24 का योग ज्ञात करें।",
+        "choices": [
+          "46",
+          "43",
+          "45",
+          "47"
+        ],
+        "correct": 2,
+        "steps": [
+          "a = 3, r = 2, n = 4",
+          "2⁴ − 1 = 15"
+        ],
+        "answer": "3 × 15 ÷ 1 = 45"
+      },
+      {
+        "pattern": "geometric|\\bg\\.?p\\b|common ratio",
+        "title": "Geometric term",
+        "formula": "Tₙ = a × r⁽ⁿ⁻¹⁾",
+        "question": "Find the fifth term of 3, 6, 12, …",
+        "hindi": "3, 6, 12, … का पाँचवाँ पद ज्ञात करें।",
+        "choices": [
+          "52",
+          "47",
+          "48",
+          "50"
+        ],
+        "correct": 2,
+        "steps": [
+          "a = 3 and r = 2",
+          "r⁴ = 16"
+        ],
+        "answer": "3 × 16 = 48"
+      },
+      {
+        "pattern": "natural numbers|first.*integers",
+        "title": "First natural numbers",
+        "formula": "Sₙ = [n(n + 1)/2]",
+        "question": "Find the sum of the first 20 natural numbers starting at 1.",
+        "hindi": "1 से शुरू पहली 20 प्राकृतिक संख्याओं का योग ज्ञात करें।",
+        "choices": [
+          "230",
+          "200",
+          "210",
+          "250"
+        ],
+        "correct": 2,
+        "steps": [
+          "n = 20",
+          "n + 1 = 21"
+        ],
+        "answer": "20 × 21 ÷ 2 = 210"
+      },
+      {
+        "pattern": "sum|total",
+        "title": "Arithmetic sum",
+        "formula": "Sₙ = [n/2] × (First + Last)",
+        "question": "Find the sum of 2, 5, 8, …, 29.",
+        "hindi": "2, 5, 8, …, 29 का योग ज्ञात करें।",
+        "choices": [
+          "135",
+          "155",
+          "195",
+          "185"
+        ],
+        "correct": 1,
+        "steps": [
+          "n = (29 − 2) ÷ 3 + 1 = 10",
+          "First + Last = 31"
+        ],
+        "answer": "5 × 31 = 155"
+      },
+      {
+        "pattern": "*",
+        "title": "Arithmetic term",
+        "formula": "Tₙ = a + (n − 1)d",
+        "question": "Find the tenth term of 7, 11, 15, …",
+        "hindi": "7, 11, 15, … का दसवाँ पद ज्ञात करें।",
+        "choices": [
+          "45",
+          "42",
+          "44",
+          "43"
+        ],
+        "correct": 3,
+        "steps": [
+          "d = 4",
+          "Nine gaps = 9 × 4"
+        ],
+        "answer": "7 + 36 = 43"
+      }
+    ]
+  },
+  "Ratio and Proportion": {
+    "guide": "Use matching units. In a ∶ b, a and b are the numbers of equal parts.",
+    "items": [
+      {
+        "pattern": "rupees per|price of|cost of|petrol|calories|per unit|electricity|changer|directly proportional",
+        "title": "Unitary method",
+        "formula": "Cost of n units = [Known cost/Known units] × n",
+        "question": "Six pens cost ₹90. Find the cost of ten pens.",
+        "hindi": "छह कलमों का मूल्य ₹90 है। दस का मूल्य ज्ञात करें।",
+        "choices": [
+          "150",
+          "170",
+          "180",
+          "190"
+        ],
+        "correct": 0,
+        "steps": [
+          "Six cost ₹90",
+          "One costs ₹15"
+        ],
+        "answer": "Ten cost ₹150"
+      },
+      {
+        "pattern": "fourth proportional",
+        "title": "Fourth proportional",
+        "formula": "a ∶ b = c ∶ x  →  x = [bc/a]",
+        "question": "Find the fourth proportional to 6, 9 and 14.",
+        "hindi": "6, 9 और 14 का चतुर्थानुपाती ज्ञात करें।",
+        "choices": [
+          "21",
+          "20",
+          "24",
+          "22"
+        ],
+        "correct": 0,
+        "steps": [
+          "6x = 9 × 14",
+          "6x = 126"
+        ],
+        "answer": "x = 21"
+      },
+      {
+        "pattern": "third proportional",
+        "title": "Third proportional",
+        "formula": "a ∶ b = b ∶ x  →  x = [b²/a]",
+        "question": "Find the third proportional to 4 and 10.",
+        "hindi": "4 और 10 का तृतीयानुपाती ज्ञात करें।",
+        "choices": [
+          "29",
+          "26",
+          "28",
+          "25"
+        ],
+        "correct": 3,
+        "steps": [
+          "4x = 10²",
+          "4x = 100"
+        ],
+        "answer": "x = 25"
+      },
+      {
+        "pattern": "mean proportion|geometric mean",
+        "title": "Mean proportional",
+        "formula": "x = √(ab)",
+        "question": "Find the mean proportional of 9 and 25.",
+        "hindi": "9 और 25 का मध्यानुपाती ज्ञात करें।",
+        "choices": [
+          "13",
+          "19",
+          "15",
+          "17"
+        ],
+        "correct": 2,
+        "steps": [
+          "9 ∶ x = x ∶ 25",
+          "x² = 225"
+        ],
+        "answer": "x = 15"
+      },
+      {
+        "pattern": "compound ratio|duplicate ratio|triplicate",
+        "title": "Compound ratios",
+        "formula": "(a ∶ b) × (c ∶ d) = ac ∶ bd",
+        "question": "Find the first term of the reduced compound ratio of 2 ∶ 3 and 9 ∶ 4.",
+        "hindi": "2 ∶ 3 और 9 ∶ 4 के मिश्रित अनुपात का सरलतम पहला पद ज्ञात करें।",
+        "choices": [
+          "3",
+          "4",
+          "1",
+          "5"
+        ],
+        "correct": 0,
+        "steps": [
+          "Products = 18 ∶ 12",
+          "Divide both by 6"
+        ],
+        "answer": "3 ∶ 2 gives first term 3"
+      },
+      {
+        "pattern": "inverse|indirect|inversely",
+        "title": "Inverse proportion",
+        "formula": "x₁y₁ = x₂y₂",
+        "question": "Four pumps take 18 hours. How many hours will six identical pumps take?",
+        "hindi": "4 पंप 18 घंटे लेते हैं। 6 समान पंप कितने घंटे लेंगे?",
+        "choices": [
+          "11",
+          "16",
+          "12",
+          "10"
+        ],
+        "correct": 2,
+        "steps": [
+          "Total = 4 × 18 pump-hours",
+          "6t = 72"
+        ],
+        "answer": "t = 12 hours"
+      },
+      {
+        "pattern": "difference|more than|less than",
+        "title": "Ratio from a difference",
+        "formula": "One part = [Difference/Larger term − Smaller term]",
+        "question": "Two numbers are in ratio 7 ∶ 4 with difference 24. Find the smaller.",
+        "hindi": "दो संख्याओं का अनुपात 7 ∶ 4 और अंतर 24 है। छोटी संख्या ज्ञात करें।",
+        "choices": [
+          "32",
+          "33",
+          "30",
+          "31"
+        ],
+        "correct": 0,
+        "steps": [
+          "Difference = 3 parts",
+          "One part = 8"
+        ],
+        "answer": "4 × 8 = 32"
+      },
+      {
+        "pattern": "divide|distributed|share|coins|sum of|total",
+        "title": "Share a total",
+        "formula": "First share = [a × Total/a + b]",
+        "question": "Split ₹900 in ratio 4 ∶ 5. Find the first share.",
+        "hindi": "₹900 को 4 ∶ 5 में बाँटें। पहला हिस्सा ज्ञात करें।",
+        "choices": [
+          "380",
+          "420",
+          "400",
+          "390"
+        ],
+        "correct": 2,
+        "steps": [
+          "Total = 9 parts",
+          "One part = ₹100"
+        ],
+        "answer": "4 parts = ₹400"
+      },
+      {
+        "pattern": "*",
+        "title": "Equivalent ratios",
+        "formula": "[a/b] = [c/d]  →  ad = bc",
+        "question": "If x ∶ 15 = 4 ∶ 5, find x.",
+        "hindi": "यदि x ∶ 15 = 4 ∶ 5 है तो x ज्ञात करें।",
+        "choices": [
+          "10",
+          "11",
+          "12",
+          "14"
+        ],
+        "correct": 2,
+        "steps": [
+          "5x = 15 × 4",
+          "5x = 60"
+        ],
+        "answer": "x = 12"
+      }
+    ]
+  },
+  "Set Relation and Function": {
+    "guide": "n(A) counts distinct members. In f(x), replace x with the input everywhere.",
+    "items": [
+      {
+        "pattern": "three perfumes|at least two.*only one",
+        "title": "Exactly one of three groups",
+        "formula": "Exactly one = Σ memberships − 2 × At least two − All three",
+        "question": "Three clubs record 50 memberships. Eight people join at least two clubs, including three who join all three. How many join exactly one?",
+        "hindi": "तीन क्लबों में कुल 50 सदस्यताएँ हैं। 8 लोग कम से कम दो में हैं, जिनमें 3 तीनों में हैं। केवल एक में कितने लोग हैं?",
+        "choices": [
+          "34",
+          "35",
+          "31",
+          "32"
+        ],
+        "correct": 2,
+        "steps": [
+          "Exactly two = 8 − 3 = 5",
+          "Their memberships plus triples = 2 × 5 + 3 × 3 = 19"
+        ],
+        "answer": "Exactly one = 50 − 19 = 31"
+      },
+      {
+        "pattern": "three (?:games|sports|sets)|3 sports|three subjects|three games",
+        "title": "Three overlapping sets",
+        "formula": "n(A ∪ B ∪ C) = Σ singles − Σ pair intersections + n(A ∩ B ∩ C)",
+        "question": "Three sets have 30 memberships in total. The pair intersections sum to 9 and 2 belong to all three. Find the union size.",
+        "hindi": "तीन समुच्चयों की सदस्यताओं का योग 30, युग्म प्रतिच्छेदों का योग 9 और तीनों में 2 हैं। संघ का आकार ज्ञात करें।",
+        "choices": [
+          "23",
+          "21",
+          "26",
+          "24"
+        ],
+        "correct": 0,
+        "steps": [
+          "Count all memberships → 30",
+          "Subtract pair overlaps → 21"
+        ],
+        "answer": "Add triple overlap → 23"
+      },
+      {
+        "pattern": "venn|union|intersect|both|sets?\\b",
+        "title": "Union of two sets",
+        "formula": "n(A ∪ B) = n(A) + n(B) − n(A ∩ B)",
+        "question": "Of 30 maths and 20 science students, 8 take both. How many take at least one?",
+        "hindi": "30 विद्यार्थी गणित और 20 विज्ञान पढ़ते हैं। 8 दोनों पढ़ते हैं। कम से कम एक विषय पढ़ने वाले कितने हैं?",
+        "choices": [
+          "46",
+          "41",
+          "40",
+          "42"
+        ],
+        "correct": 3,
+        "steps": [
+          "Sum = 30 + 20",
+          "Subtract overlap once"
+        ],
+        "answer": "50 − 8 = 42"
+      },
+      {
+        "pattern": "operation|\\* b",
+        "title": "Defined operations",
+        "formula": "a ★ b = a + b + ab",
+        "question": "Using a ★ b = a + b + ab, find 3 ★ 4.",
+        "hindi": "यदि a ★ b = a + b + ab तो 3 ★ 4 ज्ञात करें।",
+        "choices": [
+          "19",
+          "22",
+          "23",
+          "21"
+        ],
+        "correct": 0,
+        "steps": [
+          "Substitute 3 and 4",
+          "3 × 4 = 12"
+        ],
+        "answer": "3 + 4 + 12 = 19"
+      },
+      {
+        "pattern": "*",
+        "title": "Evaluate a function",
+        "formula": "If f(x) = ax + b, f(t) = at + b",
+        "question": "For f(x) = 3x + 2, find f(5).",
+        "hindi": "यदि f(x) = 3x + 2 है तो f(5) ज्ञात करें।",
+        "choices": [
+          "17",
+          "21",
+          "16",
+          "18"
+        ],
+        "correct": 0,
+        "steps": [
+          "Replace x by 5",
+          "3 × 5 = 15"
+        ],
+        "answer": "15 + 2 = 17"
+      }
+    ]
+  },
+  "Simple Interest (SI)": {
+    "guide": "P is principal, r is annual rate in percent, t is time in years, I is simple interest.",
+    "items": [
+      {
+        "pattern": "amounts? to.*(?:amounts? to|and.*years)|amount.*years.*amount.*years",
+        "title": "Two amounts at different times",
+        "formula": "Yearly interest = [A₂ − A₁/t₂ − t₁]",
+        "question": "A sum becomes ₹1,400 after 2 years and ₹1,800 after 4 years at SI. Find annual interest in rupees.",
+        "hindi": "साधारण ब्याज पर 2 वर्ष में ₹1,400 व 4 वर्ष में ₹1,800 हुए। सालाना ब्याज ज्ञात करें।",
+        "choices": [
+          "220",
+          "240",
+          "230",
+          "200"
+        ],
+        "correct": 3,
+        "steps": [
+          "Difference = 400",
+          "Time gap = 2 years"
+        ],
+        "answer": "400 ÷ 2 = ₹200"
+      },
+      {
+        "pattern": "instal+ment|equal payment",
+        "title": "Equal year-end instalments",
+        "formula": "Debt at end = x × (n + [r × n(n − 1)/200])",
+        "question": "Two equal year-end payments clear ₹2,100 due at the end of year 2 at 10% SI. Find each payment.",
+        "hindi": "दूसरे वर्ष के अंत में देय ₹2,100 को 10% साधारण ब्याज पर दो बराबर वार्षिक किस्तों से चुकाना है। हर किस्त कितनी होगी?",
+        "choices": [
+          "1300",
+          "1000",
+          "900",
+          "1400"
+        ],
+        "correct": 1,
+        "steps": [
+          "First payment grows to 1.1x",
+          "Last payment = x"
+        ],
+        "answer": "2.1x = 2,100 → x = ₹1,000"
+      },
+      {
+        "pattern": "double|triple|times (?:itself|the principal|the sum)|times (?:of )?its",
+        "title": "Amount becomes k times",
+        "formula": "t = [100(k − 1)/r]",
+        "question": "At 8% simple interest, how many years to triple a sum?",
+        "hindi": "8% साधारण ब्याज पर धन कितने वर्षों में तिगुना होगा?",
+        "choices": [
+          "23",
+          "27",
+          "25",
+          "29"
+        ],
+        "correct": 2,
+        "steps": [
+          "k = 3",
+          "Interest needed = 200%"
+        ],
+        "answer": "200 ÷ 8 = 25 years"
+      },
+      {
+        "pattern": "how (?:long|many years)|find the time|what time|in what period",
+        "title": "Time from interest",
+        "formula": "t = [100I/Pr]",
+        "question": "₹500 earns ₹150 at 10% SI. Find the number of years.",
+        "hindi": "₹500 पर 10% साधारण ब्याज से ₹150 मिले। समय वर्षों में ज्ञात करें।",
+        "choices": [
+          "7",
+          "3",
+          "2",
+          "6"
+        ],
+        "correct": 1,
+        "steps": [
+          "Annual interest = ₹50",
+          "Total interest = ₹150"
+        ],
+        "answer": "t = 150 ÷ 50 = 3 years"
+      },
+      {
+        "pattern": "what rate|find (?:the )?rate|rate (?:per|of).*?\\?|rate percent",
+        "title": "Annual interest rate",
+        "formula": "r = [100I/Pt]",
+        "question": "₹2,000 earns ₹480 in 3 years. Find the SI rate.",
+        "hindi": "₹2,000 पर 3 वर्ष में ₹480 साधारण ब्याज मिला। वार्षिक दर ज्ञात करें।",
+        "choices": [
+          "10",
+          "7",
+          "8",
+          "6"
+        ],
+        "correct": 2,
+        "steps": [
+          "Interest per year = 160",
+          "r = 160 ÷ 2,000 × 100"
+        ],
+        "answer": "r = 8%"
+      },
+      {
+        "pattern": "principal|what sum|find (?:the )?sum",
+        "title": "Recover the principal",
+        "formula": "P = [100I/rt] ; P = [100 × Amount/100 + rt]",
+        "question": "An amount is ₹1,300 after 3 years at 10% SI. Find P.",
+        "hindi": "10% साधारण ब्याज पर 3 वर्ष में मिश्रधन ₹1,300 है। मूलधन ज्ञात करें।",
+        "choices": [
+          "1000",
+          "1100",
+          "1400",
+          "1300"
+        ],
+        "correct": 0,
+        "steps": [
+          "Total rate = 30%",
+          "130 parts → ₹1,300"
+        ],
+        "answer": "100 parts → ₹1,000"
+      },
+      {
+        "pattern": "*",
+        "title": "Simple interest",
+        "formula": "I = [Prt/100] ; Amount = P + I",
+        "question": "Find simple interest on ₹3,000 at 8% for 6 months.",
+        "hindi": "₹3,000 पर 8% की दर से 6 माह का साधारण ब्याज ज्ञात करें।",
+        "choices": [
+          "110",
+          "160",
+          "150",
+          "120"
+        ],
+        "correct": 3,
+        "steps": [
+          "t = 6 ÷ 12 = 0.5",
+          "Annual interest = ₹240"
+        ],
+        "answer": "Six months → ₹120"
+      }
+    ]
+  },
+  "Simplification and Approximation": {
+    "guide": "Resolve brackets and powers first. For operations with equal priority work from left to right.",
+    "items": [
+      {
+        "pattern": "approxim|nearest|round off",
+        "title": "Estimate with easy numbers",
+        "formula": "Estimate ≈ Rounded factor × Rounded factor",
+        "question": "Estimate 49.8 × 10.1 by rounding each factor to the nearest integer.",
+        "hindi": "49.8 × 10.1 का अनुमान दोनों को निकटतम पूर्णांक बनाकर लगाएँ।",
+        "choices": [
+          "520",
+          "480",
+          "510",
+          "500"
+        ],
+        "correct": 3,
+        "steps": [
+          "49.8 → 50",
+          "10.1 → 10"
+        ],
+        "answer": "Estimate = 50 × 10 = 500"
+      },
+      {
+        "pattern": "indices|exponent|\\^",
+        "title": "Laws of powers",
+        "formula": "aᵐ × aⁿ = aᵐ⁺ⁿ ; [aᵐ/aⁿ] = aᵐ⁻ⁿ",
+        "question": "Find 2⁷ ÷ 2³.",
+        "hindi": "2⁷ ÷ 2³ ज्ञात करें।",
+        "choices": [
+          "15",
+          "17",
+          "16",
+          "19"
+        ],
+        "correct": 2,
+        "steps": [
+          "Same nonzero base",
+          "Subtract powers → 7 − 3 = 4"
+        ],
+        "answer": "2⁴ = 16"
+      },
+      {
+        "pattern": "√|sqrt|surds",
+        "title": "Radicals",
+        "formula": "√(a²b) = abs(a) × √b",
+        "question": "Find √72 ÷ √2.",
+        "hindi": "√72 ÷ √2 ज्ञात करें।",
+        "choices": [
+          "5",
+          "6",
+          "4",
+          "10"
+        ],
+        "correct": 1,
+        "steps": [
+          "Combine roots → √(72 ÷ 2)",
+          "Inside the root = 36"
+        ],
+        "answer": "√36 = 6"
+      },
+      {
+        "pattern": "percent|%",
+        "title": "Percentage of a quantity",
+        "formula": "p% of x = [p × x/100]",
+        "question": "Find 25% of 360.",
+        "hindi": "360 का 25% ज्ञात करें।",
+        "choices": [
+          "90",
+          "94",
+          "88",
+          "91"
+        ],
+        "correct": 0,
+        "steps": [
+          "25% = 1/4",
+          "Take one quarter of 360"
+        ],
+        "answer": "360 ÷ 4 = 90"
+      },
+      {
+        "pattern": "fraction|frac\\{|\\/",
+        "title": "Fractions",
+        "formula": "[a/b] ÷ [c/d] = [ad/bc]",
+        "question": "Find 3/4 divided by 1/8.",
+        "hindi": "3/4 को 1/8 से भाग देने पर मान ज्ञात करें।",
+        "choices": [
+          "10",
+          "4",
+          "7",
+          "6"
+        ],
+        "correct": 3,
+        "steps": [
+          "Invert the second fraction",
+          "Multiply 3/4 by 8"
+        ],
+        "answer": "24 ÷ 4 = 6"
+      },
+      {
+        "pattern": "decimal|\\d\\.\\d",
+        "title": "Decimal division",
+        "formula": "[a/b] = [a × 10ⁿ/b × 10ⁿ]",
+        "question": "Find 4.2 ÷ 0.07.",
+        "hindi": "4.2 ÷ 0.07 ज्ञात करें।",
+        "choices": [
+          "58",
+          "60",
+          "59",
+          "62"
+        ],
+        "correct": 1,
+        "steps": [
+          "Scale both by 100",
+          "420 ÷ 7"
+        ],
+        "answer": "Answer = 60"
+      },
+      {
+        "pattern": "*",
+        "title": "Order of operations",
+        "formula": "Brackets → Powers → × and ÷ → + and −",
+        "question": "Evaluate 7 + 3 × (8 − 2).",
+        "hindi": "7 + 3 × (8 − 2) का मान ज्ञात करें।",
+        "choices": [
+          "26",
+          "25",
+          "24",
+          "28"
+        ],
+        "correct": 1,
+        "steps": [
+          "Bracket → 6",
+          "Multiply → 3 × 6 = 18"
+        ],
+        "answer": "7 + 18 = 25"
+      }
+    ]
+  },
+  "Time Speed and Distance": {
+    "guide": "Match units. Convert km/h to m/s with 5/18 and m/s to km/h with 18/5.",
+    "items": [
+      {
+        "pattern": "(?:average|mean).*speed.*(?:same distance|equal distance)|(?:same distance|equal distance|return|way back|first half).*average|average.*(?:return|back|first half)",
+        "title": "Equal-distance average",
+        "formula": "Average speed = [2uv/u + v]",
+        "question": "Go at 40 km/h and return at 60 km/h over the same route. Find average speed.",
+        "hindi": "समान दूरी जाने की चाल 40 और लौटने की 60 किमी प्रति घंटा है। औसत चाल ज्ञात करें।",
+        "choices": [
+          "48",
+          "52",
+          "49",
+          "46"
+        ],
+        "correct": 0,
+        "steps": [
+          "Take each leg as 120 km",
+          "Total time = 3 + 2 = 5 h"
+        ],
+        "answer": "240 ÷ 5 = 48 km/h"
+      },
+      {
+        "pattern": "average|mean speed",
+        "title": "Average over multiple legs",
+        "formula": "Average speed = [Total distance/Total time]",
+        "question": "Cover 60 km in 2 hours and 90 km in 1 hour. Find average speed.",
+        "hindi": "2 घंटे में 60 और 1 घंटे में 90 किमी चले। औसत चाल ज्ञात करें।",
+        "choices": [
+          "50",
+          "49",
+          "53",
+          "54"
+        ],
+        "correct": 0,
+        "steps": [
+          "Distance = 150 km",
+          "Time = 3 hours"
+        ],
+        "answer": "150 ÷ 3 = 50 km/h"
+      },
+      {
+        "pattern": "race|beats|head start",
+        "title": "Races and leads",
+        "formula": "Speed ratio = Race distance ∶ (Race distance − Lead)",
+        "question": "A wins a 100 m race by 20 m. How far did B run when A finished?",
+        "hindi": "A ने 100 मीटर दौड़ 20 मीटर से जीती। तब तक B कितने मीटर दौड़ा?",
+        "choices": [
+          "84",
+          "80",
+          "78",
+          "82"
+        ],
+        "correct": 1,
+        "steps": [
+          "A covers 100 m",
+          "B trails by 20 m"
+        ],
+        "answer": "B covers 100 − 20 = 80 m"
+      },
+      {
+        "pattern": "halt|stoppage|rest for|stop for",
+        "title": "Stoppages",
+        "formula": "Minutes stopped per hour = 60 × (1 − [Overall speed/Running speed])",
+        "question": "A bus runs at 60 km/h but averages 45 with stops. Find minutes stopped per hour.",
+        "hindi": "बस की चाल 60 और ठहराव सहित 45 किमी प्रति घंटा है। प्रति घंटा कितने मिनट रुकती है?",
+        "choices": [
+          "15",
+          "18",
+          "17",
+          "13"
+        ],
+        "correct": 0,
+        "steps": [
+          "Running fraction = 45 ÷ 60",
+          "Stopped fraction = 1/4"
+        ],
+        "answer": "60 ÷ 4 = 15 minutes"
+      },
+      {
+        "pattern": "same direction|overtak|chase|catch|thief",
+        "title": "Pursuit",
+        "formula": "Time = [Initial lead/Faster speed − Slower speed]",
+        "question": "A runner at 8 m/s chases another at 5 m/s with a 45 m lead. Find seconds to catch up.",
+        "hindi": "8 मी प्रति सेकंड वाला धावक 45 मी आगे चल रहे 5 मी प्रति सेकंड वाले को कितने सेकंड में पकड़ेगा?",
+        "choices": [
+          "13",
+          "15",
+          "18",
+          "16"
+        ],
+        "correct": 1,
+        "steps": [
+          "Relative speed = 8 − 5",
+          "Gap = 45 m"
+        ],
+        "answer": "Time = 45 ÷ 3 = 15 s"
+      },
+      {
+        "pattern": "opposite|towards each|meet",
+        "title": "Approaching each other",
+        "formula": "Meeting time = [Separation/u + v]",
+        "question": "Two cars 300 km apart approach at 60 and 40 km/h. When do they meet in hours?",
+        "hindi": "300 किमी दूर दो कारें 60 व 40 किमी प्रति घंटा से आमने-सामने आती हैं। कितने घंटे बाद मिलेंगी?",
+        "choices": [
+          "3",
+          "1",
+          "4",
+          "2"
+        ],
+        "correct": 0,
+        "steps": [
+          "Closing speed = 100 km/h",
+          "Distance = 300 km"
+        ],
+        "answer": "Time = 300 ÷ 100 = 3 h"
+      },
+      {
+        "pattern": "usual|late|early|earlier|increas.*speed|reduc.*speed",
+        "title": "Speed change at fixed distance",
+        "formula": "[t₂/t₁] = [v₁/v₂]",
+        "question": "A journey takes 6 hours at 40 km/h. Find hours at 60 km/h.",
+        "hindi": "40 किमी प्रति घंटा पर 6 घंटे लगते हैं। 60 किमी प्रति घंटा पर कितने घंटे लगेंगे?",
+        "choices": [
+          "7",
+          "6",
+          "4",
+          "2"
+        ],
+        "correct": 2,
+        "steps": [
+          "Distance = 6 × 40",
+          "Time = 240 ÷ 60"
+        ],
+        "answer": "Time = 4 hours"
+      },
+      {
+        "pattern": "*",
+        "title": "Uniform motion",
+        "formula": "D = vt ; v = [D/t] ; t = [D/v]",
+        "question": "How far in km does a car go at 55 km/h for 3 hours?",
+        "hindi": "55 किमी प्रति घंटा की चाल से 3 घंटे में कार कितने किमी जाएगी?",
+        "choices": [
+          "195",
+          "175",
+          "165",
+          "205"
+        ],
+        "correct": 2,
+        "steps": [
+          "v = 55 km/h",
+          "t = 3 hours"
+        ],
+        "answer": "Distance = 55 × 3 = 165 km"
+      }
+    ]
+  },
+  "Time and Work": {
+    "guide": "One whole job equals 1. Add work rates for simultaneous workers, and add work completed for consecutive shifts.",
+    "items": [
+      {
+        "pattern": "(?:a and b|a and c).*(?:b and c|c and a).*days",
+        "title": "Three pair rates",
+        "formula": "Total rate = [Rate AB + Rate BC + Rate CA/2]",
+        "question": "Each pair of three workers takes 12 days. How many days do all three take?",
+        "hindi": "तीन श्रमिकों का हर जोड़ा 12 दिन लेता है। तीनों साथ कितने दिन लेंगे?",
+        "choices": [
+          "10",
+          "7",
+          "11",
+          "8"
+        ],
+        "correct": 3,
+        "steps": [
+          "Sum of pair rates = 3/12",
+          "Each worker is counted twice"
+        ],
+        "answer": "Combined rate = 1/8 → 8 days"
+      },
+      {
+        "pattern": "wage|earning|share|remuneration|paid|payment|rupees",
+        "title": "Wages in proportion to work",
+        "formula": "Pay = [Individual work/Total work] × Wages",
+        "question": "A and B do work in ratio 2 ∶ 3 for ₹1,500. Find A’s wage.",
+        "hindi": "A और B ने 2 ∶ 3 में काम किया। कुल ₹1,500 में A का हिस्सा ज्ञात करें।",
+        "choices": [
+          "610",
+          "600",
+          "640",
+          "630"
+        ],
+        "correct": 1,
+        "steps": [
+          "Total = 5 parts",
+          "One part = ₹300"
+        ],
+        "answer": "A earns 2 × 300 = ₹600"
+      },
+      {
+        "pattern": "alternate|alternatively|turns|every third",
+        "title": "Work in cycles",
+        "formula": "Work per cycle = Sum of work in each turn",
+        "question": "A finishes in 6 days and B in 3. They alternate days starting with A. Find total days.",
+        "hindi": "A को 6 और B को 3 दिन लगते हैं। A से शुरू कर बारी-बारी काम करते हैं। कुल दिन ज्ञात करें।",
+        "choices": [
+          "7",
+          "4",
+          "6",
+          "5"
+        ],
+        "correct": 1,
+        "steps": [
+          "Two days → 1/6 + 1/3 = 1/2",
+          "Two cycles needed"
+        ],
+        "answer": "Total = 4 days"
+      },
+      {
+        "pattern": "\\bmen\\b|workers|labour|women|hours (?:per|a) day|mdh",
+        "title": "People, days and hours",
+        "formula": "Work = People × Days × Hours × Hourly output",
+        "question": "12 workers take 15 days. How many days do 20 equally efficient workers need?",
+        "hindi": "12 श्रमिक 15 दिन लेते हैं। समान दक्षता वाले 20 श्रमिक कितने दिन लेंगे?",
+        "choices": [
+          "12",
+          "13",
+          "8",
+          "9"
+        ],
+        "correct": 3,
+        "steps": [
+          "Total worker-days = 180",
+          "Workers = 20"
+        ],
+        "answer": "180 ÷ 20 = 9 days"
+      },
+      {
+        "pattern": "leaves|left|join|remain|after.*days|rest of",
+        "title": "Partial work",
+        "formula": "Remaining time = [1 − Work done/Current work rate]",
+        "question": "A does 40% of a job. B finishes 10% daily. Find B’s days.",
+        "hindi": "A ने 40% काम किया। B रोज़ 10% करता है। शेष में कितने दिन लगेंगे?",
+        "choices": [
+          "9",
+          "7",
+          "8",
+          "6"
+        ],
+        "correct": 3,
+        "steps": [
+          "Left = 100 − 40 = 60%",
+          "Daily output = 10%"
+        ],
+        "answer": "60 ÷ 10 = 6 days"
+      },
+      {
+        "pattern": "efficient|efficiency ratio|times as|twice",
+        "title": "Efficiency and time",
+        "formula": "Efficiency₁ ∶ Efficiency₂ = Time₂ ∶ Time₁",
+        "question": "A is twice as efficient as B. B takes 18 days. Find A’s days.",
+        "hindi": "A की दक्षता B की दुगुनी है। B 18 दिन लेता है। A कितने दिन लेगा?",
+        "choices": [
+          "13",
+          "10",
+          "9",
+          "11"
+        ],
+        "correct": 2,
+        "steps": [
+          "Efficiency ratio = 2 ∶ 1",
+          "Time ratio = 1 ∶ 2"
+        ],
+        "answer": "18 ÷ 2 = 9 days"
+      },
+      {
+        "pattern": "alone|separately",
+        "title": "Find one worker’s rate",
+        "formula": "[1/B] = [1/Together] − [1/A]",
+        "question": "A and B together need 6 days. A alone takes 10. Find B’s days alone.",
+        "hindi": "A व B मिलकर 6 दिन और A अकेला 10 दिन लेता है। B अकेला कितने दिन लेगा?",
+        "choices": [
+          "14",
+          "15",
+          "17",
+          "16"
+        ],
+        "correct": 1,
+        "steps": [
+          "Rate of B = 1/6 − 1/10",
+          "Rate = 2/30"
+        ],
+        "answer": "Time = 15 days"
+      },
+      {
+        "pattern": "*",
+        "title": "Combined work",
+        "formula": "Rate = [1/a] + [1/b] ; Time = [ab/a + b]",
+        "question": "A takes 12 days and B takes 18. In how many days do they finish together?",
+        "hindi": "A को 12 और B को 18 दिन लगते हैं। साथ में कितने दिन लगेंगे?",
+        "choices": [
+          "7.8",
+          "7.2",
+          "7.4",
+          "7.6"
+        ],
+        "correct": 1,
+        "steps": [
+          "Daily work = 3/36 + 2/36",
+          "Rate = 5/36"
+        ],
+        "answer": "Time = 36 ÷ 5 = 7.2 days"
+      }
+    ]
+  },
+  "Trigonometry": {
+    "guide": "Angles are in degrees unless radians are indicated. Use identities only where the terms are defined.",
+    "items": [
+      {
+        "pattern": "(?:sin|cos).{0,15}(?:18|36).*(?:sin|cos).{0,15}(?:72|54)",
+        "title": "Complementary squares",
+        "formula": "sin²θ + sin²(90° − θ) = 1 ; cos²θ + cos²(90° − θ) = 1",
+        "question": "Find 7(sin²18° + sin²72°).",
+        "hindi": "7(sin²18° + sin²72°) का मान ज्ञात करें।",
+        "choices": [
+          "7",
+          "11",
+          "5",
+          "10"
+        ],
+        "correct": 0,
+        "steps": [
+          "72° = 90° − 18°",
+          "sin²72° = cos²18°"
+        ],
+        "answer": "7 × (sin²18° + cos²18°) = 7"
+      },
+      {
+        "pattern": "cosec.{0,22}[+−-].{0,8}cot|cot.{0,22}[+−-].{0,8}cosec",
+        "title": "Cosecant and cotangent product",
+        "formula": "(cosec θ + cot θ)(cosec θ − cot θ) = 1",
+        "question": "If cosec θ + cot θ = 5, find 10(cosec θ − cot θ).",
+        "hindi": "यदि cosec θ + cot θ = 5 है तो 10(cosec θ − cot θ) का मान ज्ञात करें।",
+        "choices": [
+          "2",
+          "6",
+          "5",
+          "1"
+        ],
+        "correct": 0,
+        "steps": [
+          "Use the product identity",
+          "cosec θ − cot θ = 1 ÷ 5"
+        ],
+        "answer": "Required value = 10 ÷ 5 = 2"
+      },
+      {
+        "pattern": "\\bsec(?!ond).{0,22}[+−-].{0,8}tan|\\btan.{0,22}[+−-].{0,8}sec",
+        "title": "Secant and tangent product",
+        "formula": "(sec θ + tan θ)(sec θ − tan θ) = 1",
+        "question": "If sec θ − tan θ = ¼, find sec θ + tan θ.",
+        "hindi": "यदि sec θ − tan θ = ¼ है तो sec θ + tan θ का मान ज्ञात करें।",
+        "choices": [
+          "6",
+          "7",
+          "2",
+          "4"
+        ],
+        "correct": 3,
+        "steps": [
+          "Multiply the two conjugate expressions",
+          "Their product equals sec²θ − tan²θ = 1"
+        ],
+        "answer": "Required value = 1 ÷ ¼ = 4"
+      },
+      {
+        "pattern": "angular displacement|revolution|revolutions",
+        "title": "Rotation angle",
+        "formula": "Angle in radians = 2π × Turns",
+        "question": "How many multiples of π radians are in 5 complete turns?",
+        "hindi": "5 पूर्ण चक्करों में π रेडियन के कितने गुणज होते हैं?",
+        "choices": [
+          "10",
+          "9",
+          "11",
+          "12"
+        ],
+        "correct": 0,
+        "steps": [
+          "One turn = 2π radians",
+          "5 turns = 10π radians"
+        ],
+        "answer": "Multiple = 10"
+      },
+      {
+        "pattern": "radian|degree measure",
+        "title": "Degrees and radians",
+        "formula": "Radians = Degrees × [π/180] ; Degrees = Radians × [180/π]",
+        "question": "Convert π/3 radians to degrees.",
+        "hindi": "π/3 रेडियन को अंश में बदलें।",
+        "choices": [
+          "60",
+          "62",
+          "63",
+          "64"
+        ],
+        "correct": 0,
+        "steps": [
+          "π radians = 180°",
+          "Divide by 3"
+        ],
+        "answer": "π/3 radians = 60°"
+      },
+      {
+        "pattern": "minimum|maximum|greatest|least value",
+        "title": "Range of a sine expression",
+        "formula": "Maximum of a sin x + b cos x = √(a² + b²)",
+        "question": "Find the maximum of 3 sin x + 4 cos x over all real x.",
+        "hindi": "सभी वास्तविक x के लिए 3 sin x + 4 cos x का अधिकतम मान ज्ञात करें।",
+        "choices": [
+          "6",
+          "8",
+          "5",
+          "7"
+        ],
+        "correct": 2,
+        "steps": [
+          "Square the coefficients → 9 and 16",
+          "Sum = 25"
+        ],
+        "answer": "Maximum = √25 = 5"
+      },
+      {
+        "pattern": "complement|90\\s*[°º]?\\s*[-−]",
+        "title": "Complementary angles",
+        "formula": "sin(90° − x) = cos x ; tan(90° − x) = cot x",
+        "question": "Find 10 sin(90° − 60°).",
+        "hindi": "10 sin(90° − 60°) का मान ज्ञात करें।",
+        "choices": [
+          "4",
+          "5",
+          "6",
+          "8"
+        ],
+        "correct": 1,
+        "steps": [
+          "Use cos 60°",
+          "cos 60° = 1/2"
+        ],
+        "answer": "10 × 1/2 = 5"
+      },
+      {
+        "pattern": "(?:sin|cos)\\s*2\\s*(?:[a-zθ]|\\\\theta)",
+        "title": "Double angle",
+        "formula": "sin 2x = 2 sin x cos x ; cos 2x = 1 − 2 sin²x",
+        "question": "Find 12 cos(2 × 30°).",
+        "hindi": "12 cos(2 × 30°) ज्ञात करें।",
+        "choices": [
+          "6",
+          "8",
+          "7",
+          "5"
+        ],
+        "correct": 0,
+        "steps": [
+          "2 × 30° = 60°",
+          "cos 60° = 1/2"
+        ],
+        "answer": "12 ÷ 2 = 6"
+      },
+      {
+        "pattern": "(?:30|45|60)\\s*(?:°|º|\\^?\\{?\\\\circ|degrees?)",
+        "title": "Standard angles",
+        "formula": "sin 30° = cos 60° = [1/2] ; tan 45° = 1",
+        "question": "Find 6 sin 30° + 4 tan 45°.",
+        "hindi": "6 sin 30° + 4 tan 45° ज्ञात करें।",
+        "choices": [
+          "8",
+          "6",
+          "10",
+          "7"
+        ],
+        "correct": 3,
+        "steps": [
+          "6 sin 30° = 3",
+          "4 tan 45° = 4"
+        ],
+        "answer": "3 + 4 = 7"
+      },
+      {
+        "pattern": "cosec|csc|cot",
+        "title": "Cotangent and cosecant",
+        "formula": "1 + cot²x = cosec²x ; cot x = [cos x/sin x]",
+        "question": "If cot x = 3, find cosec²x.",
+        "hindi": "यदि cot x = 3 है तो cosec²x ज्ञात करें।",
+        "choices": [
+          "13",
+          "9",
+          "11",
+          "10"
+        ],
+        "correct": 3,
+        "steps": [
+          "cot²x = 9",
+          "Add 1"
+        ],
+        "answer": "cosec²x = 10"
+      },
+      {
+        "pattern": "\\btan|\\bsec(?!ond)",
+        "title": "Tangent and secant",
+        "formula": "1 + tan²x = sec²x ; tan x = [sin x/cos x]",
+        "question": "If tan x = 4, find sec²x.",
+        "hindi": "यदि tan x = 4 है तो sec²x ज्ञात करें।",
+        "choices": [
+          "16",
+          "18",
+          "17",
+          "20"
+        ],
+        "correct": 2,
+        "steps": [
+          "tan²x = 16",
+          "Add 1"
+        ],
+        "answer": "sec²x = 17"
+      },
+      {
+        "pattern": "*",
+        "title": "Sine and cosine",
+        "formula": "sin²x + cos²x = 1",
+        "question": "If sin x = 3/5, find 25 cos²x.",
+        "hindi": "यदि sin x = 3/5 है तो 25 cos²x ज्ञात करें।",
+        "choices": [
+          "19",
+          "16",
+          "14",
+          "17"
+        ],
+        "correct": 1,
+        "steps": [
+          "sin²x = 9/25",
+          "cos²x = 1 − 9/25"
+        ],
+        "answer": "25 cos²x = 16"
+      }
+    ]
+  }
+}

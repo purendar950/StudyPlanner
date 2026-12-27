@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
@@ -9,11 +9,13 @@ import type { AssembledQuiz, QuizQuestion } from "@/lib/types";
 import "@/components/current-affairs/monthly.css";
 import "./maths-pyqs.css";
 
-type Q = { id: string; q: string; o: string[]; a: number; s?: string; e?: string; y?: string; chap?: string; topic?: string };
+const TopicSets = lazy(() => import("./TopicSets"));
+
+export type Q = { id: string; repeatCount?: number; studyTopic?: string; q: string; o: string[]; a: number; s?: string; e?: string; y?: string; chap?: string; topic?: string };
 type Mock = { id: string; title: string; ids: string[]; exam?: string };
-type ExamNode = { name: string; total: number; years: { year: string; mocks: Mock[] }[] };
+export type ExamNode = { name: string; total: number; questions?: number; years: { year: string; mocks: Mock[] }[] };
 type TopicGroup = { name: string; year: string; ids: string[] };
-type BoardData = { examTree: ExamNode[]; topicTree: ExamNode[]; exam: TopicGroup[]; topic: TopicGroup[]; questions: Record<string, Q> };
+export type BoardData = { examTree: ExamNode[]; topicTree: { name: string; total: number; questions: number; exams: ExamNode[] }[]; exam: TopicGroup[]; topic: TopicGroup[]; questions: Record<string, Q> };
 
 export function mpSlug(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -21,7 +23,7 @@ export function mpSlug(s: string): string {
 
 function buildQuiz(title: string, section: string, questions: Q[]): AssembledQuiz {
   const list: QuizQuestion[] = questions.map((q, idx) => ({
-    id: `mp_${idx + 1}`, quid: q.id, subject: "Quantitative Aptitude", topic: section,
+    id: `mp_${idx + 1}`, quid: q.id, subject: "Quantitative Aptitude", topic: q.repeatCount ? `${q.studyTopic || section} · ×${q.repeatCount}` : section,
     question: { en: q.q, hi: "" },
     option_1: { en: q.o[0] || "", hi: "" }, option_2: { en: q.o[1] || "", hi: "" },
     option_3: { en: q.o[2] || "", hi: "" }, option_4: { en: q.o[3] || "", hi: "" },
@@ -39,56 +41,88 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
   const nodeName = examName || topicName || "";
   const router = useRouter();
   const [board, setBoard] = useState<"ssc" | "railway">("ssc");
+  const [ready, setReady] = useState(false);
   const [data, setData] = useState<Record<string, BoardData>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState<{ title: string; section: string; questions: Q[] } | null>(null);
+  const [launchError, setLaunchError] = useState("");
   const [query, setQuery] = useState("");
 
   useEffect(() => {
     const b = new URLSearchParams(window.location.search).get("board");
     if (b === "railway") setBoard("railway");
+    setReady(true);
   }, []);
 
   function switchBoard(b: "ssc" | "railway") {
-    setBoard(b); setPicker(null);
+    if (b === board) return;
+    setBoard(b); setPicker(null); setLaunchError("");
     const url = new URL(window.location.href);
     if (b === "railway") url.searchParams.set("board", "railway"); else url.searchParams.delete("board");
-    window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }
 
   useEffect(() => {
-    if (!mode || data[board]) return;
+    if (!ready) return;
+    if (!mode || data[board]) { setLoading(false); setError(""); return; }
     let active = true;
     setLoading(true); setError("");
+    const index = mode === "topic" ? import("./topic-index") : null;
     fetch("/maths-pyqs/" + board + ".json")
       .then(r => { if (!r.ok) throw new Error("Could not load questions."); return r.json(); })
-      .then(d => { if (active) setData(prev => ({ ...prev, [board]: d })); })
+      .then(async (raw: BoardData) => {
+        const module = await index;
+        if (!active) return;
+        const d = module ? module.correctTopics(raw, board) : raw;
+        setData(prev => ({ ...prev, [board]: d }));
+      })
       .catch(e => { if (active) setError(e instanceof Error ? e.message : "Failed to load."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [mode, board, data]);
+  }, [mode, board, ready, data]);
 
-  function askTest(title: string, section: string, questions: Q[], limit = 50) {
+  function askTest(title: string, section: string, questions: Q[]) {
     if (!questions.length) return;
-    const picked = questions.length > limit ? [...questions].sort(() => Math.random() - 0.5).slice(0, limit) : questions;
-    setPicker({ title, section, questions: picked });
+    setLaunchError("");
+    setPicker({ title, section, questions });
   }
-  const pickerModal = <InterfacePickerModal open={Boolean(picker)} title={picker?.title || ""}
-    defaultMinutes={picker ? Math.max(5, Math.round(picker.questions.length * 0.72)) : 15}
-    onClose={() => setPicker(null)}
-    onConfirm={opts => {
-      if (!picker) return;
-      sessionStorage.setItem("sp_saved_custom_quiz", JSON.stringify(buildQuiz(picker.title, picker.section, picker.questions)));
-      try { sessionStorage.setItem("sp_test_preview", JSON.stringify({
-        id: "saved-custom", section: "", title: picker.title, qs: picker.questions.length,
-        marks: picker.questions.length * 2, mins: opts.mins || 0 })); } catch {}
-      setPicker(null);
-      const q = new URLSearchParams({ id: "saved-custom", run: opts.runMode, ak: "maths-pyqs" });
-      if (opts.iface === "tcs") q.set("interface", "tcs");
-      if (opts.mins > 0) q.set("mins", String(opts.mins));
-      router.push("/test?" + q.toString());
-    }} />;
+  // Only the merged exam and year mocks sample the bank. Topic tests have
+  // an explicit selection and must preserve all its IDs in display order.
+  function askExamTest(title: string, section: string, questions: Q[]) {
+    askTest(title, section, questions.length > 50
+      ? [...questions].sort(() => Math.random() - 0.5).slice(0, 50) : questions);
+  }
+  const pickerModal = <>
+    {launchError && <p className="mp-err" role="alert">{launchError}</p>}
+    <InterfacePickerModal open={Boolean(picker)} title={picker?.title || ""}
+      defaultMinutes={picker ? Math.max(5, Math.round(picker.questions.length * 0.72)) : 15}
+      onClose={() => setPicker(null)}
+      onConfirm={opts => {
+        if (!picker) return;
+        const payload = JSON.stringify(buildQuiz(picker.title, picker.section, picker.questions));
+        try {
+          sessionStorage.setItem("sp_saved_custom_quiz", payload);
+        } catch {
+          setPicker(null);
+          setLaunchError("Couldn’t save this test in browser storage. Free up space or enable site storage and try again.");
+          return;
+        }
+        try { sessionStorage.setItem("sp_test_preview", JSON.stringify({
+          id: "saved-custom", section: picker.questions[0].repeatCount ? picker.section : "", title: picker.title, qs: picker.questions.length,
+          marks: picker.questions.length * 2, mins: opts.mins || 0 })); } catch {}
+        setPicker(null);
+        const q = new URLSearchParams({ id: "saved-custom", run: opts.runMode, ak: "maths-pyqs" });
+        if (picker.questions[0].repeatCount) {
+          q.set("section", picker.section);
+          q.set("mode", "reattempt");
+        }
+        if (opts.iface === "tcs") q.set("interface", "tcs");
+        if (opts.mins > 0) q.set("mins", String(opts.mins));
+        router.push("/test?" + q.toString());
+      }}
+    />
+  </>;
   const qsOf = (ids: string[]) => (Array.from(new Set(ids)).map(id => data[board]?.questions[id]).filter(Boolean) as Q[]);
   const boardLink = (b: "ssc" | "railway") => (b === "railway" ? "?board=railway" : "");
 
@@ -143,10 +177,31 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
       {crumbs.map((c, i) => <span key={i}>{i > 0 ? " › " : ""}{c.href && i < crumbs.length - 1
         ? <Link href={c.href} className="spca-linkbtn">{c.label}</Link> : <b>{c.label}</b>}</span>)}
     </nav>;
+    const examList = rootNode && !isExam && !examNode && (
+        <div className="ga-hcards">
+          {(rootNode.exams || []).map(e => <Link key={e.name} href={base + "/" + mpSlug(rootNode.name) + "/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">
+            <span className="mmh-ico-wrap mmh-ico-blue"><BookOpen size={19} /></span>
+            <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{e.name}</span></span>
+              <span className="mmh-nc-meta">{e.years.length} years merged · {e.questions.toLocaleString()} PYQs</span></span>
+            <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
+          </Link>)}
+        </div>
+    );
+    if (examList && rootNode?.exams) {
+      return <div className="spca">
+        {crumb}
+        <Suspense fallback={<p className="spca-sub">Loading practice sets…</p>}>
+          <TopicSets key={board + rootNode.name} topic={rootNode.name} board={board} exams={rootNode.exams} questions={bd.questions} boards={tabs} onStart={askTest}>
+            {examList}
+          </TopicSets>
+        </Suspense>
+        {pickerModal}
+      </div>;
+    }
     const title = yearNode ? yearNode.year : examNode ? examNode.name : rootNode ? rootNode.name : crumbs[0].label;
     const sub = yearNode
       ? `${yearNode.mocks.length} mock sets · ${yearNode.mocks.reduce((n, m) => n + m.ids.length, 0).toLocaleString()} PYQs`
-      : examNode ? `${examNode.years.length} years · ${examNode.questions.toLocaleString()} PYQs`
+      : examNode ? `${examNode.years.length} years · ${(examNode.questions ?? 0).toLocaleString()} PYQs`
       : rootNode ? isExam ? `${rootNode.years?.length || 0} years · ${rootNode.total.toLocaleString()} mock sets`
           : `${rootNode.exams?.length || 0} exams (all years merged) · ${(rootNode.questions || 0).toLocaleString()} PYQs`
       : `${rootList.length} ${isExam ? "exams" : "topics"} · ${rootList.reduce((n, e) => n + (e.questions || e.total), 0).toLocaleString()} ${isExam ? "mock sets" : "PYQs"}`;
@@ -163,13 +218,13 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
       {!isExam && examNode ? (
         <div style={{ display: "grid", gap: 10 }}>
           <div className="mmh-nav-card" role="button" tabIndex={0}
-            onClick={() => askTest(examNode.name + " · " + rootNode!.name + " · All Years", examNode.name,
+            onClick={() => askExamTest(examNode.name + " · " + rootNode!.name + " · All Years", examNode.name,
               qsOf(examNode.years.flatMap(y => y.mocks.flatMap(m => m.ids))))}
-            onKeyDown={e => { if (e.key === "Enter") askTest(examNode.name + " · " + rootNode!.name + " · All Years", examNode.name,
+            onKeyDown={e => { if (e.key === "Enter") askExamTest(examNode.name + " · " + rootNode!.name + " · All Years", examNode.name,
               qsOf(examNode.years.flatMap(y => y.mocks.flatMap(m => m.ids)))); }}>
             <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
             <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{examNode.name} · All Years (Single Mock)</span></span>
-              <span className="mmh-nc-meta">{examNode.years.length} years merged · {examNode.questions.toLocaleString()} PYQs · {Math.max(5, Math.round(examNode.questions * 0.72))} Min</span></span>
+              <span className="mmh-nc-meta">{examNode.years.length} years merged · {(examNode.questions ?? 0).toLocaleString()} PYQs · {Math.max(5, Math.round((examNode.questions ?? 0) * 0.72))} Min</span></span>
             <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
           </div>
         </div>
@@ -179,8 +234,8 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
             const ids = Array.from(new Set(yearNode.mocks.flatMap(m => m.ids)));
             const title = (rootNode?.name || "Maths") + " · " + yearNode.year;
             return <div className="mmh-nav-card" role="button" tabIndex={0}
-              onClick={() => askTest(title + " · Full Year Mock", rootNode?.name || "Maths", qsOf(ids))}
-              onKeyDown={e => { if (e.key === "Enter") askTest(title + " · Full Year Mock", rootNode?.name || "Maths", qsOf(ids)); }}>
+              onClick={() => askExamTest(title + " · Full Year Mock", rootNode?.name || "Maths", qsOf(ids))}
+              onKeyDown={e => { if (e.key === "Enter") askExamTest(title + " · Full Year Mock", rootNode?.name || "Maths", qsOf(ids)); }}>
               <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
               <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{title} · Full Year Mock</span></span>
                 <span className="mmh-nc-meta">{yearNode.mocks.length} shifts merged · {ids.length.toLocaleString()} PYQs · {Math.max(5, Math.round(ids.length * 0.72))} Min</span></span>
@@ -201,14 +256,7 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
           })}
         </div>
       ) : rootNode ? (
-        <div className="ga-hcards">
-          {(rootNode.exams || []).map(e => <Link key={e.name} href={base + "/" + mpSlug(rootNode.name) + "/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">
-            <span className="mmh-ico-wrap mmh-ico-blue"><BookOpen size={19} /></span>
-            <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{e.name}</span></span>
-              <span className="mmh-nc-meta">{e.years.length} years merged · {e.questions.toLocaleString()} PYQs</span></span>
-            <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
-          </Link>)}
-        </div>
+        examList
       ) : (
         <div className="ga-hcards">
           {rootList.filter(e => !query.trim() || e.name.toLowerCase().includes(query.trim().toLowerCase())).map(e => <Link key={e.name} href={base + "/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">

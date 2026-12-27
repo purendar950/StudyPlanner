@@ -1,0 +1,2439 @@
+[
+  {
+    "section": "methods",
+    "chapter": "Markup, profit & loss",
+    "notes": [
+      {
+        "title": "Profit after markup and discount",
+        "method": "markupProfit",
+        "formula": "Profit % = [(100 + m) × (100 − d)/100] − 100",
+        "question": "An article is marked 35% above cost and sold at 20% off. Find the profit %.",
+        "steps": [
+          "CP ∶ MP = 100 ∶ 135 = 20 ∶ 27",
+          "SP ∶ MP = 80 ∶ 100 = 4 ∶ 5",
+          "CP ∶ SP ∶ MP = 100 ∶ 108 ∶ 135",
+          "Profit = 108 − 100 = 8 parts",
+          "100 parts → ₹100, 8 parts → ₹8"
+        ],
+        "answer": "Profit % = 8 ÷ 100 × 100 = 8%",
+        "tip": "For a single discount. Use the marked price to calculate the discount and the cost price to calculate profit.",
+        "choices": [
+          "12%",
+          "8%",
+          "5%",
+          "15%"
+        ],
+        "correct": 1,
+        "hindi": "एक वस्तु का अंकित मूल्य उसके क्रय मूल्य से 35% अधिक है। 20% की छूट देने पर कितने प्रतिशत लाभ होगा?"
+      },
+      {
+        "title": "Cost from discount and profit",
+        "method": "cost",
+        "formula": "CP = [100 × SP/100 + p] ; SP = [100 − d/100] × MP",
+        "question": "MP is ₹1,500. The seller offers 20% off and gains 20%. Find CP.",
+        "steps": [
+          "CP ∶ SP = 100 ∶ 120 = 5 ∶ 6",
+          "SP ∶ MP = 80 ∶ 100 = 4 ∶ 5",
+          "CP ∶ SP ∶ MP = 10 ∶ 12 ∶ 15",
+          "15 parts → ₹1,500, 10 parts → ₹1,000"
+        ],
+        "answer": "CP = 10 × 1,500 ÷ 15 = ₹1,000",
+        "tip": "Use a negative p for a loss. For multiple discounts, use SP = MP × K.",
+        "choices": [
+          "₹900",
+          "₹1,200",
+          "₹960",
+          "₹1,000"
+        ],
+        "correct": 3,
+        "hindi": "₹1,500 के अंकित मूल्य पर 20% की छूट देने के बाद भी 20% का लाभ होता है। क्रय मूल्य ज्ञात कीजिए।"
+      },
+      {
+        "title": "Marked price for a target profit",
+        "method": "priceProfit",
+        "formula": "MP = [100 + p/100 − d] × CP",
+        "question": "An item costs ₹800. Find the label price for 20% profit after 20% off.",
+        "steps": [
+          "CP ∶ SP = 5 ∶ 6",
+          "SP ∶ MP = 4 ∶ 5",
+          "CP ∶ SP ∶ MP = 10 ∶ 12 ∶ 15",
+          "10 parts → ₹800, 15 parts → ₹1,200"
+        ],
+        "answer": "MP = 15 × 800 ÷ 10 = ₹1,200",
+        "choices": [
+          "₹1,000",
+          "₹1,160",
+          "₹1,200",
+          "₹960"
+        ],
+        "correct": 2,
+        "hindi": "एक वस्तु का क्रय मूल्य ₹800 है। 20% की छूट देकर 20% लाभ पाने के लिए अंकित मूल्य कितना रखें?",
+        "tip": "For more than one discount, divide the target SP by the fraction paid."
+      },
+      {
+        "title": "Discount for a target profit",
+        "method": "discountProfit",
+        "formula": "d = 100 − [(100 + p) × CP/MP]",
+        "question": "An item costs ₹600 and is marked ₹900. How much can the seller take off to earn 20%?",
+        "steps": [
+          "CP ∶ MP = 600 ∶ 900 = 2 ∶ 3",
+          "CP ∶ SP = 5 ∶ 6",
+          "CP ∶ SP ∶ MP = 10 ∶ 12 ∶ 15",
+          "Discount = 15 − 12 = 3 parts"
+        ],
+        "answer": "Discount = 3 ÷ 15 × 100 = 20%",
+        "tip": "For a fixed gain in rupees, first calculate SP = CP + gain.",
+        "choices": [
+          "15%",
+          "20%",
+          "10%",
+          "25%"
+        ],
+        "correct": 1,
+        "hindi": "क्रय मूल्य ₹600 और अंकित मूल्य ₹900 है। 20% लाभ के लिए कितने प्रतिशत की छूट दी जा सकती है?"
+      },
+      {
+        "title": "Cost from markup and selling price",
+        "method": "costMarkup",
+        "formula": "CP = [100 × SP/(100 + m) × K]",
+        "question": "An item sells for ₹960 after a 50% markup and a 20% discount. Find CP.",
+        "steps": [
+          "CP ∶ MP = 2 ∶ 3",
+          "SP ∶ MP = 4 ∶ 5",
+          "CP ∶ SP ∶ MP = 10 ∶ 12 ∶ 15",
+          "12 parts → ₹960, so 1 part → ₹80"
+        ],
+        "answer": "CP = 10 × 80 = ₹800",
+        "tip": "K is the fraction of MP paid after all discounts.",
+        "choices": [
+          "₹840",
+          "₹900",
+          "₹800",
+          "₹720"
+        ],
+        "correct": 2,
+        "hindi": "क्रय मूल्य से 50% अधिक मूल्य अंकित करके 20% छूट दी गई। विक्रय मूल्य ₹960 है। क्रय मूल्य कितना है?"
+      },
+      {
+        "title": "Profit at full price",
+        "method": "fullProfit",
+        "formula": "Profit % = [MP − CP/CP] × 100",
+        "question": "After a 20% discount the seller gains 20%. Find the profit at full price.",
+        "steps": [
+          "Let CP = ₹100. The current SP is ₹120.",
+          "Recover MP = 120 ÷ 0.80 = ₹150.",
+          "Full-price gain = 150 − 100 = ₹50."
+        ],
+        "answer": "Profit = 50 ÷ 100 × 100 = 50%",
+        "choices": [
+          "60%",
+          "45%",
+          "50%",
+          "40%"
+        ],
+        "correct": 2,
+        "hindi": "20% की छूट के बाद भी 20% लाभ होता है। बिना छूट के लाभ प्रतिशत कितना होगा?"
+      },
+      {
+        "title": "Cost to marked price ratio",
+        "method": "costRatio",
+        "formula": "[CP/MP] = [100 − d/100 + p]",
+        "question": "An item sells at 20% off with a 25% gain. Find CP to MP.",
+        "steps": [
+          "CP ∶ SP = 4 ∶ 5",
+          "SP ∶ MP = 4 ∶ 5",
+          "CP ∶ SP ∶ MP = 16 ∶ 20 ∶ 25"
+        ],
+        "answer": "CP ∶ MP = 16 ∶ 25",
+        "tip": "If the discount is quoted as a fraction of SP, first set MP = SP + savings.",
+        "choices": [
+          "25 ∶ 16",
+          "16 ∶ 25",
+          "4 ∶ 5",
+          "5 ∶ 8"
+        ],
+        "correct": 1,
+        "hindi": "20% की छूट पर 25% लाभ होता है। क्रय मूल्य और अंकित मूल्य का अनुपात ज्ञात कीजिए।"
+      },
+      {
+        "title": "Markup needed before discount",
+        "method": "markup",
+        "formula": "m = [(p + d) × 100/100 − d]",
+        "question": "A seller wants a 20% gain after offering 25% off. Find the markup %.",
+        "steps": [
+          "CP ∶ SP = 5 ∶ 6",
+          "SP ∶ MP = 3 ∶ 4",
+          "CP ∶ SP ∶ MP = 5 ∶ 6 ∶ 8",
+          "Markup = 8 − 5 = 3 parts"
+        ],
+        "answer": "Markup = 3 ÷ 5 × 100 = 60%",
+        "choices": [
+          "45%",
+          "60%",
+          "50%",
+          "55%"
+        ],
+        "correct": 1,
+        "hindi": "25% छूट देने के बाद 20% लाभ पाने के लिए क्रय मूल्य से कितने प्रतिशत अधिक मूल्य अंकित करना होगा?",
+        "tip": "For multiple discounts, use the equivalent discount percentage."
+      },
+      {
+        "title": "Profit from cost and list prices",
+        "method": "costShare",
+        "formula": "Profit % = [MP × K − CP/CP] × 100",
+        "question": "A bag costs ₹500 and is marked ₹800. It sells at 25% off. Find the profit rate.",
+        "steps": [
+          "Discount = 800 × 0.25 = ₹200.",
+          "SP = 800 − 200 = ₹600.",
+          "Profit = 600 − 500 = ₹100."
+        ],
+        "answer": "Profit = 100 ÷ 500 × 100 = 20%",
+        "choices": [
+          "15%",
+          "25%",
+          "10%",
+          "20%"
+        ],
+        "correct": 3,
+        "hindi": "एक बैग का क्रय मूल्य ₹500 और अंकित मूल्य ₹800 है। 25% छूट देने पर लाभ प्रतिशत कितना है?"
+      },
+      {
+        "title": "Break-even discount",
+        "method": "breakEven",
+        "formula": "d = [100 × m/100 + m]",
+        "question": "A trader marks goods 25% above cost. Find the largest discount without a loss.",
+        "steps": [
+          "Set CP = ₹100. MP = 100 + 25 = ₹125.",
+          "At break-even the trader must receive ₹100.",
+          "Discount amount = 125 − 100 = ₹25."
+        ],
+        "answer": "Discount = 25 ÷ 125 × 100 = 20%",
+        "tip": "At break-even, SP = CP.",
+        "choices": [
+          "25%",
+          "15%",
+          "20%",
+          "30%"
+        ],
+        "correct": 2,
+        "hindi": "अंकित मूल्य क्रय मूल्य से 25% अधिक है। बिना हानि के अधिकतम कितने प्रतिशत की छूट दे सकते हैं?"
+      },
+      {
+        "title": "Selling price after markup",
+        "method": "applyMarkup",
+        "formula": "SP = [100 + m/100] × [100 − d/100] × CP",
+        "question": "A jacket costs ₹800. The seller adds 25% and then gives 10% off. Find SP.",
+        "steps": [
+          "Markup = 25% of ₹800 = ₹200.",
+          "MP = 800 + 200 = ₹1,000.",
+          "Take off 10% of ₹1,000 = ₹100."
+        ],
+        "answer": "SP = 1,000 − 100 = ₹900",
+        "choices": [
+          "₹900",
+          "₹880",
+          "₹920",
+          "₹960"
+        ],
+        "correct": 0,
+        "hindi": "₹800 की जैकेट पर 25% अधिक मूल्य अंकित करके 10% छूट दी गई। विक्रय मूल्य ज्ञात कीजिए।"
+      },
+      {
+        "title": "Actual markup from sale details",
+        "method": "markupActual",
+        "formula": "m = [MP − CP/CP] × 100",
+        "question": "A watch marked ₹1,500 sells at 20% off and yields 20% profit. Find the markup.",
+        "steps": [
+          "SP = 1,500 × 0.80 = ₹1,200.",
+          "CP = 1,200 ÷ 1.20 = ₹1,000.",
+          "Markup amount = 1,500 − 1,000 = ₹500."
+        ],
+        "answer": "Markup = 500 ÷ 1,000 × 100 = 50%",
+        "tip": "Find CP first by dividing SP by (100 + p) / 100.",
+        "choices": [
+          "40%",
+          "50%",
+          "60%",
+          "45%"
+        ],
+        "correct": 1,
+        "hindi": "₹1,500 के अंकित मूल्य वाली घड़ी पर 20% छूट देने से 20% लाभ हुआ। अंकित मूल्य क्रय मूल्य से कितने प्रतिशत अधिक था?"
+      }
+    ]
+  },
+  {
+    "section": "methods",
+    "chapter": "Successive discounts",
+    "notes": [
+      {
+        "title": "Equivalent discount",
+        "method": "net",
+        "formula": "Net discount = (x + y − [xy/100])%",
+        "question": "A shop offers 10% off and then 20% off. Find the single equivalent discount.",
+        "steps": [
+          "First discount = 10%, second discount = 20%",
+          "Net discount % = 10 + 20 − (10 × 20) ÷ 100",
+          "= 30 − 2 = 28"
+        ],
+        "answer": "Net discount = 28%",
+        "tip": "For a third discount, combine the first two rates first and use the same formula again.",
+        "choices": [
+          "30%",
+          "32%",
+          "26%",
+          "28%"
+        ],
+        "correct": 3,
+        "hindi": "एक दुकान में पहले 10% और फिर 20% की छूट मिलती है। इसके बराबर एकल छूट कितनी होगी?"
+      },
+      {
+        "title": "Price after successive discounts",
+        "method": "seriesPrice",
+        "formula": "SP = [100 − d₁/100] × [100 − d₂/100] × MP",
+        "question": "MP is ₹2,000. Find the selling price after 10% and 20% off in sequence.",
+        "steps": [
+          "First reduction = 2,000 × 0.10 = ₹200.",
+          "Price left = 2,000 − 200 = ₹1,800.",
+          "Second reduction = 1,800 × 0.20 = ₹360."
+        ],
+        "answer": "SP = 1,800 − 360 = ₹1,440",
+        "choices": [
+          "₹1,500",
+          "₹1,440",
+          "₹1,460",
+          "₹1,400"
+        ],
+        "correct": 1,
+        "hindi": "₹2,000 के अंकित मूल्य पर क्रमशः 10% और 20% छूट के बाद विक्रय मूल्य कितना है?"
+      },
+      {
+        "title": "Find the missing discount",
+        "method": "missing",
+        "formula": "Missing discount % = 100 − [100 × SP/MP × K₀]",
+        "question": "An item marked ₹1,200 sells for ₹864 after 10% off and another discount. Find the second rate.",
+        "steps": [
+          "After 10% off → 1,200 × 0.90 = ₹1,080.",
+          "The second reduction is 1,080 − 864 = ₹216.",
+          "Use ₹1,080 as the base for this reduction."
+        ],
+        "answer": "Second discount = 216 ÷ 1,080 × 100 = 20%",
+        "tip": "K₀ is the product of the known fractions paid.",
+        "choices": [
+          "15%",
+          "10%",
+          "20%",
+          "18%"
+        ],
+        "correct": 2,
+        "hindi": "₹1,200 के अंकित मूल्य पर पहले 10% और फिर एक और छूट के बाद ₹864 चुकाए गए। दूसरी छूट कितनी थी?"
+      },
+      {
+        "title": "Reverse successive discounts",
+        "method": "reverseSeries",
+        "formula": "MP = [100/100 − d₁] × [100/100 − d₂] × SP",
+        "question": "A bill comes to ₹720 after 10% and then 20% off. Find MP.",
+        "steps": [
+          "Undo the last discount first.",
+          "Price before 20% off = 720 ÷ 0.80 = ₹900.",
+          "This ₹900 is 90% of the original price."
+        ],
+        "answer": "MP = 900 ÷ 0.90 = ₹1,000",
+        "choices": [
+          "₹1,000",
+          "₹1,080",
+          "₹900",
+          "₹960"
+        ],
+        "correct": 0,
+        "hindi": "10% और 20% की क्रमिक छूट के बाद बिल ₹720 है। अंकित मूल्य कितना था?"
+      },
+      {
+        "title": "Find equal successive discounts",
+        "method": "equal",
+        "formula": "d = 100 × (1 − √⟨[SP/MP × K₀]⟩)",
+        "question": "Two equal discounts reduce ₹800 to ₹512. Find each rate.",
+        "steps": [
+          "Combined fraction paid = 512 ÷ 800 = 0.64.",
+          "Each equal step keeps √0.64 = 0.80.",
+          "Subtract that fraction from 1 → 1 − 0.80 = 0.20."
+        ],
+        "answer": "Each discount = 20%",
+        "tip": "For two equal unknown discounts. Use K₀ = 1 when no other discount applies.",
+        "choices": [
+          "22%",
+          "18%",
+          "16%",
+          "20%"
+        ],
+        "correct": 3,
+        "hindi": "दो समान क्रमिक छूटों से ₹800 का मूल्य घटकर ₹512 हो जाता है। प्रत्येक छूट कितनी है?"
+      },
+      {
+        "title": "Replace successive offers with one",
+        "method": "relative",
+        "formula": "SP = [100 − new d/100] × MP",
+        "question": "Two equal discounts of x% reduce ₹1,200 to ₹768. What if a single 2x% discount replaces them?",
+        "steps": [
+          "Fraction paid = 768 ÷ 1,200 = 0.64.",
+          "Each step keeps √0.64 = 0.80, so x = 20.",
+          "The new single discount is 40% on ₹1,200."
+        ],
+        "answer": "New SP = 1,200 × 0.60 = ₹720",
+        "tip": "First solve for the unknown rate in the original chain. Start the new offer from the same MP.",
+        "choices": [
+          "₹720",
+          "₹700",
+          "₹768",
+          "₹750"
+        ],
+        "correct": 0,
+        "hindi": "दो बार x% की छूट देने पर ₹1,200 का मूल्य घटकर ₹768 रह जाता है। इसके स्थान पर एक बार 2x% छूट देने पर विक्रय मूल्य कितना होगा?"
+      },
+      {
+        "title": "Missing rate from a combined discount",
+        "method": "knownNet",
+        "formula": "Missing discount % = 100 − [100 − net discount %/K₀]",
+        "question": "A 20% discount followed by x% gives a net 32% discount. Find x.",
+        "steps": [
+          "The final fraction paid is 1 − 0.32 = 0.68.",
+          "The first offer leaves 0.80 of the price.",
+          "The second leaves 0.68 ÷ 0.80 = 0.85."
+        ],
+        "answer": "x = (1 − 0.85) × 100 = 15%",
+        "tip": "Multiply the remaining fractions of all known discounts to get K₀.",
+        "choices": [
+          "14%",
+          "15%",
+          "16%",
+          "12%"
+        ],
+        "correct": 1,
+        "hindi": "20% और x% की क्रमिक छूटों के बराबर एकल छूट 32% है। x का मान ज्ञात कीजिए।"
+      }
+    ]
+  },
+  {
+    "section": "methods",
+    "chapter": "Prices & savings",
+    "notes": [
+      {
+        "title": "Discount from two prices",
+        "method": "rate",
+        "formula": "Discount % = [MP − SP/MP] × 100",
+        "question": "A shirt marked ₹500 sells for ₹400. Find the discount %.",
+        "steps": [
+          "Subtract the two prices → 500 − 400 = ₹100.",
+          "Use the marked price of ₹500 as the base.",
+          "The fraction saved is 100 ÷ 500 = 0.20."
+        ],
+        "answer": "Discount = 0.20 × 100 = 20%",
+        "tip": "The base for a standard discount is the marked price.",
+        "choices": [
+          "20%",
+          "10%",
+          "15%",
+          "25%"
+        ],
+        "correct": 0,
+        "hindi": "₹500 के अंकित मूल्य वाली कमीज़ ₹400 में बिकी। छूट प्रतिशत कितना है?"
+      },
+      {
+        "title": "Selling price after one discount",
+        "method": "price",
+        "formula": "SP = [100 − d/100] × MP",
+        "question": "A book marked ₹500 is offered at 20% off. How much do you pay?",
+        "steps": [
+          "Convert the rate → 20 ÷ 100 = 0.20.",
+          "Discount = 500 × 0.20 = ₹100.",
+          "Subtract the saving from the marked price."
+        ],
+        "answer": "SP = 500 − 100 = ₹400",
+        "choices": [
+          "₹380",
+          "₹420",
+          "₹400",
+          "₹410"
+        ],
+        "correct": 2,
+        "hindi": "₹500 की पुस्तक पर 20% छूट है। ग्राहक को कितने रुपये देने होंगे?"
+      },
+      {
+        "title": "Marked price before one discount",
+        "method": "original",
+        "formula": "MP = [100/100 − d] × SP",
+        "question": "A bag sells for ₹720 after 10% off. Find the marked price.",
+        "steps": [
+          "The buyer pays 100% − 10% = 90%.",
+          "90% of MP = ₹720.",
+          "1% of MP = 720 ÷ 90 = ₹8."
+        ],
+        "answer": "MP = 8 × 100 = ₹800",
+        "choices": [
+          "₹800",
+          "₹810",
+          "₹780",
+          "₹792"
+        ],
+        "correct": 0,
+        "hindi": "10% छूट के बाद एक बैग ₹720 में बिका। अंकित मूल्य ज्ञात कीजिए।"
+      },
+      {
+        "title": "Total savings on the marked price",
+        "method": "savings",
+        "formula": "Saving = MP − SP ; Saving = MP × (1 − K)",
+        "question": "A ₹1,000 item has two successive discounts of 20% and 10%. How much do you save?",
+        "steps": [
+          "First saving = 1,000 × 0.20 = ₹200.",
+          "Balance = 1,000 − 200 = ₹800.",
+          "Next saving = 800 × 0.10 = ₹80."
+        ],
+        "answer": "Total saving = 200 + 80 = ₹280",
+        "choices": [
+          "₹270",
+          "₹300",
+          "₹280",
+          "₹320"
+        ],
+        "correct": 2,
+        "hindi": "₹1,000 की वस्तु पर 20% और 10% की क्रमिक छूट से कुल कितने रुपये बचेंगे?"
+      },
+      {
+        "title": "Selling to marked price ratio",
+        "method": "proportion",
+        "formula": "SP ∶ MP = (100 − d) ∶ 100 ; SP ∶ MP = K ∶ 1",
+        "question": "After 25% and 30% off, find the ratio of SP to MP.",
+        "steps": [
+          "Use MP = ₹100.",
+          "After 25% off the price is ₹75.",
+          "After 30% more off → SP = 75 × 0.70 = ₹52.50."
+        ],
+        "answer": "SP ∶ MP = 52.5 ∶ 100 = 21 ∶ 40",
+        "choices": [
+          "9 ∶ 20",
+          "21 ∶ 40",
+          "40 ∶ 21",
+          "11 ∶ 20"
+        ],
+        "correct": 1,
+        "hindi": "25% और 30% की क्रमिक छूट के बाद विक्रय मूल्य और अंकित मूल्य का अनुपात ज्ञात कीजिए।"
+      },
+      {
+        "title": "Price paid from savings",
+        "method": "priceFromSaving",
+        "formula": "SP = [100 − d/d] × Saving",
+        "question": "A 20% discount saves ₹150. How much does the buyer pay?",
+        "steps": [
+          "20% of MP is ₹150.",
+          "MP = 150 ÷ 0.20 = ₹750.",
+          "Subtract the ₹150 saving."
+        ],
+        "answer": "SP = 750 − 150 = ₹600",
+        "choices": [
+          "₹550",
+          "₹600",
+          "₹750",
+          "₹650"
+        ],
+        "correct": 1,
+        "hindi": "20% की छूट से ₹150 की बचत हुई। ग्राहक ने कितना भुगतान किया?",
+        "tip": "Use this when the discount is nonzero."
+      },
+      {
+        "title": "Rate from savings in rupees",
+        "method": "rateFromSaving",
+        "formula": "Discount % = [Saving/SP + Saving] × 100",
+        "question": "A customer pays ₹720 and saves ₹180. Find the discount %.",
+        "steps": [
+          "Rebuild MP = 720 + 180 = ₹900.",
+          "Savings = ₹180.",
+          "Fraction saved = 180 ÷ 900 = 0.20."
+        ],
+        "answer": "Discount = 20%",
+        "choices": [
+          "25%",
+          "22%",
+          "18%",
+          "20%"
+        ],
+        "correct": 3,
+        "hindi": "एक ग्राहक ने ₹720 चुकाए और ₹180 बचाए। छूट कितने प्रतिशत थी?"
+      },
+      {
+        "title": "Savings from the final price",
+        "method": "fromFinal",
+        "formula": "Saving = [d/100 − d] × SP ; Saving = [SP/K] − SP",
+        "question": "A buyer pays ₹600 after 25% off. Find the saving.",
+        "steps": [
+          "The buyer pays 75% of MP.",
+          "MP = 600 ÷ 0.75 = ₹800.",
+          "Subtract the amount paid."
+        ],
+        "answer": "Saving = 800 − 600 = ₹200",
+        "choices": [
+          "₹150",
+          "₹180",
+          "₹200",
+          "₹250"
+        ],
+        "correct": 2,
+        "hindi": "25% की छूट के बाद ग्राहक ने ₹600 चुकाए। उसने कितने रुपये बचाए?"
+      },
+      {
+        "title": "Marked price from savings",
+        "method": "originalSaving",
+        "formula": "MP = [Saving/1 − K]",
+        "question": "The buyer saves ₹252 after 20% and then 10% off. Find MP.",
+        "steps": [
+          "Fraction paid = 0.80 × 0.90 = 0.72.",
+          "Fraction saved = 1 − 0.72 = 0.28.",
+          "28% of MP equals ₹252."
+        ],
+        "answer": "MP = 252 ÷ 0.28 = ₹900",
+        "choices": [
+          "₹880",
+          "₹840",
+          "₹960",
+          "₹900"
+        ],
+        "correct": 3,
+        "hindi": "20% और 10% की क्रमिक छूट से ₹252 की बचत होती है। अंकित मूल्य ज्ञात कीजिए।",
+        "tip": "K is the fraction paid. The fraction saved is 1 − K."
+      },
+      {
+        "title": "Discount as part of a price ratio",
+        "method": "moneyRatio",
+        "formula": "MP ∶ SP ∶ Saving = 100 ∶ (100 − d) ∶ d",
+        "question": "MP is 140% of the discount amount. What percent of SP is MP?",
+        "steps": [
+          "Let the amount saved be ₹100.",
+          "MP = 1.40 × 100 = ₹140.",
+          "SP = 140 − 100 = ₹40."
+        ],
+        "answer": "MP as a share of SP = 140 ÷ 40 × 100 = 350%",
+        "choices": [
+          "140%",
+          "400%",
+          "350%",
+          "250%"
+        ],
+        "correct": 2,
+        "hindi": "अंकित मूल्य छूट की राशि का 140% है। अंकित मूल्य विक्रय मूल्य का कितने प्रतिशत है?"
+      },
+      {
+        "title": "Price ratio for equal savings",
+        "method": "sameAmount",
+        "formula": "[MP₁/MP₂] = [d₂/d₁]",
+        "question": "Two items give the same saving at 20% and 25% off. Find the ratio of their marked prices.",
+        "steps": [
+          "Assume each item saves ₹100.",
+          "First MP = 100 ÷ 0.20 = ₹500.",
+          "Second MP = 100 ÷ 0.25 = ₹400."
+        ],
+        "answer": "MP₁ ∶ MP₂ = 500 ∶ 400 = 5 ∶ 4",
+        "tip": "Only when the amounts saved are equal.",
+        "choices": [
+          "5 ∶ 3",
+          "4 ∶ 5",
+          "3 ∶ 4",
+          "5 ∶ 4"
+        ],
+        "correct": 3,
+        "hindi": "दो वस्तुओं पर क्रमशः 20% और 25% की छूट से समान बचत होती है। उनके अंकित मूल्यों का अनुपात ज्ञात कीजिए।"
+      }
+    ]
+  },
+  {
+    "section": "methods",
+    "chapter": "Competing offers & cash discounts",
+    "notes": [
+      {
+        "title": "Compare discount offers",
+        "method": "best",
+        "formula": "Unit price = [Total paid/Total units received]",
+        "question": "On the same item, offer A gives 25% off twice. Offer B gives 10% and then 40% off. Which offer costs less?",
+        "steps": [
+          "Set the common price to ₹100.",
+          "Offer A → 100 × 0.75 × 0.75 = ₹56.25.",
+          "Offer B → 100 × 0.90 × 0.60 = ₹54."
+        ],
+        "answer": "Offer B saves ₹2.25 more per ₹100",
+        "tip": "Compare like quantities. For the same MP and quantity, the smaller K is the better offer.",
+        "choices": [
+          "Both equal",
+          "Cannot tell",
+          "B",
+          "A"
+        ],
+        "correct": 2,
+        "hindi": "एक ही वस्तु पर दो बार 25% की छूट (A) या 10% और 40% की क्रमिक छूट (B) में कौन-सा सौदा सस्ता है?"
+      },
+      {
+        "title": "Compare savings in rupees",
+        "method": "difference",
+        "formula": "Extra saving = |SP₁ − SP₂|",
+        "question": "On a ₹2,000 item compare 30% off with 20% off twice. Find the extra saving.",
+        "steps": [
+          "Offer A leaves 2,000 × 0.70 = ₹1,400.",
+          "Offer B leaves 2,000 × 0.80² = ₹1,280.",
+          "Both start at the same marked price."
+        ],
+        "answer": "Offer B saves 1,400 − 1,280 = ₹120 more",
+        "tip": "On the same marked price, the difference in selling prices gives the same gap.",
+        "choices": [
+          "₹140",
+          "₹100",
+          "₹160",
+          "₹120"
+        ],
+        "correct": 3,
+        "hindi": "₹2,000 की वस्तु पर 30% छूट की तुलना में दो बार 20% छूट से कितनी अधिक बचत होगी?"
+      },
+      {
+        "title": "Marked price from a savings gap",
+        "method": "priceGap",
+        "formula": "MP = [100 × Difference in savings/|d₁ − d₂|]",
+        "question": "A discount of 30% saves ₹42 less than two discounts of 20%. Find MP.",
+        "steps": [
+          "A single 30% cut leaves 70%.",
+          "Two 20% cuts leave 0.80² = 64%.",
+          "The difference of 6% equals ₹42."
+        ],
+        "answer": "MP = 42 ÷ 0.06 = ₹700",
+        "tip": "Use the same marked price for both offers. Convert successive rates to one discount first.",
+        "choices": [
+          "₹840",
+          "₹700",
+          "₹600",
+          "₹750"
+        ],
+        "correct": 1,
+        "hindi": "30% की छूट से दो बार 20% की छूट की तुलना में ₹42 कम बचते हैं। अंकित मूल्य कितना है?"
+      },
+      {
+        "title": "Selling price after a rate change",
+        "method": "reprice",
+        "formula": "New SP = [100 − new d/100 − old d] × Old SP",
+        "question": "The price after 20% off is ₹800. What would it be at 15% off?",
+        "steps": [
+          "SP₁ ∶ MP = 80 ∶ 100 = 4 ∶ 5",
+          "SP₂ ∶ MP = 85 ∶ 100 = 17 ∶ 20",
+          "SP₁ ∶ SP₂ ∶ MP = 16 ∶ 17 ∶ 20",
+          "16 parts → ₹800, so 1 part → ₹50"
+        ],
+        "answer": "New SP = 17 × 50 = ₹850",
+        "choices": [
+          "₹840",
+          "₹860",
+          "₹850",
+          "₹880"
+        ],
+        "correct": 2,
+        "hindi": "20% की छूट पर एक वस्तु ₹800 में बिकती है। उसी वस्तु पर 15% छूट देने से विक्रय मूल्य कितना होगा?"
+      },
+      {
+        "title": "Cash and percentage discounts",
+        "method": "mixed",
+        "formula": "Cash first → SP = (MP − C) × K ; Cash last → SP = MP × K − C",
+        "question": "A shop takes ₹100 off ₹1,000 and then offers 20% off. Find the bill.",
+        "steps": [
+          "Apply the cash cut first → ₹900 remains.",
+          "Now 20% of ₹900 = ₹180.",
+          "Subtract this from the reduced price."
+        ],
+        "answer": "Bill = 900 − 180 = ₹720",
+        "tip": "C is the flat cash reduction. Follow the order in the question.",
+        "choices": [
+          "₹800",
+          "₹750",
+          "₹720",
+          "₹700"
+        ],
+        "correct": 2,
+        "hindi": "₹1,000 की वस्तु पर पहले ₹100 और फिर 20% छूट मिलती है। अंतिम बिल ज्ञात कीजिए।"
+      },
+      {
+        "title": "Undo mixed discounts",
+        "method": "reverseCash",
+        "formula": "Cash first → MP = [SP/K] + C ; Cash last → MP = [SP + C/K]",
+        "question": "After a ₹100 cut and then 20% off, a customer pays ₹720. Find the original price.",
+        "steps": [
+          "Write the steps in reverse order.",
+          "Undo 20% off → 720 ÷ 0.80 = ₹900.",
+          "Add back the fixed reduction of ₹100."
+        ],
+        "answer": "MP = 900 + 100 = ₹1,000",
+        "tip": "C is the flat cash reduction. Reverse the last step first.",
+        "choices": [
+          "₹980",
+          "₹900",
+          "₹1,000",
+          "₹920"
+        ],
+        "correct": 2,
+        "hindi": "पहले ₹100 और फिर 20% की छूट देने के बाद ग्राहक ने ₹720 चुकाए। मूल कीमत कितनी थी?"
+      }
+    ]
+  },
+  {
+    "section": "methods",
+    "chapter": "Profit amounts & changed offers",
+    "notes": [
+      {
+        "title": "Profit under a different offer",
+        "method": "changedProfit",
+        "formula": "New p = [(100 + old p) × New K/Old K] − 100",
+        "question": "A 20% discount gives a 20% gain. What is the gain at 10% off?",
+        "steps": [
+          "Set CP = ₹100. Old SP = ₹120.",
+          "MP = 120 ÷ 0.80 = ₹150.",
+          "New SP = 150 × 0.90 = ₹135."
+        ],
+        "answer": "New profit = ₹35 on ₹100 = 35%",
+        "tip": "Keep MP and CP fixed.",
+        "choices": [
+          "30%",
+          "35%",
+          "40%",
+          "32%"
+        ],
+        "correct": 1,
+        "hindi": "20% की छूट देने पर 20% लाभ होता है। 10% छूट देने पर कितने प्रतिशत लाभ होगा?"
+      },
+      {
+        "title": "Marked price from profit in rupees",
+        "method": "profitAmount",
+        "formula": "MP = [(100 + p) × 100 × G/p × (100 − d)]",
+        "question": "A bookseller gives a 15% discount and earns ₹68, a profit of 10% on cost. What is the marked price of the book?",
+        "steps": [
+          "CP ∶ SP = 10 ∶ 11",
+          "SP ∶ MP = 17 ∶ 20",
+          "CP ∶ SP ∶ MP = 170 ∶ 187 ∶ 220",
+          "Profit = 187 − 170 = 17 parts",
+          "17 parts → ₹68, so 1 part → ₹4"
+        ],
+        "answer": "MP = 220 × 4 = ₹880",
+        "tip": "G is the gain in rupees. Use the equivalent d for successive discounts. The profit rate must be nonzero.",
+        "choices": [
+          "₹880",
+          "₹890",
+          "₹800",
+          "₹850"
+        ],
+        "correct": 0,
+        "hindi": "एक पुस्तक पर 15% छूट देने के बाद भी विक्रेता को ₹68 का लाभ होता है। यदि लाभ 10% है, तो पुस्तक का अंकित मूल्य ज्ञात कीजिए।"
+      },
+      {
+        "title": "Profit or loss in rupees",
+        "method": "amount",
+        "formula": "Gain = SP − CP ; Loss = CP − SP",
+        "question": "An item costs ₹700. MP is ₹900 with 20% off. Find the gain or loss in rupees.",
+        "steps": [
+          "Discount = 900 × 0.20 = ₹180.",
+          "SP = 900 − 180 = ₹720.",
+          "Compare with the cost of ₹700."
+        ],
+        "answer": "Gain = 720 − 700 = ₹20",
+        "tip": "A negative gain means a loss.",
+        "choices": [
+          "₹40 gain",
+          "₹40 loss",
+          "₹20 loss",
+          "₹20 gain"
+        ],
+        "correct": 3,
+        "hindi": "एक वस्तु का क्रय मूल्य ₹700 है। ₹900 के अंकित मूल्य पर 20% छूट देने पर कितने रुपये का लाभ या हानि होगी?"
+      },
+      {
+        "title": "Cost from net profit in rupees",
+        "method": "costFromGain",
+        "formula": "CP = [100 × G/(100 + m) × K − 100]",
+        "question": "An article is marked 40% above its cost price. After a 20% discount, the dealer earns ₹48. Find the cost price.",
+        "steps": [
+          "CP ∶ MP = 5 ∶ 7",
+          "SP ∶ MP = 4 ∶ 5",
+          "CP ∶ SP ∶ MP = 25 ∶ 28 ∶ 35",
+          "Profit = 28 − 25 = 3 parts",
+          "3 parts → ₹48, so 1 part → ₹16"
+        ],
+        "answer": "CP = 25 × 16 = ₹400",
+        "tip": "Use a negative G for a loss. This requires a nonzero profit rate.",
+        "choices": [
+          "₹360",
+          "₹420",
+          "₹320",
+          "₹400"
+        ],
+        "correct": 3,
+        "hindi": "एक वस्तु का अंकित मूल्य क्रय मूल्य से 40% अधिक है। 20% छूट देकर बेचने पर ₹48 लाभ होता है। क्रय मूल्य कितना है?"
+      },
+      {
+        "title": "Profit after a cash discount",
+        "method": "flatProfit",
+        "formula": "Profit % = [(100 + m) × SP/SP + C] − 100",
+        "question": "A pen marked 25% above cost sells for ₹220 after a ₹30 reduction. Find the gain %.",
+        "steps": [
+          "Recover MP = 220 + 30 = ₹250.",
+          "CP = 250 ÷ 1.25 = ₹200.",
+          "Gain = 220 − 200 = ₹20."
+        ],
+        "answer": "Profit = 20 ÷ 200 × 100 = 10%",
+        "choices": [
+          "20%",
+          "10%",
+          "12%",
+          "15%"
+        ],
+        "correct": 1,
+        "hindi": "एक पेन का अंकित मूल्य क्रय मूल्य से 25% अधिक है। ₹30 की छूट के बाद वह ₹220 में बिका। लाभ प्रतिशत कितना है?",
+        "tip": "C is the flat cash reduction."
+      },
+      {
+        "title": "Discount after a cost or target change",
+        "method": "newCost",
+        "formula": "New d = 100 − [(100 + target p) × New CP/MP]",
+        "question": "Cost rises from ₹500 to ₹600. MP stays ₹900. Find the new discount for 20% gain.",
+        "steps": [
+          "Revised CP = ₹600.",
+          "New target SP = 600 × 1.20 = ₹720.",
+          "The seller can take off 900 − 720 = ₹180."
+        ],
+        "answer": "Discount = 180 ÷ 900 × 100 = 20%",
+        "choices": [
+          "15%",
+          "25%",
+          "20%",
+          "30%"
+        ],
+        "correct": 2,
+        "hindi": "क्रय मूल्य ₹500 से बढ़कर ₹600 हो गया। अंकित मूल्य ₹900 ही रहा। 20% लाभ के लिए नई छूट कितनी होगी?"
+      },
+      {
+        "title": "Cost from profit in rupees",
+        "method": "subtractProfit",
+        "formula": "CP = SP − Gain ; CP = SP + Loss",
+        "question": "After a 10% discount on ₹800, the gain is ₹120. Find CP.",
+        "steps": [
+          "Discount = 800 × 0.10 = ₹80.",
+          "SP = 800 − 80 = ₹720.",
+          "The selling price includes the ₹120 gain."
+        ],
+        "answer": "CP = 720 − 120 = ₹600",
+        "choices": [
+          "₹620",
+          "₹600",
+          "₹580",
+          "₹680"
+        ],
+        "correct": 1,
+        "hindi": "₹800 पर 10% छूट देने के बाद भी ₹120 का लाभ होता है। क्रय मूल्य कितना है?"
+      },
+      {
+        "title": "List price from fixed profit or loss",
+        "method": "reverseCashProfit",
+        "formula": "MP = [CP + Gain/K] ; MP = [CP − Loss/K]",
+        "question": "An item costs ₹850 and sells at a loss of ₹50 after 20% off. Find MP.",
+        "steps": [
+          "Record the loss as a gain of −₹50.",
+          "SP = 850 − 50 = ₹800.",
+          "The seller receives 80% of MP."
+        ],
+        "answer": "MP = 800 ÷ 0.80 = ₹1,000",
+        "choices": [
+          "₹950",
+          "₹1,100",
+          "₹1,050",
+          "₹1,000"
+        ],
+        "correct": 3,
+        "hindi": "एक वस्तु का क्रय मूल्य ₹850 है। 20% की छूट देने पर ₹50 की हानि हुई। अंकित मूल्य ज्ञात कीजिए।"
+      }
+    ]
+  },
+  {
+    "section": "methods",
+    "chapter": "Free items & quantities",
+    "notes": [
+      {
+        "title": "Effective discount on a bundle",
+        "method": "free",
+        "formula": "Discount % = [Free units/Total units received] × 100",
+        "question": "Buy 12 coconuts and receive 3 free. What is the effective discount?",
+        "steps": [
+          "Total received = 12 + 3 = 15.",
+          "Pay for 12, so 3 units are saved.",
+          "Divide free units by all units received."
+        ],
+        "answer": "Discount = 3 ÷ 15 × 100 = 20%",
+        "tip": "For equal unit prices. For a mixed bundle compare the saving with the full list value.",
+        "choices": [
+          "30%",
+          "15%",
+          "20%",
+          "25%"
+        ],
+        "correct": 2,
+        "hindi": "12 नारियल खरीदने पर 3 मुफ्त मिलते हैं। प्रभावी छूट कितनी है?"
+      },
+      {
+        "title": "Profit when units are free",
+        "method": "freeProfit",
+        "formula": "Profit % = [Total receipts − Total cost/Total cost] × 100",
+        "question": "Buy 4 get 1 free. Each item costs the shop ₹20 and sells for ₹30. Find profit %.",
+        "steps": [
+          "Money collected = 4 × 30 = ₹120.",
+          "The shop supplies 5 items costing 5 × 20 = ₹100.",
+          "Profit = 120 − 100 = ₹20."
+        ],
+        "answer": "Profit = 20 ÷ 100 × 100 = 20%",
+        "tip": "Include the cost of every free item.",
+        "choices": [
+          "30%",
+          "50%",
+          "20%",
+          "25%"
+        ],
+        "correct": 2,
+        "hindi": "चार वस्तुएँ खरीदने पर एक मुफ्त मिलती है। प्रत्येक की लागत ₹20 और बिक्री दर ₹30 है। दुकानदार का लाभ प्रतिशत कितना है?"
+      },
+      {
+        "title": "Units affordable after discount",
+        "method": "budget",
+        "formula": "Units = [Budget/Price per unit after discount]",
+        "question": "You have ₹1,000. A notebook marked ₹90 has 20% off. How many can you buy?",
+        "steps": [
+          "Price per notebook = 90 × 0.80 = ₹72.",
+          "1,000 ÷ 72 = 13 with ₹64 left.",
+          "A 14th notebook would cost another ₹72."
+        ],
+        "answer": "Maximum = 13 notebooks",
+        "tip": "Round down for whole items.",
+        "choices": [
+          "15",
+          "13",
+          "14",
+          "12"
+        ],
+        "correct": 1,
+        "hindi": "₹90 की कॉपी पर 20% छूट है। ₹1,000 में अधिकतम कितनी कॉपियाँ खरीद सकते हैं?"
+      },
+      {
+        "title": "Units for a savings target",
+        "method": "quantity",
+        "formula": "Units = [Target saving/Saving per unit]",
+        "question": "Each book costs ₹250 before 12% off. How many books save at least ₹100?",
+        "steps": [
+          "Saving per book = 250 × 0.12 = ₹30.",
+          "100 ÷ 30 = 3⅓.",
+          "Three books save ₹90. Four save ₹120."
+        ],
+        "answer": "Minimum = 4 books",
+        "tip": "Round up for a minimum target.",
+        "choices": [
+          "2",
+          "4",
+          "3",
+          "5"
+        ],
+        "correct": 1,
+        "hindi": "₹250 की प्रत्येक पुस्तक पर 12% छूट है। कम से कम ₹100 बचाने के लिए न्यूनतम कितनी पुस्तकें खरीदनी होंगी?"
+      },
+      {
+        "title": "Free items plus a cash discount",
+        "method": "freePlus",
+        "formula": "Net discount % = [List value − Final bill/List value] × 100",
+        "question": "Buy 3 shirts at ₹500 each and get 1 free, plus ₹100 off the bill. Find the net discount.",
+        "steps": [
+          "List value = 4 × 500 = ₹2,000.",
+          "Payment = 3 × 500 − 100 = ₹1,400.",
+          "Saving = 2,000 − 1,400 = ₹600."
+        ],
+        "answer": "Discount = 600 ÷ 2,000 × 100 = 30%",
+        "tip": "Count free items and apply any further reduction to the bill.",
+        "choices": [
+          "30%",
+          "25%",
+          "35%",
+          "28%"
+        ],
+        "correct": 0,
+        "hindi": "₹500 प्रति कमीज़ की दर से तीन खरीदने पर एक मुफ्त और बिल पर ₹100 की अतिरिक्त छूट मिलती है। कुल छूट प्रतिशत कितना है?"
+      },
+      {
+        "title": "Unit list price from a total bill",
+        "method": "unit",
+        "formula": "Unit MP = [Total bill/Quantity × K]",
+        "question": "Five identical books cost ₹800 after 20% off. Find the list price of one book.",
+        "steps": [
+          "Paid per book = 800 ÷ 5 = ₹160.",
+          "The customer pays 80% of each MP.",
+          "Undo the discount for one book."
+        ],
+        "answer": "Unit MP = 160 ÷ 0.80 = ₹200",
+        "tip": "For equally priced items with the same discount.",
+        "choices": [
+          "₹200",
+          "₹160",
+          "₹220",
+          "₹180"
+        ],
+        "correct": 0,
+        "hindi": "20% की छूट के बाद पाँच समान पुस्तकों का मूल्य ₹800 है। एक पुस्तक का अंकित मूल्य कितना है?"
+      },
+      {
+        "title": "Effective price with free units",
+        "method": "unitBundle",
+        "formula": "Unit price = [Total paid/Paid units + Free units]",
+        "question": "A seller offers 2 free pens with 8 pens priced at ₹15 each. Find the effective price per pen.",
+        "steps": [
+          "Pay for 8 pens → 8 × 15 = ₹120.",
+          "Receive 8 + 2 = 10 pens.",
+          "Spread the payment over all 10 pens."
+        ],
+        "answer": "Price per pen = 120 ÷ 10 = ₹12",
+        "choices": [
+          "₹13",
+          "₹10",
+          "₹15",
+          "₹12"
+        ],
+        "correct": 3,
+        "hindi": "₹15 प्रति पेन की दर से आठ पेन खरीदने पर दो मुफ्त मिलते हैं। प्रति पेन प्रभावी मूल्य कितना है?"
+      }
+    ]
+  },
+  {
+    "section": "methods",
+    "chapter": "Resale & expenses",
+    "notes": [
+      {
+        "title": "Profit on resale after a discount",
+        "method": "resale",
+        "formula": "Profit % = [Resale price − Purchase price/Purchase price] × 100",
+        "question": "A trader buys an item at 20% off ₹1,000 and resells it for ₹920. Find profit %.",
+        "steps": [
+          "Purchase price = 1,000 × 0.80 = ₹800.",
+          "Resale gain = 920 − 800 = ₹120.",
+          "Use the trader’s ₹800 cost as the base."
+        ],
+        "answer": "Profit = 120 ÷ 800 × 100 = 15%",
+        "tip": "Add any expenses to the purchase price first.",
+        "choices": [
+          "15%",
+          "20%",
+          "10%",
+          "12%"
+        ],
+        "correct": 0,
+        "hindi": "एक व्यापारी ने ₹1,000 की वस्तु 20% छूट पर खरीदी और ₹920 में बेची। लाभ प्रतिशत ज्ञात कीजिए।"
+      },
+      {
+        "title": "Profit rate after expenses",
+        "method": "expenseProfit",
+        "formula": "Profit % = [Net proceeds − Total cost/Total cost] × 100",
+        "question": "An item marked ₹1,000 is bought at 20% off. Repairs cost ₹100. It sells for ₹990. Find profit %.",
+        "steps": [
+          "Purchase price = 1,000 × 0.80 = ₹800.",
+          "Total cost = 800 + 100 = ₹900.",
+          "Net gain = 990 − 900 = ₹90."
+        ],
+        "answer": "Profit = 90 ÷ 900 × 100 = 10%",
+        "tip": "Total cost = purchase price + repair + transport + other costs.",
+        "choices": [
+          "9%",
+          "15%",
+          "10%",
+          "12%"
+        ],
+        "correct": 2,
+        "hindi": "₹1,000 की वस्तु 20% छूट पर खरीदकर ₹100 मरम्मत पर खर्च किए। ₹990 में बेचने पर लाभ प्रतिशत कितना है?"
+      },
+      {
+        "title": "Selling price after expenses",
+        "method": "expensePrice",
+        "formula": "SP = [100 + p/100] × (CP + Expenses)",
+        "question": "A cycle costs ₹2,000. Repairs cost ₹400. Find the selling price for 25% profit.",
+        "steps": [
+          "Add expenses → CP = 2,000 + 400 = ₹2,400.",
+          "Required profit = 2,400 × 0.25 = ₹600.",
+          "Add profit to the total cost."
+        ],
+        "answer": "SP = 2,400 + 600 = ₹3,000",
+        "choices": [
+          "₹3,000",
+          "₹3,200",
+          "₹2,500",
+          "₹2,900"
+        ],
+        "correct": 0,
+        "hindi": "एक साइकिल ₹2,000 में खरीदी और ₹400 मरम्मत पर खर्च किए। 25% लाभ के लिए विक्रय मूल्य कितना रखें?"
+      },
+      {
+        "title": "Resale profit in rupees",
+        "method": "resaleAmount",
+        "formula": "Gain = Resale price − Purchase price − Expenses",
+        "question": "A table marked ₹5,000 is bought at 10% off. Freight is ₹200. It resells for ₹5,400. Find the gain.",
+        "steps": [
+          "Purchase = 5,000 × 0.90 = ₹4,500.",
+          "Freight brings the cost to ₹4,700.",
+          "Deduct the entire cost from the resale price."
+        ],
+        "answer": "Gain = 5,400 − 4,700 = ₹700",
+        "choices": [
+          "₹900",
+          "₹700",
+          "₹800",
+          "₹600"
+        ],
+        "correct": 1,
+        "hindi": "₹5,000 की मेज़ 10% छूट पर खरीदी। ढुलाई पर ₹200 लगे। ₹5,400 में बेचने पर कितना लाभ हुआ?"
+      },
+      {
+        "title": "Discount followed by resale",
+        "method": "resaleRatio",
+        "formula": "[Resale price/MP] = [100 − d/100] × [100 + p/100]",
+        "question": "A dealer buys at 30% off and resells at 20% gain. Find the ratio of resale price to MP.",
+        "steps": [
+          "Purchase price ∶ MP = 7 ∶ 10",
+          "Purchase price ∶ Resale price = 5 ∶ 6",
+          "Purchase price ∶ Resale price ∶ MP = 35 ∶ 42 ∶ 50"
+        ],
+        "answer": "Resale price ∶ MP = 42 ∶ 50 = 21 ∶ 25",
+        "tip": "When there are no further costs.",
+        "choices": [
+          "7 ∶ 10",
+          "25 ∶ 21",
+          "21 ∶ 25",
+          "9 ∶ 10"
+        ],
+        "correct": 2,
+        "hindi": "एक व्यापारी ने 30% छूट पर वस्तु खरीदी और 20% लाभ पर बेच दी। उसके विक्रय मूल्य और मूल अंकित मूल्य का अनुपात ज्ञात कीजिए।"
+      }
+    ]
+  },
+  {
+    "section": "methods",
+    "chapter": "Mixed bills & stock",
+    "notes": [
+      {
+        "title": "Discounted bill across items",
+        "method": "basket",
+        "formula": "Bill = Sum of (Quantity × Unit MP × K)",
+        "question": "Two ₹500 shirts have 20% off. One ₹800 jacket has 10% off. Find the bill.",
+        "steps": [
+          "Both shirts cost 2 × 500 × 0.80 = ₹800.",
+          "Jacket costs 800 × 0.90 = ₹720.",
+          "Add the amounts actually paid."
+        ],
+        "answer": "Bill = 800 + 720 = ₹1,520",
+        "choices": [
+          "₹1,560",
+          "₹1,540",
+          "₹1,520",
+          "₹1,500"
+        ],
+        "correct": 2,
+        "hindi": "₹500 की दो कमीज़ों पर 20% और ₹800 की एक जैकेट पर 10% छूट है। कुल बिल कितना होगा?"
+      },
+      {
+        "title": "Profit on stock sold at different rates",
+        "method": "stock",
+        "formula": "Overall p = [Total sales − Total cost/Total cost] × 100",
+        "question": "Ten items cost ₹80 each and are marked ₹100 each. Six sell at full price and four at 20% off. Find profit %.",
+        "steps": [
+          "Total cost = 10 × 80 = ₹800.",
+          "Total sales = 6 × 100 + 4 × 80 = ₹920.",
+          "Profit = 920 − 800 = ₹120."
+        ],
+        "answer": "Overall profit = 120 ÷ 800 × 100 = 15%",
+        "tip": "Add receipts from each batch. Use cost as the weight when averaging profit rates.",
+        "choices": [
+          "12%",
+          "18%",
+          "14%",
+          "15%"
+        ],
+        "correct": 3,
+        "hindi": "दस वस्तुओं में से प्रत्येक का क्रय मूल्य ₹80 और अंकित मूल्य ₹100 है। छह पूरी कीमत पर और चार 20% छूट पर बिकीं। कुल लाभ प्रतिशत कितना है?"
+      },
+      {
+        "title": "Blended discount rate",
+        "method": "average",
+        "formula": "Net discount % = [Total savings/Total MP] × 100",
+        "question": "A ₹100 item has 20% off and a ₹300 item has 10% off. Find the combined discount.",
+        "steps": [
+          "Total MP = 100 + 300 = ₹400.",
+          "Savings = 20 + 30 = ₹50.",
+          "Divide savings by the full bill of ₹400."
+        ],
+        "answer": "Blended discount = 50 ÷ 400 × 100 = 12.5%",
+        "choices": [
+          "17.5%",
+          "15%",
+          "12.5%",
+          "10%"
+        ],
+        "correct": 2,
+        "hindi": "₹100 की वस्तु पर 20% और ₹300 की वस्तु पर 10% छूट है। दोनों पर कुल मिलाकर कितनी प्रतिशत छूट मिली?"
+      },
+      {
+        "title": "Missing rate on part of a bill",
+        "method": "weighted",
+        "formula": "Missing d = [Total savings − Known savings/Remaining MP] × 100",
+        "question": "Items marked ₹200 and ₹300 have a combined discount of 26%. The first has 20% off. Find the second rate.",
+        "steps": [
+          "Target saving = 500 × 0.26 = ₹130.",
+          "First saving = 200 × 0.20 = ₹40.",
+          "Second saving = 130 − 40 = ₹90."
+        ],
+        "answer": "Second discount = 90 ÷ 300 × 100 = 30%",
+        "tip": "Use the remaining marked price as the base.",
+        "choices": [
+          "28%",
+          "25%",
+          "30%",
+          "32%"
+        ],
+        "correct": 2,
+        "hindi": "₹200 और ₹300 की दो वस्तुओं पर कुल 26% छूट मिलती है। पहली पर 20% छूट है। दूसरी पर छूट प्रतिशत कितना है?"
+      }
+    ]
+  },
+  {
+    "section": "extra",
+    "chapter": "Prices, offers & savings",
+    "notes": [
+      {
+        "title": "Compare each offer",
+        "types": [
+          "Compare offers by marked price",
+          "Compare offers by selling price",
+          "Identify the offer matching a discount rate",
+          "Choose the largest cash saving"
+        ],
+        "formula": "MP = [SP/K] ; SP = MP × K ; Saving = MP − SP",
+        "question": "A sells for ₹800 after 20% off. B sells for ₹810 after 10% off. Which item has the higher marked price?",
+        "steps": [
+          "A leaves 80% and B leaves 90% of MP.",
+          "MP of A = 800 ÷ 0.80 = ₹1,000.",
+          "MP of B = 810 ÷ 0.90 = ₹900."
+        ],
+        "answer": "A has the higher MP by ₹100",
+        "tip": "Use the quantity that the question asks you to compare.",
+        "choices": [
+          "A",
+          "Cannot tell",
+          "B",
+          "Both equal"
+        ],
+        "correct": 0,
+        "hindi": "A में 20% छूट के बाद मूल्य ₹800 और B में 10% छूट के बाद मूल्य ₹810 है। किसका अंकित मूल्य अधिक है?"
+      },
+      {
+        "title": "Price from an extra saving",
+        "types": [
+          "Price paid from a change in discount and savings",
+          "Cost from the price gap between two discounts"
+        ],
+        "formula": "MP = [100 × Extra saving/|d₂ − d₁|]",
+        "question": "Raising a discount from 20% to 25% saves ₹1,000 more. What was the payment at 20% off?",
+        "steps": [
+          "Extra saving = 5% of MP.",
+          "MP = 1,000 ÷ 0.05 = ₹20,000.",
+          "Original payment is 80% of MP."
+        ],
+        "answer": "Payment = 20,000 × 0.80 = ₹16,000",
+        "tip": "Both offers must refer to the same marked price.",
+        "choices": [
+          "₹18,000",
+          "₹20,000",
+          "₹15,000",
+          "₹16,000"
+        ],
+        "correct": 3,
+        "hindi": "छूट 20% से बढ़कर 25% होने पर ₹1,000 अधिक बचते हैं। 20% छूट पर कितना भुगतान करना पड़ता था?"
+      },
+      {
+        "title": "Price range after a cash reduction",
+        "types": [
+          "Range of prices after a variable discount"
+        ],
+        "formula": "Price gap = [Highest d − Lowest d/100] × (MP − C)",
+        "question": "A ₹42,000 bed has ₹1,000 off, then 5% to 10% off. Find the possible price gap.",
+        "steps": [
+          "Base after cash cut = 42,000 − 1,000 = ₹41,000.",
+          "Highest payment = 41,000 × 0.95 = ₹38,950.",
+          "Lowest payment = 41,000 × 0.90 = ₹36,900."
+        ],
+        "answer": "Gap = 38,950 − 36,900 = ₹2,050",
+        "tip": "For cash taken off before the percentage offer.",
+        "choices": [
+          "₹2,050",
+          "₹2,150",
+          "₹2,100",
+          "₹2,000"
+        ],
+        "correct": 0,
+        "hindi": "₹42,000 के पलंग पर पहले ₹1,000 और फिर 5% से 10% तक की छूट है। अधिकतम और न्यूनतम मूल्य का अंतर कितना है?"
+      },
+      {
+        "title": "Link two prices",
+        "types": [
+          "Common selling price after different discounts",
+          "Marked price from the sum of two offer prices",
+          "Marked price using another discounted item"
+        ],
+        "formula": "SP₁ + SP₂ = MP × (K₁ + K₂) ; SP₁ − SP₂ = MP₁ × K₁ − MP₂ × K₂",
+        "question": "Two identical items are sold at 10% and 20% off. The two prices add to ₹1,700. Find the unit MP.",
+        "steps": [
+          "Let each marked price be x.",
+          "Sale prices are 0.90x and 0.80x.",
+          "Add them → 1.70x = ₹1,700."
+        ],
+        "answer": "Unit MP = 1,700 ÷ 1.70 = ₹1,000",
+        "tip": "The sum shown assumes equal marked prices. For different marked prices, add the two selling prices separately.",
+        "choices": [
+          "₹1,000",
+          "₹900",
+          "₹1,100",
+          "₹960"
+        ],
+        "correct": 0,
+        "hindi": "दो समान वस्तुओं पर 10% और 20% छूट के बाद कुल मूल्य ₹1,700 है। प्रत्येक का अंकित मूल्य कितना है?"
+      },
+      {
+        "title": "Gap between two effective discounts",
+        "types": [
+          "Difference between effective discount rates"
+        ],
+        "formula": "Gap in percentage points = 100 × |K₁ − K₂|",
+        "question": "Compare 40% off with 25% followed by 15% off. Find the difference in percentage points.",
+        "steps": [
+          "Offer A saves 40%.",
+          "Offer B leaves 0.75 × 0.85 = 0.6375.",
+          "Offer B therefore saves 36.25%."
+        ],
+        "answer": "Gap = 40 − 36.25 = 3.75 percentage points",
+        "choices": [
+          "2.5",
+          "4.25",
+          "5",
+          "3.75"
+        ],
+        "correct": 3,
+        "hindi": "40% छूट और 25% व 15% की क्रमिक छूट के बीच कितने प्रतिशत अंकों का अंतर है?"
+      },
+      {
+        "title": "More quantity for the same budget",
+        "types": [
+          "Reduced unit price from extra quantity"
+        ],
+        "formula": "New unit price = [Budget × d/100 × Extra units]",
+        "question": "After a 10% fall in price, ₹720 buys 5 kg more rice. Find the new price per kg.",
+        "steps": [
+          "For the old quantity, the buyer saves 10% of ₹720.",
+          "Saving = 720 × 0.10 = ₹72.",
+          "This saving buys 5 extra kg at the new rate."
+        ],
+        "answer": "New price = 72 ÷ 5 = ₹14.40 per kg",
+        "choices": [
+          "₹14.40",
+          "₹15.20",
+          "₹12.60",
+          "₹16.00"
+        ],
+        "correct": 0,
+        "hindi": "मूल्य 10% घटने पर ₹720 में 5 किलो अधिक चावल मिलते हैं। नया मूल्य प्रति किलो कितना है?"
+      },
+      {
+        "title": "Increase before discount",
+        "types": [
+          "Original price before a rise and discounts"
+        ],
+        "formula": "Original price = [100 × SP/(100 + Rise %) × K]",
+        "question": "A laptop price rises 25%, then falls 20%. The final price is ₹48,000. Find the original price.",
+        "steps": [
+          "After the rise, the factor is 1.25.",
+          "The subsequent discount leaves 0.80.",
+          "Combined factor = 1.25 × 0.80 = 1."
+        ],
+        "answer": "Original price = ₹48,000",
+        "choices": [
+          "₹45,600",
+          "₹50,000",
+          "₹48,000",
+          "₹46,000"
+        ],
+        "correct": 2,
+        "hindi": "लैपटॉप की कीमत पहले 25% बढ़ी और फिर 20% घटी। अंतिम कीमत ₹48,000 है। मूल कीमत कितनी थी?"
+      },
+      {
+        "title": "Extra cash allowance",
+        "types": [
+          "Effective rate including an extra cash allowance"
+        ],
+        "formula": "Net discount % = [First saving + Extra cash/MP] × 100",
+        "question": "A ₹280 tool has 15% off. The seller gives the buyer ₹20 extra off. Find the effective discount.",
+        "steps": [
+          "First saving = 280 × 0.15 = ₹42.",
+          "Total saving = 42 + 20 = ₹62.",
+          "Divide by the initial price of ₹280."
+        ],
+        "answer": "Effective discount ≈ 22.14%",
+        "choices": [
+          "20%",
+          "22.14%",
+          "21.43%",
+          "25%"
+        ],
+        "correct": 1,
+        "hindi": "₹280 के औज़ार पर 15% छूट के बाद ₹20 की अतिरिक्त छूट मिली। प्रभावी छूट कितनी है?"
+      }
+    ]
+  },
+  {
+    "section": "extra",
+    "chapter": "Tax, fees & split payments",
+    "notes": [
+      {
+        "title": "Undo fees, repairs and resale",
+        "types": [
+          "Original marked price before fees and resale",
+          "Original list price before repair and resale"
+        ],
+        "formula": "Cost with fees = [100 × Resale price/100 + p] ; MP = [Cost with fees − Repairs/K]",
+        "question": "A cycle bought at 20% off needs ₹400 repairs. It resells for ₹4,500 at 25% profit. Find MP.",
+        "steps": [
+          "Total cost = 4,500 ÷ 1.25 = ₹3,600.",
+          "Remove repairs → purchase price = ₹3,200.",
+          "The purchase price was 80% of MP."
+        ],
+        "answer": "MP = 3,200 ÷ 0.80 = ₹4,000",
+        "tip": "For a fixed repair charge, subtract it before undoing the discount. For a percentage fee, divide out the fee factor instead.",
+        "choices": [
+          "₹3,600",
+          "₹4,500",
+          "₹4,000",
+          "₹3,200"
+        ],
+        "correct": 2,
+        "hindi": "20% छूट पर खरीदी गई साइकिल की मरम्मत में ₹400 लगे। इसे ₹4,500 में बेचने पर 25% लाभ हुआ। अंकित मूल्य कितना था?"
+      },
+      {
+        "title": "Different discounts or payment channels",
+        "types": [
+          "Original price from split payments",
+          "Card payment from a split bill",
+          "Share of list price paid with split payments"
+        ],
+        "formula": "Bill = Cash share × [100 − d/100] + Card share × [100 + Fee %/100]",
+        "question": "A ₹1,000 bill is split 60% cash and 40% card. Cash gets 10% off and the card has a 2% fee. Find the payment.",
+        "steps": [
+          "Cash portion = ₹600. Card portion = ₹400.",
+          "Cash paid = 600 × 0.90 = ₹540.",
+          "Card paid = 400 × 1.02 = ₹408."
+        ],
+        "answer": "Total = 540 + 408 = ₹948",
+        "tip": "Split the original amount into cash and card portions before applying either rate.",
+        "choices": [
+          "₹958",
+          "₹948",
+          "₹920",
+          "₹940"
+        ],
+        "correct": 1,
+        "hindi": "₹1,000 के बिल में 60% नकद और 40% कार्ड से चुकाना है। नकद पर 10% छूट और कार्ड पर 2% शुल्क है। कुल भुगतान कितना होगा?"
+      },
+      {
+        "title": "Expenses before markup",
+        "types": [
+          "Discount rate after repairs and markup",
+          "Marked price including production costs"
+        ],
+        "formula": "MP = [100 + p/100 − d] × Total cost",
+        "question": "A ₹500 watch has 10% duty. Find MP to make 20% profit after 25% off.",
+        "steps": [
+          "Total cost = 500 × 1.10 = ₹550.",
+          "Target SP = 550 × 1.20 = ₹660.",
+          "The seller receives 75% of MP."
+        ],
+        "answer": "MP = 660 ÷ 0.75 = ₹880",
+        "tip": "Use the full cost including expenses, duties and manufacturing costs.",
+        "choices": [
+          "₹880",
+          "₹850",
+          "₹820",
+          "₹800"
+        ],
+        "correct": 0,
+        "hindi": "₹500 की घड़ी पर 10% शुल्क लगता है। 25% की छूट देकर 20% लाभ पाने के लिए अंकित मूल्य कितना रखें?"
+      },
+      {
+        "title": "Tax on discounted price",
+        "types": [
+          "Original price before discounts and tax",
+          "Final bill with tax after discount"
+        ],
+        "formula": "Bill = [100 − d/100] × [100 + Tax %/100] × MP",
+        "question": "An item marked ₹2,000 has 20% off and 18% GST on the reduced price. Find the bill.",
+        "steps": [
+          "Discounted price = 2,000 × 0.80 = ₹1,600.",
+          "GST = 1,600 × 0.18 = ₹288.",
+          "Add the tax to the discounted price."
+        ],
+        "answer": "Bill = 1,600 + 288 = ₹1,888",
+        "tip": "Reverse by dividing the bill by both factors.",
+        "choices": [
+          "₹1,888",
+          "₹1,980",
+          "₹1,960",
+          "₹1,800"
+        ],
+        "correct": 0,
+        "hindi": "₹2,000 की वस्तु पर 20% छूट के बाद बचे मूल्य पर 18% जीएसटी लगता है। अंतिम बिल कितना होगा?"
+      },
+      {
+        "title": "Commission or promotion cost",
+        "types": [
+          "Manufacturer profit after commission",
+          "Promotion budget for a break-even sale"
+        ],
+        "formula": "Profit = Sales − Commission − Total cost",
+        "question": "A manufacturer gives 10% commission on ₹5,000. The gain after commission is 25% of cost. Find the gain.",
+        "steps": [
+          "Commission = 5,000 × 0.10 = ₹500.",
+          "Net receipts = 5,000 − 500 = ₹4,500.",
+          "Cost = 4,500 ÷ 1.25 = ₹3,600."
+        ],
+        "answer": "Profit = 4,500 − 3,600 = ₹900",
+        "tip": "At break-even the promotion budget equals sales minus all other costs.",
+        "choices": [
+          "₹900",
+          "₹1,125",
+          "₹1,250",
+          "₹1,000"
+        ],
+        "correct": 0,
+        "hindi": "निर्माता ₹5,000 पर 10% कमीशन देता है। इसके बाद लाभ क्रय मूल्य का 25% है। लाभ की राशि कितनी है?"
+      }
+    ]
+  },
+  {
+    "section": "extra",
+    "chapter": "Profit targets & linked prices",
+    "notes": [
+      {
+        "title": "Recover prices from a gain or loss",
+        "types": [
+          "Selling price from profit after multiple discounts",
+          "Marked price from a loss after two discounts",
+          "Selling price from profit amount and markup"
+        ],
+        "formula": "CP = [100 × G/(100 + m) × K − 100] ; SP = CP + G",
+        "question": "After a 50% markup, a 10% cut and a 20% cut, the gain is ₹80. Find SP.",
+        "steps": [
+          "On ₹100 cost, MP would be ₹150.",
+          "SP would be 150 × 0.90 × 0.80 = ₹108.",
+          "The actual gain of ₹80 is 10 times ₹8."
+        ],
+        "answer": "SP = 108 × 10 = ₹1,080",
+        "tip": "Use a negative G for a loss. At break-even the gain alone cannot determine CP.",
+        "choices": [
+          "₹1,080",
+          "₹1,200",
+          "₹1,000",
+          "₹1,100"
+        ],
+        "correct": 0,
+        "hindi": "क्रय मूल्य से 50% अधिक अंकित करके 10% और 20% की क्रमिक छूट दी गई। ₹80 का लाभ हुआ। विक्रय मूल्य कितना है?"
+      },
+      {
+        "title": "Compare profits across offers",
+        "types": [
+          "Compare profit with and without an extra offer",
+          "Compare profit rates across sellers",
+          "Cost from the profit gap between two pricing plans",
+          "Markup for equal profits across two sellers"
+        ],
+        "formula": "G = CP × ( [100 + m/100] × K − 1 )",
+        "question": "Seller A adds 25% then cuts 15%. Seller B adds 20% then cuts 12%. Who earns a higher profit rate?",
+        "steps": [
+          "Assume a ₹100 cost for each seller.",
+          "A receives 125 × 0.85 = ₹106.25.",
+          "B receives 120 × 0.88 = ₹105.60."
+        ],
+        "answer": "A earns 6.25% versus B’s 5.60%",
+        "tip": "G is in rupees. Compare G ÷ CP for profit rates when the costs differ.",
+        "choices": [
+          "Cannot tell",
+          "Both equal",
+          "A",
+          "B"
+        ],
+        "correct": 2,
+        "hindi": "विक्रेता A कीमत 25% बढ़ाकर 15% छूट देता है। B कीमत 20% बढ़ाकर 12% छूट देता है। किसका लाभ प्रतिशत अधिक है?"
+      },
+      {
+        "title": "Gift, cashback or extra allowance",
+        "types": [
+          "Cost price after a gift or extra allowance",
+          "Recover cost after markup and cashback"
+        ],
+        "formula": "CP = [100 × (MP × K − Cashback)/100 + p]",
+        "question": "An item marked ₹500 has 25% off and ₹65 cashback. The seller gains 24% after cashback. Find CP.",
+        "steps": [
+          "Price after 25% off = 500 × 0.75 = ₹375.",
+          "Net receipts = 375 − 65 = ₹310.",
+          "The seller keeps 124% of CP."
+        ],
+        "answer": "CP = 310 ÷ 1.24 = ₹250",
+        "tip": "When treated as a reduction in receipts, subtract the gift or cashback once.",
+        "choices": [
+          "₹310",
+          "₹275",
+          "₹250",
+          "₹300"
+        ],
+        "correct": 2,
+        "hindi": "₹500 की वस्तु पर 25% छूट और ₹65 कैशबैक के बाद दुकानदार को 24% लाभ हुआ। क्रय मूल्य कितना है?"
+      },
+      {
+        "title": "One unknown appears twice",
+        "types": [
+          "Solve linked price and discount equations",
+          "Equal unknown quantity and marked price",
+          "Recover both cost and loyalty discount"
+        ],
+        "formula": "Total bill = Quantity × Unit MP × K",
+        "question": "A pack has x pens marked ₹x each. After 15% off, it costs ₹1,360. Find x.",
+        "steps": [
+          "Total MP = x × x = x².",
+          "After discount → 0.85x² = 1,360.",
+          "So x² = 1,360 ÷ 0.85 = 1,600."
+        ],
+        "answer": "x = √1,600 = 40",
+        "tip": "Substitute the same unknown wherever it appears. For x items marked ₹x each, total MP = x². Reject invalid roots.",
+        "choices": [
+          "40",
+          "45",
+          "35",
+          "50"
+        ],
+        "correct": 0,
+        "hindi": "एक पैकेट में x पेन हैं। प्रत्येक का अंकित मूल्य ₹x है। 15% छूट के बाद पैकेट ₹1,360 में मिला। x कितना है?"
+      },
+      {
+        "title": "Recover the missing price",
+        "types": [
+          "Cost from discount amount and markup",
+          "Discount rate from cost, markup and savings",
+          "Profit amount from marked price and markup",
+          "Profit amount using total savings on two discounts",
+          "Sum of marked and selling prices"
+        ],
+        "formula": "MP = [100 × Saving/d] ; CP = [100 × MP/100 + m]",
+        "question": "Markup is 25%. A 20% discount saves ₹150. Find the cost price.",
+        "steps": [
+          "Saving = 20% of MP.",
+          "MP = 150 ÷ 0.20 = ₹750.",
+          "The marked price is 125% of CP."
+        ],
+        "answer": "CP = 750 ÷ 1.25 = ₹600",
+        "tip": "Start with the pair of known values and substitute into the next equation.",
+        "choices": [
+          "₹750",
+          "₹600",
+          "₹550",
+          "₹500"
+        ],
+        "correct": 1,
+        "hindi": "क्रय मूल्य से 25% अधिक मूल्य अंकित है। 20% छूट देने पर ₹150 बचते हैं। क्रय मूल्य कितना है?"
+      },
+      {
+        "title": "Fixed markup or fixed discount",
+        "types": [
+          "Cost price from a fixed markup or discount",
+          "Selling price from a fixed markup"
+        ],
+        "formula": "(CP + Fixed markup) × K − C = [100 + p/100] × CP",
+        "question": "A trader adds ₹210 to cost and offers 20% off. The sale gives a 10% loss. Find SP.",
+        "steps": [
+          "Let CP = x. Then MP = x + 210.",
+          "SP = 0.80(x + 210) = 0.90x.",
+          "0.10x = 168, so CP = ₹1,680."
+        ],
+        "answer": "SP = 1,680 × 0.90 = ₹1,512",
+        "tip": "C is the flat cash discount taken after any percentage cut. Use zero for an unused amount.",
+        "choices": [
+          "₹1,480",
+          "₹1,680",
+          "₹1,512",
+          "₹1,550"
+        ],
+        "correct": 2,
+        "hindi": "क्रय मूल्य में ₹210 जोड़कर 20% छूट देने पर 10% हानि होती है। विक्रय मूल्य ज्ञात कीजिए।"
+      },
+      {
+        "title": "Purchase and resale at different prices",
+        "types": [
+          "Purchase discount from full-price resale profit",
+          "Profit after buying at a discount and relabelling",
+          "Required increase over a supplier’s list price"
+        ],
+        "formula": "New MP = [Old MP × Purchase K/Sale K] × [100 + p/100]",
+        "question": "A dealer buys at 20% off ₹1,000. He wants 35% profit after selling at 10% off. Find his new MP.",
+        "steps": [
+          "Dealer’s cost = 1,000 × 0.80 = ₹800.",
+          "Required sale price = 800 × 1.35 = ₹1,080.",
+          "The customer pays 90% of the new MP."
+        ],
+        "answer": "New MP = 1,080 ÷ 0.90 = ₹1,200",
+        "tip": "Use the original price and apply the purchase discount first. The reseller’s markup uses their own cost.",
+        "choices": [
+          "₹1,200",
+          "₹1,080",
+          "₹1,300",
+          "₹1,250"
+        ],
+        "correct": 0,
+        "hindi": "एक व्यापारी ने ₹1,000 की वस्तु 20% छूट पर खरीदी। 10% छूट देकर 35% लाभ कमाने के लिए नया अंकित मूल्य कितना रखे?"
+      },
+      {
+        "title": "Profit after an extra rate",
+        "types": [
+          "Gap between markup and profit rates",
+          "Missing second discount for a target profit"
+        ],
+        "formula": "Final d = 100 − [100 × (100 + p)/(100 + m) × K₀]",
+        "question": "A watch marked 50% above cost gets 20% off, then a second discount. The seller gains 8%. Find the second rate.",
+        "steps": [
+          "Let CP = ₹100. Then MP = ₹150.",
+          "After the first discount → ₹120.",
+          "Required SP = ₹108, so the second cut is ₹12."
+        ],
+        "answer": "Second discount = 12 ÷ 120 × 100 = 10%",
+        "tip": "K₀ is the product of the fractions left after the known discounts.",
+        "choices": [
+          "10%",
+          "12%",
+          "15%",
+          "8%"
+        ],
+        "correct": 0,
+        "hindi": "एक घड़ी पर क्रय मूल्य से 50% अधिक मूल्य अंकित है। पहली छूट 20% है। दूसरी छूट के बाद भी 8% लाभ होता है। दूसरी छूट कितनी है?"
+      }
+    ]
+  },
+  {
+    "section": "extra",
+    "chapter": "Quantities, bundles & stock",
+    "notes": [
+      {
+        "title": "Bundle plus a second offer",
+        "types": [
+          "Markup needed when giving items away",
+          "Compare profit and discount on a free-item offer",
+          "Match free quantities to successive discounts",
+          "Unit list price before a free-item offer"
+        ],
+        "formula": "Net discount % = 100 − [100 × Paid units × K/Total units]",
+        "question": "Buy 3 and get 1 free, plus 20% off the three paid shirts. Each is marked ₹500. Find the effective discount.",
+        "steps": [
+          "All four shirts have a list value of ₹2,000.",
+          "Payment = 3 × 500 × 0.80 = ₹1,200.",
+          "Saving = 2,000 − 1,200 = ₹800."
+        ],
+        "answer": "Discount = 800 ÷ 2,000 × 100 = 40%",
+        "tip": "Multiply the per-unit selling price by the number of paid units. Include free units in the full value.",
+        "choices": [
+          "40%",
+          "35%",
+          "50%",
+          "45%"
+        ],
+        "correct": 0,
+        "hindi": "तीन कमीज़ें खरीदने पर एक मुफ्त और तीनों पर 20% छूट मिलती है। प्रत्येक का अंकित मूल्य ₹500 है। प्रभावी छूट कितनी है?"
+      },
+      {
+        "title": "Partial sales and unsold stock",
+        "types": [
+          "Hypothetical profit if all stock sold at full price",
+          "Maximum discount on the remaining stock",
+          "Unit cost from a mix of discounted sales"
+        ],
+        "formula": "Break-even SP per unit = [Total cost − Sales so far/Units remaining]",
+        "question": "Ten items cost ₹80 each. Six sell for ₹100 each. What price per remaining item breaks even?",
+        "steps": [
+          "Cost of the entire stock = 10 × 80 = ₹800.",
+          "Receipts so far = 6 × 100 = ₹600.",
+          "Collect ₹200 from the remaining 4 items."
+        ],
+        "answer": "Break-even price = 200 ÷ 4 = ₹50 each",
+        "tip": "For positive profit, remaining receipts must exceed total cost minus receipts so far. Equal amounts give break-even.",
+        "choices": [
+          "₹60",
+          "₹50",
+          "₹70",
+          "₹40"
+        ],
+        "correct": 1,
+        "hindi": "दस वस्तुएँ ₹80 प्रति वस्तु की दर से खरीदीं। छह वस्तुएँ ₹100 प्रति वस्तु पर बिकीं। न लाभ न हानि के लिए शेष प्रत्येक का विक्रय मूल्य कितना हो?"
+      },
+      {
+        "title": "Short measure with a discount",
+        "types": [
+          "Effective discount with a short measure"
+        ],
+        "formula": "Net discount % = 100 − [100 × (100 − d)/100 − Shortage %]",
+        "question": "A shopkeeper takes 15% off but gives only 900 g instead of 1 kg. Find the actual discount.",
+        "steps": [
+          "Assume a regular price of ₹100 per kg.",
+          "The buyer pays ₹85 for 0.90 kg.",
+          "Actual unit price = 85 ÷ 0.90 ≈ ₹94.44."
+        ],
+        "answer": "Actual discount ≈ 5.56%",
+        "tip": "Compare the actual cost per unit with the full unit price.",
+        "choices": [
+          "6.25%",
+          "10%",
+          "5%",
+          "5.56%"
+        ],
+        "correct": 3,
+        "hindi": "दुकानदार 15% छूट देता है लेकिन 1 किलो की जगह 900 ग्राम देता है। वास्तविक छूट कितनी है?"
+      }
+    ]
+  },
+  {
+    "section": "other",
+    "chapter": "Profit, loss & price changes",
+    "notes": [
+      {
+        "title": "Profit from a ratio or a gain",
+        "types": [
+          "Profit or loss from the cost to sales ratio",
+          "Profit or loss rate from the amount earned or lost",
+          "Cost to selling price ratio from a profit rate",
+          "Loss amount from cost to selling price ratio",
+          "Profit rate from cost and selling price"
+        ],
+        "formula": "Profit % = [SP − CP/CP] × 100",
+        "question": "CP and SP are in the ratio 4 to 5. Find the profit %.",
+        "steps": [
+          "Let CP = ₹4 and SP = ₹5.",
+          "Profit = 5 − 4 = ₹1.",
+          "Profit rate = 1 ÷ 4 = 0.25."
+        ],
+        "answer": "Profit = 25%",
+        "tip": "If SP and G are known, CP = SP − G. Use a negative G for a loss.",
+        "choices": [
+          "15%",
+          "30%",
+          "20%",
+          "25%"
+        ],
+        "correct": 3,
+        "hindi": "क्रय मूल्य और विक्रय मूल्य का अनुपात 4 ∶ 5 है। लाभ प्रतिशत ज्ञात कीजिए।"
+      },
+      {
+        "title": "Changing prices",
+        "types": [
+          "Selling price for a revised profit or loss",
+          "Profit rate at a revised selling price",
+          "Original cost after a hypothetical change",
+          "Profit rate when cost and selling price change",
+          "Original cost after equal shifts in cost and selling price",
+          "Original profit rate from sales multiples",
+          "Profit to selling price ratio after costs rise",
+          "Revised profit after changing purchase and sale prices"
+        ],
+        "formula": "New p = [New SP − New CP/New CP] × 100",
+        "question": "A seller initially earns 50%. Cost then rises 20% while SP stays fixed. Find the new gain %.",
+        "steps": [
+          "Take old CP = ₹100 and SP = ₹150.",
+          "New CP = 100 × 1.20 = ₹120.",
+          "New profit = 150 − 120 = ₹30."
+        ],
+        "answer": "Profit = 30 ÷ 120 × 100 = 25%",
+        "tip": "Use SP = CP + G if the change is stated in rupees. A profit margin on sales is G ÷ SP.",
+        "choices": [
+          "25%",
+          "30%",
+          "40%",
+          "20%"
+        ],
+        "correct": 0,
+        "hindi": "शुरू में 50% लाभ था। क्रय मूल्य 20% बढ़ा और विक्रय मूल्य समान रहा। अब लाभ प्रतिशत कितना है?"
+      },
+      {
+        "title": "Two possible sales",
+        "types": [
+          "Cost price from two possible sales",
+          "Profit rate from two possible sales",
+          "Original selling price from a change in profit",
+          "Target selling price from the gap between two sales"
+        ],
+        "formula": "CP = [100 × |SP₂ − SP₁|/|p₂ − p₁|]",
+        "question": "Changing profit from 14% to 23% raises receipts by ₹189. Find CP.",
+        "steps": [
+          "Compare the rates on the same cost.",
+          "The increase is 23 − 14 = 9 percentage points.",
+          "9% of CP = ₹189."
+        ],
+        "answer": "CP = 189 ÷ 0.09 = ₹2,100",
+        "tip": "For the same CP. Include the sign of a loss.",
+        "choices": [
+          "₹2,000",
+          "₹1,900",
+          "₹2,200",
+          "₹2,100"
+        ],
+        "correct": 3,
+        "hindi": "लाभ 14% से बढ़कर 23% होने पर विक्रय मूल्य ₹189 बढ़ जाता है। क्रय मूल्य कितना है?"
+      },
+      {
+        "title": "Go from cost to sale and back",
+        "types": [
+          "Original cost from selling price and profit or loss",
+          "Selling price from cost and profit or loss",
+          "Selling price from markup and required profit"
+        ],
+        "formula": "SP = [100 + p/100] × CP ; CP = [100 × SP/100 + p]",
+        "question": "A bag sells for ₹200 at 20% loss. Find the cost price.",
+        "steps": [
+          "A 20% loss means 80% of cost is recovered.",
+          "0.80 × CP = ₹200.",
+          "Divide both sides by 0.80."
+        ],
+        "answer": "CP = ₹250",
+        "choices": [
+          "₹250",
+          "₹260",
+          "₹240",
+          "₹220"
+        ],
+        "correct": 0,
+        "hindi": "एक बैग ₹200 में बेचने पर 20% हानि हुई। क्रय मूल्य ज्ञात कीजिए।"
+      },
+      {
+        "title": "Profit after expenses",
+        "types": [
+          "Profit rate including extra costs",
+          "Selling price after expenses and profit",
+          "Maximum repair spend for a profit target",
+          "Reseller profit with transport costs"
+        ],
+        "formula": "Profit % = [SP − Total cost/Total cost] × 100",
+        "question": "Purchase price is ₹6,000 and repairs cost ₹1,500. The item sells for ₹9,000. Find profit %.",
+        "steps": [
+          "Total cost = 6,000 + 1,500 = ₹7,500.",
+          "Gain = 9,000 − 7,500 = ₹1,500.",
+          "Profit rate = 1,500 ÷ 7,500 = 0.20."
+        ],
+        "answer": "Profit = 20%",
+        "tip": "Each reseller has a separate cost base.",
+        "choices": [
+          "20%",
+          "50%",
+          "30%",
+          "25%"
+        ],
+        "correct": 0,
+        "hindi": "खरीद पर ₹6,000 और मरम्मत पर ₹1,500 खर्च हुए। ₹9,000 में बेचने पर लाभ प्रतिशत कितना है?"
+      },
+      {
+        "title": "Profit on sales versus cost",
+        "types": [
+          "Convert between profit on cost and profit on sales",
+          "Selling price from profit amount and rate",
+          "Cost from profit amount and rate",
+          "Profit amount from a revenue share"
+        ],
+        "formula": "Profit on cost % = [100 × Margin %/100 − Margin %]",
+        "question": "Profit equals 20% of the selling price. What percent of cost is it?",
+        "steps": [
+          "Use SP = ₹100. Profit = ₹20.",
+          "CP = 100 − 20 = ₹80.",
+          "Compare the same ₹20 to the ₹80 cost."
+        ],
+        "answer": "Profit on cost = 20 ÷ 80 × 100 = 25%",
+        "tip": "Margin is profit as a percentage of sales. Compute profit on cost using CP as the base.",
+        "choices": [
+          "20%",
+          "30%",
+          "25%",
+          "15%"
+        ],
+        "correct": 2,
+        "hindi": "लाभ विक्रय मूल्य का 20% है। यह क्रय मूल्य का कितना प्रतिशत है?"
+      },
+      {
+        "title": "Gain is k times the loss",
+        "types": [
+          "Target selling price from linked profit and loss"
+        ],
+        "formula": "CP = [Higher SP + k × Lower SP/1 + k]",
+        "question": "At ₹1,100 the gain is three times the loss at ₹700. Find CP.",
+        "steps": [
+          "Gap between the two prices = ₹400.",
+          "Gain and loss split this gap into 3 + 1 parts.",
+          "One part is ₹100, which equals the loss."
+        ],
+        "answer": "CP = 700 + 100 = ₹800",
+        "choices": [
+          "₹1,000",
+          "₹900",
+          "₹850",
+          "₹800"
+        ],
+        "correct": 3,
+        "hindi": "₹1,100 में बेचने पर होने वाला लाभ ₹700 में बेचने पर होने वाली हानि का तीन गुना है। क्रय मूल्य कितना है?",
+        "tip": "Here k is the multiple of the loss. Higher SP gives a gain, lower SP gives a loss."
+      }
+    ]
+  },
+  {
+    "section": "other",
+    "chapter": "Mixed purchases & equal selling prices",
+    "notes": [
+      {
+        "title": "Equal or separate selling prices",
+        "types": [
+          "Overall profit or loss rate at equal selling prices",
+          "Net profit amount at equal selling prices",
+          "Individual costs when selling prices match",
+          "Combined cost of two separate sales",
+          "Profit on resale using equal sale proceeds"
+        ],
+        "formula": "Total CP = [100 × SP₁/100 + p₁] + [100 × SP₂/100 + p₂]",
+        "question": "Two items sell for ₹120 each. One gains 20% and one loses 20%. Find the overall result.",
+        "steps": [
+          "First CP = 120 ÷ 1.20 = ₹100.",
+          "Second CP = 120 ÷ 0.80 = ₹150.",
+          "Total loss = (100 + 150) − 240 = ₹10."
+        ],
+        "answer": "Overall loss = 10 ÷ 250 × 100 = 4%",
+        "tip": "For equal selling prices with equal opposite rates of x%, the overall loss percentage is x² ÷ 100.",
+        "choices": [
+          "No change",
+          "4% gain",
+          "4% loss",
+          "5% loss"
+        ],
+        "correct": 2,
+        "hindi": "दो वस्तुएँ ₹120 प्रति वस्तु की दर से बिकीं। एक पर 20% लाभ और दूसरी पर 20% हानि हुई। कुल परिणाम क्या है?"
+      },
+      {
+        "title": "Combined profit",
+        "types": [
+          "Overall profit rate across batches",
+          "Individual cost from a combined profit",
+          "Overall profit or loss across purchases",
+          "Required profit on the remaining stock",
+          "Selling price needed on a second item",
+          "Total cost from mixed profit rates"
+        ],
+        "formula": "Overall p = [CP₁ × p₁ + CP₂ × p₂/CP₁ + CP₂]",
+        "question": "Three quarters of stock by cost earns 24%. The rest loses 40%. Find the combined profit %.",
+        "steps": [
+          "Take total CP = ₹100. Split it into ₹75 and ₹25.",
+          "First gain = 75 × 0.24 = ₹18.",
+          "Second loss = 25 × 0.40 = ₹10."
+        ],
+        "answer": "Net gain = ₹8 on ₹100 = 8%",
+        "tip": "For more batches, add each extra cost times its profit percentage to the numerator, and the corresponding cost to the denominator.",
+        "choices": [
+          "6%",
+          "12%",
+          "10%",
+          "8%"
+        ],
+        "correct": 3,
+        "hindi": "कुल लागत के तीन चौथाई भाग पर 24% लाभ और शेष पर 40% हानि होती है। कुल लाभ प्रतिशत कितना है?"
+      },
+      {
+        "title": "Loss of stock",
+        "types": [
+          "Required price after damaged stock",
+          "Net profit rate after stock loss"
+        ],
+        "formula": "Required unit SP = [Total cost × (100 + p)/100 × Saleable units]",
+        "question": "A trader pays ₹8,000 for 200 kg of grain. 4% is lost. Find the selling rate for 20% profit.",
+        "steps": [
+          "Grain left = 200 × 0.96 = 192 kg.",
+          "Required revenue = 8,000 × 1.20 = ₹9,600.",
+          "Spread the revenue over 192 kg."
+        ],
+        "answer": "Selling rate = 9,600 ÷ 192 = ₹50 per kg",
+        "tip": "Count lost goods in cost and only sold goods in revenue.",
+        "choices": [
+          "₹52",
+          "₹48",
+          "₹54",
+          "₹50"
+        ],
+        "correct": 3,
+        "hindi": "200 किलो अनाज ₹8,000 में खरीदा। 4% अनाज नष्ट हो गया। 20% लाभ के लिए शेष अनाज कितने रुपये प्रति किलो बेचें?"
+      },
+      {
+        "title": "Mixtures and average price",
+        "types": [
+          "Average cost per unit",
+          "Missing unit price from a weighted average",
+          "Profit rate on a mixture"
+        ],
+        "formula": "Average cost = [Sum of all costs/Total quantity]",
+        "question": "Mix 30 kg at ₹50 per kg with 20 kg at ₹60 per kg. Find average cost.",
+        "steps": [
+          "First lot costs 30 × 50 = ₹1,500.",
+          "Second lot costs 20 × 60 = ₹1,200.",
+          "Total cost = ₹2,700 for 50 kg."
+        ],
+        "answer": "Average = 2,700 ÷ 50 = ₹54 per kg",
+        "choices": [
+          "₹55",
+          "₹54",
+          "₹52",
+          "₹56"
+        ],
+        "correct": 1,
+        "hindi": "₹50 प्रति किलो के 30 किलो और ₹60 प्रति किलो के 20 किलो अनाज को मिलाया गया। औसत लागत प्रति किलो कितनी है?"
+      },
+      {
+        "title": "Investment shares",
+        "types": [
+          "Divide profit in proportion to investment"
+        ],
+        "formula": "Share = [Individual weight/Total weight] × Profit",
+        "question": "Three partners invest in the ratio 7 to 4 to 9 for equal periods. Split ₹6,680 to find the first two partners’ combined share.",
+        "steps": [
+          "Total parts = 7 + 4 + 9 = 20.",
+          "First two partners have 7 + 4 = 11 parts.",
+          "One part = 6,680 ÷ 20 = ₹334."
+        ],
+        "answer": "Combined share = 11 × 334 = ₹3,674",
+        "tip": "Weight = amount invested × time invested.",
+        "choices": [
+          "₹3,340",
+          "₹3,006",
+          "₹4,008",
+          "₹3,674"
+        ],
+        "correct": 3,
+        "hindi": "तीन साझेदार समान अवधि के लिए 7 ∶ 4 ∶ 9 में निवेश करते हैं। ₹6,680 के लाभ में पहले दो का संयुक्त हिस्सा कितना होगा?"
+      }
+    ]
+  },
+  {
+    "section": "other",
+    "chapter": "Rates, chains & proportions",
+    "notes": [
+      {
+        "title": "Chains of changes or sales",
+        "types": [
+          "Net change after a rise and fall",
+          "Net profit rate across successive trades",
+          "Original cost before a chain of sales",
+          "Final selling price after successive trades",
+          "Net increase after three price rises",
+          "Ratio between linked sales and costs",
+          "Compare amounts lost across trades",
+          "Compare repeated increases with repeated decreases"
+        ],
+        "formula": "Final = Initial × [100 + r₁/100] × [100 + r₂/100]",
+        "question": "A price rises 20% and then falls 20%. Find the net change.",
+        "steps": [
+          "Let the initial price be ₹100.",
+          "After the rise → ₹120.",
+          "After the fall → 120 × 0.80 = ₹96."
+        ],
+        "answer": "Net decrease = 4%",
+        "tip": "Use a positive rate for an increase and a negative rate for a decrease.",
+        "choices": [
+          "No change",
+          "2% fall",
+          "4% fall",
+          "4% rise"
+        ],
+        "correct": 2,
+        "hindi": "किसी वस्तु की कीमत पहले 20% बढ़ती है फिर 20% घटती है। कुल परिवर्तन क्या है?"
+      },
+      {
+        "title": "Pack sizes & unit value",
+        "types": [
+          "Profit rate from different unit prices",
+          "Quantity to sell for a revised profit",
+          "Find a unit price through equivalent quantities",
+          "Scale the cost of identical units",
+          "Total profit when reselling in smaller packs"
+        ],
+        "formula": "Unit price = [Total amount/Number of units]",
+        "question": "Thirty dozen nuts cost ₹14,400. They sell in packs of 5 for ₹250. Find total profit.",
+        "steps": [
+          "Total units = 30 × 12 = 360 nuts.",
+          "Packs = 360 ÷ 5 = 72.",
+          "Revenue = 72 × 250 = ₹18,000."
+        ],
+        "answer": "Profit = 18,000 − 14,400 = ₹3,600",
+        "tip": "Convert dozens, packs and smaller lots to a common unit first.",
+        "choices": [
+          "₹3,200",
+          "₹3,600",
+          "₹4,000",
+          "₹3,400"
+        ],
+        "correct": 1,
+        "hindi": "30 दर्जन मेवे ₹14,400 में खरीदे। पाँच मेवों का एक पैकेट ₹250 में बिका। कुल लाभ कितना होगा?"
+      },
+      {
+        "title": "Percentage of a base",
+        "types": [
+          "Percentage increase in price",
+          "Percentage reduction from total cost to final sales",
+          "Compare insurance proceeds with a sale",
+          "Income from two percentage allocations",
+          "Original unit price before tax and charges"
+        ],
+        "formula": "Change % = [New value − Old value/Old value] × 100",
+        "question": "A price rises from ₹1,000 to ₹1,200. Find the percentage increase.",
+        "steps": [
+          "Change = 1,200 − 1,000 = ₹200.",
+          "Original price = ₹1,000.",
+          "Change as a fraction = 200 ÷ 1,000 = 0.20."
+        ],
+        "answer": "Price increase = 20%",
+        "tip": "Divide by the original value before multiplying by 100.",
+        "choices": [
+          "20%",
+          "16.67%",
+          "15%",
+          "25%"
+        ],
+        "correct": 0,
+        "hindi": "मूल्य ₹1,000 से बढ़कर ₹1,200 हो गया। प्रतिशत वृद्धि ज्ञात कीजिए।"
+      },
+      {
+        "title": "Profit equals the price of k items",
+        "types": [
+          "Profit or loss equal to sales of a few units",
+          "Unit price when profit equals sales of some units"
+        ],
+        "formula": "Total CP = (n − k) × Unit SP ; Profit % = [100 × k/n − k]",
+        "question": "The gain from selling 30 items equals the selling price of 9 items. Find the profit %.",
+        "steps": [
+          "Let each item sell for ₹1. Total SP = ₹30.",
+          "Gain = ₹9, so total cost = 30 − 9 = ₹21.",
+          "Compare the gain with ₹21."
+        ],
+        "answer": "Profit = 9 ÷ 21 × 100 ≈ 42.86%",
+        "tip": "When the gain equals the selling price of k out of n items. For a loss of k items, use n + k in place of n − k and report the loss percentage.",
+        "choices": [
+          "45%",
+          "30%",
+          "42.86%",
+          "33.33%"
+        ],
+        "correct": 2,
+        "hindi": "30 वस्तुएँ बेचने पर लाभ 9 वस्तुओं के विक्रय मूल्य के बराबर है। लाभ प्रतिशत कितना है?"
+      },
+      {
+        "title": "Incorrect weighing",
+        "types": [
+          "Profit with a faulty weight",
+          "Find the weight error from the actual profit"
+        ],
+        "formula": "Actual p = [(100 + Nominal p) × Billed weight/Delivered weight] − 100",
+        "question": "A trader charges 10% above cost for 1 kg but delivers only 700 g. Find actual gain %.",
+        "steps": [
+          "Let 1 kg cost ₹100. The trader collects ₹110.",
+          "Cost of 700 g = ₹70.",
+          "Gain = 110 − 70 = ₹40."
+        ],
+        "answer": "Actual gain = 40 ÷ 70 × 100 ≈ 57.14%",
+        "tip": "For excess on the scale use billed weight ÷ delivered weight − 1.",
+        "choices": [
+          "50%",
+          "42.86%",
+          "57.14%",
+          "40%"
+        ],
+        "correct": 2,
+        "hindi": "एक किलो का मूल्य लागत से 10% अधिक लिया जाता है लेकिन केवल 700 ग्राम दिया जाता है। वास्तविक लाभ प्रतिशत कितना है?"
+      },
+      {
+        "title": "Change in affordable quantity",
+        "types": [
+          "Quantity change from price and expenditure",
+          "Original unit price from extra quantity"
+        ],
+        "formula": "[New quantity/Old quantity] = [100 + Spending change %/100 + Price change %]",
+        "question": "A price rises 20% while spending rises 12%. How much does quantity fall?",
+        "steps": [
+          "Price factor = 1.20. Spending factor = 1.12.",
+          "Quantity factor = 1.12 ÷ 1.20 = 14/15.",
+          "Fraction lost = 1 − 14/15 = 1/15."
+        ],
+        "answer": "Quantity decreases by about 6.67%",
+        "tip": "An increase is positive. A reduction is negative. Keep the units of quantity the same.",
+        "choices": [
+          "10%",
+          "8%",
+          "7.5%",
+          "6.67%"
+        ],
+        "correct": 3,
+        "hindi": "मूल्य 20% बढ़ा लेकिन खर्च केवल 12% बढ़ा। खरीदी गई मात्रा कितने प्रतिशत घटी?"
+      }
+    ]
+  },
+  {
+    "section": "other",
+    "chapter": "Other bank entries",
+    "notes": [
+      {
+        "title": "Coin counts in a ratio",
+        "types": [
+          "Count coins by denomination and ratio"
+        ],
+        "formula": "Groups = [Total amount/Value of one group]",
+        "question": "Pay ₹1,020 in 50p, 20p and 10p coins in the ratio 2 to 3 to 4. How many 10p coins are used?",
+        "steps": [
+          "One group is worth 2 × 50 + 3 × 20 + 4 × 10 = 200p.",
+          "200 paise equals ₹2.",
+          "There are 1,020 ÷ 2 = 510 groups."
+        ],
+        "answer": "10p coins = 510 × 4 = 2,040",
+        "tip": "Use the same currency unit throughout.",
+        "choices": [
+          "2,040",
+          "2,400",
+          "1,530",
+          "1,020"
+        ],
+        "correct": 0,
+        "hindi": "₹1,020 का भुगतान 50, 20 और 10 पैसे के सिक्कों से 2 ∶ 3 ∶ 4 के अनुपात में किया गया। 10 पैसे के कितने सिक्के हैं?"
+      },
+      {
+        "title": "Rectangle area",
+        "types": [
+          "Rectangle area from perimeter and width"
+        ],
+        "formula": "Area = Width × ( [Perimeter/2] − Width )",
+        "question": "A rectangle has perimeter 90 cm and width 20 cm. Find its area.",
+        "steps": [
+          "Half the perimeter = 90 ÷ 2 = 45 cm.",
+          "Length = 45 − 20 = 25 cm.",
+          "Multiply the length by the width."
+        ],
+        "answer": "Area = 25 × 20 = 500 cm²",
+        "choices": [
+          "450 cm²",
+          "500 cm²",
+          "400 cm²",
+          "550 cm²"
+        ],
+        "correct": 1,
+        "hindi": "एक आयत का परिमाप 90 सेमी और चौड़ाई 20 सेमी है। क्षेत्रफल ज्ञात कीजिए।"
+      }
+    ]
+  }
+]
