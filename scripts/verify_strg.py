@@ -37,6 +37,10 @@ def verify():
                 raise
     signed = dst.generate_presigned_url("get_object", Params={"Bucket": DEST, "Key": key}, ExpiresIn=90)
     headers = {"Authorization": "Bearer " + os.environ["PACK_SECRET"], "X-Signed-Source": signed}
+    headers["User-Agent"] = "StudyPlanner-Verification/1.0"
+    print("Signed path verified", signed.startswith("https://s3.us-east-1.strg.net/studyplanner/" + key + "?"))
+    with urlopen(Request(url, headers={"Authorization": headers["Authorization"], "User-Agent": headers["User-Agent"]}), timeout=30) as probe:
+        print("Authorized probe", probe.status)
     with urlopen(Request(url, headers=headers, method="POST"), timeout=30) as res:
         if hashlib.sha256(res.read()).hexdigest() != key.split("/")[-1].split(".")[0]:
             sys.exit("Worker hash mismatch")
