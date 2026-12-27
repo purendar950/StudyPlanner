@@ -4,16 +4,31 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { CurrentAffairsHubClient } from "../current-affairs/CurrentAffairsHubClient";
 import { editionCalendar, editionCutoff, editionLink, newsMonths } from "../current-affairs/blackbook-links";
+import { editions } from "../current-affairs/daily-editions";
 
-// Keep a known gap even after the actual archive gains new months.
+// Keep a known gap and a fixed last edition as daily imports continue.
 vi.mock("@/data/current-affairs/archive", async importOriginal => {
   const { archive } = await importOriginal<typeof import("@/data/current-affairs/archive")>();
-  return { archive: archive.filter(m => ["october-2026", "december-2026"].includes(m.key)) };
+  const { parseEditionDate, toIsoDate } = await import("../current-affairs/monthly-utils");
+  return { archive: archive.filter(m => ["october-2026", "december-2026"].includes(m.key)).map(m => ({
+    ...m, data: { ...m.data, topics: m.data.topics.map(t => ({
+      ...t, items: t.items.filter(item => toIsoDate(parseEditionDate(item.date)!) <= "2026-12-26"),
+    })) },
+  })) };
 });
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+it("opens the specific article selected in a library search result", () => {
+  const date = "2026-12-02";
+  const article = editions.get(date)![1];
+  const id = [article.monthKey, article.topicSlug, article.url.split("/").pop() || article.idxInTopic].join(":");
+  history.replaceState(null, "", "/current-affairs?" + new URLSearchParams({ date, article: id }));
+  render(<CurrentAffairsHubClient />);
+  expect(new URLSearchParams(location.search).get("article")).toBe(article.id);
 });
 
 it("advances at 6 AM in India and assigns the first edition to the previous news month", () => {
