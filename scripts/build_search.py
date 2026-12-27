@@ -13,6 +13,7 @@ from functools import lru_cache
 from itertools import islice
 
 from check_strg import client
+from search_resources import index_material
 from app.services.builder_matcher import question_has_diagram
 from app.services.question_finder import _clean, _TOKEN, _terms
 
@@ -55,6 +56,7 @@ CREATE TABLE IF NOT EXISTS questions(src TEXT, sec TEXT,lid TEXT,uid TEXT,pack T
   exam TEXT,yr TEXT,stem TEXT,terms TEXT,diagram INTEGER,fp TEXT,pattern TEXT);
 CREATE INDEX IF NOT EXISTS src_idx ON questions(src);
 """)
+material_counts,material_changed=index_material(db,files,read)
 known=dict(db.execute('SELECT id,revision FROM sources'))
 stats=Counter()
 seen=set()
@@ -62,6 +64,14 @@ uploads=[]
 pool=ThreadPoolExecutor(6)
 def text(x):
     return ' '.join(str(x.get(l) or '') for l in ['en','hi']) if isinstance(x,dict) else str(x or '')
+
+def options(q):
+    # Index every visible option equally, never an answer key or private solution.
+    terms=set()
+    for i in range(1,6):
+        terms.update(_terms(_TOKEN.findall(_clean(text(q.get("option_"+str(i)))))))
+    return {x for x in terms if len(x)>1 and x[0].isalpha()}
+
 
 def write_source(tid,rev,meta,items):
     seen.add(tid)
@@ -100,6 +110,7 @@ def write_source(tid,rev,meta,items):
         pack[uid]=q
         size+=len(encode(q))
         terms=_terms(tokens)|_terms(_TOKEN.findall(_clean(topic+' '+str(q.get('tags','')))))
+        terms |= options(q)
         fp=' '.join(tokens) or str(uid)
         pattern=re.sub(r'\d+(?:\.\d+)?','#',fp)
         template=sha(pattern.encode())[:24]
@@ -249,13 +260,31 @@ for tid in known.keys()-seen:
 for f in uploads:
     f.result()
 pool.shutdown()
+# Existing immutable packs do not need to be rewritten to backfill option words.
+if previous.get("stats",{}).get("optionIndex") != 1:
+    packs_needed={}
+    for rid,key,uid in db.execute("SELECT rowid,pack,uid FROM questions"):
+        if key in files:
+            packs_needed.setdefault(key,[]).append((rid,uid))
+    def option_rows(key):
+        pack=read(key)
+        return [(" ".join(sorted(words))+" ",rid) for rid,uid in packs_needed[key]
+                if (words:=options(pack[uid]))]
+    with ThreadPoolExecutor(10) as workers:
+        for pos,rows in enumerate(workers.map(option_rows,packs_needed),1):
+            db.executemany("UPDATE questions SET terms=terms||? WHERE rowid=?",rows)
+            if pos%500==0:
+                print("Packs with option text checked",pos)
+    material_changed=True
+stats['optionIndex']=1
+stats['materials']=material_counts
 db.commit()
 stats['rows']=db.execute('SELECT count(*) FROM questions').fetchone()[0]
 stats['papers']=sum(not k.startswith('BANK-') for k in seen)
 print('Coverage',dict(stats))
 if stats['rows']<150000 or stats['rows']<previous.get('stats',{}).get('rows',0)*0.95:
     raise ValueError('Incomplete index')
-if not stats['updated'] and set(known)==seen:
+if not material_changed and not stats['updated'] and set(known)==seen and previous.get('stats',{}).get('catalog')==stats['catalog']:
     print('Unchanged snapshot')
     raise SystemExit(0)
 db.execute('VACUUM')
