@@ -30,7 +30,7 @@ export default {
     const upstream = await fetch(src, {redirect: "manual", cache: "no-store"})
     if (upstream.status !== 200) return reply(upstream.status === 404 ? 404 : 502)
     // Cache only immutable content-addressed packs. Never store the signed URL.
-    if (/^qb\/indexed\/[a-f0-9]{64}\.json\.gz$/.test(key)) {
+    if (/^qb\/(?:indexed|banks)\/[a-f0-9]{64}\.json\.gz$/.test(key)) {
       const copy = upstream.clone()
       ctx.waitUntil(cache.put(cacheKey, new Response(copy.body, {
         headers: {"Cache-Control": "public, max-age=86400", "Content-Type": "application/octet-stream"}

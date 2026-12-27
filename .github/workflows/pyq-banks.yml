@@ -1,0 +1,26 @@
+name: Stage private study banks
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/build_pyq_banks.mjs "$RUNNER_TEMP/packs"
+      - run: python -m pip install 'boto3>=1.36,<2'
+      - run: python scripts/upload_pyq_banks.py
+        env:
+          PACK_DIR: ${{ runner.temp }}/packs
+          STRG_ACCESS_KEY_ID: ${{ secrets.STRG_ACCESS_KEY_ID }}
+          STRG_SECRET_ACCESS_KEY: ${{ secrets.STRG_SECRET_ACCESS_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalogue
+          path: ${{ runner.temp }}/packs/*.json
