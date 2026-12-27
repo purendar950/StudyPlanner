@@ -27,7 +27,7 @@ def inventory(storage, bucket):
     return count, size
 
 
-def main():
+def clients():
     target = client("https://s3.us-east-1.strg.net", "us-east-1",
                     "STRG_ACCESS_KEY_ID", "STRG_SECRET_ACCESS_KEY")
     creds = os.environ["B2_KEY_ID"] + ":" + os.environ["B2_APPLICATION_KEY"]
@@ -39,9 +39,14 @@ def main():
         api = json.load(response)["apiInfo"]["storageApi"]
     endpoint = api["s3ApiUrl"]
     print("B2 listFiles permission:", "listFiles" in api.get("capabilities", api.get("allowed", {}).get("capabilities", [])))
-    failed = False
     source = client(endpoint, endpoint.split(".")[1],
                     "B2_KEY_ID", "B2_APPLICATION_KEY")
+    return source, target
+
+
+def main():
+    source, target = clients()
+    failed = False
     for label, storage, bucket in [
         ("STRG", target, "studyplanner"),
         ("B2 public", source, os.environ["B2_PUBLIC_BUCKET"]),

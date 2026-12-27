@@ -1,0 +1,25 @@
+name: Copy B2 to protected STRG
+on:
+  workflow_dispatch:
+concurrency: strg-transfer
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install 'boto3>=1.35,<2'
+      - name: Copy and verify current objects
+        env:
+          STRG_ACCESS_KEY_ID: ${{ secrets.STRG_ACCESS_KEY_ID }}
+          STRG_SECRET_ACCESS_KEY: ${{ secrets.STRG_SECRET_ACCESS_KEY }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_PUBLIC_BUCKET: ${{ secrets.B2_PUBLIC_BUCKET }}
+          B2_PRIVATE_BUCKET: ${{ secrets.B2_PRIVATE_BUCKET }}
+        run: python -u scripts/migrate_strg.py
