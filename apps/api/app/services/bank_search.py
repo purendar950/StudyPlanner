@@ -2,7 +2,8 @@
 import asyncio
 from collections import Counter
 from contextlib import closing
-import gzip
+import zlib
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -40,20 +41,30 @@ def snapshot():
         path = Path(tempfile.gettempdir()) / ("pyq-" + digest + ".sqlite")
         if not path.exists():
             key = "search/" + digest + ".sqlite.gz"
-            stream = client.get_object(Bucket=bucket, Key=key)["Body"]
+            params = dict(Bucket=bucket, Key=key)
+            size = client.s3.head_object(**client.mapped(params))["ContentLength"]
+            chunk = (size + 7) // 8
+
+            def fetch(start):
+                end = min(start + chunk, size) - 1
+                response = client.get_object(**params, Range=f"bytes={start}-{end}")
+                with closing(response["Body"]) as body:
+                    if response["ContentLength"] != end - start + 1:
+                        raise ValueError("Unexpected index range")
+                    return body.read()
+
             checksum = hashlib.sha256()
-
-            class Reader:
-                def read(self, size=-1):
-                    data = stream.read(size)
-                    checksum.update(data)
-                    return data
-
-            with closing(stream), tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
                 try:
-                    with gzip.GzipFile(fileobj=Reader(), mode="rb") as src:
-                        while block := src.read(1024 * 1024):
-                            out.write(block)
+                    inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                    with ThreadPoolExecutor(8) as workers:
+                        for block in workers.map(fetch, range(0, size, chunk)):
+                            checksum.update(block)
+                            for pos in range(0, len(block), 65536):
+                                out.write(inflater.decompress(block[pos:pos+65536]))
+                    out.write(inflater.flush())
+                    if not inflater.eof:
+                        raise ValueError("Truncated search catalogue")
                     if checksum.hexdigest() != digest:
                         raise ValueError("Invalid search catalogue")
                     out.flush()
