@@ -5,7 +5,7 @@ from fastapi import HTTPException
 
 from app.core.read_budget import record, reserve
 
-PACK = re.compile(r"qb/indexed/([a-f0-9]{64})\.json\.gz")
+PACK = re.compile(r"qb/(?:indexed|banks)/([a-f0-9]{64})\.json\.gz")
 _client = httpx.Client(timeout=15, follow_redirects=False)
 
 

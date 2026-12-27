@@ -1,6 +1,8 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useState } from "react";
+import { loadStudyBank } from "@/lib/study-bank";
+import catalogue from "./maths-catalog.json";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
@@ -38,11 +40,12 @@ function buildQuiz(title: string, section: string, questions: Q[]): AssembledQui
 }
 
 export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "exam" | "topic"; examName?: string; topicName?: string; year?: string } = {}) {
-  const nodeName = examName || topicName || "";
+  const nodeName = mpSlug((mode === "topic" ? topicName : examName) || "");
   const router = useRouter();
   const [board, setBoard] = useState<"ssc" | "railway">("ssc");
   const [ready, setReady] = useState(false);
-  const [data, setData] = useState<Record<string, BoardData>>({});
+  const route = [board, mode, nodeName].join("/");
+  const [result, setResult] = useState<{ route: string; data: BoardData } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState<{ title: string; section: string; questions: Q[] } | null>(null);
@@ -64,23 +67,21 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
   }
 
   useEffect(() => {
-    if (!ready) return;
-    if (!mode || data[board]) { setLoading(false); setError(""); return; }
-    let active = true;
-    setLoading(true); setError("");
-    const index = mode === "topic" ? import("./topic-index") : null;
-    fetch("/maths-pyqs/" + board + ".json")
-      .then(r => { if (!r.ok) throw new Error("Could not load questions."); return r.json(); })
-      .then(async (raw: BoardData) => {
-        const module = await index;
-        if (!active) return;
-        const d = module ? module.correctTopics(raw, board) : raw;
-        setData(prev => ({ ...prev, [board]: d }));
-      })
-      .catch(e => { if (active) setError(e instanceof Error ? e.message : "Failed to load."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [mode, board, ready, data]);
+    if (!ready || !mode) return;
+    setError("");
+    setPicker(null);
+    if (!nodeName) { setLoading(false); return; }
+    const controller = new AbortController();
+    setLoading(true);
+    loadStudyBank<BoardData>(route, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setResult({ route, data }); })
+      .catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Failed to load."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [mode, route, ready, nodeName]);
+
+  const bd = nodeName ? (result?.route === route ? result.data : undefined)
+    : catalogue[board] as unknown as BoardData;
 
   function askTest(title: string, section: string, questions: Q[]) {
     if (!questions.length) return;
@@ -123,7 +124,7 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
       }}
     />
   </>;
-  const qsOf = (ids: string[]) => (Array.from(new Set(ids)).map(id => data[board]?.questions[id]).filter(Boolean) as Q[]);
+  const qsOf = (ids: string[]) => (Array.from(new Set(ids)).map(id => bd?.questions[id]).filter(Boolean) as Q[]);
   const boardLink = (b: "ssc" | "railway") => (b === "railway" ? "?board=railway" : "");
 
   if (!mode) {
@@ -149,7 +150,7 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
     </div>;
   }
 
-  const bd = data[board];
+
   const tabs = <div className="mp-tabs">
     {(["ssc", "railway"] as const).map(b => (
       <button key={b} type="button" className={"mp-tab" + (board === b ? " on" : "")} onClick={() => switchBoard(b)}>
@@ -187,7 +188,7 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
           </Link>)}
         </div>
     );
-    if (examList && rootNode?.exams) {
+    if (bd && examList && rootNode?.exams) {
       return <div className="spca">
         {crumb}
         <Suspense fallback={<p className="spca-sub">Loading practice sets…</p>}>

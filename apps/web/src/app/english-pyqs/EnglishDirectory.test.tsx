@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+vi.mock("@/lib/study-bank", () => ({
+  loadStudyBank: async (route: string) => (await fetch(route)).json(),
+}));
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import manifest from "../../../public/english-pyqs/manifest.json";
@@ -80,7 +83,7 @@ describe("English question bank navigation", () => {
     vi.stubGlobal("fetch", fetch);
     render(<EnglishPyqsClient category="grammar" subcategory="error-spotting" />);
     fireEvent.click(await screen.findByRole("button", { name: /Verbs/ }));
-    expect(fetch.mock.calls[0][0]).toBe("/english-pyqs/grammar.json");
+    expect(fetch.mock.calls[0][0]).toBe("english/grammar/error-spotting");
     expect(screen.getByText(/Verbs example/)).toBeTruthy();
     expect(screen.queryByText(/Articles example/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Start topic test/ }));

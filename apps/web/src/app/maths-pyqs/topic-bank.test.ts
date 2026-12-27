@@ -15,7 +15,7 @@ function listings(exams: ExamNode[]) {
 
 describe.each(["ssc", "railway"] as const)("%s Maths catalogue", board => {
   it("preserves every paper listing and covers each question once with topic-specific practice", () => {
-    const raw: BoardData = JSON.parse(readFileSync("public/maths-pyqs/" + board + ".json", "utf8"));
+    const raw: BoardData = JSON.parse(readFileSync(process.env.BANK_SOURCE + "/maths-pyqs/" + board + ".json", "utf8"));
     const data = correctTopics(raw, board);
     expect(data.examTree).toBe(raw.examTree);
     expect(data.questions).toBe(raw.questions);

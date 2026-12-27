@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { loadStudyBank } from "@/lib/study-bank";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpen, ChevronRight, ClipboardList, Play, RotateCcw } from "lucide-react";
@@ -35,15 +36,15 @@ export function EnglishPyqsClient({ category, subcategory }: { category: string;
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    fetch("/english-pyqs/" + category + ".json", { signal: controller.signal })
-      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    setData(null);
+    loadStudyBank<Category>("english/" + encodeURIComponent(category) + "/" + encodeURIComponent(subcategory), controller.signal)
       .then((d: Category) => {
         if (controller.signal.aborted) return;
         const sub = d.subs.find(s => s.id === subcategory);
         if (sub) setData({ name: d.name, bank: indexTopic(sub) });
         else setError("Topic not found.");
       })
-      .catch(() => { if (!controller.signal.aborted) setError("Could not load questions."); });
+      .catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Could not load questions."); });
     return () => controller.abort();
   }, [category, subcategory, attempt]);
   if (!data) return <div className="spca ep-bank">
@@ -51,7 +52,7 @@ export function EnglishPyqsClient({ category, subcategory }: { category: string;
     {error ? <p className="ep-err" role="alert">{error} <button className="ep-button" onClick={() => retry(n => n+1)}>Retry</button></p>
       : <p className="spca-sub" role="status">Loading questions…</p>}
   </div>;
-  return <TopicWorkspace category={category} {...data}/>;
+  return <TopicWorkspace key={category + "/" + subcategory} category={category} {...data}/>;
 }
 
 function TopicWorkspace({ category, bank, name }: { category: string; bank: Bank; name: string }) {

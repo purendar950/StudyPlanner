@@ -1,4 +1,4 @@
-const CACHE_NAME = "studyplanner-static-v4";
+const CACHE_NAME = "studyplanner-static-v5";
 const CATALOG_CACHE_NAME = "studyplanner-catalog-v3";
 const MAX_CACHE_ENTRIES = 100;
 const PRECACHE = [

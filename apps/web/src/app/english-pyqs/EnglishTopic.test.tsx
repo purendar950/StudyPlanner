@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+vi.mock("@/lib/study-bank", () => ({
+  loadStudyBank: async (route: string) => (await fetch(route)).json(),
+}));
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { englishBackPath, readEnglishProgress, recordEnglishTest, reviewKey } from "@/lib/english-review";

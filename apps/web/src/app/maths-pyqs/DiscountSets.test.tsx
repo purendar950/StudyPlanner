@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+vi.mock("@/lib/study-bank", () => ({
+  loadStudyBank: async (route: string) => (await fetch(route)).json(),
+}));
 import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -22,7 +25,7 @@ afterEach(() => {
   push.mockClear();
 });
 
-const source = JSON.parse(readFileSync("public/maths-pyqs/ssc.json", "utf8"));
+const source = JSON.parse(readFileSync(process.env.BANK_SOURCE + "/maths-pyqs/ssc.json", "utf8"));
 const topic: { name: string; exams: ExamNode[] } = source.topicTree.find((t: { name: string }) => t.name === "Discount");
 const bank = discountBank(topic.exams, source.questions);
 const corrected = correctTopics(source, "ssc").topicTree.find(t => t.name === "Discount")!;
@@ -38,7 +41,7 @@ function dialogSupport() {
 }
 
 async function mount(allTypes = true) {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: true, json: async () => source}));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: true, json: async () => correctTopics(source, "ssc")}));
   render(<MathsPyqsClient mode="topic" topicName="discount"/>);
   const tab = await screen.findByRole("button", {name: /All types/}, {timeout: 8000});
   if (allTypes) fireEvent.click(tab);
@@ -232,7 +235,7 @@ describe("Discount formula sheet", () => {
 });
 
 it("opens Average basics, bilingual examples and a test from the current methods", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: true, json: async () => source}));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: true, json: async () => correctTopics(source, "ssc")}));
   render(<MathsPyqsClient mode="topic" topicName="average"/>);
   fireEvent.click(await screen.findByRole("button", {name:"Formula Sheet"}, {timeout:8000}));
   await screen.findByRole("heading", {name:"Sum and mean"}, {timeout:8000});
@@ -254,7 +257,7 @@ describe("Full type tests in the StudyPlanner engine", () => {
   const profit = topicBank(correctedTopic.name, "ssc", correctedTopic.exams, source.questions);
   async function openTypes() {
     dialogSupport();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: true, json: async () => source}));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: true, json: async () => correctTopics(source, "ssc")}));
     render(<MathsPyqsClient mode="topic" topicName="profit-and-loss"/>);
     fireEvent.click(await screen.findByRole("button", {name:/All types/}, {timeout:8000}));
   }

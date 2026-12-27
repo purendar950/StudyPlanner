@@ -12,7 +12,7 @@ from app.core.config import get_settings
 from app.core.logging_utils import get_logger, setup_logging
 from app.core.security import AuthUser, require_admin
 from app.core.supabase_db import db
-from app.routers import general_awareness
+from app.routers import general_awareness, study_banks
 from app.routers import admin, ai, attempts, auth, billing, builder, catalog, courses, mistakes, mmh_import, mmh_sync, notifications, planner, profile, quizzes, reports, saved
 
 settings = get_settings()
@@ -89,6 +89,7 @@ app.include_router(planner.router)
 app.include_router(courses.router)
 app.include_router(quizzes.router)
 app.include_router(general_awareness.router)
+app.include_router(study_banks.router)
 app.include_router(attempts.router)
 app.include_router(saved.router)
 app.include_router(reports.router)
