@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.b2 import b2_storage
+from app.services import material_search
 from app.core.static_catalog import public_snapshot, runtime_items
 from app.core.config import get_settings
 from app.core.rate_limit import enforce_rate_limit
@@ -1010,6 +1011,8 @@ class FindQuestionsReq(BaseModel):
     globalSearch: bool = False
     source: Literal["", "ssc", "railway", "english", "ga", "papers"] = ""
     groupPatterns: bool = False
+    includeMaterials: bool = False
+    library: Literal["","saved","mistakes","attempted"] = ""
     repeatedFirst: bool = False
     pageSize: int = Field(default=25, ge=1, le=100)
     concepts: list[str] = Field(default_factory=list)
@@ -1049,6 +1052,14 @@ def _finder_paper_score(entry: dict[str, Any], hints: set[str], topics: set[str]
     return score
 
 
+@router.post("/materials")
+async def find_materials(req: material_search.MaterialQuery, user: AuthUser = Depends(require_user)):
+    await enforce_rate_limit("builder_materials",user.id,limit=30,window_sec=60.0)
+    if len(req.query.strip()) < 2 or not any(c.isalnum() for c in req.query):
+        raise HTTPException(400,"Enter at least two characters.")
+    return await material_search.search(user,req)
+
+
 @router.post("/find")
 async def find_questions(req: FindQuestionsReq, user: AuthUser = Depends(require_user)):
     await enforce_rate_limit("builder_find", user.id, limit=12, window_sec=60.0)
@@ -1059,10 +1070,15 @@ async def find_questions(req: FindQuestionsReq, user: AuthUser = Depends(require
         raise HTTPException(status_code=400, detail="Use up to six short search phrases.")
     if req.mode == "exact":
         req.concepts = []
+    if req.library and (not req.globalSearch or not getattr(get_settings(),"strg_enabled",False)):
+        raise HTTPException(503,"Your library requires indexed search.")
     exams, years = _finder_filters(req)
+    if req.mode=="similar" and req.globalSearch:
+        req.query=material_search.clean_query(req.query)
     correct, penalty = infer_marking_scheme(exams, req.query.lower())
     bp = QuizBlueprint(
         title=f"PYQ practice · {req.query[:80]}", exams=exams, years=years, shuffle=False,
+        onlyMistakes=req.library=="mistakes",
         correctScore=correct, negativeScore=penalty,
         sections=[BlueprintSection(name="Matches", count=FIND_LIMIT)],
     )
@@ -1089,7 +1105,11 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
 
     attempted_quids: set[str] = set()
     mistake_quids: set[str] = set()
-    if bp.excludeAttempted or bp.onlyMistakes:
+    if finder and finder.library=="saved":
+        from app.routers.saved import get_saved_tree
+        tree=await get_saved_tree(user)
+        attempted_quids={item["quid"] for item in tree["items"]}
+    elif bp.excludeAttempted or bp.onlyMistakes or (finder and finder.library=="attempted"):
         attempted_quids, mistake_quids = await _get_user_question_sets(user, bp.onlyMistakes)
 
     locked_test_ids: set[str] = set()
@@ -1150,6 +1170,9 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
             selected, page = await bank_search.select(
                 extended,user,bp,sec,finder,_norm_subject,attempted_quids,mistake_quids,
                 global_seen_quids,used_groups)
+            if (finder and finder.includeMaterials and not finder.source and not finder.library
+                    and finder.mode!="pattern" and not bp.exams and not bp.years):
+                page["materials"]=await material_search.alongside_questions(user,finder,extended)
             result_pages.append(page)
             paper_info = page
             total_pool_matched += page["total"]

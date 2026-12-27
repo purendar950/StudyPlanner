@@ -149,6 +149,8 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
                 exam,yr = e["exam"],e["year"]
             if (exams and exam not in exams) or (years and yr not in years):
                 continue
+            if finder and finder.library in ("attempted","saved") and uid not in attempted:
+                continue
             if bp.excludeAttempted and uid in attempted or bp.onlyMistakes and uid not in mistakes:
                 continue
             if finder:

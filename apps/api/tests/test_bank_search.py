@@ -45,6 +45,11 @@ def test_question_paging_and_boundaries(monkeypatch, tmp_path):
     assert "secret" not in json.dumps(first)
     req.offset=25
     assert run()["report"]["totalMatched"]==6
+    req.offset=0
+    req.library="attempted"
+    monkeypatch.setattr(builder,"_get_user_question_sets",AsyncMock(return_value=({"2","5"},set())))
+    assert run()["report"]["totalMatched"]==2
+    req.library=""
     req.groupPatterns=True
     req.offset=0
     assert run()["quiz"]["sections"]["Matches"][0]["repeatCount"]==31

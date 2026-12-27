@@ -4,7 +4,7 @@ import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from app.routers import builder
-from app.services import bank_search, overrides, catalog_policy
+from app.services import bank_search, overrides, catalog_policy, material_search
 from app.services.quiz_assembler import assemble_question_bank_v4
 
 
@@ -38,10 +38,19 @@ async def main():
             bodies.update(await builder.b2_storage.get_json("private",key))
         full=assemble_question_bank_v4(man,bodies)
         assert all(q.get("answer") for q in full["sections"]["Matches"])
+    catalog_policy.db.select=AsyncMock(return_value=([],None))
+    for kind,query in [("lesson","History"),("fact","Indica"),("formula","Discount"),("word","Abandon"),("news","India")]:
+        data=await material_search.search(user,material_search.MaterialQuery(query=query,kind=kind))
+        print("Materials",kind,"hits",data["total"])
+        assert data["items"] and all(x["url"].startswith("/") for x in data["items"])
+    combined=await builder._assemble_mock(bp,user,builder.FindQuestionsReq(query="discount",includeMaterials=True,globalSearch=True,pageSize=2))
+    assert combined["report"]["search"]["materials"]["total"]>0 and combined["report"]["totalMatched"]==2
+    print("Combined search passed")
     user.active_pkgs=[]
     user.is_paid=False
     req=builder.FindQuestionsReq(query="discount",source="ssc",globalSearch=True)
     assert (await builder._assemble_mock(bp,user,req))["report"]["totalMatched"]==0
+    assert not (await material_search.search(user,material_search.MaterialQuery(query="Indica",kind="fact")))["total"]
     print("Free account isolation passed")
 
 
