@@ -1,0 +1,42 @@
+"""Exercise real private packs using isolated test identities and no production accounts."""
+import asyncio
+import time
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from app.routers import builder
+from app.services import bank_search, overrides, catalog_policy
+from app.services.quiz_assembler import assemble_question_bank_v4
+
+
+async def main():
+    start=time.monotonic()
+    path,stats=await asyncio.to_thread(bank_search.snapshot)
+    print("Verified snapshot",stats,"bytes",path.stat().st_size,"cold seconds",round(time.monotonic()-start,2))
+    overrides.load_overrides=AsyncMock(return_value={})
+    catalog_policy.db.select_all=AsyncMock(return_value=[])
+    user=SimpleNamespace(id="test-only",active_pkgs=["all"],is_paid=True)
+    bp=builder.QuizBlueprint(sections=[builder.BlueprintSection(name="Matches")],shuffle=False)
+    for query,source in [("discount","ssc"),("discount","railway"),("synonym","english"),("history","ga"),("train","")]:
+        req=builder.FindQuestionsReq(query=query,source=source,globalSearch=True,pageSize=3)
+        start=time.monotonic()
+        result=await builder._assemble_mock(bp,user,req)
+        n=result["report"]["totalPoolMatched"]
+        print("Scope",source or "all","distinct hits",n,"seconds",round(time.monotonic()-start,2))
+        assert n>0
+        man=result["manifest"]
+        assert builder._verify_builder_manifest(user.id,man)
+        await catalog_policy.enforce_effective_quiz_access("CUSTOM-check",man,user)
+        assert all(not q["answer"] for q in result["quiz"]["sections"]["Matches"])
+        bodies={}
+        for key in man["pack_keys"]:
+            bodies.update(await builder.b2_storage.get_json("private",key))
+        full=assemble_question_bank_v4(man,bodies)
+        assert all(q.get("answer") for q in full["sections"]["Matches"])
+    user.active_pkgs=[]
+    user.is_paid=False
+    req=builder.FindQuestionsReq(query="discount",source="ssc",globalSearch=True)
+    assert (await builder._assemble_mock(bp,user,req))["report"]["totalMatched"]==0
+    print("Free account isolation passed")
+
+
+asyncio.run(main())

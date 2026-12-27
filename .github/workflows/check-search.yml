@@ -1,0 +1,23 @@
+name: Verify private builder search
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r apps/api/requirements.txt
+      - run: python -u scripts/check_builder_search.py
+        env:
+          PYTHONPATH: apps/api
+          STRG_ACCESS_KEY_ID: ${{ secrets.STRG_ACCESS_KEY_ID }}
+          STRG_SECRET_ACCESS_KEY: ${{ secrets.STRG_SECRET_ACCESS_KEY }}
+          B2_WORKER_URL: https://studyplanner-pack-cache.purendarchauhan70.workers.dev
+          B2_WORKER_SECRET: ${{ secrets.PACK_SECRET }}
