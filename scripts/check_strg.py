@@ -13,7 +13,7 @@ def client(endpoint, region, key, secret):
     return boto3.client(
         "s3", endpoint_url=endpoint, region_name=region,
         aws_access_key_id=os.environ[key], aws_secret_access_key=os.environ[secret],
-        config=Config(signature_version="s3v4", s3={"addressing_style": "path"},
+        config=Config(signature_version="s3v4", request_checksum_calculation="when_required", response_checksum_validation="when_required", s3={"addressing_style": "path","payload_signing_enabled":True},
                       retries={"total_max_attempts": 2}),
     )
 
