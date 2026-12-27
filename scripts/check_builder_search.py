@@ -4,7 +4,9 @@ from contextlib import closing
 import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
-from app.routers import builder
+from fastapi import Response
+from app.routers import builder, study_chat
+from app.services.chat_plan import Turn
 from app.services import bank_search, overrides, catalog_policy, material_search
 from app.services.quiz_assembler import assemble_question_bank_v4
 
@@ -33,7 +35,7 @@ async def main():
         assert dict(db.execute("SELECT kind, count(*) FROM resources GROUP BY kind")) == stats["materials"]
     overrides.load_overrides=AsyncMock(return_value={})
     catalog_policy.db.select_all=AsyncMock(return_value=[])
-    user=SimpleNamespace(id="test-only",active_pkgs=["all"],is_paid=True)
+    user=SimpleNamespace(id="test-only",role="student",active_pkgs=["all"],is_paid=True)
     bp=builder.QuizBlueprint(sections=[builder.BlueprintSection(name="Matches")],shuffle=False)
     for query,source in [("discount","ssc"),("discount","railway"),("synonym","english"),("history","ga"),("train","")]:
         req=builder.FindQuestionsReq(query=query,source=source,globalSearch=True,pageSize=3)
@@ -61,6 +63,26 @@ async def main():
     combined=await builder._assemble_mock(bp,user,builder.FindQuestionsReq(query="discount",includeMaterials=True,globalSearch=True,pageSize=2))
     assert combined["report"]["search"]["materials"]["total"]>0 and combined["report"]["totalMatched"]==2
     print("Combined search passed")
+    study_chat.enforce_rate_limit = AsyncMock()
+    async def ask(message, draft=None):
+        return await study_chat.chat(Turn(message=message, draft=draft), Response(), user)
+    fact = await ask("Who wrote Indica?")
+    print("Chat citation count", len(fact["cards"]))
+    assert any("megasthenes" in card.get("answer","").lower() for card in fact["cards"])
+    for message in ("SSC CGL discount ke 10 sawal do", "Make 5 questions on synonyms", "RRB NTPC 5 questions on discount"):
+        quiz = await ask(message)
+        print("Chat preview",quiz["draft"]["topic"],quiz["draft"]["exam"],len(quiz["questions"]),quiz["available"])
+        assert quiz["questions"] and builder._verify_builder_manifest(user.id,quiz["manifest"])
+        if quiz["draft"]["exam"] == "cgl":
+            edited = await ask("Sirf successive discount, 8 minutes", quiz["draft"])
+            print("Chat timed revision",len(edited["questions"]),edited["available"])
+            assert edited["seconds"] == 480 and edited["questions"] and edited["draft"]["exam"] == "cgl"
+            assert edited["draft"]["count"] == 10
+            catalog_policy.db.insert = AsyncMock(return_value=[{"id":"simulated"}])
+            save = builder.SaveCustomMockReq(title="Test",manifest=edited["manifest"])
+            await builder.save_custom_mock(save, user)
+            assert catalog_policy.db.insert.await_args.args[1]["manifest"]["sections"] == edited["manifest"]["sections"]
+    print("Chat checks passed")
     user.active_pkgs=[]
     user.is_paid=False
     req=builder.FindQuestionsReq(query="discount",source="ssc",globalSearch=True)

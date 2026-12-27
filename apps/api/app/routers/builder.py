@@ -217,6 +217,8 @@ def _builder_canonical_payload(user_id: str, manifest: dict[str, Any]) -> bytes:
         "sections": sec_norm,
         "entries": sections,
     }
+    if meta.get("_chatNonce"):
+        body["chat"] = [meta["_chatNonce"], meta.get("duration_seconds"), meta.get("title")]
     return json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
@@ -1010,6 +1012,7 @@ class FindQuestionsReq(BaseModel):
     mode: Literal["exact", "similar", "pattern"] = "similar"
     globalSearch: bool = False
     source: Literal["", "ssc", "railway", "english", "ga", "papers"] = ""
+    strictTopic: bool = False
     groupPatterns: bool = False
     includeMaterials: bool = False
     library: Literal["","saved","mistakes","attempted"] = ""
@@ -1596,13 +1599,18 @@ async def _assemble_mock(bp: QuizBlueprint, user: AuthUser, finder: FindQuestion
         "sections": sections_out,
     }
 
+    # Browsers serialize integer-valued scores (2.0) as 2 when saving a preview.
+    # Emit that same representation before signing the manifest.
+    def score(value):
+        return int(value) if isinstance(value, float) and value.is_integer() else value
+
     # Lightweight pointer manifest (stores ONLY [lid, quid, c_score, n_score] + pack_keys — zero HTML duplication)
     manifest_skeleton: dict[str, Any] = {
         "meta": meta_obj,
         "sources": selected_sources,
         "pack_keys": sorted(used_pack_keys),
         "sections": {
-            sec_name: [[q["id"], q["quid"], q["correct_score"], q["negative_score"]] for q in sec_qs]
+            sec_name: [[q["id"], q["quid"], score(q["correct_score"]), score(q["negative_score"])] for q in sec_qs]
             for sec_name, sec_qs in sections_out.items()
         },
     }
@@ -1737,8 +1745,12 @@ async def save_custom_mock(body: SaveCustomMockReq, user: AuthUser = Depends(req
         raise HTTPException(status_code=400, detail="Invalid pack_keys in custom mock manifest.")
     enforce_quiz_access(manifest, user)
 
-    new_id = f"CUSTOM-{uuid4().hex[:10].upper()}"
     meta = dict(manifest.get("meta") or {})
+    # Retried starts of the same signed preview must resolve to the same test.
+    chat = bool(meta.get("_chatNonce"))
+    if chat and body.selectedIds is not None:
+        raise HTTPException(400, "Update your quiz preview first.")
+    new_id = "CUSTOM-" + (meta["_builder_sig"][:24] if chat else uuid4().hex[:10]).upper()
     meta.pop("_builder_sig", None)
     if body.selectedIds is not None:
         # Filter the verified server-issued list. Never accept replacement question or pack IDs.
@@ -1769,7 +1781,7 @@ async def save_custom_mock(body: SaveCustomMockReq, user: AuthUser = Depends(req
 
     q_total = sum(len(v if isinstance(v, list) else v.get("questions", [])) for v in sections.values())
 
-    await db.insert(
+    inserted = await db.insert(
         "custom_mocks",
         {
             "id": new_id,
@@ -1780,7 +1792,14 @@ async def save_custom_mock(body: SaveCustomMockReq, user: AuthUser = Depends(req
             "total_questions": int(q_total),
             "is_pinned": bool(body.isPinned),
         },
+        **({"ignore_duplicates": True} if chat else {}),
     )
+    if chat and not inserted:
+        existing, _ = await db.select("custom_mocks", select="id",
+                                      filters={"id": db.eq_(new_id), "user_id": db.eq_(user.id)}, limit=1)
+        if not existing:
+            raise HTTPException(409, "Please refresh the quiz preview.")
+        return {"ok": True, "id": new_id, "isPinned": False}
 
     # Auto-prune unpinned & unattempted custom drafts beyond latest 12 so DB stays tidy
     try:

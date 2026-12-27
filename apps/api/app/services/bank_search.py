@@ -20,7 +20,7 @@ from fastapi import HTTPException
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
 from app.services.catalog_policy import _user_has_pkg_access, enforce_effective_quiz_access
-from app.services.question_finder import prepare_search
+from app.services.question_finder import prepare_search, _terms, _TOKEN, _clean
 from app.services.builder_matcher import expand_topic_terms, match_question_topic
 
 _lock = threading.Lock()
@@ -120,6 +120,7 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
         clauses.append("diagram=1")
     if finder:
         search = prepare_search(finder.query, finder.mode, finder.concepts)
+        numbers = re.findall(r"\d+(?:\.\d+)?", search.phrase) if finder.strictTopic else []
         if not search.phrase:
             return []
         if finder.mode == "exact":
@@ -129,7 +130,7 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
             clauses.append("substr(pattern,1,24)=?")
             args.append(hashlib.sha256(re.sub(r"\d+(?:\.\d+)?","#",search.phrase).encode()).hexdigest()[:24])
         elif search.terms:
-            required = len(search.terms)-len(search.terms)//4
+            required = len(search.terms) if finder.strictTopic else len(search.terms)-len(search.terms)//4
             groups = [(search.terms,required)]+[(alt,len(alt)) for alt in search.concepts if len(alt)>=required]
             predicates = []
             for terms,n in groups:
@@ -162,6 +163,14 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
             if bp.excludeAttempted and uid in attempted or bp.onlyMistakes and uid not in mistakes:
                 continue
             if finder:
+                if finder.strictTopic:
+                    # A word in a distractor alone does not establish the question topic.
+                    content = _terms(stem.split() + _TOKEN.findall(_clean(topic or "")))
+                    if not search.terms.issubset(content):
+                        continue
+                    operands = iter(stem.split())
+                    if not all(value in operands for value in numbers):
+                        continue
                 exact = " "+search.phrase+" " in stem
                 if search.expression and finder.mode == "similar" and not exact and search.expression not in stem:
                     continue

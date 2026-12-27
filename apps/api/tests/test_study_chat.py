@@ -1,0 +1,107 @@
+import json
+import sqlite3
+import zlib
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from fastapi import HTTPException, Response
+
+from app.routers import builder, study_chat as chat
+from app.services import bank_search, catalog_policy, overrides
+from app.services.chat_plan import Turn, plan
+
+
+def test_follow_up():
+    kind, first = plan(Turn(message="SSC CGL discount ke 10 sawal do"))
+    assert kind == "quiz" and first.exam == "cgl" and first.topic == "discount"
+    _, timed = plan(Turn(message="Sirf successive discount, 8 minutes", draft=first))
+    assert (timed.minutes, timed.run, timed.topic) == (8, "practice", "successive discount")
+    _, filtered = plan(Turn(message="Jo attempt kiye hain unko hatao", draft=timed))
+    assert filtered.skip and filtered.count == 10 and filtered.exam == "cgl"
+    assert filtered.topic == timed.topic and filtered.minutes == 8
+    assert plan(Turn(message="Make it 5", draft=filtered))[1].count == 5
+    assert plan(Turn(message="Who wrote Indica?", draft=filtered))[0] == "ask"
+    assert plan(Turn(message="What happened in 2020?"))[1].topic.endswith("2020")
+    assert plan(Turn(message="Show me discount formulas"))[1].topic == "discount"
+    assert plan(Turn(message="Make 15 questions on discount from SSC CGL 2025"))[1].year == "2025"
+    assert plan(Turn(message="छूट के १२ सवाल दो"))[1].count == 12
+    with pytest.raises(HTTPException):
+        plan(Turn(message="101 questions on discounts"))
+
+
+@pytest.fixture
+def library(monkeypatch, tmp_path):
+    path = tmp_path / "chat.db"
+    tid = "BANK-ssc-topic-discount"
+    meta = dict(id=tid, board="ssc", title="Discount", type="paid", pkg="ssc")
+    pack = {}
+    key = "qb/indexed/chat.json.gz"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE sources(id,meta)")
+        db.execute("INSERT INTO sources VALUES (?,?)", (tid, json.dumps(meta)))
+        db.execute("CREATE TABLE resources(kind,access,title,url,excerpt,terms)")
+        db.execute("INSERT INTO resources VALUES (?,?,?,?,?,?)",
+                   ("fact","paid","History","/history#fact-1",zlib.compress(b"Who wrote Indica?\nMegasthenes")," author indica "))
+        db.execute("CREATE TABLE questions(src,sec,lid,uid,pack,subject,topic,exam,yr,stem,terms,diagram,fp,pattern)")
+        for i, stem in enumerate(("successive discount 20 % 10 %", "successive discount 10 % 20 %",
+                                  "simple discount", "successive discount 5 % 10 %")):
+            uid = str(i)
+            pack[uid] = {"question":{"en":stem}, "answer":"1", "solution_text":"hidden", "option_1":"Original",
+                         "option_5":"Corrected"}
+            db.execute("INSERT INTO questions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (tid,"Maths",uid,uid,key,"Maths","Discount","chsl" if i == 3 else "cgl","2025"," "+stem+" ",
+                        " successive discount 5 10 20 % ",0,uid,uid))
+    monkeypatch.setattr(bank_search, "snapshot", lambda: (path,{"rows":4,"materials":{"fact":1}}))
+    monkeypatch.setattr(builder, "get_settings", lambda: SimpleNamespace(strg_enabled=True,supabase_jwt_secret="test"))
+    monkeypatch.setattr(builder, "_get_catalog_index", AsyncMock(return_value=[dict(test_id="paper")]))
+    monkeypatch.setattr(builder.b2_storage,"get_json", AsyncMock(return_value=pack))
+    monkeypatch.setattr(builder.db, "select", AsyncMock(return_value=([],None)))
+    monkeypatch.setattr(builder.db, "insert", AsyncMock(return_value=[{"id":"x"}]))
+    monkeypatch.setattr(chat, "enforce_rate_limit", AsyncMock())
+    monkeypatch.setattr(catalog_policy, "get_catalog_access_index", AsyncMock(return_value={}))
+    monkeypatch.setattr(overrides, "load_overrides", AsyncMock(return_value={"0":{"patch":{"answer":"5"}}}))
+    return SimpleNamespace(id="student", active_pkgs={"ssc"}, is_paid=True, role="student")
+
+
+@pytest.mark.anyio
+async def test_safe_answer(library):
+    async def ask(text):
+        return await chat.chat(Turn(message=text), Response(), library)
+    hit = await ask("Who wrote Indica?")
+    assert hit["exact"] and hit["cards"][0]["answer"] == "Megasthenes"
+    hit = await ask("successive discount 20% 10%")
+    assert hit["exact"] and hit["cards"][0]["answer"] == "Corrected"
+    assert not (await ask("successive discount 21% 10%"))["cards"]
+    assert chat.answer_card({}, {"answer":"", "option_1":"never"}) is None
+    library.is_paid = False
+    assert not (await ask("Who wrote Indica?"))["cards"]
+    library.is_paid = True
+    builder.db.select.return_value = ([{"resume_state":{"runMode":"cbt"}}],None)
+    with pytest.raises(HTTPException) as exc:
+        await ask("Who wrote Indica?")
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_preview_roundtrip(library, monkeypatch):
+    turn = Turn(message="SSC CGL 2025 successive discount 10 questions 8 minutes")
+    result = await chat.chat(turn, Response(), library)
+    assert result["available"] == 2 and result["seconds"] == 480
+    assert "hidden" not in json.dumps(result) and "Corrected" not in json.dumps(result)
+    manifest = json.loads(json.dumps(result["manifest"]), parse_float=lambda n: int(float(n)) if float(n).is_integer() else float(n))
+    save = builder.SaveCustomMockReq(title="My quiz", manifest=manifest)
+    a = await builder.save_custom_mock(save, library)
+    b = await builder.save_custom_mock(save, library)
+    assert a["id"] == b["id"] and a["id"].startswith("CUSTOM-")
+    saved = builder.db.insert.await_args.args[1]["manifest"]
+    assert saved["sections"] == manifest["sections"] and saved["meta"]["duration_seconds"] == 480
+    assert builder.db.insert.await_args.kwargs["ignore_duplicates"]
+    save.manifest["meta"]["duration_seconds"] = 60
+    with pytest.raises(HTTPException):
+        await builder.save_custom_mock(save, library)
+    monkeypatch.setattr(builder, "_get_user_question_sets", AsyncMock(return_value=({"0"},set())))
+    filtered = await chat.chat(Turn(message="Skip attempted", draft=result["draft"]), Response(), library)
+    assert filtered["available"] == 1 and filtered["manifest"]["sections"]["Matches"][0][1] == "1"
+    library.active_pkgs = {"rrb"}
+    assert not (await chat.chat(turn, Response(), library))["manifest"]
