@@ -206,7 +206,7 @@ it("answers with a source and only shares the selected record on an explicit exp
     kind:"fact", title:"History", text:"Who wrote Indica?", answer:"Megasthenes", url:"/general-awareness/history#fact-5",
   }]};
   api.mockResolvedValueOnce(source);
-  fireEvent.click(screen.getByText("Find an answer"));
+  fireEvent.click(screen.getByText("Who wrote Indica?"));
   await screen.findByText("Megasthenes");
   expect(screen.getByText("Open source").getAttribute("href")).toBe(source.cards[0].url);
   expect(callAiChat).not.toHaveBeenCalled();
@@ -217,7 +217,7 @@ it("answers with a source and only shares the selected record on an explicit exp
   const messages = vi.mocked(callAiChat).mock.calls[0][0];
   expect(messages[0].content).toContain("Hindi");
   expect(JSON.parse(messages[1].content)).toEqual({text:"Who wrote Indica?",answer:"Megasthenes"});
-  fireEvent.click(screen.getByText("New chat"));
+  fireEvent.click(screen.getByLabelText("New chat"));
   expect(screen.queryByText("Megasthenes")).toBeNull();
 });
 
@@ -230,7 +230,12 @@ it("keeps the quiz context for follow-ups, starts only on confirmation and saves
     coverage:{papers:1,catalog:3},correct:2,penalty:0.5,seconds:300,manifest:{meta:{title:"Original"}}};
   api.mockResolvedValueOnce(quiz);
   fireEvent.click(screen.getByText("Make a quiz"));
+  await screen.findByText(/Which topic should I use/);
+  expect(api.mock.calls.some(([path])=>path==="/builder/chat")).toBe(false);
+  fireEvent.change(screen.getByLabelText("Message study assistant"),{target:{value:"SSC CGL discount"}});
+  fireEvent.click(screen.getByLabelText("Send message"));
   await screen.findByText(/I found only 1 of 10/);
+  expect(bodyFor("/builder/chat")).toEqual({intent:"quiz",message:"10 questions on SSC CGL discount"});
   expect(api.mock.calls.some(([path])=>path==="/builder/save")).toBe(false);
   const updated = {...quiz,draft:{...draft,minutes:8,run:"practice"},seconds:480,manifest:{meta:{title:"Updated"}}};
   api.mockResolvedValueOnce(updated);

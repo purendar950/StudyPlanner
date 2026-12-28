@@ -1,7 +1,8 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Maximize2, Minimize2, Minus, Sparkles } from "lucide-react";
+import { ChevronDown, Maximize2, Minimize2, X } from "lucide-react";
+import { ChatMark } from "./ChatMark";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import type { TestInterfaceMode } from "@/lib/types";
 import "./floating-ask.css";
@@ -23,19 +24,57 @@ export function FloatingAskAI({ pathname, aiLabel, settingsOpen, onSettings }: P
   const [visible, setVisible] = useState(false);
   const [wide, setWide] = useState(false);
   const [iface, setIface] = useState<TestInterfaceMode>("tcs");
-  const close = () => setVisible(false);
-  const overlay = useFocusTrap(visible && !settingsOpen, close);
+  const [mobile, setMobile] = useState(false);
+  const close = () => {
+    setVisible(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
+  const overlay = useFocusTrap(visible && mobile && !settingsOpen, close);
   const trigger = useRef<HTMLButtonElement>(null);
 
+  useEffect(() => {
+    const query = window.matchMedia?.("(max-width: 600px)");
+    if (!query) return;
+    const update = () => setMobile(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   useEffect(() => { setVisible(false); }, [pathname]);
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || settingsOpen || mobile) return;
+    const escape = (e: KeyboardEvent) => {
+      // A send or start button can lose focus when it becomes disabled.
+      if (e.key === "Escape" && (e.target === document.body || e.target === trigger.current ||
+        overlay.current?.contains(e.target as Node))) close();
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [visible, settingsOpen, mobile, overlay]);
+  useEffect(() => {
+    if (!visible || !mobile) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
-  }, [visible]);
+    const viewport = window.visualViewport;
+    const layer = overlay.current;
+    const fitKeyboard = () => {
+      if (!viewport || !layer) return;
+      layer.style.height = viewport.height + "px";
+      layer.style.top = viewport.offsetTop + "px";
+    };
+    fitKeyboard();
+    viewport?.addEventListener("resize",fitKeyboard);
+    viewport?.addEventListener("scroll",fitKeyboard);
+    return () => {
+      document.body.style.overflow = prev;
+      viewport?.removeEventListener("resize",fitKeyboard);
+      viewport?.removeEventListener("scroll",fitKeyboard);
+      if (layer) { layer.style.top = ""; layer.style.height = ""; }
+    };
+  }, [visible, mobile, overlay]);
 
   function launch() {
+    if (visible) return close();
     // On the builder itself open its existing conversation and quiz panel.
     const tab = pathname === "/builder" && document.querySelector<HTMLButtonElement>("[data-open-study-chat]");
     if (tab && !tab.disabled) {
@@ -48,21 +87,20 @@ export function FloatingAskAI({ pathname, aiLabel, settingsOpen, onSettings }: P
   }
 
   return <>
-    <button type="button" className="sp-ask-launch no-print" ref={trigger} hidden={visible}
-      title="Ask AI" aria-haspopup="dialog" aria-expanded={visible} onClick={launch}>
-      <Sparkles size={20} strokeWidth={2.2}/>Ask AI
+    <button type="button" className="sp-ask-launch no-print" ref={trigger} hidden={visible && mobile}
+      aria-label={visible ? "Hide chat" : "Ask AI"} aria-haspopup="dialog" aria-expanded={visible} onClick={launch}>
+      {visible ? <ChevronDown size={26}/> : <><ChatMark size={31}/><span>Ask AI</span></>}
     </button>
-    {opened && <div hidden={!visible} className="sp-ask-layer no-print" ref={overlay}
-      onClick={e => { if (e.target === e.currentTarget) close(); }}>
-      <div className="sp-container bld-wrap sp-ask-window" data-wide={wide} role="dialog" aria-modal="true" aria-label="Ask AI">
-        <Suspense fallback={<button type="button" className="sp-btn" onClick={close}>Opening Ask AI… Minimize</button>}>
+    {opened && <div hidden={!visible} className="sp-ask-layer no-print" ref={overlay}>
+      <div className="sp-ask-window" data-wide={wide} role="dialog" aria-modal={mobile} aria-label="Ask AI">
+        <Suspense fallback={<button type="button" className="sp-btn" onClick={close}>Opening chat…</button>}>
           <Chat aiLabel={aiLabel} iface={iface} setIface={setIface} onSettings={onSettings}
-            onSaved={noop} onBusy={noop} topic={pageTopic(pathname)}
+            onSaved={noop} onBusy={noop} visible={visible && !settingsOpen} topic={pageTopic(pathname)}
             controls={<>
               <button type="button" className="pyq-link ask-resize" aria-label={wide?"Restore panel":"Expand panel"} onClick={()=>setWide(!wide)}>
                 {wide ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
               </button>
-              <button type="button" className="pyq-link" aria-label="Minimize Ask AI" title="Minimize" onClick={close}><Minus size={19}/></button>
+              <button type="button" className="pyq-link" aria-label="Minimize Ask AI" title="Minimize" onClick={close}><X size={19}/></button>
             </>}/>
         </Suspense>
       </div>

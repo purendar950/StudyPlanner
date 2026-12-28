@@ -2,7 +2,7 @@ import { callAiChat, getActiveBuiltinId, getActiveProvider, loadAiConfig, type C
 import { getLocalProfile } from "@/lib/supabase";
 
 export type Language = "Auto" | "English" | "Hindi" | "Hinglish";
-export type Style = "Step by step" | "Hints only" | "Check my work" | "Quick revision";
+export type Style = "Conversational" | "Step by step" | "Hints only" | "Check my work" | "Quick revision";
 export type TeacherTurn = { request: { message: string }; reply: string; teacherKey?: string };
 export type Progress = {
   kind: "progress"; attempts: number; right: number; wrong: number; accuracy: number | null;
@@ -10,6 +10,7 @@ export type Progress = {
 };
 
 export const styles: Record<Style, string> = {
+  "Conversational": "Chat naturally. Respond to greetings briefly. Answer the actual question first, match the level of detail requested, and continue the conversation. Explain reasoning when helpful. Don't force a lesson or an exercise on every reply.",
   "Step by step": "Explain the idea in simple steps, then use a worked example. End with one short check for understanding. Wait for the student's answer before solving that check.",
   "Hints only": "Give exactly one helpful hint at a time. Do not give the final answer or a worked solution. Ask the student for the next step and wait.",
   "Check my work": "Check the student's reasoning. Identify the first incorrect step, explain why, then invite a retry. If they haven't shared their work, ask to see it.",
@@ -44,7 +45,7 @@ export function teacherMessages(
       "Be concise, supportive and accurate. Use under 200 words unless the student requests a longer answer.",
       "Use plain text or simple Markdown. Show maths with \\( ... \\). Check arithmetic and units.",
       "Ask for missing information. Never claim a fact came from a real exam, an account, or a database.",
-      "You cannot perform actions, start tests or access account data. Refer to Quiz for real PYQs.",
+      "You cannot perform actions, start tests or access account data. Students can type “quiz me on discount” to request real practice questions in this chat.",
     ].join(" ") },
     ...history,
     { role: "user", content: message },
@@ -79,7 +80,8 @@ export function asksForTeacher(input: string) {
 }
 
 export function asksForQuiz(input: string) {
-  return /\b(?:quiz|mock|practice|test|drill|pyqs|mcqs|sawaal|sawal)\b|\d+\s*(?:questions?|qs?\b)|(?:अभ्यास|क्विज़?|टेस्ट|सवाल|प्रश्न)/i.test(input);
+  if (/^(?:what|why|when|where|who|which|how|is|does|do|are)\b/i.test(input)) return false;
+  return /\b(?:quiz|mock|practice|test|drill|pyqs|mcqs|questions|sawaal|sawal)\b|\d+\s*(?:questions?|qs?\b)|(?:अभ्यास|क्विज़?|टेस्ट|सवाल|प्रश्न)/i.test(input);
 }
 
 export function asksForNotes(input: string) {
@@ -89,8 +91,25 @@ export function asksForNotes(input: string) {
 // Derive a suggested search topic only from a short user-supplied lesson request.
 // Never interpret the model's response as a command or a question-bank identifier.
 export function lessonTopic(input: string) {
-  const topic = input.match(/^(?:please )?(?:teach me|explain|help me understand|give me a 15-minute revision plan for) (.+)$/i)?.[1]
+  const topic = input.match(/^(?:please )?(?:teach me|explain|help me understand|tell me about|give me a 15-minute revision plan for) (.+)$/i)?.[1]
     ?.split(/\s+(?:using|with|in (?:hindi|english|hinglish))\b/i)[0].trim().replace(/[.?!।]+$/, "");
   if (!topic || topic.length > 65 || topic.split(/\s+/).length > 6 || /^(?:this|that|it|why|how|the answer)\b/i.test(topic)) return;
   return topic;
+}
+
+// Only route clear requests for study data to the library. A conversational
+// reply such as “I got 720” should continue the lesson, not run a new search.
+export function looksLikeLookup(input: string) {
+  if (/^(?:who (?:are|am) (?:you|i)|what (?:is|are|was|were) (?:the next|my|your|this|that|it|the answer)|which (?:one|step))\b/i.test(input)) return false;
+  if (/^(?:what is|what's|find)\s+.*\d\s*(?:[+*/×÷−%-]|\bpercent\b)/i.test(input)) return false;
+  return /^(?:(?:please |can you )?(?:find|search|look up|show me|define|meaning of)|who|where|when|which|what (?:is|are|was|were))\b|\b(?:formulas?|formulae|current affairs|news|kisne likh[ia]|ke lekhak)\b|किसने|के लेखक|सूत्र/i.test(input);
+}
+
+export function editsQuiz(input: string) {
+  return /^(?:(?:now|and|instead|also) )?(?:make (?:it|that) \d|change to |set count to |(?:skip|exclude|include|remove) (?:my |the |already )?(?:attempted|answered|solved)|(?:only|sirf|just|for) (?:ssc|rrb|20\d\d|cgl|ntpc|chsl|mts|cpo|gd|unattempted)\b|all (?:years|exams)|any (?:year|exam)|untimed|no timer|timed|cbt|\d+\s*(?:min|questions?$)|\d+$|(?:ssc |rrb )?(?:cgl|chsl|ntpc|mts|cpo|gd)$)|(?:attempt|solve|हल).*?(?:hatao|hata do|हटा|छोड़)/i.test(input);
+}
+
+// If a student says “quiz me” without a topic, ask for it in the thread.
+export function quizWithoutTopic(input: string) {
+  return /^(?:(?:please|can you|could you) )?(?:(?:make|build|give|create|start|prepare|show|generate)(?: me)? (?:a )?)?(?:(\d{1,3})[ -]?)?(?:quiz(?: me)?|test(?: me)?|practice|questions?(?: quiz| test)?|pyqs|mcqs|sawaal|sawal)(?: (?:on )?(?:this|it|this topic))?(?: please)?[.?!]*$/i.exec(input);
 }

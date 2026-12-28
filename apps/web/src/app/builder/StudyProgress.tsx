@@ -1,31 +1,25 @@
-import { ArrowUpRight, BookOpenCheck } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { Progress } from "./teacher";
 
 type Props = { progress: Progress; busy: boolean; preparePlan: (name: string) => void };
 
 export function StudyProgress({ progress, busy, preparePlan }: Props) {
   const { attempts, accuracy, sections, right, wrong } = progress;
-  if (!attempts) return <p>Finish a practice test to see your accuracy and which sections to revise. You can still ask for a lesson on any topic.</p>;
+  if (!attempts) return <p>I don’t see any completed tests yet. Try a short quiz, then ask me how you did.</p>;
   return <div className="ask-progress">
-    <div className="ask-score">
-      <strong>{accuracy === null ? "No answers" : accuracy + "% accuracy"}</strong>
-      <span>{right} correct · {wrong} wrong</span>
-    </div>
-    <small>Last {attempts} completed {attempts === 1 ? "attempt" : "attempts"} · Scored answers only</small>
+    <p>Across your last {attempts} completed {attempts===1?"test":"tests"}, you had{" "}
+      <strong>{accuracy===null?"no scored answers":accuracy+"% accuracy"}</strong>{accuracy!==null && <> with {right} correct and {wrong} wrong</>}.</p>
     {sections.length > 0 && <>
-      <h3>Sections to review</h3>
-      {sections.map(s => <div className="ask-section" key={s.name}>
-        <div className="pyq-between"><b>{s.name}</b><strong>{s.accuracy}%</strong></div>
-        <progress aria-label={s.name+" accuracy"} value={s.accuracy} max={100}/>
-        <div className="pyq-between">
+      <p>{sections[0].wrong && sections[0].right + sections[0].wrong >= 3
+        ? <>I’d start with <b>{sections[0].name}</b>. Want a revision plan?</>
+        : "Here’s how you did by section."}</p>
+      {sections.map(s => <div key={s.name} className="ask-section">
+        <div><b>{s.name} · {s.accuracy}%</b>
           <small>{s.right} correct · {s.wrong} wrong · {s.skipped} skipped{s.right+s.wrong < 3 ? " · Small sample" : ""}</small>
-          <button type="button" className="pyq-link" disabled={busy} onClick={()=>preparePlan(s.name)}>
-            <BookOpenCheck size={14}/>Plan revision
-          </button>
         </div>
+        <button type="button" disabled={busy} onClick={()=>preparePlan(s.name)}>Plan revision</button>
       </div>)}
-      <small>Plan revision puts only the section name into an editable prompt. You choose when to send it.</small>
     </>}
-    <a href="/mistakes" className="pyq-link">Review mistakes <ArrowUpRight size={14}/></a>
+    <a href="/mistakes">Review mistakes <ArrowUpRight size={14}/></a>
   </div>;
 }

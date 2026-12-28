@@ -43,7 +43,7 @@ it("uses the account's provider for teaching and retains only its own recent con
   clearLocalAiConfig();
   await syncAiConfigFromAccount();
   open();
-  click("Personal AI Teacher");
+  click("Chat options");
   fireEvent.change(screen.getByLabelText("Teaching style"), {target:{value:"Hints only"}});
   fireEvent.change(screen.getByLabelText("Teaching language"), {target:{value:"Hinglish"}});
   submit("Teach me fractions");
@@ -100,9 +100,7 @@ it("denies access during a timed exam or after another account takes over",async
 it("keeps a minimized floating session and offers the current topic without reading page contents",async ()=>{
   render(<FloatingAskAI pathname="/maths-pyqs/topic/discount" aiLabel="My provider" settingsOpen={false} onSettings={vi.fn()}/>);
   click("Ask AI");
-  await screen.findByText("Practise this topic");
-  click("Personal AI Teacher");
-  fireEvent.click(screen.getByText("Teach this topic"));
+  fireEvent.click(await screen.findByText("Explain Discount"));
   await screen.findByText("Lesson 1");
   expect(payload(0).messages[1].content).toBe("Teach me Discount");
   click("Minimize Ask AI");
@@ -146,4 +144,59 @@ it("ignores an outdated config response after a model switch or sign-out",async 
   account.id="other";
   expect(await second).toBeNull();
   expect(loadAiConfig().providers).toHaveLength(0);
+});
+
+it("shows a sent message immediately, lets the student type ahead and keeps conversational context",async ()=>{
+  open();
+  const input=screen.getByLabelText("Message study assistant") as HTMLTextAreaElement;
+  expect(screen.queryByRole("group",{name:"Study mode"})).toBeNull();
+  fireEvent.change(input,{target:{value:"Hello!"}});
+  fireEvent.keyDown(input,{key:"Enter",shiftKey:true});
+  expect(api).not.toHaveBeenCalled();
+  fireEvent.keyDown(input,{key:"Enter"});
+  expect(screen.getByText("Hello!")).toBeTruthy();
+  expect(screen.getByLabelText("Thinking")).toBeTruthy();
+  expect(input.value).toBe("");
+  fireEvent.change(input,{target:{value:"Can we chat in Hindi?"}});
+  fireEvent.keyDown(input,{key:"Enter"});
+  await screen.findByText("Lesson 1");
+  expect(input.value).toBe("Can we chat in Hindi?");
+  expect(provider).toHaveBeenCalledTimes(1);
+  click("Send message");
+  await screen.findByText("Lesson 2");
+  expect(payload(1).messages.slice(1).map((x:{content:string})=>x.content)).toEqual([
+    "Hello!","Lesson 1","Can we chat in Hindi?",
+  ]);
+});
+
+it("keeps notes local to the library, even when a student asks to explain the result", async ()=>{
+  api.mockResolvedValueOnce({kind:"study",topic:"history",cards:[
+    {kind:"note",title:"My class",text:"Private record",url:"/courses/1"},
+  ]});
+  open();
+  submit("Search my notes for history");
+  await screen.findByText("Private record");
+  submit("Explain this");
+  await screen.findByText(/notes stay private/);
+  expect(provider).not.toHaveBeenCalled();
+  submit("Hello");
+  await screen.findByText("Lesson 1");
+  expect(JSON.stringify(payload(0))).not.toContain("Private record");
+});
+
+it("continues casual and arithmetic questions without treating every mention of tests as a quiz", async ()=>{
+  open();
+  for (const [i,message] of ["Who are you?", "What is 20% of ₹500?", "How many questions should I practice?"].entries()) {
+    submit(message);
+    await screen.findByText("Lesson "+(i+1));
+  }
+  expect(api.mock.calls.every(([,req])=>JSON.parse(String(req?.body)).intent==="teacher")).toBe(true);
+});
+
+it("closes the floating conversation with Escape if a sending button loses focus", async ()=>{
+  render(<FloatingAskAI pathname="/" aiLabel="My provider" settingsOpen={false} onSettings={vi.fn()}/>);
+  click("Ask AI");
+  await screen.findByText("StudyPlanner AI");
+  fireEvent.keyDown(document.body,{key:"Escape"});
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

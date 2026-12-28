@@ -891,7 +891,7 @@ function AiBuilderInner() {
         </button>
       </div>
       {facets && <div hidden={mode!=="chat"}>
-        <StudyChat key={profileId} aiLabel={aiShortLabel} onSettings={()=>setAiSettingsOpen(true)}
+        <StudyChat key={profileId} visible={mode==="chat" && !aiSettingsOpen} aiLabel={aiShortLabel} onSettings={()=>setAiSettingsOpen(true)}
           iface={iface} setIface={setIface} onBusy={setFinding} onSaved={fetchSavedMocks}/>
       </div>}
       {facets && <div hidden={mode!=="find"}>

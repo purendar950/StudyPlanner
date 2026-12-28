@@ -1,31 +1,43 @@
 .sp-ask-launch {
-  position:fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom));
-  z-index:48; height:48px; display:flex; align-items:center; justify-content:center; gap:8px;
-  padding:0 19px; border:1px solid #9ef2d7; border-radius:99px; cursor:pointer;
-  background:linear-gradient(115deg,#60efc5,#38d99f); color:#062c22;
-  font-family:inherit; font-weight:700; font-size:15px; box-shadow:0 5px 20px #041c263b, 0 0 0 4px #34d39915;
+  position:fixed; right:max(22px,env(safe-area-inset-right)); bottom:calc(22px + env(safe-area-inset-bottom));
+  z-index:48; width:56px; height:56px; display:grid; place-items:center;
+  border-radius:50%; cursor:pointer; padding:0; color:#09283a; --chat-face:#68f2c7;
+  background:linear-gradient(145deg,#7cfbd2,#28d6a5);
+  border:1px solid #a4f9dd; box-shadow:0 6px 20px #001f3450,0 0 0 4px #31d8a51a;
 }
+.sp-ask-launch[aria-expanded=true] {z-index:85}
+.sp-ask-launch span {
+  position:absolute; right:calc(100% + 10px); visibility:hidden; background:var(--surface);
+  border:1px solid var(--border); border-radius:10px; padding:7px 11px; font:600 13px/1.3 system-ui;
+  white-space:nowrap; color:var(--text); pointer-events:none; box-shadow:0 4px 14px #00122421;
+}
+.sp-ask-launch:is(:hover,:focus-visible) span {visibility:visible}
 .sp-ask-launch:focus-visible {outline:3px solid var(--primary); outline-offset:4px}
-.sp-ask-launch:hover {filter:brightness(1.05)}
-.sp-ask-launch[hidden], .sp-ask-layer[hidden],
+.sp-ask-launch[hidden],.sp-ask-layer[hidden],
 .sp-app-frame:has([data-open-study-chat][aria-pressed="true"]) .sp-ask-launch {display:none}
 .sp-ask-layer {
-  display:flex; justify-content:flex-end; align-items:flex-end; position:fixed; inset:0;
-  background:#040a1a52; z-index:85; padding:18px; overscroll-behavior:contain;
+  position:fixed; right:max(22px,env(safe-area-inset-right)); bottom:calc(92px + env(safe-area-inset-bottom));
+  z-index:85; pointer-events:none; max-width:calc(100vw - 44px);
 }
-.sp-ask-layer .sp-container.sp-ask-window {
-  width:min(100%,490px); height:min(100%,780px); margin:0; padding:0;
-  box-shadow:0 22px 75px #0005; border-radius:20px; background:var(--surface); color:var(--text);
+.sp-ask-window {
+  pointer-events:auto; width:410px; max-width:calc(100vw - 44px);
+  height:min(612px,calc(100dvh - 118px - env(safe-area-inset-bottom)));
+  border-radius:22px; background:var(--surface); color:var(--text);
+  box-shadow:0 20px 60px #00102738,0 4px 12px #00102712;
 }
-.sp-ask-layer .sp-ask-window[data-wide=true] {width:min(100%,1150px); height:100%}
+.sp-ask-window[data-wide=true] {width:min(765px,calc(100vw - 44px)); height:calc(100dvh - 118px - env(safe-area-inset-bottom))}
 @media (max-width:600px) {
-  .sp-ask-layer {padding:0}
-  .sp-ask-layer .sp-container.sp-ask-window {
-    height:100%; width:100%; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); border-radius:0;
+  .sp-ask-launch {width:50px; height:50px; right:14px; bottom:calc(68px + env(safe-area-inset-bottom))}
+  .sp-ask-layer {inset:0; max-width:none; pointer-events:auto}
+  .sp-ask-layer .sp-ask-window {
+    height:100%; width:100%; max-width:none;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); border-radius:0;
   }
-  .sp-ask-launch {height:44px; padding:0 13px; font-size:14px; right:12px; bottom:calc(68px + env(safe-area-inset-bottom))}
+  .sp-ask-window .ask-resize {display:none}
 }
 @media (prefers-reduced-motion:no-preference) {
-  .sp-ask-layer:not([hidden]) .sp-ask-window {animation:sp-ask-enter .18s ease-out}
-  @keyframes sp-ask-enter {from {opacity:0; transform:translateY(10px)}}
+  .sp-ask-launch {transition:transform .16s}
+  .sp-ask-launch:hover {transform:translateY(-2px)}
+  .sp-ask-layer:not([hidden]) .sp-ask-window {transform-origin:bottom right; animation:sp-ask-enter .2s ease-out}
+  @keyframes sp-ask-enter {from {opacity:0;transform:translateY(8px) scale(.97)}}
 }
