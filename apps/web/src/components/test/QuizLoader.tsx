@@ -10,6 +10,7 @@ export function QuizLoader({
   error = "",
   onRetry,
   onBack,
+  backLabel = "Back",
 }: {
   title: string;
   qs?: number;
@@ -20,6 +21,7 @@ export function QuizLoader({
   error?: string;
   onRetry?: () => void;
   onBack?: () => void;
+  backLabel?: string;
 }) {
   const chips: string[] = [];
   if (qs && qs > 0) chips.push(`${qs} Questions`);
@@ -82,7 +84,7 @@ export function QuizLoader({
               )}
               {onBack && (
                 <button type="button" className="sp-btn" onClick={onBack}>
-                  ← Back
+                  ← {backLabel}
                 </button>
               )}
             </div>

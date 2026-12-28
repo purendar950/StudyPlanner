@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { Play, X } from "lucide-react";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
 import type { TestInterfaceMode, TestRunMode } from "@/lib/types";
+import { getLocalProfile } from "@/lib/supabase";
+import { saveNewsQuiz } from "@/lib/news-quiz-storage";
 import type { NewsScope } from "./news-quiz";
 import "./news-quiz.css";
 
@@ -62,15 +64,11 @@ export function NewsQuiz({months, label, section, articleIds, initialMonth, init
       const quiz = assembleNewsQuiz({months:active,section,articleIds},title,count);
       const seconds = opts.mins && opts.runMode !== "practice_notimer" ? opts.mins*60 : quiz.meta.duration_seconds;
       quiz.meta.duration_seconds = seconds;
-      try {
-        sessionStorage.setItem("sp_saved_custom_quiz",JSON.stringify(quiz));
-        sessionStorage.setItem("sp_test_preview",JSON.stringify({id:"saved-custom",section:"Current Affairs",
-          title,qs:count,marks:count*2,mins:opts.runMode==="practice_notimer"?0:seconds/60}));
-      } catch {
-        throw Error("Couldn’t store this quiz. Try fewer questions or allow browser storage.");
-      }
+      const profile = getLocalProfile();
+      if (!profile) throw Error("Sign in before starting a Current Affairs quiz.");
+      const newsId = await saveNewsQuiz(profile.id, profile.username || "Guest", quiz);
       const params = new URLSearchParams({id:"saved-custom",ak:"current-affairs",section:"Current Affairs",
-        mode:"reattempt",run:opts.runMode,interface:opts.iface});
+        newsId,run:opts.runMode,interface:opts.iface});
       if (opts.mins && opts.runMode!=="practice_notimer") params.set("mins",String(opts.mins));
       window.location.assign("/test?"+params);
     } catch (e) {

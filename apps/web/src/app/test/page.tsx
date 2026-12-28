@@ -6,6 +6,7 @@ import { Bookmark, CheckCircle2, ChevronDown, Flag, Globe, Info, Maximize2, Moon
 import { apiFetch, apiJson } from "@/lib/api";
 import { plannerBackLink, readPlannerItemId, shouldSync } from "@/lib/planner-sync";
 import { consumePrefetchedQuiz, fetchQuizPayload } from "@/lib/quiz-prefetch";
+import { loadNewsQuiz } from "@/lib/news-quiz-storage";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
 import {
@@ -59,6 +60,7 @@ function TestEngineInner() {
   const boardParam = sp.get("b") || "";
   const akParam = sp.get("ak") || "";
   const newsQuiz = quizId === "saved-custom" && akParam === "current-affairs";
+  const newsId = newsQuiz ? sp.get("newsId") : null;
   const initialIface: TestInterfaceMode = (sp.get("interface") || "").toLowerCase() === "tcs" ? "tcs" : "ediquity";
   const rawRun = sp.get("run");
   const initialRunMode: TestRunMode =
@@ -76,6 +78,7 @@ function TestEngineInner() {
   const [iface, setIface] = useState<TestInterfaceMode>(initialIface);
   const [runMode, setRunMode] = useState<TestRunMode>(initialRunMode);
   const [loading, setLoading] = useState(true);
+  const [missingNews, setMissingNews] = useState(false);
   const [error, setError] = useState("");
   const [quiz, setQuiz] = useState<AssembledQuiz | null>(null);
   const [allSectionNames, setAllSectionNames] = useState<string[]>([]);
@@ -114,6 +117,7 @@ function TestEngineInner() {
 
   useEffect(() => {
     try {
+      if (newsQuiz) return;
       const raw = sessionStorage.getItem("sp_test_preview");
       if (!raw) return;
       const parsed = JSON.parse(raw);
@@ -123,7 +127,7 @@ function TestEngineInner() {
     } catch {
       // ignore storage errors
     }
-  }, [quizId, sectionParam]);
+  }, [quizId, sectionParam, newsQuiz]);
   const [exitOpen, setExitOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [submitSectionOpen, setSubmitSectionOpen] = useState(false);
@@ -236,7 +240,7 @@ function TestEngineInner() {
   const profile = typeof window !== "undefined" ? getLocalProfile() : null;
   const username = profile?.username || "Guest";
   const englishKey = quizId === "saved-custom" && /^[a-z0-9-]+$/.test(sp.get("english") || "") ? sp.get("english") : null;
-  const storageId = englishKey ? "english-pyqs-" + englishKey : effectiveQuizId;
+  const storageId = newsId ? "news-" + newsId : englishKey ? "english-pyqs-" + englishKey : effectiveQuizId;
   const stateKey = `state_${username}_${storageId}`;
   const resultKey = `result_${username}_${storageId}`;
   const qsumKey = `qsum_${username}_${storageId}`;
@@ -285,7 +289,8 @@ function TestEngineInner() {
         setLoading(false);
         return;
       }
-      if (!getLocalProfile()) {
+      const account = getLocalProfile();
+      if (!account) {
         window.dispatchEvent(new Event("spOpenAuth"));
         setError("Please login to start or review this test.");
         setLoading(false);
@@ -303,14 +308,24 @@ function TestEngineInner() {
           setLoaderPct(45);
           setLoaderStatus("Fetching your questions...");
           await spStore.ready;
-          const rawCustom = sessionStorage.getItem("sp_saved_custom_quiz");
-          if (!rawCustom) throw new Error("Custom saved test session expired. Please launch from Saved Questions.");
-          loaded = JSON.parse(rawCustom) as AssembledQuiz;
-          if (newsQuiz !== (loaded.meta.attemptsKey === "current-affairs")) {
-            throw new Error("This test has been replaced. Please start a new quiz.");
-          }
-          if (englishKey && loaded.meta.englishTopic?.topic !== englishKey) {
-            throw new Error("This test has been replaced. Reopen it from your English topic.");
+          if (newsQuiz) {
+            const snapshot = await loadNewsQuiz(account.id, newsId);
+            if (!active) return;
+            if (!snapshot) {
+              setMissingNews(true);
+              throw new Error("This quiz isn’t available in this browser. Choose your months and topic again.");
+            }
+            loaded = snapshot;
+          } else {
+            const rawCustom = sessionStorage.getItem("sp_saved_custom_quiz");
+            if (!rawCustom) throw new Error("Custom saved test session expired. Please launch from Saved Questions.");
+            loaded = JSON.parse(rawCustom) as AssembledQuiz;
+            if (loaded.meta.attemptsKey === "current-affairs") {
+              throw new Error("This test has been replaced. Please start a new quiz.");
+            }
+            if (englishKey && loaded.meta.englishTopic?.topic !== englishKey) {
+              throw new Error("This test has been replaced. Reopen it from your English topic.");
+            }
           }
         } else {
           setLoaderPct(42);
@@ -733,7 +748,7 @@ function TestEngineInner() {
     return () => {
       active = false;
     };
-  }, [quizId, newsQuiz, sectionParam, effectiveQuizId, isReattempt, isResume, wantsInstantWelcome, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
+  }, [quizId, newsQuiz, newsId, sectionParam, effectiveQuizId, isReattempt, isResume, wantsInstantWelcome, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
 
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
@@ -1533,8 +1548,8 @@ function TestEngineInner() {
   const totalDurSec = customMins > 0 ? customMins * 60 : Number(quiz?.meta.duration_seconds || 900);
 
   const fallbackLoaderTitle =
-    previewMeta?.title ||
     quiz?.meta.title ||
+    (newsQuiz ? "Current Affairs quiz" : previewMeta?.title) ||
     (quizId
       ? `${quizId.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase()}${sectionParam ? ` ${sectionParam.toUpperCase()}` : ""}`
       : "");
@@ -1576,7 +1591,8 @@ function TestEngineInner() {
         progress={loaderPct}
         status={loaderStatus}
         error={error}
-        onRetry={() => {
+        backLabel={missingNews ? "Choose Current Affairs quiz" : undefined}
+        onRetry={missingNews ? undefined : () => {
           setError("");
           setLoaderPct(18);
           setLoaderStatus("Checking your account...");
