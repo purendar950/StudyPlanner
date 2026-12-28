@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import styles from "./checkout.module.css";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -667,9 +668,9 @@ export default function MyPassesPage() {
           </div>
 
           {/* Step 3 & 4: Pay via UPI QR + Submit UTR */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", gap: 16, alignItems: "start" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 270px), 1fr))", gap: 16, alignItems: "start" }}>
             {/* Left: Scan & Pay QR */}
-            <div className="sp-card" style={{ padding: 16, display: "grid", gap: 12, textAlign: "center", background: "var(--surface-2)" }}>
+            <div className="sp-card" style={{ padding: 16, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, textAlign: "center", background: "var(--surface-2)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: 13.5, fontWeight: 800 }}>3. Scan &amp; Pay Exact Amount</span>
                 <span style={{ fontSize: 19, fontWeight: 900, color: "#22c55e" }}>
@@ -680,24 +681,15 @@ export default function MyPassesPage() {
                 </span>
               </div>
 
-              <div
-                style={{
-                  margin: "0 auto",
-                  padding: 10,
-                  borderRadius: 16,
-                  background: "#090b10",
-                  border: "1px solid rgba(255,255,255,0.12)",
-                  width: "fit-content",
-                }}
-              >
+              <div className={styles.qrFrame}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
+                  className={qrSrc === "/upi-qr.png" ? styles.phonePePoster : styles.customQr}
                   src={qrSrc}
-                  alt="PhonePe UPI QR Code for PURENDAR CHAUHAN"
+                  alt={`UPI QR code for ${upiInfo.payeeName}`}
                   onError={() => {
                     if (qrSrc !== "/upi-qr.png") setQrSrc("/upi-qr.png");
                   }}
-                  style={{ width: 215, height: 227, objectFit: "contain", borderRadius: 10, display: "block" }}
                 />
               </div>
 
