@@ -167,7 +167,7 @@ class _FakeUpload:
     filename = "proof.png"
     content_type = "image/png"
 
-    async def read(self) -> bytes:
+    async def read(self, size=-1) -> bytes:
         return b"\x89PNG fake"
 
 

@@ -8,7 +8,6 @@ from datetime import date, datetime, timezone
 from urllib.parse import parse_qs, unquote, urlparse
 from uuid import uuid4
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -622,22 +621,9 @@ async def generate_mocks(body: GenerateMocksReq, user: AuthUser = Depends(requir
             "mock_kind": e.get("kind", "full"),
             "catalog_path": e.get("catalogPath", ""),
         }
-        try:
-            created_rows = await db.insert("planner_items", row)
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 409:  # unique (plan_id, quiz_id, section, date)
-                skipped.append({"reason": "duplicate on this date", "id": e["id"]})
-                continue
-            raise
-        if created_rows:
-            created = created_rows[0]
-            updated = await db.update("planner_items", {"id": f"eq.{created['id']}"}, {
-                "test_url": planner_schedule.with_pi(row["test_url"], created["id"])
-            })
-            items.append(updated[0] if updated else created)
-        else:
-            skipped.append({"reason": "write failed", "id": e["id"]})
-    return {"items": items, "skipped": skipped}
+        items.append(row)
+    created, duplicates = await _insert_mock_rows(items)
+    return {"items": created, "skipped": skipped + duplicates}
 
 
 @router.get("/catalog-scope")
@@ -678,67 +664,20 @@ async def get_catalog_scope(
 
 
 async def _insert_mock_rows(rows: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Insert scheduled rows in one batch; fall back to per-row inserts on a 409."""
-    skipped: list[dict] = []
+    """Preallocate IDs so links and items commit in a single statement."""
     if not rows:
-        return [], skipped
-    try:
-        created = await db.insert("planner_items", rows)
-    except httpx.HTTPStatusError as exc:
-        if exc.response.status_code != 409:
-            raise
-        created = None
-    if isinstance(created, list) and len(created) == len(rows):
-        return created, skipped
-
-    created = []
+        return [], []
+    batch = []
     for row in rows:
-        try:
-            got = await db.insert("planner_items", row)
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 409:  # unique (plan_id, quiz_id, section, date)
-                skipped.append({
-                    "reason": "duplicate on this date", "id": row["quiz_id"], "title": row.get("title", ""),
-                })
-                continue
-            raise
-        if got:
-            created.append(got[0])
-        else:
-            skipped.append({"reason": "write failed", "id": row["quiz_id"], "title": row.get("title", "")})
+        item_id = str(uuid4())
+        url = row.get("test_url") or ""
+        batch.append({**row, "id": item_id, "test_url": planner_schedule.with_pi(url, item_id) if url else ""})
+    created = await db.insert("planner_items", batch, ignore_duplicates=True,
+                              on_conflict="plan_id,quiz_id,section,scheduled_date")
+    added = {item["id"] for item in created}
+    skipped = [{"reason": "duplicate on this date", "id": r["quiz_id"], "title": r.get("title", "")}
+               for r in batch if r["id"] not in added]
     return created, skipped
-
-
-async def _attach_plan_item_urls(created: list[dict], rows: list[dict]) -> list[dict]:
-    """Append pi=<planner item id> to each inserted row's test URL."""
-    if not created:
-        return []
-    base_by_key = {
-        (str(r["quiz_id"]), str(r.get("section") or ""), str(r["scheduled_date"])): str(r.get("test_url") or "")
-        for r in rows
-    }
-    pairs: list[tuple[dict, str]] = []
-    for c in created:
-        key = (str(c.get("quiz_id") or ""), str(c.get("section") or ""), str(c.get("scheduled_date") or ""))
-        base = base_by_key.get(key) or str(c.get("test_url") or "")
-        item_id = str(c.get("id") or "")
-        url = planner_schedule.with_pi(base, item_id) if base and item_id else base
-        pairs.append((c, url))
-
-    sem = asyncio.Semaphore(8)
-
-    async def update_one(row: dict, url: str) -> dict:
-        item_id = str(row.get("id") or "")
-        if not item_id or url == str(row.get("test_url") or ""):
-            return {**row, "test_url": url}
-        try:
-            async with sem:
-                updated = await db.update("planner_items", {"id": f"eq.{item_id}"}, {"test_url": url})
-            return updated[0] if updated else {**row, "test_url": url}
-        except Exception:
-            return {**row, "test_url": url}
-
-    return list(await asyncio.gather(*(update_one(c, url) for c, url in pairs)))
 
 
 @router.post("/plans/add-mocks")
@@ -819,8 +758,7 @@ async def add_mocks(body: AddMocksReq, user: AuthUser = Depends(require_user)) -
         scheduled=list(zip(dates, picked)),
         run_mode=body.runMode or "cbt",
     )
-    created, skipped = await _insert_mock_rows(new_rows)
-    final = await _attach_plan_item_urls(created, new_rows)
+    final, skipped = await _insert_mock_rows(new_rows)
     return {
         "items": [_item_out(r) for r in final],
         "skipped": skipped,
@@ -926,8 +864,7 @@ async def add_selected_mocks(body: AddSelectedMocksReq, user: AuthUser = Depends
         }
         for sched_d, e in zip(dates, picked)
     ]
-    created, insert_skipped = await _insert_mock_rows(new_rows)
-    final = await _attach_plan_item_urls(created, new_rows)
+    final, insert_skipped = await _insert_mock_rows(new_rows)
     return {
         "items": [_item_out(r) for r in final],
         "skipped": skipped + insert_skipped,

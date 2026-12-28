@@ -18,8 +18,13 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  // Leave caller-managed cancellation and long-running AI/stream requests alone.
+  const timeout = !init.signal && (!init.method || init.method.toUpperCase()==="GET")
+    && !/^\/?(ai|courses|builder)\//.test(path) && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.timeout(25000) : undefined;
   const res = await fetch(`${API_BASE}${path.startsWith("/") ? path : `/${path}`}`, {
     ...init,
+    signal: init.signal ?? timeout,
     headers,
   });
   updatePassesFromHeader(res.headers.get("X-SP-Access"));

@@ -147,6 +147,7 @@ class SupabaseClient:
         payload: dict[str, Any] | list[dict[str, Any]],
         upsert: bool = False,
         ignore_duplicates: bool = False,
+        on_conflict: str | None = None,
     ) -> list[dict[str, Any]]:
         prefer = "return=representation"
         if ignore_duplicates:
@@ -154,7 +155,8 @@ class SupabaseClient:
         elif upsert:
             prefer = "resolution=merge-duplicates,return=representation"
         client = await self.get_client()
-        res = await client.post(self._rest_url(table), headers=self._headers(prefer), json=payload)
+        res = await client.post(self._rest_url(table), headers=self._headers(prefer), json=payload,
+                                params={"on_conflict": on_conflict} if on_conflict else None)
         res.raise_for_status()
         return res.json()
 

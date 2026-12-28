@@ -12,6 +12,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from app.core import ai_vault
 from app.core.static_catalog import read_flags
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
@@ -370,6 +371,18 @@ def _resolve_provider(req: AiChatRequest) -> tuple[bool, str, list[tuple[str, st
     return False, "https://text.pollinations.ai/openai", [("", "")], "openai-fast", "Pollinations AI (Free)", True, False
 
 
+async def _account_chat(req, user):
+    if req.provider:
+        p = req.provider
+        resolved = await ai_vault.resolve(user.id, p, _candidate_key_pairs(p.apiKey, p.apiKeys, p.accountIds))
+        if resolved is not p:
+            # Never modify the caller's provider. Streaming course requests reuse it.
+            from copy import copy
+            req = copy(req)
+            req.provider = resolved
+    return req
+
+
 async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIterator[str]:
     """Yield SSE `data: ...` lines streaming tokens when supported, with multi-key failover."""
     await enforce_rate_limit(
@@ -387,6 +400,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
     except Exception:
         pass
 
+    req = await _account_chat(req, user)
     is_horde, base_url, key_pairs, model, prov_label, append_chat, pin_dns = _resolve_provider(req)
     if is_horde:
         try:
@@ -424,8 +438,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
         try:
             async with client.stream("POST", pin_endpoint, headers=headers, json=payload, timeout=55.0, extensions=pin_ext) as res:
                 if res.status_code >= 400:
-                    raw_err = await res.aread()
-                    last_err = f"{prov_label} ({res.status_code}): {raw_err.decode('utf-8', errors='replace')[:180]}"
+                    last_err = f"{prov_label} returned HTTP {res.status_code}."
                     continue
 
                 ctype = (res.headers.get("content-type") or "").lower()
@@ -532,13 +545,7 @@ async def _ai_chat_impl(req: AiChatRequest):
             continue
 
         if res.status_code >= 400:
-            detail = res.text[:240]
-            try:
-                err_json = res.json()
-                detail = err_json.get("error", {}).get("message") or err_json.get("detail") or detail
-            except Exception:
-                pass
-            last_exc = HTTPException(status_code=502, detail=f"{prov_label} ({res.status_code}): {detail}")
+            last_exc = HTTPException(status_code=502, detail=f"{prov_label} returned HTTP {res.status_code}.")
             continue
 
         data = json.loads(res.content.decode("utf-8", errors="replace"))
@@ -567,7 +574,7 @@ async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
         window_sec=60.0,
         detail="Too many AI requests. Please wait a moment and try again.",
     )
-    return await _ai_chat_impl(req)
+    return await _ai_chat_impl(await _account_chat(req, user))
 
 
 @router.post("/models")
@@ -579,7 +586,9 @@ async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(re
         window_sec=60.0,
         detail="Too many model lookup requests. Please wait a moment.",
     )
+    req = await ai_vault.resolve(user.id, req, _candidate_key_pairs(req.apiKey, req.apiKeys, req.accountIds))
     base_url = _validate_public_https(req.baseUrl)
+    base_url = re.sub(r"/(chat/completions|responses|messages)$", "", base_url, flags=re.I)
     client = await db.get_client()
     last_status = 502
     last_err = "Failed to contact provider"
@@ -660,18 +669,10 @@ async def list_provider_models(req: AiModelsRequest, user: AuthUser = Depends(re
 
 @router.get("/config")
 async def get_user_ai_config(user: AuthUser = Depends(require_user)):
-    try:
-        rows, _ = await db.select(
-            "user_ai_configs",
-            select="config,updated_at",
-            filters={"user_id": f"eq.{user.id}"},
-            limit=1,
-        )
-    except Exception:
+    row = await ai_vault.read_config(user.id)
+    if not row:
         return {"ok": True, "config": None}
-    if not rows:
-        return {"ok": True, "config": None}
-    return {"ok": True, "config": rows[0].get("config") or None, "updatedAt": rows[0].get("updated_at")}
+    return {"ok": True, "config": ai_vault.public_config(row["config"]), "updatedAt": row["updated_at"]}
 
 
 @router.put("/config")
@@ -703,6 +704,9 @@ async def save_user_ai_config(body: AiConfigPayload, user: AuthUser = Depends(re
         "autoFallback": bool(body.autoFallback),
         "providers": clean_providers,
     }
+    existing = await ai_vault.fetch_config(user.id)
+    previous = (existing or {}).get("config", {}).get("vault", {})
+    clean_cfg = ai_vault.protect(user.id, clean_cfg, previous)
     now_iso = datetime.now(timezone.utc).isoformat()
     client = await db.get_client()
     res = await client.post(
@@ -712,7 +716,7 @@ async def save_user_ai_config(body: AiConfigPayload, user: AuthUser = Depends(re
         json={"user_id": user.id, "config": clean_cfg, "updated_at": now_iso},
     )
     res.raise_for_status()
-    return {"ok": True, "config": clean_cfg, "updatedAt": now_iso}
+    return {"ok": True, "config": ai_vault.public_config(clean_cfg), "updatedAt": now_iso}
 
 
 @router.get("/related-pyqs")

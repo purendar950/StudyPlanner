@@ -957,3 +957,11 @@ html:not(.dark-mode) .spca-seg button.on {
   .spca-rcard {overflow-wrap:anywhere}
   .spca-searchbar input {font-size:16px}
 }
+
+.ca-month-wait { padding: 16px; color: var(--muted); }
+.ca-month-wait i { display:block; margin:12px 0; height:64px; border-radius:12px; background:currentColor; opacity:.11; }
+@media (prefers-reduced-motion:no-preference) {
+  .ca-month-wait i { animation: ca-pulse 1.3s ease-in-out infinite alternate; }
+  @keyframes ca-pulse { to { opacity:.21 } }
+}
+.spca-result-nav { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:12px; margin:16px 0; }

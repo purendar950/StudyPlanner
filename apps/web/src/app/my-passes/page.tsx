@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -110,6 +110,7 @@ export default function MyPassesPage() {
   const [utrInput, setUtrInput] = useState<string>("");
   const [noteInput, setNoteInput] = useState<string>("");
   const [proofFile, setProofFile] = useState<File | null>(null);
+  const submission = useRef<{payload:string; file:File|null; key:string} | null>(null);
   const [submitBusy, setSubmitBusy] = useState(false);
   const [submitBanner, setSubmitBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -313,6 +314,11 @@ export default function MyPassesPage() {
       if (proofFile) {
         fd.append("file", proofFile);
       }
+      const payload = JSON.stringify([profile.id, selectedPlan.id, cleanUtr, effectiveQuote.couponCode, noteInput.trim()]);
+      if (submission.current?.payload !== payload || submission.current.file !== proofFile) {
+        submission.current = {payload, file:proofFile, key:crypto.randomUUID()};
+      }
+      fd.append("submissionKey", submission.current.key);
       const res = await apiJson<{ ok: boolean; order: BillingOrder }>("/billing/upi/submit", {
         method: "POST",
         body: fd,
@@ -321,6 +327,7 @@ export default function MyPassesPage() {
         kind: "ok",
         text: `Order ${res.order.order_id} submitted! Admin will verify UTR ${res.order.utr} and activate your pass shortly.`,
       });
+      submission.current = null;
       setUtrInput("");
       setNoteInput("");
       setProofFile(null);

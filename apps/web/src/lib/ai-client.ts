@@ -284,9 +284,14 @@ function sanitizeConfigStore(cfg: Partial<AiConfigStore>): AiConfigStore {
   };
 }
 
+// Keep pending credentials only for this tab. Persist server-issued references only.
+let pending: { owner?: string; config: AiConfigStore } | null = null;
+const isStoredKey = (key: string) => /^spref_[a-f0-9]{32}$/.test(key);
+
 export function loadAiConfig(): AiConfigStore {
   if (typeof window === "undefined") return { activeId: "pollinations", autoFallback: true, providers: [] };
   try {
+    if (pending && pending.owner === getLocalProfile()?.id) return sanitizeConfigStore(pending.config);
     const raw = localStorage.getItem(AI_CFG_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AiConfigStore & { owner?: string };
@@ -307,10 +312,15 @@ export async function saveAiConfigToAccount(cfg: AiConfigStore): Promise<{ ok: b
   }
   const clean = sanitizeConfigStore(cfg);
   try {
-    await apiJson<{ ok: boolean; config?: AiConfigStore }>("/ai/config", {
+    const revision = configRevision;
+    const owner = getLocalProfile()?.id;
+    const result = await apiJson<{ ok: boolean; config?: AiConfigStore }>("/ai/config", {
       method: "PUT",
       body: JSON.stringify(clean),
     });
+    if (result?.config && revision === configRevision && owner === getLocalProfile()?.id) {
+      writeLocalAiConfig(result.config);
+    }
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Could not sync AI settings" };
@@ -336,49 +346,14 @@ export async function syncAiConfigFromAccount(): Promise<AiConfigStore | null> {
       return local;
     }
 
-    // Merge remote + any unsynced local providers/keys by id (remote wins scalar prefs; keys unioned)
-    const byId = new Map<string, AiProviderEntry>();
-    for (const p of remote.providers) byId.set(p.id, p);
-    let localHadExtras = false;
-    for (const lp of local.providers) {
-      const existing = byId.get(lp.id);
-      if (!existing) {
-        byId.set(lp.id, lp);
-        localHadExtras = true;
-      } else {
-        const acctByKey = new Map<string, string>();
-        for (const pair of providerKeyAccountPairs(lp)) {
-          if (pair.key && pair.accountId) acctByKey.set(pair.key, pair.accountId);
-        }
-        for (const pair of providerKeyAccountPairs(existing)) {
-          if (pair.key && pair.accountId) acctByKey.set(pair.key, pair.accountId);
-        }
-        const mergedKeys = normalizeApiKeys(existing.apiKey, [
-          ...(existing.apiKeys || []),
-          lp.apiKey,
-          ...(lp.apiKeys || []),
-        ]);
-        const mergedAccounts = mergedKeys.map((k) => acctByKey.get(k) || "");
-        const prevAccts = existing.accountIds || [];
-        const acctsChanged = mergedAccounts.some((a, i) => a !== (prevAccts[i] || ""));
-        if (mergedKeys.length > (existing.apiKeys?.length || 0) || acctsChanged) {
-          localHadExtras = true;
-          byId.set(lp.id, { ...existing, apiKey: mergedKeys[0] || "", apiKeys: mergedKeys, accountIds: mergedAccounts });
-        }
-      }
-    }
-
-    const merged: AiConfigStore = sanitizeConfigStore({
-      activeId: remote.activeId,
-      autoFallback: remote.autoFallback,
-      providers: Array.from(byId.values()),
-    });
-
+    // Server references are authoritative. Never merge a stale key into a
+    // provider whose URL or owner may have changed on another device.
+    const extras = local.providers.filter(p => !remote.providers.some(r=>r.id===p.id)
+      && providerApiKeys(p).some(k=>!isStoredKey(k)));
+    const merged = {...remote, providers: [...remote.providers, ...extras]};
     writeLocalAiConfig(merged);
-    if (localHadExtras) {
-      void saveAiConfigToAccount(merged);
-    }
-    return merged;
+    if (extras.length) await saveAiConfigToAccount(merged);
+    return loadAiConfig();
   } catch {
     return null;
   }
@@ -389,7 +364,10 @@ function writeLocalAiConfig(cfg: AiConfigStore): void {
   try {
     const clean = sanitizeConfigStore(cfg);
     configRevision++;
-    localStorage.setItem(AI_CFG_KEY, JSON.stringify({ ...clean, owner: getLocalProfile()?.id }));
+    const owner = getLocalProfile()?.id;
+    const hasRaw = clean.providers.some(p=>providerApiKeys(p).some(k=>!isStoredKey(k)));
+    pending = hasRaw ? {owner, config:clean} : null;
+    if (!hasRaw) localStorage.setItem(AI_CFG_KEY, JSON.stringify({ ...clean, owner }));
     window.dispatchEvent(new Event("spAiConfigUpdated"));
   } catch {}
 }
@@ -398,6 +376,7 @@ export function clearLocalAiConfig(): void {
   if (typeof window === "undefined") return;
   if (_cloudSyncTimer !== null) window.clearTimeout(_cloudSyncTimer);
   _cloudSyncTimer = null;
+  pending = null;
   configRevision++;
   try {
     localStorage.removeItem(AI_CFG_KEY);
@@ -681,6 +660,12 @@ export async function fetchProviderModelCandidates(
   if (!/^https?:\/\//i.test(root)) throw new Error("Invalid Base URL");
 
   const keys = normalizeApiKeys(apiKey, apiKeys);
+  if (keys.some(isStoredKey)) {
+    const result = await apiJson<{ models: string[] }>("/ai/models", {
+      method:"POST", body:JSON.stringify({baseUrl, apiKey:keys[0], apiKeys:keys, accountIds}),
+    });
+    return rankAndFilterChatModels(result.models, preferredModel);
+  }
   const keyRing = keys.length ? keys : [""];
   const baseAcct = extractCloudflareAccountId(root);
   let authRejected = false;
@@ -764,6 +749,15 @@ async function singleCustomChatCall(
     temperature: opts?.temperature ?? 0.45,
     max_tokens: opts?.max_tokens ?? 1200,
   };
+  if (isStoredKey(useKey)) {
+    return apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
+      method: "POST", signal: opts?.signal,
+      body: JSON.stringify({...payload,provider: {
+        baseUrl: prov.baseUrl, apiKey: useKey, apiKeys: [useKey], accountIds: effAccountIds,
+        model: modelId, mode: prov.mode || "", appendChat: prov.appendChat !== false,
+      }}),
+    });
+  }
   try {
     const resp = await fetch(endpoint, {
       method: "POST",

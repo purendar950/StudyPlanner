@@ -301,9 +301,10 @@ export function AiSettingsModal({
     if (getLocalProfile()) {
       setSyncNote("Saving to account…");
       const res = await saveAiConfigToAccount(nextCfg);
-      setSyncNote(res.ok ? "Saved to your account ✓" : `Saved locally (${res.error || "sync retry later"})`);
+      if (res.ok) setCfg(loadAiConfig());
+      setSyncNote(res.ok ? "Saved to your account ✓" : `Not synced · ${res.error || "Please retry before closing this tab."}`);
     } else {
-      setSyncNote("Saved on device (sign in to sync to account)");
+      setSyncNote("Keys are temporary in this tab. Sign in to save them.");
     }
   };
 
@@ -804,7 +805,8 @@ export function AiSettingsModal({
                   </span>
                   <input
                     type={showKeyIdx[idx] ? "text" : "password"}
-                    value={kVal}
+                    value={kVal.startsWith("spref_") ? "" : kVal}
+                    autoComplete="off"
                     onChange={(e) => {
                       const val = e.target.value;
                       if (/[\r\n,]/.test(val)) {
@@ -823,7 +825,7 @@ export function AiSettingsModal({
                       cur[idx] = val;
                       updateEditorKeysAndAccounts(cur);
                     }}
-                    placeholder={isCf ? `Cloudflare API Token #${idx + 1} (cfut_...)` : idx === 0 ? "Primary key: sk-... / gsk_... / AIza..." : `Backup key #${idx + 1} (for failover)`}
+                    placeholder={kVal.startsWith("spref_") ? "Key saved securely · type to replace" : isCf ? `Cloudflare API Token #${idx + 1} (cfut_...)` : idx === 0 ? "Primary key: sk-... / gsk_... / AIza..." : `Backup key #${idx + 1} (for failover)`}
                     style={{ flex: 1, minWidth: 0, width: "100%", boxSizing: "border-box", padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface-2)", color: "var(--text)" }}
                   />
                   <button

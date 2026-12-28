@@ -1,5 +1,7 @@
 from collections import OrderedDict, deque
 import time
+import hashlib
+import os
 
 from fastapi import HTTPException
 
@@ -33,7 +35,7 @@ async def _redis_incr_window(key: str, window_sec: int) -> int | None:
         if isinstance(arr, list) and arr and isinstance(arr[0], dict):
             return int(arr[0].get("result") or 0)
     except Exception as exc:
-        logger.warning("Upstash rate_limit fallback to memory: %s", exc)
+        logger.warning("Rate limit backend unavailable (%s)", type(exc).__name__)
     return None
 
 
@@ -77,6 +79,26 @@ async def _redis_has_mark(key: str) -> bool | None:
         return None
 
 
+_SHARED = {"login_ip", "login_id", "reset_ip", "reset_id", "upi_submit", "coupon_check",
+           "ai_chat", "ai_models", "ai_cfg_save"}
+
+
+async def _shared_hits(key: str, seconds: int) -> int | None:
+    """A single atomic Postgres call for expensive operations across instances."""
+    try:
+        client = await db.get_client()
+        response = await client.post(
+            db._rest_url("rpc/sp_hit_window"), headers=db._headers(),
+            json={"p_key": hashlib.sha256(key.encode()).hexdigest(), "p_seconds": seconds},
+            timeout=2.0,
+        )
+        response.raise_for_status()
+        return int(response.json())
+    except Exception as exc:
+        logger.warning("Shared counter unavailable, using local window (%s)", type(exc).__name__)
+        return None
+
+
 async def enforce_rate_limit(
     bucket: str,
     key: str,
@@ -84,9 +106,11 @@ async def enforce_rate_limit(
     window_sec: float,
     detail: str = "Too many requests. Please slow down and try again.",
 ) -> None:
-    """Enforce rate limits via Upstash Redis when configured, else per-process sliding window."""
+    """Use Upstash if configured, otherwise share sensitive limits through Postgres."""
     full_key = f"rl:{bucket}:{key}"
     redis_count = await _redis_incr_window(full_key, int(window_sec))
+    if redis_count is None and bucket in _SHARED and (os.getenv("VERCEL_ENV") == "production" or get_settings().app_env.lower() in {"production", "prod"}):
+        redis_count = await _shared_hits(full_key, int(window_sec))
     if redis_count is not None:
         if redis_count > limit:
             raise HTTPException(status_code=429, detail=detail)

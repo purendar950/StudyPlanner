@@ -99,15 +99,16 @@ def lookup(path, user, req):
                 break
     rows = []
     with closing(bank_search.connect(path)) as conn:
-        sql = "SELECT rowid,kind,access,title,url FROM resources WHERE " + " AND ".join(filters)
-        for rid,kind,access,title,url in conn.execute(sql,args):
+        columns = "rowid,kind,access,title,url" + (",excerpt" if req.exact and not news else "")
+        sql = "SELECT " + columns + " FROM resources WHERE " + " AND ".join(filters)
+        for rid,kind,access,title,url,*extra in conn.execute(sql,args):
             if news:
                 day = news.match(url)
                 if day:
                     rows.append((day,rid,kind,access,title.replace(" · ", " edition · ", 1),url))
                 continue
             if req.exact:
-                body = conn.execute("SELECT excerpt FROM resources WHERE rowid=?", (rid,)).fetchone()[0]
+                body = extra[0]
                 if phrase not in _clean(title + " " + zlib.decompress(body).decode()):
                     continue
             rank = 0 if _clean(title)==phrase else 1 if phrase in _clean(title) else 2
@@ -126,8 +127,13 @@ def lookup(path, user, req):
                 # without downloading every page or duplicating search in the browser.
                 result["news"]["articleIds"] = [parse_qs(urlsplit(row[-1]).query)["article"][0] for row in rows]
         hits = []
+        ids = [row[1] for row in result["items"]]
+        placeholders = ",".join("?" for _ in ids)
+        excerpts = dict(conn.execute(
+            f"SELECT rowid,excerpt FROM resources WHERE rowid IN ({placeholders})", ids
+        )) if ids else {}
         for _,rid,kind,access,title,url in result["items"]:
-            body = conn.execute("SELECT excerpt FROM resources WHERE rowid=?", (rid,)).fetchone()[0]
+            body = excerpts[rid]
             if access=="railway" or (access=="maths" and "ssc" not in scopes):
                 url += "?board=railway"
             if kind=="formula":

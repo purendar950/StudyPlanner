@@ -10,7 +10,10 @@ keep working unchanged.
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import uuid4, UUID
+import hashlib
+import json
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 import httpx
@@ -23,6 +26,8 @@ from app.core.security import AuthUser, require_user
 from app.core.security import invalidate_user_cache  # noqa: F401  (patch target / billing_admin access)
 from app.core.supabase_db import db
 from app.services.billing_store import (
+    _pg_row_to_order,
+    PAYMENTS_EXTENDED_SELECT,
     config_lock,  # noqa: F401  (accessed as billing.config_lock by billing_admin)
     effective_coupon_used_count,
     ensure_plan_in_supabase,
@@ -132,6 +137,16 @@ async def apply_coupon(body: ApplyCouponReq, user: AuthUser = Depends(require_us
     return {"ok": True, "planId": plan["id"], **quote}
 
 
+async def _submission_replay(user_id: str, key: str, fingerprint: str):
+    rows, _ = await db.select("payments", select=PAYMENTS_EXTENDED_SELECT + ",submission_hash",
+                              filters={"user_id": db.eq_(user_id), "submission_key": db.eq_(key)}, limit=1)
+    if not rows:
+        return None
+    if rows[0]["submission_hash"] != fingerprint:
+        raise HTTPException(409, "Payment details changed. Start a new submission.")
+    return {"ok": True, "order": _pg_row_to_order(rows[0], True), "replayed": True}
+
+
 @router.post("/upi/submit")
 async def submit_upi_payment(
     planId: str = Form(...),
@@ -139,6 +154,7 @@ async def submit_upi_payment(
     couponCode: str = Form(""),
     note: str = Form(""),
     file: UploadFile | None = File(default=None),
+    submissionKey: Annotated[UUID | None, Form()] = None,
     user: AuthUser = Depends(require_user),
 ):
     await enforce_rate_limit(
@@ -150,6 +166,33 @@ async def submit_upi_payment(
     )
 
     clean_utr = normalize_utr(utr)
+    now_dt = datetime.now(timezone.utc)
+    now_iso = now_dt.isoformat()
+    order_id = f"SP-{now_dt.strftime('%Y%m%d')}-{uuid4().hex[:6].upper()}"
+
+    proof_raw: bytes | None = None
+    proof_ct = ""
+    proof_key = ""
+    if file is not None and file.filename:
+        if file.content_type not in ("image/jpeg", "image/png", "image/webp"):
+            raise HTTPException(status_code=400, detail="Payment screenshot must be JPG, PNG, or WebP.")
+        proof_raw = await file.read(MAX_PROOF_BYTES + 1)
+        if len(proof_raw) > MAX_PROOF_BYTES:
+            raise HTTPException(status_code=400, detail="Screenshot image must be <= 5 MB.")
+        proof_ct = str(file.content_type)
+        ext = "png" if proof_ct == "image/png" else ("webp" if proof_ct == "image/webp" else "jpg")
+        proof_key = f"billing/proofs/{user.id}/{order_id}.{ext}"
+
+    submission = {}
+    if submissionKey:
+        fingerprint = hashlib.sha256(json.dumps([
+            planId, clean_utr, couponCode.strip().upper(), note.strip()[:240],
+            proof_ct, hashlib.sha256(proof_raw or b"").hexdigest()
+        ]).encode()).hexdigest()
+        submission = {"submission_key": str(submissionKey), "submission_hash": fingerprint}
+        replay = await _submission_replay(user.id, str(submissionKey), fingerprint)
+        if replay:
+            return replay
     cfg = await load_billing_config(fresh=True)
     plan = next((p for p in cfg["plans"] if p.get("id") == planId and p.get("is_active", True)), None)
     if not plan:
@@ -166,25 +209,12 @@ async def submit_upi_payment(
 
     quote = evaluate_plan_coupon(plan, coupon)
 
-    now_dt = datetime.now(timezone.utc)
-    now_iso = now_dt.isoformat()
-    order_id = f"SP-{now_dt.strftime('%Y%m%d')}-{uuid4().hex[:6].upper()}"
-
-    proof_raw: bytes | None = None
-    proof_ct = ""
-    proof_key = ""
-    if file is not None and file.filename:
-        if file.content_type not in ("image/jpeg", "image/png", "image/webp"):
-            raise HTTPException(status_code=400, detail="Payment screenshot must be JPG, PNG, or WebP.")
-        proof_raw = await file.read()
-        if len(proof_raw) > MAX_PROOF_BYTES:
-            raise HTTPException(status_code=400, detail="Screenshot image must be <= 5 MB.")
-        proof_ct = str(file.content_type)
-        ext = "png" if proof_ct == "image/png" else ("webp" if proof_ct == "image/webp" else "jpg")
-        proof_key = f"billing/proofs/{user.id}/{order_id}.{ext}"
-
     async with orders_lock:
         if await pg_find_active_utr(clean_utr):
+            if submissionKey:
+                replay = await _submission_replay(user.id, str(submissionKey), fingerprint)
+                if replay:
+                    return replay
             raise HTTPException(status_code=409, detail="This UTR / Transaction Reference ID has already been submitted.")
 
         orders = await load_orders_index(fresh=True)
@@ -242,6 +272,7 @@ async def submit_upi_payment(
             inserted = await db.insert(
                 "payments",
                 {
+                    **submission,
                     "user_id": user.id,
                     "plan_id": plan["id"],
                     "order_id": order_id,
@@ -257,12 +288,16 @@ async def submit_upi_payment(
             )
         except httpx.HTTPStatusError as exc:
             if is_pg_unique_violation(exc):
+                if submissionKey:
+                    replay = await _submission_replay(user.id, str(submissionKey), fingerprint)
+                    if replay:
+                        return replay
                 raise HTTPException(status_code=409, detail="This UTR / Transaction Reference ID has already been submitted.") from exc
             # Fall back only when the extended columns are missing. Any other error must not
             # store a payment without its UTR.
             resp = exc.response
             body_txt = (resp.text or "") if resp is not None else ""
-            if resp is None or resp.status_code != 400 or not ("PGRST204" in body_txt or "42703" in body_txt):
+            if submissionKey or resp is None or resp.status_code != 400 or not ("PGRST204" in body_txt or "42703" in body_txt):
                 logger.error("UPI payment insert failed for %s: %s", order_id, exc)
                 raise HTTPException(status_code=503, detail="Could not record the payment. Please try again.") from exc
             inserted = await db.insert(
@@ -301,10 +336,9 @@ async def submit_upi_payment(
 
 @router.get("/my-orders")
 async def list_my_upi_orders(user: AuthUser = Depends(require_user)):
-    orders = await load_orders_index(fresh=True)
-    mine = [o for o in orders.values() if o.get("user_id") == user.id]
-    mine.sort(key=lambda x: str(x.get("created_at") or ""), reverse=True)
-    return {"ok": True, "orders": mine[:50]}
+    rows, _ = await db.select("payments", select=PAYMENTS_EXTENDED_SELECT,
+                              filters={"user_id": db.eq_(user.id)}, order="created_at.desc,id.desc", limit=50)
+    return {"ok": True, "orders": [_pg_row_to_order(row, True) for row in rows]}
 
 
 @router.delete("/my-orders/{order_id}")

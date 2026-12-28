@@ -195,21 +195,22 @@ class FakeDB:
             rows = rows[: int(limit)]
         return rows, None
 
-    async def insert(self, table, payload, upsert=False):
+    async def insert(self, table, payload, upsert=False, ignore_duplicates=False, on_conflict=None):
         rows = payload if isinstance(payload, list) else [payload]
         if table == "planner_items":
             self.inserted_batches.append(len(rows))
+            cols = ("plan_id", "quiz_id", "section", "scheduled_date")
+            seen = {tuple(rec.get(k, "") for k in cols) for rec in self.tables["planner_items"]}
+            accepted = []
             for row in rows:
-                key = (row["plan_id"], row["quiz_id"], row.get("section", ""), row["scheduled_date"])
-                for existing in self.tables["planner_items"]:
-                    ex_key = (
-                        existing["plan_id"], existing["quiz_id"],
-                        existing.get("section", ""), existing["scheduled_date"],
-                    )
-                    if ex_key == key:
-                        raise _http_409()
-                if row["quiz_id"] in self.conflict_quiz:
+                key = tuple(row.get(k, "") for k in cols)
+                if key in seen or row["quiz_id"] in self.conflict_quiz:
+                    if ignore_duplicates and on_conflict == ",".join(cols):
+                        continue
                     raise _http_409()
+                seen.add(key)
+                accepted.append(row)
+            rows = accepted
         out = []
         for row in rows:
             self._seq += 1
@@ -566,7 +567,7 @@ class AddMocksEndpointTests(unittest.TestCase):
         self.assertEqual(len(result["skipped"]), 1)
         self.assertEqual(result["skipped"][0]["reason"], "duplicate on this date")
         self.assertEqual(result["skipped"][0]["id"], "CGL-2026-F1")
-        self.assertEqual(fake_db.inserted_batches, [2, 1, 1])
+        self.assertEqual(fake_db.inserted_batches, [2])
 
     def test_add_mocks_validates_inputs_and_plan_ownership(self):
         async def run():

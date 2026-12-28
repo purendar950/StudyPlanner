@@ -1,3 +1,4 @@
+import { archivePlan } from "@/components/current-affairs/archive-plan";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BLACKBOOK, editionCutoff, newsMonths } from "@/components/current-affairs/blackbook-links";
@@ -50,7 +51,7 @@ export default async function MonthPage({ params, searchParams }: Props) {
   const { read, mode } = await searchParams;
   const selected = typeof read === "string" ? byId.get(read) : undefined;
   if (selected || mode === "oneliner") {
-    return <MonthlyCurrentAffairsClient key={selected?.id ?? "lines"} initialMonth={month}
+    return <MonthlyCurrentAffairsClient plan={archivePlan(month)} key={selected?.id ?? "lines"} initialMonth={month}
       initialTopic={selected?.topic} initialIndex={selected?.index}
       initialMode={selected ? "detailed" : "oneliner"} />;
   }

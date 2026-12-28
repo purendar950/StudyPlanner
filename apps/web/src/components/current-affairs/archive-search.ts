@@ -32,16 +32,20 @@ export function archiveFilter(raw: string) {
   const keywords = tokens.filter(t=>!calendar.has(t) && !years.includes(t) && t!=="&");
   const start = (years[0] || "0000")+"-"+String(bounds[0] || 1).padStart(2,"0");
   const end = (years.at(-1) || "9999")+"-"+String(bounds.at(-1) || 12).padStart(2,"0");
-  return (entry:SearchEntry) => {
-    const iso = entry.dates.isoNews.slice(0,7);
-    if (meta && meta.slug!==entry.topicSlug) return false;
+  const includesMonth = (iso:string) => {
     if (iso<start || iso>end || (explicit && !bounds.includes(Number(iso.slice(5))))) return false;
     if (!years.length && bounds.length) {
       const m = Number(iso.slice(5));
       if (m<bounds[0] || m>bounds[bounds.length-1]) return false;
     }
+    return true;
+  };
+  const predicate = (entry:SearchEntry) => {
+    if (meta && meta.slug!==entry.topicSlug) return false;
+    if (!includesMonth(entry.dates.isoNews.slice(0,7))) return false;
     if (!keywords.length) return true;
     const text = (entry.item.summary+" "+entry.topic.name).toLowerCase();
     return keywords.every(word=>text.includes(word));
   };
+  return Object.assign(predicate,{includesMonth});
 }

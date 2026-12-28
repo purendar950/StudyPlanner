@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import {archivePlan} from "../current-affairs/archive-plan";
+import {archive as allMonths} from "@/data/current-affairs/archive";
+const plan = {...archivePlan(),seed:allMonths};
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { CurrentAffairsHubClient } from "../current-affairs/CurrentAffairsHubClient";
@@ -9,7 +12,7 @@ afterEach(cleanup);
 
 it("opens a dated edition, checks answers, switches modes and navigates", () => {
   history.replaceState(null, "", "?date=2026-12-09");
-  render(<CurrentAffairsHubClient />);
+  render(<CurrentAffairsHubClient plan={plan} />);
   expect(screen.getByText("1/11 read")).toBeTruthy();
   fireEvent.click(screen.getByText("UNCLOS"));
   expect(screen.getByText("Correct!")).toBeTruthy();
@@ -46,7 +49,7 @@ it("provides four distinct options and one answer per update", () => {
 
 it("keeps the full edition on day changes and opens the selected article from the sidebar", () => {
   history.replaceState(null, "", "?date=2026-12-09&mode=oneliner");
-  render(<CurrentAffairsHubClient />);
+  render(<CurrentAffairsHubClient plan={plan} />);
   expect(screen.getByText("0/11 read")).toBeTruthy();
   fireEvent.keyDown(window, { key: "ArrowLeft" });
   expect(screen.getByText("One-liners · 08 Dec 2026 edition")).toBeTruthy();
@@ -65,7 +68,7 @@ it("keeps the full edition on day changes and opens the selected article from th
 
 it("finishes the date-specific quiz and returns to the one-liner list", () => {
   history.replaceState(null, "", "?date=2026-12-09&mode=oneliner");
-  render(<CurrentAffairsHubClient />);
+  render(<CurrentAffairsHubClient plan={plan} />);
   const launchers = screen.getAllByText("Take the 9 Dec quiz · 15 Q");
   expect(launchers.length).toBe(2);
   fireEvent.click(launchers[0]);
@@ -83,7 +86,7 @@ it("finishes the date-specific quiz and returns to the one-liner list", () => {
 
 it.each([dates[0], dates[dates.length - 1]])("stops at the archive boundary %s", date => {
   history.replaceState(null, "", "?date=" + date + "&mode=oneliner");
-  render(<CurrentAffairsHubClient />);
+  render(<CurrentAffairsHubClient plan={plan} />);
   const first = date === dates[0];
   const button = screen.getByText(first ? "‹ Previous day" : "Next day ›") as HTMLButtonElement;
   expect(button.disabled).toBe(true);

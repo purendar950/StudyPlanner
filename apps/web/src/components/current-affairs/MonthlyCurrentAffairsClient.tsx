@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { BLACKBOOK, newsMonths } from "./blackbook-links";
 import { useEditionCutoff } from "./useEditionCutoff";
-import { archive } from "@/data/current-affairs/archive";
+import type { ArchivePlan } from "./archive-plan";
+import { MonthStatus, useMonths } from "./month-cache";
 import { CurrentAffairsDateStrip, type EditionDay } from "./CurrentAffairsDateStrip";
 import {
   DEFAULT_STYLE,
@@ -52,10 +53,6 @@ type FlatItem = {
   headline: string;
 };
 
-const MONTH_CATALOG = archive.map(({ key, iso, data }) => ({
-  key, iso, data: data as RawMonthData, label: data.month, total: data.total,
-}));
-
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function buildFlatMonth(monthKey: string, data?: RawMonthData): {
@@ -100,6 +97,7 @@ function pickPdfButton(pdfs: RawMonthPdf[] | undefined, lang: "English" | "ह�
 }
 
 export function MonthlyCurrentAffairsClient({
+  plan,
   embedded = false,
   initialMonth,
   initialQuery = "",
@@ -108,6 +106,7 @@ export function MonthlyCurrentAffairsClient({
   initialMode = "detailed",
   initialView = "hub",
 }: {
+  plan: ArchivePlan;
   embedded?: boolean;
   initialMonth?: string;
   initialQuery?: string;
@@ -116,11 +115,12 @@ export function MonthlyCurrentAffairsClient({
   initialMode?: ReadMode;
   initialView?: "hub" | "month";
 }) {
+  const MONTH_CATALOG = plan.calendar;
   const cutoff = useEditionCutoff();
   const months = useMemo(() => {
-    const latest = archive[0].iso + "-02";
-    return newsMonths(archive[archive.length - 1].iso, cutoff > latest ? cutoff : latest);
-  }, [cutoff]);
+    const latest = MONTH_CATALOG[0].iso + "-02";
+    return newsMonths(MONTH_CATALOG[MONTH_CATALOG.length - 1].iso, cutoff > latest ? cutoff : latest);
+  }, [cutoff, MONTH_CATALOG]);
   const [view, setView] = useState<ViewMode>(initialMonth ? "month" : initialView);
   const [monthKey, setMonthKey] = useState<string>(initialMonth || MONTH_CATALOG[0].key);
   const [activeTopicSlug, setActiveTopicSlug] = useState<string>(normalizeTopicSlug(initialTopic));
@@ -175,17 +175,18 @@ export function MonthlyCurrentAffairsClient({
     window.setTimeout(() => setToastMsg((cur) => (cur === msg ? "" : cur)), 2200);
   }, []);
 
-  const monthBundles = useMemo(() => {
-    const out: Record<string, ReturnType<typeof buildFlatMonth>> = {};
-    for (const entry of MONTH_CATALOG) {
-      out[entry.key] = buildFlatMonth(entry.key, entry.data);
-    }
-    return out;
-  }, []);
+  const [page,setPage] = useState(0);
+  const matches = useMemo(()=>archiveFilter(searchQuery),[searchQuery]);
+  const needed = searching ? MONTH_CATALOG.filter(m=>matches.includesMonth(m.iso)).map(m=>m.key)
+    : view==="saved" ? savedList.map(s=>s.monthKey) : view==="hub" ? [] : [monthKey];
+  const {archive,loading,failed,retry} = useMonths(plan,needed,searching ? 280 : 0);
+  const monthBundles = useMemo(() => Object.fromEntries(
+    archive.map(m=>[m.key,buildFlatMonth(m.key,m.data)])), [archive]);
+  function chooseMonths(next:string[]|null) { setSelectedMonths(next); setPage(0); }
 
   const currentCatalog = useMemo(
     () => MONTH_CATALOG.find((m) => m.key === monthKey) || MONTH_CATALOG[0],
-    [monthKey]
+    [monthKey, MONTH_CATALOG]
   );
   const currentBundle = monthBundles[currentCatalog.key] || { flat: [], topics: [] };
   const topics = currentBundle.topics;
@@ -212,7 +213,7 @@ export function MonthlyCurrentAffairsClient({
 
   // Viewing an article in Detailed mode marks it read automatically (matches Blackbook viewMonth)
   useEffect(() => {
-    if (!searching && view === "month" && mode === "detailed" && activeEntry) {
+    if (!searching && !loading && view === "month" && mode === "detailed" && activeEntry) {
       markRead(activeEntry.id);
     }
   }, [view, mode, activeEntry, markRead, searching]);
@@ -223,14 +224,14 @@ export function MonthlyCurrentAffairsClient({
       if (!cat) return;
       setMonthKey(key);
       const b = monthBundles[key];
-      if (b?.topics[0]) setActiveTopicSlug(b.topics[0].slug);
+      setActiveTopicSlug(b?.topics[0]?.slug ?? Object.keys(cat.counts)[0] ?? "polity");
       setSelectedIdx(0);
       if (targetMode) setMode(targetMode);
       setView(targetView);
       setPdfMenuMonth(null);
       setGearOpen(false);
     },
-    [monthBundles]
+    [monthBundles, MONTH_CATALOG]
   );
 
   const openEntry = useCallback((entry: FlatItem) => {
@@ -371,21 +372,28 @@ export function MonthlyCurrentAffairsClient({
   }, [currentBundle.flat]);
 
   const searchResults = useMemo(() => {
-    if (!searching) return [];
-    const matches = archiveFilter(searchQuery);
+    if (!searching || loading) return [];
     // Use the news month, not the next day's edition date. Keep all results.
     return [...MONTH_CATALOG].reverse().flatMap(({key,label,iso})=>{
-      const items = monthBundles[key].flat.filter(matches)
+      const items = (monthBundles[key]?.flat ?? []).filter(matches)
         .sort((a,b)=>a.dates.isoNews.localeCompare(b.dates.isoNews));
       return items.length ? [{key,label,iso,items}] : [];
     });
-  }, [searching, searchQuery, monthBundles]);
+  }, [searching, matches, loading, MONTH_CATALOG, monthBundles]);
   const matchCount = searchResults.reduce((n,g)=>n+g.items.length,0);
   // Keep broad searches responsive while typing. "All months" is always available.
   const visibleMonths = selectedMonths ?? (matchCount > 600 ? [searchResults[0].iso] : []);
   const visibleMonth = visibleMonths.length>1 ? "custom" : searchResults.find(g=>g.iso===visibleMonths[0])?.key ?? "all";
   const visibleResults = searchResults.filter(g=>!visibleMonths.length || visibleMonths.includes(g.iso));
   const visibleCount = visibleResults.reduce((total,g)=>total+g.items.length,0);
+  const pageSize=40;
+  const start=Math.min(page, Math.max(0,Math.ceil(visibleCount/pageSize)-1))*pageSize;
+  let offset=0;
+  const pageResults=visibleResults.flatMap(g=>{
+    const rows=g.items.slice(Math.max(0,start-offset), Math.max(0,start+pageSize-offset));
+    offset+=g.items.length;
+    return rows.length ? [{...g,rows}] : [];
+  });
   const searchScope = useMemo(()=>{
     const items = searchResults.flatMap(g=>g.items);
     const section = items[0]?.topicSlug;
@@ -414,8 +422,8 @@ export function MonthlyCurrentAffairsClient({
   const activeTopicMeta = activeTopicBundle ? getTopicMeta(activeTopicBundle.slug) : getTopicMeta("polity");
   const activeTopicIdx = Math.max(1, topics.findIndex((t) => t.slug === activeTopicBundle?.slug) + 1);
 
-  const pdfEn = pickPdfButton(currentCatalog.data?.pdfs, "English");
-  const pdfHi = pickPdfButton(currentCatalog.data?.pdfs, "हिन्दी");
+  const pdfEn = pickPdfButton(currentCatalog.pdfs, "English");
+  const pdfHi = pickPdfButton(currentCatalog.pdfs, "हिन्दी");
 
   return (
     <div className={`spca ${styClasses}`}>
@@ -438,7 +446,7 @@ export function MonthlyCurrentAffairsClient({
             <button
               type="button"
               className={`spca-tab ${view === "hub" || view === "month" || view === "topic" ? "on" : ""}`}
-              onClick={() => {setView("hub");setSearchQuery("");setSelectedMonths(null);}}
+              onClick={() => {setView("hub");setSearchQuery("");chooseMonths(null);}}
             >
               Monthly
             </button>
@@ -491,19 +499,20 @@ export function MonthlyCurrentAffairsClient({
           <input
             type="search"
             value={searchQuery}
-            onChange={(e) => {setSearchQuery(e.target.value);setSelectedMonths(null);}}
+            onChange={(e) => {setSearchQuery(e.target.value);chooseMonths(null);}}
             maxLength={200} placeholder="Search all months, e.g. Sci-Tech 2026 or ISRO…"
             aria-label="Search current affairs updates"
           />
           {searchQuery && (
-            <button type="button" className="spca-btn" onClick={() => {setSearchQuery("");setSelectedMonths(null);}}>
+            <button type="button" className="spca-btn" onClick={() => {setSearchQuery("");chooseMonths(null);}}>
               Clear
             </button>
           )}
         </div>
       )}
 
-      {searching && (
+      {loading && <MonthStatus failed={failed} retry={retry}/>}
+      {searching && !loading && (
         <section className="spca-search-results" aria-label="Archive results">
           <div className="spca-result-heading">
             <div>
@@ -515,18 +524,23 @@ export function MonthlyCurrentAffairsClient({
             {searchResults.length>1 && <select aria-label="Filter results by month" value={visibleMonth}
               onChange={e=>{
                 const group=searchResults.find(g=>g.key===e.target.value);
-                setSelectedMonths(group ? [group.iso] : []);
+                chooseMonths(group ? [group.iso] : []);
               }}>
               {visibleMonth==="custom" && <option value="custom" disabled>{visibleMonths.length} selected months</option>}
               <option value="all">All {searchResults.length} months</option>
               {searchResults.map(g=><option key={g.key} value={g.key}>{g.label} ({g.items.length})</option>)}
             </select>}
           </div>
-          <NewsQuiz key={searchQuery} {...searchScope} selection={visibleMonths} onMonths={setSelectedMonths} expanded/>
-          {visibleResults.map(g=>(
+          <NewsQuiz key={searchQuery} {...searchScope} selection={visibleMonths} onMonths={chooseMonths} expanded/>
+          {visibleCount>pageSize && <nav className="spca-result-nav" aria-label="Search pages">
+            <button className="spca-btn" type="button" disabled={!start} onClick={()=>setPage(p=>p-1)}>Previous</button>
+            <span aria-live="polite">{start+1}–{Math.min(start+pageSize,visibleCount)} of {visibleCount}</span>
+            <button className="spca-btn" type="button" disabled={start+pageSize>=visibleCount} onClick={()=>setPage(p=>p+1)}>Next</button>
+          </nav>}
+          {pageResults.map(g=>(
             <section key={g.key} className="spca-feed" aria-label={g.label}>
               <h3>{g.label} <span>{g.items.length}</span></h3>
-              {g.items.map(entry=>(
+              {g.rows.map(entry=>(
                 <button key={entry.id} type="button" className="spca-row spca-row-btn"
                   onClick={() => {openEntry(entry);setSearchOpen(false);window.scrollTo(0,0);}}>
                   <span className="dt">{entry.dates.shortNews}</span>
@@ -544,7 +558,7 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── HUB VIEW ───────────────────────────── */}
-      {!searching && view === "hub" && (
+      {!searching && !loading && view === "hub" && (
         <div>
           <div className="spca-crumb">
             <b>CA Home</b> › Monthly
@@ -578,9 +592,9 @@ export function MonthlyCurrentAffairsClient({
               );
               const bundle = monthBundles[m.key];
               const mTotal = bundle?.flat.length || m.total;
-              const mRead = bundle ? bundle.flat.filter((e) => readIds.has(e.id)).length : 0;
+              const mRead = [...readIds].filter(id=>id.startsWith(m.key+":")).length;
               const pct = mTotal > 0 && mRead > 0 ? Math.max(2, Math.round((mRead / mTotal) * 100)) : 0;
-              const pdfs = m.data?.pdfs || [];
+              const pdfs = m.pdfs || [];
               return (
                 <div key={m.key} className="spca-mcard">
                   <div className="top">
@@ -647,7 +661,7 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── MONTH VIEW (Detailed + One-liner) ───────────────────────────── */}
-      {!searching && view === "month" && (
+      {!searching && !loading && view === "month" && (
         <div>
           <div className="spca-crumb">
             <button type="button" className="spca-linkbtn" onClick={() => setView("hub")}>
@@ -760,7 +774,7 @@ export function MonthlyCurrentAffairsClient({
           <NewsQuiz key={currentCatalog.iso+activeTopicMeta.slug} label={activeTopicMeta.shortName}
             initialMonth={currentCatalog.iso} section={activeTopicMeta.slug}
             months={MONTH_CATALOG.filter(m=>m.iso.slice(0,4)===currentCatalog.iso.slice(0,4)).reverse().flatMap(m=>{
-              const count=monthBundles[m.key].topics.find(t=>t.slug===activeTopicMeta.slug)?.items.length;
+              const count=m.counts[activeTopicMeta.slug];
               return count ? [{month:m.iso,count}] : [];
             })}/>
           <div className="spca-grid">
@@ -971,7 +985,7 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── TOPIC LIST VIEW (list ›) ───────────────────────────── */}
-      {!searching && view === "topic" && activeTopicBundle && (
+      {!searching && !loading && view === "topic" && activeTopicBundle && (
         <div>
           <div className="spca-crumb">
             <button type="button" className="spca-linkbtn" onClick={() => setView("hub")}>
@@ -1036,7 +1050,7 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── DAY BY DAY VIEW ───────────────────────────── */}
-      {!searching && view === "days" && (
+      {!searching && !loading && view === "days" && (
         <div>
           <div className="spca-crumb">
             <button type="button" className="spca-linkbtn" onClick={() => setView("hub")}>
@@ -1106,7 +1120,7 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── SAVED VIEW ───────────────────────────── */}
-      {!searching && view === "saved" && (
+      {!searching && !loading && view === "saved" && (
         <div>
           <div className="spca-crumb">
             <button type="button" className="spca-linkbtn" onClick={() => setView("hub")}>

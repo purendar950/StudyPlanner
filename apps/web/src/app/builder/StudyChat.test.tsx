@@ -249,3 +249,20 @@ it("supports direct and follow-up news quizzes without sending summaries to an A
   expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({message:query,intent:"ask"});
   expect(provider).not.toHaveBeenCalled();
 });
+
+it("keeps draft keys out of localStorage and uses saved references through the API",async()=>{
+  expect(JSON.stringify(localStorage)).not.toContain("test-only");
+  const ref = "spref_"+"9".repeat(32);
+  const synced = {...config,providers:[{...config.providers[0],apiKey:ref,apiKeys:[ref]}]};
+  api.mockResolvedValueOnce({ok:true,config:synced});
+  await syncAiConfigFromAccount();
+  expect(loadAiConfig().providers[0].apiKey).toEqual(ref);
+  expect(JSON.stringify(localStorage)).not.toContain("test-only");
+  api.mockResolvedValueOnce({kind:"teacher",accountId:"student"});
+  api.mockResolvedValueOnce({reply:"Sent securely",provider:"My provider",model:"math"});
+  open();
+  submit("Hello!");
+  await screen.findByText("Sent securely");
+  expect(provider).not.toHaveBeenCalled();
+  expect(api.mock.calls.at(-1)?.[0]).toBe("/ai/chat");
+});

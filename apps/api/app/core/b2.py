@@ -75,6 +75,9 @@ class BackblazeStorage:
 
     def _put_mem(self, cache_key: str, now: float, val: Any) -> None:
         size = len(val) if isinstance(val, bytes) else len(json.dumps(val, ensure_ascii=False).encode()) * 3
+        # Do not evict every hot pack to fit one oversized export.
+        if size > 128 * 1024 * 1024:
+            return
         with self._lock:
             self._used += size - self._sizes.get(cache_key, 0)
             self._sizes[cache_key] = size
@@ -217,9 +220,13 @@ class BackblazeStorage:
         now = time.time()
         max_age = settings.cache_ttl_seconds if ttl is None else ttl
 
+        # Only verified content-addressed packs are immutable. Respect explicit bypass.
+        if max_age > 0 and scope == "private" and PACK.fullmatch(clean_key):
+            max_age = max(max_age, 86400)
         with self._lock:
             entry = self._cache.get(cache_key)
             if entry and (now - entry[0]) < max_age:
+                self._cache.move_to_end(cache_key)
                 record("memory_hit")
                 return entry[1]
 

@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import {archivePlan} from "../current-affairs/archive-plan";
+import {archive as allMonths} from "@/data/current-affairs/archive";
+const plan = {...archivePlan(),seed:allMonths};
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -27,7 +30,7 @@ it("opens the specific article selected in a library search result", () => {
   const article = editions.get(date)![1];
   const id = [article.monthKey, article.topicSlug, article.url.split("/").pop() || article.idxInTopic].join(":");
   history.replaceState(null, "", "/current-affairs?" + new URLSearchParams({ date, article: id }));
-  render(<CurrentAffairsHubClient />);
+  render(<CurrentAffairsHubClient plan={plan} />);
   expect(new URLSearchParams(location.search).get("article")).toBe(article.id);
 });
 
@@ -46,7 +49,7 @@ it("shows only imported editions in the strip and keeps publisher links in the t
   // 2026-11-05 is not stored in the mocked archive: the hub must stay on the
   // latest imported edition instead of redirecting to the publisher.
   history.replaceState(null, "", "?date=2026-11-05");
-  const { container } = render(<CurrentAffairsHubClient />);
+  const { container } = render(<CurrentAffairsHubClient plan={plan} />);
   expect(screen.getByText("Latest on Blackbook ↗").getAttribute("href")).toBe("https://blackbook.co.in/current-affairs");
   expect(screen.queryByText("Open edition on Blackbook ↗")).toBeNull();
   expect(container.querySelectorAll('.ca-datebar a[href*="blackbook.co.in"]')).toHaveLength(0);

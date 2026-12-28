@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import {archivePlan} from "../current-affairs/archive-plan";
+import {archive as allMonths} from "@/data/current-affairs/archive";
+const plan = {...archivePlan(),seed:allMonths};
 import React from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -42,7 +45,7 @@ afterEach(() => {
 
 describe("MonthlyCurrentAffairsClient", () => {
   it("lists months in the hub and opens December 2026 with Detailed + One-liner modes", () => {
-    render(<MonthlyCurrentAffairsClient />);
+    render(<MonthlyCurrentAffairsClient plan={plan} />);
 
     expect(screen.getByRole("heading", { name: "Monthly" })).toBeTruthy();
     expect(screen.getByText("December 2026")).toBeTruthy();
@@ -68,7 +71,7 @@ describe("MonthlyCurrentAffairsClient", () => {
   });
 
   it("tracks read progress, bookmarks, and topic list navigation", () => {
-    render(<MonthlyCurrentAffairsClient initialMonth="october-2026" />);
+    render(<MonthlyCurrentAffairsClient plan={plan} initialMonth="october-2026" />);
 
     expect(screen.getByText(/352 updates by topic/)).toBeTruthy();
     expect(screen.getByText("1 · POLITY")).toBeTruthy();
@@ -94,10 +97,19 @@ it("finds every archived 2026 Sci-Tech one-liner and opens a December source", a
   const expected=topics.flatMap(t=>t.items);
   const december=dec.topics.find(t=>t.id==="science-technology")!;
   expect(expected.length).toBeGreaterThan(60);
-  const {container}=render(<MonthlyCurrentAffairsClient initialQuery="Sci-Tech 2026"/>);
+  const {container}=render(<MonthlyCurrentAffairsClient plan={plan} initialQuery="Sci-Tech 2026"/>);
   const rows=()=>container.querySelectorAll(".spca-search-results .spca-row");
-  expect(rows().length).toBe(expected.length);
-  expect(container.querySelectorAll(".spca-search-results h3")).toHaveLength(12);
+  expect(rows()).toHaveLength(40);
+  expect(screen.getByText("All "+expected.length)).toBeTruthy();
+  const summaries:string[]=[];
+  while (true) {
+    summaries.push(...Array.from(rows(),r=>r.textContent || ""));
+    const next=screen.getByRole("button",{name:"Next"}) as HTMLButtonElement;
+    if(next.disabled) break;
+    fireEvent.click(next);
+  }
+  expect(summaries).toHaveLength(expected.length);
+  expect(new Set(summaries).size).toBe(expected.length);
   fireEvent.change(screen.getByLabelText("Filter results by month"),{target:{value:"december-2026"}});
   expect(rows()).toHaveLength(december.items.length);
   expect(rows()[0].textContent).toContain(december.items[0].summary);
@@ -105,3 +117,21 @@ it("finds every archived 2026 Sci-Tech one-liner and opens a December source", a
   expect(screen.getByText(/7 · SCI-TECH/)).toBeTruthy();
   expect(screen.getByText("Full year · 2026").getAttribute("href")).toBe("/current-affairs/monthly?q=Sci-Tech+2026");
 },30000);
+
+it("debounces monthly downloads, retries and reuses the selected month",async()=>{
+  const fetchMonth=vi.fn().mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue({ok:true,json:async()=>dec});
+  vi.stubGlobal("fetch",fetchMonth);
+  try {
+    render(<MonthlyCurrentAffairsClient plan={archivePlan("")} embedded/>);
+    const input=screen.getByLabelText("Search current affairs updates");
+    for(const value of ["s","sci","sci-tech December 2026"]) fireEvent.change(input,{target:{value}});
+    fireEvent.click(await screen.findByRole("button",{name:"Retry"}));
+    await screen.findByText("December 2026",{selector:"h3",exact:false});
+    expect(fetchMonth).toHaveBeenCalledTimes(2);
+    expect(fetchMonth.mock.calls.every(([url])=>url==="/current-affairs/data/december-2026")).toBe(true);
+    fireEvent.change(input,{target:{value:"Polity December 2026"}});
+    expect(screen.queryByText("Loading current affairs…")).toBeNull();
+    expect(fetchMonth).toHaveBeenCalledTimes(2);
+  } finally {vi.unstubAllGlobals()}
+});

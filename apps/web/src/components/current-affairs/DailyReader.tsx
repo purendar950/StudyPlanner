@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { DailyOneLiners, RevisionBadge } from "./DailyOneLiners";
-import { articles, dates, editionQuestions, editions, practice, quizCount, type Article, type PracticeQuestion } from "./daily-editions";
+import { editionQuestions, practice, quizCount, type Article, type PracticeQuestion } from "./daily-core";
 import { getDateLabels, headlineOf, loadSavedEntries, saveSavedEntries } from "./monthly-utils";
 
 function Question({ question, onAnswer }: { question: PracticeQuestion; onAnswer?: (correct: boolean) => void }) {
@@ -38,6 +38,9 @@ function EditionQuiz({ items, close }: { items: Article[]; close: () => void }) 
 }
 
 type Props = {
+  dates: string[];
+  articles: Article[];
+  editions: Map<string,Article[]>;
   items: Article[];
   index: number;
   read: Set<string>;
@@ -46,7 +49,7 @@ type Props = {
   setOneLiner: (value: boolean) => void;
 };
 
-export function DailyReader({ items, index, read, select, oneLiner, setOneLiner }: Props) {
+export function DailyReader({ dates, articles, editions, items, index, read, select, oneLiner, setOneLiner }: Props) {
   const [quizOpen, setQuizOpen] = useState(false);
   const [large, setLarge] = useState(false);
   const [notice, setNotice] = useState("");
@@ -98,7 +101,7 @@ export function DailyReader({ items, index, read, select, oneLiner, setOneLiner 
     const nextDate = position < 0 ? dates[day - 1] : position >= items.length ? dates[day + 1] : date;
     if (!nextDate) return;
     panel.current?.scrollIntoView?.({ block: "start" });
-    select(nextDate, position < 0 ? editions.get(nextDate)!.length - 1 : position % items.length);
+    select(nextDate, position < 0 ? -1 : position % items.length);
   }
 
   function openArticle(position: number) {

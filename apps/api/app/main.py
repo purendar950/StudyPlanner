@@ -55,6 +55,8 @@ async def request_logging_middleware(request: Request, call_next):
         return JSONResponse(status_code=500, content={"detail": "Internal server error", "requestId": req_id})
     ms = round((time.perf_counter() - t0) * 1000, 1)
     response.headers["X-Request-ID"] = req_id
+    if path.startswith(("/api/ai/", "/api/billing/", "/api/auth/")):
+        response.headers["Cache-Control"] = "private, no-store"
     if response.status_code >= 500:
         logger.error("HTTP %s req_id=%s %s %s (%sms)", response.status_code, req_id, request.method, request.url.path, ms)
     elif ms > 1500:

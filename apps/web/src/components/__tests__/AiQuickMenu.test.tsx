@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => null }));
 vi.mock("@/lib/api", () => ({ apiJson: vi.fn() }));
 
 import { AiQuickMenu, groupModels, providerHue, splitModelId } from "../ai/AiQuickMenu";
-import { AI_CFG_KEY, loadAiConfig } from "@/lib/ai-client";
+import { AI_CFG_KEY, clearLocalAiConfig, loadAiConfig } from "@/lib/ai-client";
 
 const GEMINI_MODELS = Array.from({ length: 10 }, (_, i) => `models/gemini-extra-${i}`);
 
@@ -44,6 +44,7 @@ function seed() {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   localStorage.clear();
+  clearLocalAiConfig();
   seed();
 });
 

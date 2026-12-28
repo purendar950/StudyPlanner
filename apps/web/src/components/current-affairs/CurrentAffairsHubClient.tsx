@@ -1,26 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useMemo, useEffect, useRef, useState } from "react";
 import { CurrentAffairsTabs, type CaTab } from "./CurrentAffairsTabs";
 import { CurrentAffairsDateStrip } from "./CurrentAffairsDateStrip";
-import { CurrentAffairsQuizzesClient } from "./CurrentAffairsQuizzesClient";
+import type {ArchivePlan} from "./archive-plan";
+import {MonthStatus, useMonths} from "./month-cache";
 import { MonthlyCurrentAffairsClient } from "./MonthlyCurrentAffairsClient";
-import { dates, editions } from "./daily-editions";
+import {buildDaily} from "./daily-core";
 import { loadReadSet, saveReadSet } from "./monthly-utils";
 import { DailyReader } from "./DailyReader";
 import { editionLink } from "./blackbook-links";
 import "./hub.css";
 
-export function CurrentAffairsHubClient() {
+const Quizzes = lazy(() => import("./CurrentAffairsQuizzesClient").then(m=>({default:m.CurrentAffairsQuizzesClient})));
+
+export function CurrentAffairsHubClient({plan, initialDate}:{plan:ArchivePlan; initialDate?:string}) {
+  const dates = useMemo(()=>[...new Set(plan.calendar.flatMap(m=>m.dates))].sort(),[plan]);
   const [tab, setTab] = useState<CaTab>("Daily");
-  const [date, setDate] = useState(dates[dates.length - 1]);
+  const [date, setDate] = useState(initialDate && dates.includes(initialDate) ? initialDate : dates[dates.length - 1]);
+  const needed=plan.calendar.filter(m=>m.dates.includes(date)).map(m=>m.key);
+  const {archive,loading,failed,retry}=useMonths(plan,needed);
+  const {articles, editions}=useMemo(()=>buildDaily(archive),[archive]);
   const [index, setIndex] = useState(0);
   const [oneLiner, setOneLiner] = useState(false);
   const sessionRead = useRef(new Set<string>());
   const [read, setRead] = useState(new Set<string>());
   const [ready, setReady] = useState(false);
   const items = editions.get(date) ?? [];
-  const active = items[index];
+  const position = index<0 ? items.length-1 : index;
+  const active = items[position];
 
   useEffect(() => {
     const query = new URLSearchParams(location.search);
@@ -57,7 +65,7 @@ export function CurrentAffairsHubClient() {
   }, [ready, tab, active, date, oneLiner]);
 
   function select(day: string, position = 0) {
-    if (!editions.has(day)) return;
+    if (!dates.includes(day)) return;
     setDate(day);
     setIndex(position);
     setTab("Daily");
@@ -68,18 +76,19 @@ export function CurrentAffairsHubClient() {
   // imported edition (including today before the daily import runs) never
   // appear here, so a strip date never redirects away from StudyPlanner.
   const days = dates.map(day => {
-    const list = editions.get(day)!;
+    const list = editions.get(day) ?? [];
     const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(day).getUTCDay()];
     return { date: day, weekday, today: day === today,
-      done: list.every(a => read.has(a.id)), part: list.some(a => read.has(a.id)) };
+      done: list.length>0 && list.every(a => read.has(a.id)), part: list.some(a => read.has(a.id)) };
   });
 
   return (
     <div className="spca-hub">
       <CurrentAffairsTabs active={tab} onSelect={setTab} />
       <CurrentAffairsDateStrip days={days} selected={date} onSelect={select} />
-      {tab === "Quiz" ? <CurrentAffairsQuizzesClient onOpenEdition={select} />
-        : tab === "Monthly" ? <MonthlyCurrentAffairsClient embedded />
+      {tab === "Quiz" ? <Suspense fallback={<div role="status">Loading quizzes…</div>}><Quizzes onOpenEdition={select} /></Suspense>
+        : tab === "Monthly" ? <MonthlyCurrentAffairsClient plan={plan} embedded />
+        : loading ? <MonthStatus failed={failed} retry={retry} />
         : !active ? (
           <section className="daily">
             <article className="daily-paper">
@@ -89,7 +98,7 @@ export function CurrentAffairsHubClient() {
               <button onClick={() => select(dates[dates.length - 1])}>Latest in StudyPlanner</button>
             </article>
           </section>
-        ) : <DailyReader key={date} items={items} index={index} read={read} select={select}
+        ) : <DailyReader key={date} dates={dates} articles={articles} editions={editions} items={items} index={position} read={read} select={select}
             oneLiner={oneLiner} setOneLiner={setOneLiner} />}
     </div>
   );

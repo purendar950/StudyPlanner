@@ -450,23 +450,17 @@ async def dispatch_scheduled_notifications(
     links, _ = await db.select("telegram_links", limit=1000)
 
     if job in ("all", "morning", "overdue"):
-        for lk in links or []:
+        due = [lk for lk in links if lk.get("chat_id") and lk.get("user_id") and (
+            (job in ("all", "morning") and lk.get("morning_digest", True)
+             and str(lk.get("last_digest_date") or "")[:10] != today_s)
+            or (job in ("all", "overdue") and lk.get("overdue_alerts", True)
+                and str(lk.get("last_overdue_date") or "")[:10] != today_s))]
+        async for lk, items in _digest_batches(due):
             uid = str(lk.get("user_id") or "")
             cid = str(lk.get("chat_id") or "")
             fname = str(lk.get("first_name") or "Student")
             if not uid or not cid:
                 continue
-            try:
-                items, _ = await db.select(
-                    "planner_items",
-                    select="title,status,scheduled_date",
-                    filters={"user_id": f"eq.{uid}"},
-                    order="scheduled_date.asc",
-                    limit=1000,
-                )
-            except Exception:
-                continue
-
             if job in ("all", "morning") and lk.get("morning_digest", True) and str(lk.get("last_digest_date") or "")[:10] != today_s:
                 today_tasks = [it for it in items if str(it.get("scheduled_date") or "")[:10] == today_s]
                 streak = tg.compute_streak_from_items(items, ref_day=today_day)
@@ -577,3 +571,22 @@ async def admin_telegram_broadcast(body: BroadcastReq, user: AuthUser = Depends(
 
     await asyncio.gather(*(_send(cid) for cid in cids))
     return {"ok": True, "sent": sent, "total": len(cids)}
+
+async def _digest_batches(links):
+    for start in range(0, len(links), 40):
+        group = links[start:start + 40]
+        tasks = {str(lk["user_id"]): [] for lk in group}
+        try:
+            rows = await db.select_all(
+                "planner_items", select="id,user_id,title,status,scheduled_date",
+                filters={"user_id": db.in_(tasks)}, order="scheduled_date.asc,id.asc",
+            )
+        except Exception:
+            logger.warning("Could not load planner items for digest batch")
+            continue
+        for row in rows:
+            uid = str(row["user_id"])
+            if uid in tasks and len(tasks[uid]) < 1000:
+                tasks[uid].append(row)
+        for lk in group:
+            yield lk, tasks[str(lk["user_id"])]

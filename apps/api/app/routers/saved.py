@@ -65,13 +65,16 @@ async def _get_or_create_folder(user_id: str, subject: str, topic: str) -> int:
 
 
 async def _prune_empty_folders(user_id: str) -> None:
-    folders, _ = await db.select("saved_folders", select="id", filters={"user_id": db.eq_(user_id)}, limit=1000)
-    items, _ = await db.select("saved_questions", select="folder_id", filters={"user_id": db.eq_(user_id)}, limit=5000)
-    used_fids = {int(it["folder_id"]) for it in items}
-    for f in folders:
-        fid = int(f["id"])
-        if fid not in used_fids:
-            await db.delete("saved_folders", {"user_id": db.eq_(user_id), "id": db.eq_(fid)})
+    # Read all pages before identifying unused folders (PostgREST caps results).
+    scope = {"user_id": db.eq_(user_id)}
+    folders = await db.select_all("saved_folders", select="id", filters=scope)
+    items = await db.select_all("saved_questions", select="id,folder_id", filters=scope)
+    if len(items) >= 50000:
+        return
+    used = {it["folder_id"] for it in items}
+    unused = [f["id"] for f in folders if f["id"] not in used]
+    for start in range(0, len(unused), 100):
+        await db.delete("saved_folders", {**scope, "id": db.in_(unused[start:start + 100])})
 
 
 @router.get("/tree")
@@ -141,23 +144,22 @@ async def get_saved_status(body: QuidsReq, user: AuthUser = Depends(require_user
 async def save_question(body: SaveQuestionReq, user: AuthUser = Depends(require_user)):
     settings = get_settings()
     limit = settings.paid_saved_limit if user.is_paid else settings.free_saved_limit
-    existing, _ = await db.select(
-        "saved_questions",
-        select="id,quid,folder_id",
-        filters={"user_id": db.eq_(user.id)},
-        limit=5000,
-    )
+    scope = {"user_id": db.eq_(user.id)}
+    existing, _ = await db.select("saved_questions", select="id,folder_id",
+                                  filters={**scope, "quid": db.eq_(body.quid)}, limit=1)
+    match = existing[0] if existing else None
+    if not match:
+        _, count = await db.select("saved_questions", select="id", filters=scope, limit=1, count_exact=True)
+        if count is None:
+            raise HTTPException(503, "Unable to check your saved limit. Please retry.")
+        if count >= limit:
+            raise HTTPException(status_code=402, detail=f"Saved limit ({limit}) reached")
     fid = await _get_or_create_folder(user.id, body.subject, body.topic)
-
-    match = next((x for x in existing if x["quid"] == body.quid), None)
     if match:
         if int(match["folder_id"]) != fid:
             await db.update("saved_questions", {"id": f"eq.{match['id']}"}, {"folder_id": fid})
             await _prune_empty_folders(user.id)
         return {"ok": True, "already": True, "fid": fid}
-
-    if len(existing) >= limit:
-        raise HTTPException(status_code=402, detail=f"Saved limit ({limit}) reached")
 
     await db.insert("saved_questions", {"user_id": user.id, "folder_id": fid, "quid": body.quid})
     return {"ok": True, "fid": fid}
@@ -169,14 +171,14 @@ async def move_saved_questions(body: MoveQuestionsReq, user: AuthUser = Depends(
         return {"ok": True, "moved": 0}
     fid = await _get_or_create_folder(user.id, body.subject, body.topic)
     moved = 0
-    for quid in body.quids[:500]:
+    quids = list(dict.fromkeys(q.strip() for q in body.quids[:500] if q.strip()))
+    for start in range(0, len(quids), 80):
         rows = await db.update(
             "saved_questions",
-            {"user_id": f"eq.{user.id}", "quid": f"eq.{quid}"},
+            {"user_id": db.eq_(user.id), "quid": db.in_(quids[start:start + 80])},
             {"folder_id": fid},
         )
-        if rows:
-            moved += len(rows)
+        moved += len(rows or [])
     await _prune_empty_folders(user.id)
     return {"ok": True, "moved": moved, "fid": fid}
 

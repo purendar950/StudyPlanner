@@ -37,6 +37,7 @@ class Settings(BaseSettings):
 
     ai_base_url: str = "https://text.pollinations.ai/openai"
     ai_api_key: str = ""
+    ai_vault_key: str = ""
     ai_model: str = "openai"
     youtube_api_key: str = ""
 
