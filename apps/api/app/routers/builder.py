@@ -348,7 +348,10 @@ def _walk_catalog_entries(node: Any, meta: dict[str, Any], out: list[dict[str, A
         is_paid = str(raw_item.get("type") or "free").lower() == "paid"
         parts = raw_item.get("parts")
         if isinstance(parts, list) and parts:
-            qs_cnt = sum(int(x) for x in parts if isinstance(x, (int, float)))
+            qs_cnt = sum(
+                int(part.get("qs") or 0) if isinstance(part, dict) else int(part)
+                for part in parts if isinstance(part, (dict, int, float))
+            )
         else:
             qs_cnt = int(raw_item.get("qs") or 25)
 
@@ -381,11 +384,11 @@ def _walk_catalog_entries(node: Any, meta: dict[str, Any], out: list[dict[str, A
                     break
             else:
                 for eid in ("ntpcg", "ntpc-ug", "group-d", "alp", "rrb-je", "rrb-technician-gr1", "rrb-technician-gr3", "rrb-section-controller"):
-                    if eid.upper() in up:
+                    if f"-{eid.upper()}-" in up:
                         exam = eid
                         break
 
-        norm_subj = _norm_subject(subj or topic or title, meta["file"])
+        norm_subj = "English" if exam == "atoz-v" else _norm_subject(subj or topic or title, meta["file"])
         out.append(
             {
                 "test_id": tid,

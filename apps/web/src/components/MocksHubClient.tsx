@@ -607,7 +607,8 @@ export function MocksHubClient({
     return idx >= 0 ? displayedMocks[idx] : null;
   }, [displayedMocks, attempted, query]);
 
-  const paidOnly = initialItemMeta?.id === exam && initialItemMeta.paidOnly;
+  const paidOnly = (initialItemMeta?.id === exam && initialItemMeta.paidOnly) ||
+    (displayedMocks.length > 0 && displayedMocks.every(mock => mock.type === "paid"));
   const lockedPaidSummary = useMemo(() => {
     if (!isChipsOrLeaf) return { count: 0, pkgs: [] as string[], dismissKey: "" };
     const seen = new Set<string>();
@@ -1099,11 +1100,12 @@ export function MocksHubClient({
                 !isExemptFreeExam(exam) &&
                 !isExemptFreeExam(child.id) &&
                 !isExemptFreeExam(child.src) &&
+                seriesSummary.freeDemo > 0 &&
                 !hasSeriesPass &&
-                (seriesSummary.paid > 0 || Boolean(child.src) || child.children.length > 0);
+                seriesSummary.paid > 0;
               const metaBase = autoNodeMeta(child);
               const metaLine =
-                showDemoPill && !seriesSummary.partial && seriesSummary.paid > 0
+                showDemoPill && !seriesSummary.partial
                   ? `${metaBase} · ${Math.min(2, seriesSummary.freeDemo)} Free Demo`
                   : metaBase;
 
@@ -1133,7 +1135,7 @@ export function MocksHubClient({
                           <span className={`mmh-nc-badge ${isSoonBadge ? "soon" : "new"}`}>{badgeTxt}</span>
                         )}
                         {showDemoPill && (
-                          <span className="mmh-nc-badge demo">2 FREE DEMO</span>
+                          <span className="mmh-nc-badge demo">{Math.min(2, seriesSummary.freeDemo)} FREE DEMO</span>
                         )}
                       </span>
                       <span className="mmh-nc-meta">{metaLine}</span>

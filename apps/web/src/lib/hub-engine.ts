@@ -173,6 +173,8 @@ export function isExemptFreeExam(idOrSrc?: string): boolean {
     clean === "vocab" ||
     clean === "vocab-data" ||
     clean === "vocab-matrix" ||
+    clean === "atoz-v" ||
+    clean === "atoz-v-data" ||
     clean === "current-affairs" ||
     clean === "current-affairs-data" ||
     clean.startsWith("ssc-vocab") ||
@@ -183,7 +185,8 @@ export function isExemptFreeExam(idOrSrc?: string): boolean {
 function isNodeExempt(node: HubNode): boolean {
   let cur: HubNode | null = node;
   while (cur) {
-    if (isExemptFreeExam(cur.id) || isExemptFreeExam(cur.src)) return true;
+    // A nested topic called "current-affairs" can belong to a paid exam.
+    if ((!cur.parent && isExemptFreeExam(cur.id)) || isExemptFreeExam(cur.src)) return true;
     cur = cur.parent;
   }
   return false;
