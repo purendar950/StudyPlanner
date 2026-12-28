@@ -27,7 +27,7 @@ def inventory(storage, bucket):
     return count, size
 
 
-def clients():
+def clients(*, with_auth=False):
     target = client("https://s3.us-east-1.strg.net", "us-east-1",
                     "STRG_ACCESS_KEY_ID", "STRG_SECRET_ACCESS_KEY")
     creds = os.environ["B2_KEY_ID"] + ":" + os.environ["B2_APPLICATION_KEY"]
@@ -36,12 +36,13 @@ def clients():
         headers={"Authorization": "Basic " + base64.b64encode(creds.encode()).decode()},
     )
     with urllib.request.urlopen(req, timeout=30) as response:
-        api = json.load(response)["apiInfo"]["storageApi"]
+        auth = json.load(response)
+        api = auth["apiInfo"]["storageApi"]
     endpoint = api["s3ApiUrl"]
     print("B2 listFiles permission:", "listFiles" in api.get("capabilities", api.get("allowed", {}).get("capabilities", [])))
     source = client(endpoint, endpoint.split(".")[1],
                     "B2_KEY_ID", "B2_APPLICATION_KEY")
-    return source, target
+    return (source, target, auth) if with_auth else (source, target)
 
 
 def main():

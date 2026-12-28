@@ -26,9 +26,26 @@ jobs:
           persist-credentials: false
       - run: python -m pip install 'boto3>=1.36,<2'
         if: steps.gate.outputs.count == '0'
+      - name: Test transfer safeguards
+        if: steps.gate.outputs.count == '0'
+        run: python scripts/test_strg_migration.py
+      - name: Fetch original exam sources at a fixed revision
+        if: steps.gate.outputs.count == '0'
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: purendar950/rrb-mock-practice
+          ref: 67bea5169805977e9259694b1c75632404991bfe
+          path: original-exams
+          persist-credentials: false
+      - name: Prepare offline candidates without credentials
+        if: steps.gate.outputs.count == '0'
+        continue-on-error: true
+        run: python scripts/strg_manifests.py original-exams "$RUNNER_TEMP/manifest-cache"
       - name: Copy and verify current objects
         if: steps.gate.outputs.count == '0'
         env:
+          MANIFEST_CACHE: ${{ runner.temp }}/manifest-cache
           PACK_SECRET: ${{ secrets.PACK_SECRET }}
           STRG_ACCESS_KEY_ID: ${{ secrets.STRG_ACCESS_KEY_ID }}
           STRG_SECRET_ACCESS_KEY: ${{ secrets.STRG_SECRET_ACCESS_KEY }}
