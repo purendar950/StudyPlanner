@@ -1,3 +1,4 @@
+import "./admin.css";
 import { readServerBoards } from "@/lib/catalog-server";
 import { AdminClient } from "@/components/AdminClient";
 

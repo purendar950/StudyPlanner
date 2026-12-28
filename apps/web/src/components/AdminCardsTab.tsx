@@ -1,16 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowDown,
-  ArrowUp,
+  ChevronDown,
+  ChevronUp,
   ChevronRight,
   Edit3,
   ExternalLink,
   Eye,
   EyeOff,
+  Search,
+  X,
+  SlidersHorizontal,
+  Star,
   Layers,
+  Files,
   Plus,
   RefreshCw,
   Trash2,
@@ -83,11 +88,13 @@ function clearClientCatalogCache(boardId?: string) {
 export function AdminCardsTab({
   cardsData,
   loadingCards,
+  cardsError,
   onReload,
   onToast,
 }: {
   cardsData: AdminCardsPayload;
   loadingCards: boolean;
+  cardsError?: string;
   onReload: () => Promise<void>;
   onToast: (msg: string) => void;
 }) {
@@ -95,6 +102,30 @@ export function AdminCardsTab({
   const [selectedBoardId, setSelectedBoardId] = useState<string>("ssc");
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string>("");
   const [saving, setSaving] = useState(false);
+
+  const editor = useRef<HTMLDialogElement>(null);
+  const [formError, setFormError] = useState("");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const busy = saving || loadingCards;
+
+  const clearFilters = () => {
+    setStatus("all");
+    setQuery("");
+    setConfirmDeleteKey("");
+  };
+
+  const runAction = async (action: () => Promise<void>) => {
+    setSaving(true);
+    setConfirmDeleteKey("");
+    try {
+      await action();
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : "Could not update the card");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // Create / Edit Form state
   const [editingOriginalId, setEditingOriginalId] = useState<string>("");
@@ -173,9 +204,10 @@ export function AdminCardsTab({
 
   const handleSaveCard = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError("");
     const finalId = slugify(formId || formTitle);
     if (!finalId || !formTitle.trim()) {
-      onToast("Card title and valid slug ID are required");
+      setFormError("Card title and valid slug ID are required");
       return;
     }
     setSaving(true);
@@ -202,9 +234,10 @@ export function AdminCardsTab({
       clearClientCatalogCache(formLevel === "exam" ? formBoardId : finalId);
       onToast(editingOriginalId ? `Updated card "${formTitle.trim()}"` : `Created card "${formTitle.trim()}" live!`);
       await onReload();
+      editor.current?.close();
       resetForm(formLevel);
     } catch (err: unknown) {
-      onToast(err instanceof Error ? err.message : "Failed to save card");
+      setFormError(err instanceof Error ? err.message : "Failed to save card");
     } finally {
       setSaving(false);
     }
@@ -298,378 +331,352 @@ export function AdminCardsTab({
     }));
   }, [viewLevel, cardsData.boards, cardsData.featured, cardsData.board_catalogs, activeExamItems, selectedBoardId]);
 
+  const categories = [
+    { id: "board", label: "Home boards", count: cardsData.boards.length, Icon: Layers },
+    { id: "exam", label: "Exam cards", count: activeExamItems.length, Icon: Files },
+    { id: "featured", label: "Featured", count: cardsData.featured.length, Icon: Star },
+  ] as const;
+  const term = query.trim().toLowerCase();
+  const filtered = !!term || status !== "all";
+  const matches = currentList.map((row, index) => ({
+    ...row, index,
+    state: row.item.hidden ? "Hidden" : row.item.comingSoon ? "Coming soon" : "Live",
+  })).filter(({ state, item, metaExtra }) =>
+    (status === "all" || state === status) &&
+    [item.title, item.id, item.subtitle, item.badge, metaExtra].join(" ").toLowerCase().includes(term)
+  );
+  const openEditor = () => {
+    setConfirmDeleteKey("");
+    setFormError("");
+    editor.current?.showModal();
+    editor.current?.scrollTo(0, 0);
+  };
+
   return (
-    <div style={{ display: "grid", gap: 14 }}>
-      {/* Live Cards Display Browser */}
-      <div className="sp-card" style={{ display: "grid", gap: 12 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <div>
-            <b>Live Cards Display & Order</b>
-            <div style={{ fontSize: 12, color: "var(--muted)" }}>
-              Preview, reorder, hide/show, or edit every Home Board, Featured Study Tool, and Exam Card stored on Backblaze B2.
-            </div>
-          </div>
-          <button type="button" className="sp-btn" style={{ padding: "5px 10px", fontSize: 12 }} onClick={() => onReload()}>
-            <RefreshCw size={12} className={loadingCards ? "animate-spin" : ""} /> Refresh B2 Cards
+    <>
+      <div className="adm-stage-hdr">
+        <div className="adm-stage-title">
+          <h2>Cards Manager</h2>
+          <p>Control what students see and in which order.</p>
+        </div>
+        <div className="ac-tools">
+          <button type="button" className="sp-btn" title="Refresh cards" aria-label="Refresh cards"
+            disabled={busy} onClick={() => { setConfirmDeleteKey(""); void onReload(); }}>
+            <RefreshCw size={15} className={loadingCards ? "animate-spin" : ""} />
+          </button>
+          <button type="button" className="sp-btn ac-create" disabled={busy || !!cardsError}
+            onClick={() => { resetForm(); openEditor(); }}>
+            <Plus size={16} /> New card
           </button>
         </div>
-
-        {/* Level Switcher */}
-        <div className="att-chips-row">
-          <button
-            type="button"
-            className={`att-chip ${viewLevel === "board" ? "is-on" : ""}`}
-            onClick={() => { setViewLevel("board"); resetForm("board"); }}
-          >
-            <Layers size={13} /> Home Boards <span>{cardsData.boards.length}</span>
-          </button>
-          <button
-            type="button"
-            className={`att-chip ${viewLevel === "exam" ? "is-on" : ""}`}
-            onClick={() => { setViewLevel("exam"); resetForm("exam"); }}
-          >
-            Exam Cards (Inside Board) <span>{activeExamItems.length}</span>
-          </button>
-          <button
-            type="button"
-            className={`att-chip ${viewLevel === "featured" ? "is-on" : ""}`}
-            onClick={() => { setViewLevel("featured"); resetForm("featured"); }}
-          >
-            Home Featured Cards <span>{cardsData.featured.length}</span>
-          </button>
-        </div>
-
-        {viewLevel === "exam" && (
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--muted)" }}>Board:</span>
-            <select
-              className="adm-inp"
-              style={{ minWidth: 220 }}
-              value={selectedBoardId}
-              onChange={(e) => {
-                setSelectedBoardId(e.target.value);
-                setFormBoardId(e.target.value);
-              }}
-            >
-              {cardsData.boards.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.title} ({cardsData.board_catalogs[b.id]?.items?.length || 0} cards)
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="sp-btn sp-btn-primary"
-              style={{ padding: "6px 11px", fontSize: 12 }}
-              onClick={() => resetForm("exam")}
-            >
-              <Plus size={13} /> New Card in {selectedBoardId.toUpperCase()}
-            </button>
-          </div>
-        )}
-
-        {/* Cards Display List */}
-        {currentList.length === 0 ? (
-          <div style={{ padding: 24, textAlign: "center", color: "var(--muted)", background: "var(--surface-2)", borderRadius: 12 }}>
-            No cards in this section yet. Create your first card below.
-          </div>
-        ) : (
-          <div style={{ display: "grid", gap: 9 }}>
-            {currentList.map(({ key, level, boardId, item, openHref, metaExtra }, idx) => {
-              const badgeTxt = item.badge || (item.comingSoon ? "COMING SOON" : "");
-              const isHidden = Boolean(item.hidden);
-              const isSoon = Boolean(item.comingSoon);
-              return (
-                <div
-                  key={key}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "10px 12px",
-                    borderRadius: 12,
-                    background: "var(--surface-2)",
-                    border: "1px solid var(--border)",
-                    opacity: isHidden ? 0.58 : 1,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  {/* Visual Card Preview */}
-                  <div style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 240 }}>
-                    <BoardIcon
-                      id={item.id}
-                      icon={item.icon}
-                      idx={idx}
-                      toneOverride={"tone" in item ? item.tone : undefined}
-                      logo={"logo" in item ? item.logo : undefined}
-                    />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                        <span style={{ fontWeight: 800, fontSize: 14 }}>{item.title}</span>
-                        {badgeTxt && (
-                          <span className={`mmh-nc-badge ${isSoon ? "soon" : "new"}`}>{badgeTxt}</span>
-                        )}
-                        <span className={`sp-badge ${isHidden ? "" : isSoon ? "sp-badge-pro" : "sp-badge-free"}`}>
-                          {isHidden ? "HIDDEN" : isSoon ? "SOON" : "LIVE"}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
-                        {item.subtitle || "No subtitle"}
-                      </div>
-                      <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
-                        ID: <code>{item.id}</code> · {metaExtra}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card Actions */}
-                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
-                    <button
-                      type="button"
-                      className="sp-btn"
-                      style={{ padding: "5px 7px" }}
-                      title="Move Up"
-                      disabled={idx === 0}
-                      onClick={() => moveCard(level, item.id, "up", boardId)}
-                    >
-                      <ArrowUp size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className="sp-btn"
-                      style={{ padding: "5px 7px" }}
-                      title="Move Down"
-                      disabled={idx === currentList.length - 1}
-                      onClick={() => moveCard(level, item.id, "down", boardId)}
-                    >
-                      <ArrowDown size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className="sp-btn"
-                      style={{ padding: "5px 9px", fontSize: 12 }}
-                      onClick={() => quickPatchCard(level, item, { hidden: !isHidden }, boardId)}
-                      title={isHidden ? "Show card to students" : "Hide card from students"}
-                    >
-                      {isHidden ? <Eye size={13} /> : <EyeOff size={13} />}
-                      {isHidden ? " Show" : " Hide"}
-                    </button>
-                    <button
-                      type="button"
-                      className="sp-btn sp-btn-primary"
-                      style={{ padding: "5px 10px", fontSize: 12 }}
-                      onClick={() => loadIntoEditor(level, item, boardId)}
-                    >
-                      <Edit3 size={12} /> Edit
-                    </button>
-                    <Link href={openHref} className="sp-btn" style={{ padding: "5px 9px", fontSize: 12 }}>
-                      <ExternalLink size={12} /> Open
-                    </Link>
-                    {confirmDeleteKey === key ? (
-                      <button
-                        type="button"
-                        className="sp-btn"
-                        style={{ padding: "5px 9px", fontSize: 12, color: "var(--rose)", borderColor: "var(--rose)" }}
-                        onClick={() => deleteCard(level, item.id, boardId)}
-                      >
-                        Confirm Delete
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="sp-btn"
-                        style={{ padding: "5px 8px", color: "var(--rose)" }}
-                        title="Remove card"
-                        onClick={() => setConfirmDeleteKey(key)}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
 
-      {/* Create / Edit Card Studio */}
-      <form onSubmit={handleSaveCard} className="sp-card" style={{ display: "grid", gap: 12 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7, fontWeight: 800, fontSize: 15 }}>
-            <Plus size={16} />
-            {editingOriginalId ? `Edit Card (${editingOriginalId})` : "Create New Card (Live on B2)"}
-          </div>
-          {editingOriginalId && (
-            <button type="button" className="sp-btn" style={{ padding: "4px 10px", fontSize: 12 }} onClick={() => resetForm(formLevel)}>
-              Switch to New Card
-            </button>
-          )}
-        </div>
+      <div className="ac-collections" role="group" aria-label="Card collections">
+        {categories.map(({ id, label, count, Icon }) => (
+          <button key={id} type="button" data-kind={id} aria-pressed={viewLevel === id}
+            onClick={() => { setViewLevel(id); clearFilters(); }}>
+            <span>{label}</span>
+            <strong>{loadingCards ? "…" : cardsError ? "—" : count}</strong>
+            <Icon size={46} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
 
-        {/* Live Card Preview */}
-        <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>
-            Live Student Card Preview
-          </span>
-          <div className={`mmh-nav-card ${formComingSoon ? "is-soon" : ""}`} style={{ pointerEvents: "none", maxWidth: 520 }}>
-            <BoardIcon id={formId || "preview"} icon={formIcon} toneOverride={formTone} logo={formLogo} />
-            <span className="mmh-nc-body">
-              <span className="mmh-nc-title">
-                <span>{formTitle.trim() || "CARD TITLE PREVIEW"}</span>
-                {(formBadge || formComingSoon) && (
-                  <span className={`mmh-nc-badge ${formComingSoon ? "soon" : "new"}`}>
-                    {formBadge || "COMING SOON"}
-                  </span>
-                )}
-              </span>
-              <span className="mmh-nc-meta">{formSubtitle.trim() || "Short card description shown below title"}</span>
+      <section className="ac-list" aria-label="Manage cards" aria-busy={busy}>
+        <div className="ac-toolbar">
+          {viewLevel === "exam" && (
+            <select className="adm-inp" value={selectedBoardId} aria-label="Exam board"
+              onChange={e => { setSelectedBoardId(e.target.value); clearFilters(); }}>
+              {cardsData.boards.map(b => (
+                <option key={b.id} value={b.id}>{b.title} ({cardsData.board_catalogs[b.id]?.items?.length || 0})</option>
+              ))}
+            </select>
+          )}
+          <label className="ac-search">
+            <Search size={16} />
+            <input type="search" placeholder="Search cards" aria-label="Search cards"
+              value={query} onChange={e => { setQuery(e.target.value); setConfirmDeleteKey(""); }} />
+          </label>
+          <label className="ac-filter">
+            <SlidersHorizontal size={15} />
+            <select aria-label="Card status" value={status}
+              onChange={e => { setStatus(e.target.value); setConfirmDeleteKey(""); }}>
+              <option value="all">All statuses</option>
+              <option>Live</option>
+              <option>Coming soon</option>
+              <option>Hidden</option>
+            </select>
+          </label>
+        </div>
+        {cardsError ? <p className="ac-message" role="alert">{cardsError}</p> :
+          loadingCards ? <p className="ac-message" role="status">Loading cards…</p> : (
+          <>
+            {filtered && <div className="ac-results">
+              <span role="status">{matches.length} of {currentList.length} cards · Clear filters to reorder</span>
+              <button type="button" onClick={clearFilters}>Clear filters</button>
+            </div>}
+            {!matches.length ? (
+              <p className="ac-message">{filtered ? "No matching cards. Try another name or status." : "No cards here yet. Choose New card to add one."}</p>
+            ) : (
+              <>
+                <div className="ac-row ac-labels" aria-hidden="true">
+                  <span>Order</span><span>Card</span><span>Status</span><span>Actions</span>
+                </div>
+                <ol>
+                  {matches.map(({ key, level, boardId, item, openHref, metaExtra, index, state }) => (
+                    <li className="ac-row" key={key}>
+                      <div className="ac-order">
+                        <span>{String(index + 1).padStart(2, "0")}</span>
+                        <div>
+                          {(["up", "down"] as const).map(direction => (
+                            <button type="button" key={direction} title={"Move " + item.title + " " + direction}
+                              disabled={busy || filtered || (direction === "up" ? !index : index === currentList.length - 1)}
+                              onClick={() => runAction(() => moveCard(level, item.id, direction, boardId))}>
+                              {direction === "up" ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="ac-item">
+                        <BoardIcon id={item.id} icon={item.icon} idx={index}
+                          toneOverride={"tone" in item ? item.tone : undefined}
+                          logo={"logo" in item ? item.logo : undefined} />
+                        <div>
+                          <strong>{item.title}</strong>
+                          {item.badge && item.badge.toLowerCase() !== state.toLowerCase() && <small>{item.badge}</small>}
+                          {item.subtitle && <p title={item.subtitle}>{item.subtitle}</p>}
+                          <div className="ac-meta"><code>{item.id}</code> · {metaExtra}</div>
+                        </div>
+                      </div>
+                      <span className="ac-status" data-status={state}>{state}</span>
+                      <div className="ac-actions">
+                        {confirmDeleteKey === key ? (
+                          <>
+                            <button type="button" className="ac-danger" disabled={busy}
+                              onClick={() => runAction(() => deleteCard(level, item.id, boardId))}>Confirm delete</button>
+                            <button type="button" onClick={() => setConfirmDeleteKey("")}>Cancel</button>
+                          </>
+                        ) : (
+                          <>
+                            <button type="button" className="ac-edit" disabled={busy}
+                              onClick={() => { loadIntoEditor(level, item, boardId); openEditor(); }}>
+                              <Edit3 size={14} /> Edit
+                            </button>
+                            <button type="button" disabled={busy} title={item.hidden ? "Show to students" : "Hide from students"}
+                              onClick={() => runAction(() => quickPatchCard(level, item, { hidden: !item.hidden }, boardId))}>
+                              {item.hidden ? <Eye size={16} /> : <EyeOff size={16} />}
+                            </button>
+                            <Link href={openHref} title={"Open " + item.title}><ExternalLink size={15} /></Link>
+                            <button type="button" disabled={busy} title={"Delete " + item.title} className="ac-delete"
+                              onClick={() => setConfirmDeleteKey(key)}><Trash2 size={15} /></button>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </>
+        )}
+      </section>
+
+      <dialog ref={editor} className="ac-editor" aria-labelledby="ac-title" onCancel={e => { if (saving) e.preventDefault(); }}>
+        <form onSubmit={handleSaveCard}>
+          <div className="ac-editor-head">
+            <h3 id="ac-title">{editingOriginalId ? "Edit card" : "New card"}</h3>
+            <button type="button" className="sp-btn" disabled={saving} aria-label="Close editor" onClick={() => editor.current?.close()}>
+              <X size={17} />
+            </button>
+          </div>
+          {/* Live Card Preview */}
+          <div className="ac-preview">
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>
+              Student preview
             </span>
-            {!formComingSoon && (
-              <span className="mmh-nc-chev">
-                <ChevronRight size={18} />
+            <div className={`mmh-nav-card ${formComingSoon ? "is-soon" : ""}`} style={{ pointerEvents: "none" }}>
+              <BoardIcon id={formId || "preview"} icon={formIcon} toneOverride={formTone} logo={formLogo} />
+              <span className="mmh-nc-body">
+                <span className="mmh-nc-title">
+                  <span>{formTitle.trim() || "CARD TITLE PREVIEW"}</span>
+                  {(formBadge || formComingSoon) && (
+                    <span className={`mmh-nc-badge ${formComingSoon ? "soon" : "new"}`}>
+                      {formBadge || "COMING SOON"}
+                    </span>
+                  )}
+                </span>
+                <span className="mmh-nc-meta">{formSubtitle.trim() || "Short card description shown below title"}</span>
               </span>
+              {!formComingSoon && (
+                <span className="mmh-nc-chev">
+                  <ChevronRight size={18} />
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="adm-2col">
+            <label className="ac-field">Card type
+              <select
+                className="adm-inp"
+                aria-label="Card type"
+                value={formLevel}
+                disabled={Boolean(editingOriginalId)}
+                onChange={(e) => setFormLevel(e.target.value as "board" | "exam" | "featured")}
+              >
+                <option value="exam">Exam card</option>
+                <option value="board">Home board</option>
+                <option value="featured">Featured tool</option>
+              </select>
+            </label>
+
+            {formLevel === "exam" ? (
+              <label className="ac-field">Parent board
+                <select
+                  className="adm-inp"
+                  aria-label="Parent board"
+                  value={formBoardId}
+                  disabled={Boolean(editingOriginalId)}
+                  onChange={(e) => setFormBoardId(e.target.value)}
+                >
+                  {cardsData.boards.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.title} ({b.id})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : formLevel === "featured" ? (
+              <label className="ac-field">Destination URL
+                <input
+                  className="adm-inp"
+                  placeholder="e.g. /vocab"
+                  value={formHref}
+                  onChange={(e) => setFormHref(e.target.value)}
+                />
+              </label>
+            ) : (
+              <label className="ac-field">Logo URL (optional)
+                <input
+                  className="adm-inp"
+                  placeholder="https://…"
+                  value={formLogo}
+                  onChange={(e) => setFormLogo(e.target.value)}
+                />
+              </label>
             )}
           </div>
-        </div>
 
-        <div className="adm-2col">
-          <select
-            className="adm-inp"
-            value={formLevel}
-            disabled={Boolean(editingOriginalId)}
-            onChange={(e) => setFormLevel(e.target.value as "board" | "exam" | "featured")}
-          >
-            <option value="exam">Exam Card (inside a Board)</option>
-            <option value="board">Home Board Card (top-level on /)</option>
-            <option value="featured">Home Featured / Tool Card (on /)</option>
-          </select>
-
-          {formLevel === "exam" ? (
-            <select
-              className="adm-inp"
-              value={formBoardId}
-              disabled={Boolean(editingOriginalId)}
-              onChange={(e) => setFormBoardId(e.target.value)}
-            >
-              {cardsData.boards.map((b) => (
-                <option key={b.id} value={b.id}>
-                  Parent Board: {b.title} ({b.id})
-                </option>
-              ))}
-            </select>
-          ) : formLevel === "featured" ? (
-            <input
-              className="adm-inp"
-              placeholder="Target Route / URL (e.g. /vocab or /test?id=...&run=cbt)"
-              value={formHref}
-              onChange={(e) => setFormHref(e.target.value)}
-            />
-          ) : (
-            <input
-              className="adm-inp"
-              placeholder="Custom Logo Image URL (optional)"
-              value={formLogo}
-              onChange={(e) => setFormLogo(e.target.value)}
-            />
-          )}
-        </div>
-
-        <div className="adm-2col">
-          <input
-            className="adm-inp"
-            required
-            placeholder="Card Title (e.g. UP POLICE SI / BANKING EXAMS)"
-            value={formTitle}
-            onChange={(e) => {
-              const v = e.target.value;
-              setFormTitle(v);
-              if (!idEditedManually && !editingOriginalId) setFormId(slugify(v));
-            }}
-          />
-          <input
-            className="adm-inp"
-            required
-            disabled={Boolean(editingOriginalId)}
-            placeholder="Unique Slug ID (e.g. up-si, banking)"
-            value={formId}
-            onChange={(e) => {
-              setIdEditedManually(true);
-              setFormId(e.target.value);
-            }}
-          />
-        </div>
-
-        <input
-          className="adm-inp"
-          placeholder="Subtitle / Description (e.g. Full Mocks, PYQs & Chapter Tests)"
-          value={formSubtitle}
-          onChange={(e) => setFormSubtitle(e.target.value)}
-        />
-
-        <div className="adm-2col">
-          <select className="adm-inp" value={formIcon} onChange={(e) => setFormIcon(e.target.value)}>
-            {ICON_OPTIONS.map((ic) => (
-              <option key={ic} value={ic}>
-                Icon: {ic}
-              </option>
-            ))}
-          </select>
-          <div style={{ display: "flex", gap: 8 }}>
-            <select className="adm-inp" style={{ flex: 1 }} value={formTone} onChange={(e) => setFormTone(e.target.value)}>
-              {TONE_OPTIONS.map((t) => (
-                <option key={t} value={t}>
-                  Color: {t}
-                </option>
-              ))}
-            </select>
-            <input
-              className="adm-inp"
-              style={{ flex: 1 }}
-              placeholder="Badge (NEW, HOT, LIVE...)"
-              value={formBadge}
-              onChange={(e) => setFormBadge(e.target.value)}
-            />
-          </div>
-        </div>
-
-        {formLevel === "exam" && !editingOriginalId && (
-          <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600 }}>
+          <div className="adm-2col">
+            <label className="ac-field">Title
               <input
-                type="checkbox"
-                checked={formAutoInitHub}
-                onChange={(e) => setFormAutoInitHub(e.target.checked)}
+                className="adm-inp"
+                required
+                placeholder="e.g. Banking exams"
+                value={formTitle}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setFormTitle(v);
+                  if (!idEditedManually && !editingOriginalId) setFormId(slugify(v));
+                }}
               />
-              Auto-create Exam Test Hub (`Full Mocks` + `Chapter Sets` ready)
             </label>
+            <label className="ac-field">Card ID
+              <input
+                className="adm-inp"
+                required
+                disabled={Boolean(editingOriginalId)}
+                placeholder="e.g. banking"
+                value={formId}
+                onChange={(e) => {
+                  setIdEditedManually(true);
+                  setFormId(e.target.value);
+                }}
+              />
+            </label>
+          </div>
+
+          <label className="ac-field">Description
             <input
               className="adm-inp"
-              style={{ width: 160 }}
-              placeholder="Unit label (sets/years)"
-              value={formUnit}
-              onChange={(e) => setFormUnit(e.target.value)}
+              placeholder="e.g. Full mocks, PYQs and chapter tests"
+              value={formSubtitle}
+              onChange={(e) => setFormSubtitle(e.target.value)}
             />
-          </div>
-        )}
+          </label>
 
-        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600 }}>
-              <input type="checkbox" checked={formComingSoon} onChange={(e) => setFormComingSoon(e.target.checked)} />
-              Mark Coming Soon
+          <div className="adm-2col">
+            <label className="ac-field">Icon
+              <select className="adm-inp" value={formIcon} onChange={(e) => setFormIcon(e.target.value)}>
+                {ICON_OPTIONS.map((ic) => (
+                  <option key={ic} value={ic}>
+                    {ic}
+                  </option>
+                ))}
+              </select>
             </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600 }}>
-              <input type="checkbox" checked={formHidden} onChange={(e) => setFormHidden(e.target.checked)} />
-              Hide from Students
-            </label>
+            <div className="ac-appearance">
+              <label className="ac-field">Colour
+                <select className="adm-inp" style={{ flex: 1 }} value={formTone} onChange={(e) => setFormTone(e.target.value)}>
+                  {TONE_OPTIONS.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="ac-field">Badge
+                <input
+                  className="adm-inp"
+                  style={{ flex: 1 }}
+                  placeholder="e.g. NEW"
+                  value={formBadge}
+                  onChange={(e) => setFormBadge(e.target.value)}
+                />
+              </label>
+            </div>
           </div>
-          <button type="submit" className="sp-btn sp-btn-primary" disabled={saving}>
-            {saving ? "Saving..." : editingOriginalId ? "Save Card Changes" : "Create Card Live"}
-          </button>
-        </div>
-      </form>
-    </div>
+
+          {formLevel === "exam" && !editingOriginalId && (
+            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600 }}>
+                <input
+                  type="checkbox"
+                  checked={formAutoInitHub}
+                  onChange={(e) => setFormAutoInitHub(e.target.checked)}
+                />
+                Create a test hub with full mocks and chapter sets
+              </label>
+              <label className="ac-field">Unit
+                <input
+                  className="adm-inp"
+                  style={{ width: 160 }}
+                  placeholder="Unit label (sets/years)"
+                  value={formUnit}
+                  onChange={(e) => setFormUnit(e.target.value)}
+                />
+              </label>
+            </div>
+          )}
+
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600 }}>
+                <input type="checkbox" checked={formComingSoon} onChange={(e) => setFormComingSoon(e.target.checked)} />
+                Mark Coming Soon
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600 }}>
+                <input type="checkbox" checked={formHidden} onChange={(e) => setFormHidden(e.target.checked)} />
+                Hide from Students
+              </label>
+            </div>
+            <button type="submit" className="sp-btn ac-create" disabled={saving}>
+              {saving ? "Saving..." : editingOriginalId ? "Save changes" : "Create card"}
+            </button>
+          </div>
+          {formError && <div role="alert" style={{ color: "var(--rose)" }}>{formError}</div>}
+        </form>
+      </dialog>
+    </>
   );
 }

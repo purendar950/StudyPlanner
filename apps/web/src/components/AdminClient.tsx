@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
   Check,
+  ChevronDown,
   Database,
   Edit3,
   ExternalLink,
@@ -271,7 +272,10 @@ export function AdminClient({
     featured: [],
     board_catalogs: {},
   });
-  const [loadingCards, setLoadingCards] = useState(false);
+  const [loadingCards, setLoadingCards] = useState(true);
+  const [cardsError, setCardsError] = useState("");
+  const [overviewError, setOverviewError] = useState("");
+  const initialized = useRef(false);
   const [attachingQuizId, setAttachingQuizId] = useState("");
   const [attachBoard, setAttachBoard] = useState(boards[0]?.id || "ssc");
   const [attachExam, setAttachExam] = useState("");
@@ -293,8 +297,14 @@ export function AdminClient({
   const loadOverview = useCallback(async () => {
     void apiJson<NonNullable<typeof storage>>("/admin/storage-usage")
       .then(setStorage).catch(() => setStorage(null));
-    const d = await apiJson<OverviewData>("/admin/overview");
-    setOverview(d);
+    setOverviewError("");
+    try {
+      setOverview(await apiJson<OverviewData>("/admin/overview"));
+      return true;
+    } catch {
+      setOverviewError("Could not refresh the overview. Try again.");
+      return false;
+    }
   }, []);
 
   const loadReports = useCallback(async () => {
@@ -337,6 +347,7 @@ export function AdminClient({
 
   const loadCardsData = useCallback(async () => {
     setLoadingCards(true);
+    setCardsError("");
     try {
       const res = await apiJson<AdminCardsPayload>("/admin/cards");
       setCardsData({
@@ -344,8 +355,9 @@ export function AdminClient({
         featured: res.featured || [],
         board_catalogs: res.board_catalogs || {},
       });
-    } catch {}
-    finally {
+    } catch {
+      setCardsError("Could not load the latest cards. Refresh to try again.");
+    } finally {
       setLoadingCards(false);
     }
   }, []);
@@ -361,8 +373,6 @@ export function AdminClient({
       .then((res) => {
         setRole(res.user.role);
         setAuthErr("");
-        loadOverview();
-        loadCardsData();
         // Catalog index is large (~3.4 MB) so it is fetched only after the
         // role check instead of shipping with the page.
         if (res.user.role === "admin" || res.user.role === "owner") {
@@ -382,16 +392,18 @@ export function AdminClient({
         setAuthErr(e instanceof Error ? e.message : "403 Admin Access Required");
       })
       .finally(() => setChecking(false));
-  }, [loadOverview, loadCardsData]);
+  }, []);
 
   useEffect(() => {
     if (!role) return;
-    if (tab === "overview") loadOverview();
-    else if (tab === "cards") loadCardsData();
-    else if (tab === "reports") loadReports();
+    const first = !initialized.current;
+    initialized.current = true;
+    if (first || tab === "overview") void loadOverview();
+    if (first || tab === "cards" || tab === "catalog") void loadCardsData();
+    if (tab === "reports") loadReports();
     else if (tab === "questions") loadOverrides();
     else if (tab === "users") loadUsers(userSearch);
-    else if (tab === "catalog") { loadQuizStats(); loadCardsData(); }
+    else if (tab === "catalog") loadQuizStats();
     else if (tab === "flags") loadFlagsAndAudit();
   }, [tab, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -556,16 +568,16 @@ export function AdminClient({
       {
         title: "Workspace",
         items: [
-          { id: "overview", label: "Overview", desc: "Platform KPIs, alerts & quick jump actions", icon: <Activity size={16} /> },
+          { id: "overview", label: "Overview", desc: "Student activity, pending reviews and quick actions", icon: <Activity size={16} /> },
         ],
       },
       {
         title: "Content & Sync",
         items: [
           { id: "cards", label: "Cards Manager", desc: "Home boards, exam cards & featured tools", icon: <LayoutGrid size={16} />, badge: cardsData.boards.length || undefined },
-          { id: "catalog", label: "Exams & Tests DB", desc: "Browse, toggle Free/Paid, link or publish quizzes", icon: <Database size={16} />, badge: catalogTests.length ? catalogTests.length.toLocaleString() : undefined },
+          { id: "catalog", label: "Exams & Tests", desc: "Browse, toggle Free/Paid, link or publish quizzes", icon: <Database size={16} />, badge: catalogTests.length ? catalogTests.length.toLocaleString() : undefined },
           { id: "questions", label: "Question Editor", desc: "Fix live questions & manage sync-safe overrides", icon: <Edit3 size={16} />, badge: overview?.kpis.overrides_count || undefined },
-          { id: "mmh", label: "MMH Sync", desc: "Auto-sync new tests from MockMatrixHub into B2", icon: <Sparkles size={16} /> },
+          { id: "mmh", label: "MMH Sync", desc: "Import new tests from MockMatrixHub", icon: <Sparkles size={16} /> },
         ],
       },
       {
@@ -618,41 +630,46 @@ export function AdminClient({
 
   return (
     <div className="sp-container adm-wrap">
-      {/* Hero Banner */}
       <header className="adm-hero">
         <div className="adm-hero-brand">
-          <span className="adm-hero-ico"><ShieldCheck size={22} /></span>
-          <div>
-            <h1 className="adm-hero-title">
-              <span className="sp-brand-study">Study</span>
-              <span className="sp-brand-planner">Planner</span> Admin Console
-            </h1>
-            <div className="adm-hero-meta">
-              <span className="adm-role-pill">{role.toUpperCase()}</span>
-              <span>{catalogTests.length.toLocaleString()} Tests Indexed</span>
-              {overview?.kpis.pending_payments ? (
-                <span style={{ color: "var(--amber)", fontWeight: 700 }}>
-                  · {overview.kpis.pending_payments} Pending UPI
-                </span>
-              ) : null}
-              {overview?.kpis.open_reports ? (
-                <span style={{ color: "var(--rose)", fontWeight: 700 }}>
-                  · {overview.kpis.open_reports} Open Reports
-                </span>
-              ) : null}
-            </div>
+          <span className="adm-hero-ico"><ShieldCheck size={21} /></span>
+          <div className="adm-switch">
+            <h1>Admin Console</h1>
+            <nav className="adm-mobile-nav" aria-label="Admin sections">
+              <ChevronDown size={15} />
+              <select aria-label="Admin section" value={tab} onChange={e => switchTab(e.target.value as AdminTab)}>
+                {navGroups.map(group => (
+                  <optgroup label={group.title} key={group.title}>
+                    {group.items.map(item => (
+                      <option key={item.id} value={item.id}>{item.label}{item.badge ? ' (' + item.badge + ')' : ''}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </nav>
           </div>
+          <span className="adm-role-pill">{role}</span>
         </div>
         <div className="adm-hero-actions">
+          {!!overview?.kpis.pending_payments && (
+            <button className="adm-alert" onClick={() => switchTab("payments")}>
+              <IndianRupee size={14} /> {overview.kpis.pending_payments} pending
+            </button>
+          )}
+          {!!overview?.kpis.open_reports && (
+            <button className="adm-alert" onClick={() => switchTab("reports")}>
+              <Flag size={14} /> {overview.kpis.open_reports} open report{overview.kpis.open_reports === 1 ? "" : "s"}
+            </button>
+          )}
           <button
             type="button"
             className="sp-btn"
-            disabled={purging}
+            title="Clear cache" aria-label="Clear cache" disabled={purging}
             onClick={async () => {
               setPurging(true);
               try {
                 const res = await apiJson<{ cleared: number }>("/admin/cache/purge", { method: "POST" });
-                showToast(`Purged ${res.cleared} B2 cache entries`);
+                showToast(`Purged ${res.cleared} cache entries`);
               } catch (e: unknown) {
                 showToast(e instanceof Error ? e.message : "Cache purge failed");
               } finally {
@@ -660,40 +677,13 @@ export function AdminClient({
               }
             }}
           >
-            <RefreshCw size={14} className={purging ? "animate-spin" : undefined} /> Purge B2 Cache
+            <RefreshCw size={14} className={purging ? "animate-spin" : undefined} /><span>Clear cache</span>
           </button>
-          <Link href="/" className="sp-btn">
-            Live Site <ArrowUpRight size={14} />
+          <Link href="/" className="sp-btn" title="Live site" aria-label="Live site">
+            <span>Live site</span> <ArrowUpRight size={14} />
           </Link>
         </div>
       </header>
-
-      {/* Mobile / Narrow Tablet Wrapping Tabs */}
-      <nav className="adm-mobile-nav" aria-label="Admin sections">
-        {navGroups.flatMap((g) => g.items).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`att-chip ${tab === item.id ? "is-on" : ""}`}
-            onClick={() => switchTab(item.id)}
-          >
-            {item.icon} {item.label}
-            {item.badge !== undefined && item.badge !== 0 ? (
-              <span
-                style={
-                  item.badgeTone === "warn"
-                    ? { background: "#f59e0b", color: "#0b1020" }
-                    : item.badgeTone === "danger"
-                    ? { background: "var(--rose)", color: "#fff" }
-                    : undefined
-                }
-              >
-                {item.badge}
-              </span>
-            ) : null}
-          </button>
-        ))}
-      </nav>
 
       {/* Two-Column Console Shell */}
       <div className="adm-shell">
@@ -705,6 +695,7 @@ export function AdminClient({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={tab === item.id ? "page" : undefined}
                   className={`adm-nav-item ${tab === item.id ? "is-on" : ""}`}
                   onClick={() => switchTab(item.id)}
                 >
@@ -722,10 +713,8 @@ export function AdminClient({
         </aside>
 
         <main className="adm-stage">
-          {/* Active Section Header */}
-          <div className="adm-stage-hdr">
+          {tab !== "cards" && <div className="adm-stage-hdr">
             <div className="adm-stage-title">
-              <span className="adm-stage-ico">{activeNavMeta.icon}</span>
               <div>
                 <h2>{activeNavMeta.label}</h2>
                 <p>{activeNavMeta.desc}</p>
@@ -737,19 +726,20 @@ export function AdminClient({
                 className="sp-btn"
                 style={{ padding: "6px 11px", fontSize: 12 }}
                 onClick={() => {
-                  loadOverview().then(() => showToast("Overview refreshed")).catch((e: unknown) => showToast(e instanceof Error ? e.message : "Refresh failed"));
+                  void loadOverview().then(ok => { if (ok) showToast("Overview refreshed"); });
                 }}
               >
                 <RefreshCw size={13} /> Refresh Stats
               </button>
             )}
-          </div>
+          </div>}
 
           {/* CARDS MANAGER & CREATOR */}
           {tab === "cards" && (
             <AdminCardsTab
               cardsData={cardsData}
               loadingCards={loadingCards}
+              cardsError={cardsError}
               onReload={loadCardsData}
               onToast={showToast}
             />
@@ -769,34 +759,21 @@ export function AdminClient({
           {/* OVERVIEW */}
           {tab === "overview" && (
             <div style={{ display: "grid", gap: 14 }}>
-              {storage && (() => {
-                const used = storage.daily?.reads ?? storage.instance.reserved ?? 0;
-                const stage = used >= 2500 ? "Cache only" : used >= 2250 ? "Active tests only"
-                  : used >= 2000 ? "Background jobs paused" : used >= 1500 ? "High usage" : "Normal";
-                return (
-                  <section className="adm-panel" aria-label="Backblaze read budget">
-                    <div style={{display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8}}>
-                      <strong>B2 read budget · {storage.shared ? "Shared" : "This server only"}</strong>
-                      <span>{used.toLocaleString()} / 2,500 · {stage}</span>
-                    </div>
-                    <progress style={{width: "100%", accentColor: used >= 2000 ? "#f97316" : "#10b981"}}
-                      aria-label="Daily read reservations" value={used} max={2500} />
-                    <div style={{fontSize: 13, color: "var(--muted)"}}>
-                      App reservations reset at 5:30 AM IST. External downloads and other tools are excluded.
-                      {storage.daily?.by_feature && <div>{Object.entries(storage.daily.by_feature).map(
-                        ([name, count]) => name + " " + count.toLocaleString()).join(" · ")}</div>}
-                      <div>This server · {storage.instance.edge_hit ?? 0} edge hits · {storage.instance.edge_miss ?? 0} edge misses · {storage.instance.coalesced ?? 0} duplicate requests saved</div>
-                    </div>
-                  </section>
-                );
-              })()}
+              {overviewError && <div role="alert" className="adm-panel">{overviewError}</div>}
               {!overview ? (
                 <div className="adm-panel" style={{ textAlign: "center", color: "var(--muted)", padding: 28 }}>
-                  Loading live dashboard metrics...
+                  {overviewError ? "Use Refresh Stats to reload the dashboard." : "Loading dashboard metrics…"}
                 </div>
               ) : (
                 <>
                   <div className="adm-kpi-grid">
+                    <button type="button" className="adm-kpi" onClick={() => switchTab("cards")}>
+                      <div className="adm-kpi-top">
+                        <span className="adm-kpi-lbl">Home boards</span>
+                        <span className="adm-kpi-ico is-primary"><LayoutGrid size={15} /></span>
+                      </div>
+                      <div className="adm-kpi-val">{cardsError || loadingCards ? "—" : cardsData.boards.length}</div>
+                    </button>
                     <button type="button" className="adm-kpi" onClick={() => switchTab("users")}>
                       <div className="adm-kpi-top">
                         <span className="adm-kpi-lbl">Total Users</span>
@@ -844,15 +821,37 @@ export function AdminClient({
                         <span className="adm-kpi-lbl">Catalog Tests</span>
                         <span className="adm-kpi-ico is-primary"><Database size={14} /></span>
                       </div>
-                      <div className="adm-kpi-val">{catalogTests.length.toLocaleString()}</div>
+                      <div className="adm-kpi-val">{catalogTests.length ? catalogTests.length.toLocaleString() : "—"}</div>
                     </button>
                   </div>
 
-                  {/* Quick Actions */}
+                  {storage && (() => {
+                    const used = storage.daily?.reads ?? storage.instance.reserved ?? 0;
+                    const stage = used >= 2500 ? "Cache only" : used >= 2250 ? "Active tests only"
+                      : used >= 2000 ? "Background jobs paused" : used >= 1500 ? "High usage" : "Normal";
+                    return (
+                      <section className="adm-panel" aria-label="Backblaze read budget">
+                        <div style={{display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8}}>
+                          <strong>B2 read budget · {storage.shared ? "Shared" : "This server only"}</strong>
+                          <span>{used.toLocaleString()} / 2,500 · {stage}</span>
+                        </div>
+                        <progress style={{width: "100%", accentColor: used >= 2000 ? "#f97316" : "#10b981"}}
+                          aria-label="Daily read reservations" value={used} max={2500} />
+                        <div style={{fontSize: 13, color: "var(--muted)"}}>
+                          App reservations reset at 5:30 AM IST. External downloads and other tools are excluded.
+                          {storage.daily?.by_feature && <div>{Object.entries(storage.daily.by_feature).map(
+                            ([name, count]) => name + " " + count.toLocaleString()).join(" · ")}</div>}
+                          <div>This server · {storage.instance.edge_hit ?? 0} edge hits · {storage.instance.edge_miss ?? 0} edge misses · {storage.instance.coalesced ?? 0} duplicate requests saved</div>
+                        </div>
+                      </section>
+                    );
+                  })()}
+
+                  <h3 className="adm-subheading">Quick actions</h3>
                   <div className="adm-quick-grid">
                     <button type="button" className="adm-quick-btn" onClick={() => switchTab("mmh")}>
                       <span className="adm-kpi-ico is-emerald"><Sparkles size={15} /></span>
-                      <span><b>Sync MMH Mocks</b><span>Auto-import new tests to Backblaze</span></span>
+                      <span><b>Sync MMH Mocks</b><span>Import new tests automatically</span></span>
                     </button>
                     <button type="button" className="adm-quick-btn" onClick={() => switchTab("payments")}>
                       <span className="adm-kpi-ico is-amber"><IndianRupee size={15} /></span>
@@ -1751,7 +1750,7 @@ export function AdminClient({
         </main>
       </div>
 
-      {toast && <div className="adm-toast">{toast}</div>}
+      {toast && <div className="adm-toast" role="status">{toast}</div>}
     </div>
   );
 }
