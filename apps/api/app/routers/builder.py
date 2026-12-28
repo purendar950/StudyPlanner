@@ -76,6 +76,7 @@ EXAM_CATALOG_LABELS: dict[str, tuple[str, str]] = {
     "rrb-technician-gr3": ("RRB Technician Gr-III", "rrb"),
     "rrb-section-controller": ("RRB Section Controller", "rrb"),
     "rrb-sub": ("Railway Chapter-Wise Archive", "rrb"),
+    "rrb-sub-top": ("RRB Top Questions", "rrb"),
     "rrb-sci-chapter": ("RRB Science PYQ Bank", "rrb"),
     "rrb-gc-maths": ("RRB Maths Chapter Bank", "rrb"),
     "upp-cop": ("UP Police Computer Operator", "cop"),
@@ -293,6 +294,8 @@ def _norm_subject(raw: str | None, fallback: str = "") -> str:
 
 def _infer_exam_from_filename(fname: str, ak: str, pkg: str) -> str:
     base = fname.replace(".json", "").lower()
+    if base.startswith("rrb-sub-top-"):
+        return "rrb-sub-top"
     if ak and ak.lower() not in ("default", "ssc-sub", "ssc-sub-top", "rrb-sub"):
         return ak.lower()
     if base.endswith("-data"):

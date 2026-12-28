@@ -118,7 +118,7 @@ CONTAINER_IDS = frozenset({
     "tier-1", "tier-2", "cbt-1", "cbt-2", "paper-1", "paper-2", "all-topics",
     "full-mock", "full-mocks", "sectional-mock", "sectional-mocks",
     "chapter-wise", "topic-wise", "subject-wise",
-    "group-d", "ntpc-ug", "rrb-sub", "rrb-sci-chapter", "rrb-section-controller",
+    "group-d", "ntpc-ug", "rrb-sub", "rrb-sub-top", "rrb-sci-chapter", "rrb-section-controller",
     "rrb-je", "rrb-technician-gr1", "rrb-technician-gr3", "rrb-gc-maths",
     "rrb-station-master", "rpf-constable", "rpf-si",
     "upp-cop", "cop-section", "ib-acio", "ib-sa-exe", "ib-mts",

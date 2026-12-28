@@ -42,6 +42,7 @@ export interface ServerBoardExamItem {
   hidden?: boolean;
   src?: string;
   boardId?: string;
+  paidOnly?: boolean;
 }
 
 export interface FeaturedCardItem {

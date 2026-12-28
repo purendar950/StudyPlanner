@@ -115,11 +115,14 @@ export function ExamsClient({
             it.id.toLowerCase().includes(q)
         );
     if (!targetExam || q) return filtered;
-    return [...filtered].sort((a, b) => {
+    // Keep the all-exam Railway banks together above personalized exam cards.
+    const firstExam = filtered[0]?.id === "rrb-sub" && filtered[1]?.id === "rrb-sub-top" ? 2 : 0;
+    const ranked = filtered.slice(firstExam).sort((a, b) => {
       const sa = scoreTargetExamMatch(`${a.title} ${a.id} ${a.subtitle || ""}`, targetExam);
       const sb = scoreTargetExamMatch(`${b.title} ${b.id} ${b.subtitle || ""}`, targetExam);
       return sb - sa;
     });
+    return [...filtered.slice(0, firstExam), ...ranked];
   }, [data, query, targetExam]);
 
   const notifySoon = (title: string) => {
@@ -179,7 +182,7 @@ export function ExamsClient({
           const isExempt = isExemptFreeExam(item.id) || isExemptFreeExam(item.src);
           const pkgKey = board === "railway" ? "rrb" : board;
           const hasBoardPass = hasPassFor([pkgKey, board], profile);
-          const showDemoBadge = !isSoon && !isExempt && !hasBoardPass;
+          const showDemoBadge = !item.paidOnly && !isSoon && !isExempt && !hasBoardPass;
           const isTargetHit =
             !isSoon &&
             Boolean(targetExam) &&
@@ -220,6 +223,7 @@ export function ExamsClient({
                   {badgeTxt && (
                     <span className={`mmh-nc-badge ${isSoonBadge ? "soon" : "new"}`}>{badgeTxt}</span>
                   )}
+                  {item.paidOnly && !hasBoardPass && <span className="mmh-nc-badge">PAID</span>}
                   {showDemoBadge && <span className="mmh-nc-badge demo">2 FREE DEMO</span>}
                 </span>
                 <span className="mmh-nc-meta">{item.subtitle}</span>

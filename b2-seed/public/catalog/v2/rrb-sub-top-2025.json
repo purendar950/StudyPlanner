@@ -1,0 +1,1699 @@
+{
+ "pkg": "rrb",
+ "attemptsKey": "rrb-sub",
+ "view": "cards",
+ "unit": "subjects",
+ "config": {
+  "full_link": "test.html",
+  "subject_link": "test.html"
+ },
+ "children": [
+  {
+   "id": "math",
+   "title": "Math",
+   "view": "chips",
+   "children": [
+    {
+     "id": "all-mixed-top",
+     "title": "ALL MIXED TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-1",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-2",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-3",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-3",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-4",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-4",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-4",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-5",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-5",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-5",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-6",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-6",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-6",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-7",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-7",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-7",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-8",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-8",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-8",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-9",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-9",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-9",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-10",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-10",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-10",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-11",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-11",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-11",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-12",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-12",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-12",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-13",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-13",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-13",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-14",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-14",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-14",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-15",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-15",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-15",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-16",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-16",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-16",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-17",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-17",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-17",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-18",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-18",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-18",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-19",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-19",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-19",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-20",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-20",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-20",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-21",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-21",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-21",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-22",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-22",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-22",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-23",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-23",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-23",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-24",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-24",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-24",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-25",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-25",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-25",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-26",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-26",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-26",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-27",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-27",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-27",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALL-MIXED-part-28",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALL-MIXED&section=PART-28",
+       "title": "RRB 2025 MATH ALL MIXED TOP PART-28",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "age-problems-top",
+     "title": "AGE PROBLEMS TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-AGE-PROBLEMS-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-AGE-PROBLEMS&section=PART-1",
+       "title": "RRB 2025 AGE PROBLEMS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 8,
+       "time": "10 Min",
+       "marks": 8,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "algebra-top",
+     "title": "ALGEBRA TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALGEBRA-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALGEBRA&section=PART-1",
+       "title": "RRB 2025 ALGEBRA TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALGEBRA-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALGEBRA&section=PART-2",
+       "title": "RRB 2025 ALGEBRA TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ALGEBRA-part-3",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ALGEBRA&section=PART-3",
+       "title": "RRB 2025 ALGEBRA TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 14,
+       "time": "17 Min",
+       "marks": 14,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "average-top",
+     "title": "AVERAGE TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-AVERAGE-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-AVERAGE&section=PART-1",
+       "title": "RRB 2025 AVERAGE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 13,
+       "time": "16 Min",
+       "marks": 13,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "boat-and-stream-top",
+     "title": "BOAT AND STREAM TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-BOAT-AND-STREAM-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-BOAT-AND-STREAM&section=PART-1",
+       "title": "RRB 2025 BOAT AND STREAM TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 9,
+       "time": "11 Min",
+       "marks": 9,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "compound-interest-ci-top",
+     "title": "COMPOUND INTEREST (CI) TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-COMPOUND-INTEREST-CI-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-COMPOUND-INTEREST-CI&section=PART-1",
+       "title": "RRB 2025 COMPOUND INTEREST (CI) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 13,
+       "time": "16 Min",
+       "marks": 13,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "data-interpretation-di-top",
+     "title": "DATA INTERPRETATION (DI) TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-DATA-INTERPRETATION-DI-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-DATA-INTERPRETATION-DI&section=PART-1",
+       "title": "RRB 2025 DATA INTERPRETATION (DI) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 10,
+       "time": "12 Min",
+       "marks": 10,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "discount-top",
+     "title": "DISCOUNT TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-DISCOUNT-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-DISCOUNT&section=PART-1",
+       "title": "RRB 2025 DISCOUNT TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-DISCOUNT-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-DISCOUNT&section=PART-2",
+       "title": "RRB 2025 DISCOUNT TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 6,
+       "time": "8 Min",
+       "marks": 6,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "elementary-statistics-top",
+     "title": "ELEMENTARY STATISTICS TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ELEMENTARY-STATISTICS-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ELEMENTARY-STATISTICS&section=PART-1",
+       "title": "RRB 2025 ELEMENTARY STATISTICS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ELEMENTARY-STATISTICS-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ELEMENTARY-STATISTICS&section=PART-2",
+       "title": "RRB 2025 ELEMENTARY STATISTICS TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-ELEMENTARY-STATISTICS-part-3",
+       "linkStr": "RRB-SUB-25-MATH-TOP-ELEMENTARY-STATISTICS&section=PART-3",
+       "title": "RRB 2025 ELEMENTARY STATISTICS TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 1,
+       "time": "2 Min",
+       "marks": 1,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "geometry-top",
+     "title": "GEOMETRY TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-GEOMETRY-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-GEOMETRY&section=PART-1",
+       "title": "RRB 2025 GEOMETRY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-GEOMETRY-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-GEOMETRY&section=PART-2",
+       "title": "RRB 2025 GEOMETRY TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 21,
+       "time": "26 Min",
+       "marks": 21,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "height-and-distance-top",
+     "title": "HEIGHT AND DISTANCE TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-HEIGHT-AND-DISTANCE-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-HEIGHT-AND-DISTANCE&section=PART-1",
+       "title": "RRB 2025 HEIGHT AND DISTANCE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 5,
+       "time": "6 Min",
+       "marks": 5,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "lcm-and-hcf-top",
+     "title": "LCM AND HCF TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-LCM-AND-HCF-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-LCM-AND-HCF&section=PART-1",
+       "title": "RRB 2025 LCM AND HCF TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 22,
+       "time": "27 Min",
+       "marks": 22,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "mensuration-2d-top",
+     "title": "MENSURATION (2D) TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-MENSURATION-2D-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-MENSURATION-2D&section=PART-1",
+       "title": "RRB 2025 MENSURATION (2D) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-MENSURATION-2D-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-MENSURATION-2D&section=PART-2",
+       "title": "RRB 2025 MENSURATION (2D) TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 2,
+       "time": "3 Min",
+       "marks": 2,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "mensuration-3d-top",
+     "title": "MENSURATION (3D) TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-MENSURATION-3D-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-MENSURATION-3D&section=PART-1",
+       "title": "RRB 2025 MENSURATION (3D) TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-MENSURATION-3D-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-MENSURATION-3D&section=PART-2",
+       "title": "RRB 2025 MENSURATION (3D) TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-MENSURATION-3D-part-3",
+       "linkStr": "RRB-SUB-25-MATH-TOP-MENSURATION-3D&section=PART-3",
+       "title": "RRB 2025 MENSURATION (3D) TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 16,
+       "time": "20 Min",
+       "marks": 16,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "mixture-and-alligation-top",
+     "title": "MIXTURE AND ALLIGATION TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-MIXTURE-AND-ALLIGATION-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-MIXTURE-AND-ALLIGATION&section=PART-1",
+       "title": "RRB 2025 MIXTURE AND ALLIGATION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 14,
+       "time": "17 Min",
+       "marks": 14,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "number-system-top",
+     "title": "NUMBER SYSTEM TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-NUMBER-SYSTEM-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-NUMBER-SYSTEM&section=PART-1",
+       "title": "RRB 2025 NUMBER SYSTEM TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 23,
+       "time": "28 Min",
+       "marks": 23,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "partnership-top",
+     "title": "PARTNERSHIP TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-PARTNERSHIP-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-PARTNERSHIP&section=PART-1",
+       "title": "RRB 2025 PARTNERSHIP TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-PARTNERSHIP-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-PARTNERSHIP&section=PART-2",
+       "title": "RRB 2025 PARTNERSHIP TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 5,
+       "time": "6 Min",
+       "marks": 5,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "percentage-top",
+     "title": "PERCENTAGE TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-PERCENTAGE-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-PERCENTAGE&section=PART-1",
+       "title": "RRB 2025 PERCENTAGE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 24,
+       "time": "29 Min",
+       "marks": 24,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "pipe-and-cistern-top",
+     "title": "PIPE AND CISTERN TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-PIPE-AND-CISTERN-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-PIPE-AND-CISTERN&section=PART-1",
+       "title": "RRB 2025 PIPE AND CISTERN TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-PIPE-AND-CISTERN-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-PIPE-AND-CISTERN&section=PART-2",
+       "title": "RRB 2025 PIPE AND CISTERN TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 6,
+       "time": "8 Min",
+       "marks": 6,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "problems-on-trains-top",
+     "title": "PROBLEMS ON TRAINS TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-PROBLEMS-ON-TRAINS-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-PROBLEMS-ON-TRAINS&section=PART-1",
+       "title": "RRB 2025 PROBLEMS ON TRAINS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 22,
+       "time": "27 Min",
+       "marks": 22,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "profit-and-loss-top",
+     "title": "PROFIT AND LOSS TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-PROFIT-AND-LOSS-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-PROFIT-AND-LOSS&section=PART-1",
+       "title": "RRB 2025 PROFIT AND LOSS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-PROFIT-AND-LOSS-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-PROFIT-AND-LOSS&section=PART-2",
+       "title": "RRB 2025 PROFIT AND LOSS TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 10,
+       "time": "12 Min",
+       "marks": 10,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "ratio-and-proportion-top",
+     "title": "RATIO AND PROPORTION TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-RATIO-AND-PROPORTION-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-RATIO-AND-PROPORTION&section=PART-1",
+       "title": "RRB 2025 RATIO AND PROPORTION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-RATIO-AND-PROPORTION-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-RATIO-AND-PROPORTION&section=PART-2",
+       "title": "RRB 2025 RATIO AND PROPORTION TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 20,
+       "time": "24 Min",
+       "marks": 20,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "simplification-and-approximation-top",
+     "title": "SIMPLIFICATION AND APPROXIMATION TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-SIMPLIFICATION-AND-APPROXIMATION-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-SIMPLIFICATION-AND-APPROXIMATION&section=PART-1",
+       "title": "RRB 2025 SIMPLIFICATION AND APPROXIMATION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "time-and-work-top",
+     "title": "TIME AND WORK TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-TIME-AND-WORK-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-TIME-AND-WORK&section=PART-1",
+       "title": "RRB 2025 TIME AND WORK TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 23,
+       "time": "28 Min",
+       "marks": 23,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "time-speed-and-distance-top",
+     "title": "TIME SPEED AND DISTANCE TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-TIME-SPEED-AND-DISTANCE-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-TIME-SPEED-AND-DISTANCE&section=PART-1",
+       "title": "RRB 2025 TIME SPEED AND DISTANCE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-TIME-SPEED-AND-DISTANCE-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-TIME-SPEED-AND-DISTANCE&section=PART-2",
+       "title": "RRB 2025 TIME SPEED AND DISTANCE TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 8,
+       "time": "10 Min",
+       "marks": 8,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "trigonometry-top",
+     "title": "TRIGONOMETRY TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-MATH-TOP-TRIGONOMETRY-part-1",
+       "linkStr": "RRB-SUB-25-MATH-TOP-TRIGONOMETRY&section=PART-1",
+       "title": "RRB 2025 TRIGONOMETRY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "30 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-MATH-TOP-TRIGONOMETRY-part-2",
+       "linkStr": "RRB-SUB-25-MATH-TOP-TRIGONOMETRY&section=PART-2",
+       "title": "RRB 2025 TRIGONOMETRY TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 4,
+       "time": "5 Min",
+       "marks": 4,
+       "manualType": true
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  },
+  {
+   "id": "reasoning",
+   "title": "Reasoning",
+   "view": "chips",
+   "children": [
+    {
+     "id": "all-mixed-top",
+     "title": "ALL MIXED TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-1",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-2",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-3",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-3",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-4",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-4",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-4",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-5",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-5",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-5",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-6",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-6",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-6",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-7",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-7",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-7",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-8",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-8",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-8",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-9",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-9",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-9",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-10",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-10",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-10",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-11",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-11",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-11",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-12",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-12",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-12",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-13",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-13",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-13",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-14",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-14",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-14",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-15",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-15",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-15",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-16",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-16",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-16",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-17",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-17",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-17",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-18",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-18",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-18",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-19",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-19",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-19",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-20",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-20",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-20",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-21",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-21",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-21",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-22",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-22",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-22",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-23",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-23",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-23",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-24",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-24",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-24",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-25",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-25",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-25",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-26",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-26",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-26",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-27",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-27",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-27",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ALL-MIXED-part-28",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ALL-MIXED&section=PART-28",
+       "title": "RRB 2025 REASONING ALL MIXED TOP PART-28",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "number-series-top",
+     "title": "NUMBER SERIES TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-NUMBER-SERIES-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-NUMBER-SERIES&section=PART-1",
+       "title": "RRB 2025 NUMBER SERIES TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-NUMBER-SERIES-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-NUMBER-SERIES&section=PART-2",
+       "title": "RRB 2025 NUMBER SERIES TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "15 Min",
+       "marks": 15,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "letter-alphanumeric-series-top",
+     "title": "LETTER & ALPHANUMERIC SERIES TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-LETTER-AND-ALPHANUMERIC-SERIES-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-LETTER-AND-ALPHANUMERIC-SERIES&section=PART-1",
+       "title": "RRB 2025 LETTER & ALPHANUMERIC SERIES TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-LETTER-AND-ALPHANUMERIC-SERIES-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-LETTER-AND-ALPHANUMERIC-SERIES&section=PART-2",
+       "title": "RRB 2025 LETTER & ALPHANUMERIC SERIES TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "number-analogy-top",
+     "title": "NUMBER ANALOGY TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-NUMBER-ANALOGY-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-NUMBER-ANALOGY&section=PART-1",
+       "title": "RRB 2025 NUMBER ANALOGY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-NUMBER-ANALOGY-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-NUMBER-ANALOGY&section=PART-2",
+       "title": "RRB 2025 NUMBER ANALOGY TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 5,
+       "time": "5 Min",
+       "marks": 5,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "letter-alphabetical-analogy-top",
+     "title": "LETTER/ALPHABETICAL ANALOGY TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-LETTER-ALPHABETICAL-ANALOGY-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-LETTER-ALPHABETICAL-ANALOGY&section=PART-1",
+       "title": "RRB 2025 LETTER/ALPHABETICAL ANALOGY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-LETTER-ALPHABETICAL-ANALOGY-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-LETTER-ALPHABETICAL-ANALOGY&section=PART-2",
+       "title": "RRB 2025 LETTER/ALPHABETICAL ANALOGY TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "coding-decoding-top",
+     "title": "CODING & DECODING TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-CODING-AND-DECODING-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-CODING-AND-DECODING&section=PART-1",
+       "title": "RRB 2025 CODING & DECODING TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-CODING-AND-DECODING-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-CODING-AND-DECODING&section=PART-2",
+       "title": "RRB 2025 CODING & DECODING TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-CODING-AND-DECODING-part-3",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-CODING-AND-DECODING&section=PART-3",
+       "title": "RRB 2025 CODING & DECODING TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 10,
+       "time": "10 Min",
+       "marks": 10,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "mathematical-operations-top",
+     "title": "MATHEMATICAL OPERATIONS TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-MATHEMATICAL-OPERATIONS-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-MATHEMATICAL-OPERATIONS&section=PART-1",
+       "title": "RRB 2025 MATHEMATICAL OPERATIONS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-MATHEMATICAL-OPERATIONS-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-MATHEMATICAL-OPERATIONS&section=PART-2",
+       "title": "RRB 2025 MATHEMATICAL OPERATIONS TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 5,
+       "time": "5 Min",
+       "marks": 5,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "digit-operations-top",
+     "title": "DIGIT OPERATIONS TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-DIGIT-OPERATIONS-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-DIGIT-OPERATIONS&section=PART-1",
+       "title": "RRB 2025 DIGIT OPERATIONS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "15 Min",
+       "marks": 15,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "odd-one-out-top",
+     "title": "ODD ONE OUT TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ODD-ONE-OUT-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ODD-ONE-OUT&section=PART-1",
+       "title": "RRB 2025 ODD ONE OUT TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "word-formation-letter-word-position-top",
+     "title": "WORD FORMATION & LETTER/WORD POSITION TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-WORD-FORMATION-AND-LETTER-WORD-POSITION-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-WORD-FORMATION-AND-LETTER-WORD-POSITION&section=PART-1",
+       "title": "RRB 2025 WORD FORMATION & LETTER/WORD POSITION TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 20,
+       "time": "20 Min",
+       "marks": 20,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "seating-mixed-arrangement-top",
+     "title": "SEATING & MIXED ARRANGEMENT TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT&section=PART-1",
+       "title": "RRB 2025 SEATING & MIXED ARRANGEMENT TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "35 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT&section=PART-2",
+       "title": "RRB 2025 SEATING & MIXED ARRANGEMENT TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "35 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT-part-3",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT&section=PART-3",
+       "title": "RRB 2025 SEATING & MIXED ARRANGEMENT TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "35 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT-part-4",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT&section=PART-4",
+       "title": "RRB 2025 SEATING & MIXED ARRANGEMENT TOP PART-4",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "35 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT-part-5",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT&section=PART-5",
+       "title": "RRB 2025 SEATING & MIXED ARRANGEMENT TOP PART-5",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "35 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT-part-6",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-SEATING-AND-MIXED-ARRANGEMENT&section=PART-6",
+       "title": "RRB 2025 SEATING & MIXED ARRANGEMENT TOP PART-6",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 20,
+       "time": "28 Min",
+       "marks": 20,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "blood-relations-top",
+     "title": "BLOOD RELATIONS TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-BLOOD-RELATIONS-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-BLOOD-RELATIONS&section=PART-1",
+       "title": "RRB 2025 BLOOD RELATIONS TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-BLOOD-RELATIONS-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-BLOOD-RELATIONS&section=PART-2",
+       "title": "RRB 2025 BLOOD RELATIONS TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-BLOOD-RELATIONS-part-3",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-BLOOD-RELATIONS&section=PART-3",
+       "title": "RRB 2025 BLOOD RELATIONS TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 24,
+       "time": "24 Min",
+       "marks": 24,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "direction-distance-top",
+     "title": "DIRECTION & DISTANCE TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-DIRECTION-AND-DISTANCE-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-DIRECTION-AND-DISTANCE&section=PART-1",
+       "title": "RRB 2025 DIRECTION & DISTANCE TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-DIRECTION-AND-DISTANCE-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-DIRECTION-AND-DISTANCE&section=PART-2",
+       "title": "RRB 2025 DIRECTION & DISTANCE TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-DIRECTION-AND-DISTANCE-part-3",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-DIRECTION-AND-DISTANCE&section=PART-3",
+       "title": "RRB 2025 DIRECTION & DISTANCE TOP PART-3",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 10,
+       "time": "10 Min",
+       "marks": 10,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "order-ranking-top",
+     "title": "ORDER & RANKING TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-ORDER-AND-RANKING-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-ORDER-AND-RANKING&section=PART-1",
+       "title": "RRB 2025 ORDER & RANKING TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 20,
+       "time": "20 Min",
+       "marks": 20,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "syllogism-top",
+     "title": "SYLLOGISM TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-SYLLOGISM-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-SYLLOGISM&section=PART-1",
+       "title": "RRB 2025 SYLLOGISM TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-SYLLOGISM-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-SYLLOGISM&section=PART-2",
+       "title": "RRB 2025 SYLLOGISM TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 5,
+       "time": "5 Min",
+       "marks": 5,
+       "manualType": true
+      }
+     ]
+    },
+    {
+     "id": "data-sufficiency-top",
+     "title": "DATA SUFFICIENCY TOP",
+     "items": [
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-DATA-SUFFICIENCY-part-1",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-DATA-SUFFICIENCY&section=PART-1",
+       "title": "RRB 2025 DATA SUFFICIENCY TOP PART-1",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 25,
+       "time": "25 Min",
+       "marks": 25,
+       "manualType": true
+      },
+      {
+       "id": "RRB-SUB-25-REASONING-TOP-DATA-SUFFICIENCY-part-2",
+       "linkStr": "RRB-SUB-25-REASONING-TOP-DATA-SUFFICIENCY&section=PART-2",
+       "title": "RRB 2025 DATA SUFFICIENCY TOP PART-2",
+       "type": "paid",
+       "releaseDate": "",
+       "qs": 15,
+       "time": "15 Min",
+       "marks": 15,
+       "manualType": true
+      }
+     ]
+    }
+   ],
+   "unit": "topics"
+  }
+ ]
+}

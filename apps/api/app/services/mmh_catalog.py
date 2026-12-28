@@ -70,6 +70,8 @@ def _iter_item_lists(node: dict):
 
 def _infer_exam_from_id(tid: str, board: str) -> str:
     low = tid.lower()
+    if low.startswith("rrb-sub-") and "-top-" in low:
+        return "rrb-sub-top"
     for prefix, slug in (
         ("cgl", "cgl"),
         ("chsl", "chsl"),

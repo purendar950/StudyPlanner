@@ -1,0 +1,27 @@
+{
+ "pkg": "rrb",
+ "attemptsKey": "rrb-sub",
+ "view": "cards",
+ "unit": "years",
+ "config": {
+  "full_link": "test.html",
+  "subject_link": "test.html"
+ },
+ "children": [
+  {
+   "id": "2025",
+   "title": "2025",
+   "src": "rrb-sub-top-2025.json",
+   "meta": "Explore subjects"
+  },
+  {
+   "id": "2024",
+   "title": "2024",
+   "src": "rrb-sub-top-2024.json",
+   "meta": "Explore subjects"
+  }
+ ],
+ "title": "RRB TOP QUESTIONS",
+ "pageTitle": "RRB Top Questions",
+ "introSub": "Pick an exam year to begin"
+}

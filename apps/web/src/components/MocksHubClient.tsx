@@ -607,6 +607,7 @@ export function MocksHubClient({
     return idx >= 0 ? displayedMocks[idx] : null;
   }, [displayedMocks, attempted, query]);
 
+  const paidOnly = initialItemMeta?.id === exam && initialItemMeta.paidOnly;
   const lockedPaidSummary = useMemo(() => {
     if (!isChipsOrLeaf) return { count: 0, pkgs: [] as string[], dismissKey: "" };
     const seen = new Set<string>();
@@ -1093,6 +1094,7 @@ export function MocksHubClient({
               const hasSeriesPass = hasPassFor(childPkgArr, profile);
               const seriesSummary = countSeriesAccess(child);
               const showDemoPill =
+                !paidOnly &&
                 !isSoon &&
                 !isExemptFreeExam(exam) &&
                 !isExemptFreeExam(child.id) &&
@@ -1273,7 +1275,7 @@ export function MocksHubClient({
           {lockedPaidSummary.count > 0 && (
             <div className="sp-demo-strip">
               <div>
-                <strong>2 Free Demos unlocked</strong> · {lockedPaidSummary.count} PAID{" "}
+                {!paidOnly && <><strong>2 Free Demos unlocked</strong> · </>}{lockedPaidSummary.count} PAID{" "}
                 {lockedPaidSummary.count === 1 ? "test" : "tests"} locked in this series.
                 <span> Pay ₹99 (code <b>SP2026</b>) for 1-Year All-Exams access.</span>
               </div>
@@ -1330,7 +1332,7 @@ export function MocksHubClient({
                     package
                   </div>
                   <div className="sp-pb-s">
-                    2 Free Demos included · Unlock 1 Year All Exams for ₹99 with <b>SP2026</b>
+                    {!paidOnly && "2 Free Demos included · "}Unlock 1 Year All Exams for ₹99 with <b>SP2026</b>
                   </div>
                 </div>
               </div>

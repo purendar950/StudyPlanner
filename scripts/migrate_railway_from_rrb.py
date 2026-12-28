@@ -312,15 +312,6 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         private_files[rel] = raw
 
-    # Update boards.json so Home Screen displays updated railway examCount = 14
-    boards_path = STUDYPLANNER_ROOT / "b2-seed" / "public" / "catalog" / "v2" / "boards.json"
-    if boards_path.is_file():
-        b_doc = json.loads(boards_path.read_text(encoding="utf-8"))
-        for b in b_doc.get("boards", []):
-            if b.get("id") == "railway":
-                b["examCount"] = 14
-        put_pub("catalog/v2/boards.json", b_doc)
-
     # ── 1. Railway Board Index (catalog/v2/railway.json) ───────────────────
     railway_board = {
         "board": "railway",
@@ -328,6 +319,7 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         "subtitle": "NTPC, Group D, ALP, JE, Technician, RPF...",
         "items": [
             {"id": "rrb-sub", "title": "CHAPTER WISE PYQ", "subtitle": "All Exams Together · 2018–2026", "icon": "book-open", "badge": "New", "src": "rrb-sub-data.json"},
+            {"id": "rrb-sub-top", "title": "RRB TOP QUESTIONS", "subtitle": "All RRB Exams Top Questions", "icon": "star", "badge": "New", "src": "rrb-sub-top-data.json", "paidOnly": True},
             *([{"id": "rrb-sci-chapter", "title": "RRB SCIENCE PYQ BANK", "subtitle": "Physics, Chemistry, Biology · 11,862 PYQs (2018–2026)", "icon": "atom", "badge": "New", "src": "rrb-sci-chapter-data.json"}]
               if TESTBOOK_SCIENCE_YEARS else []),
             {"id": "ntpcg", "title": "RRB NTPC GRADUATE LEVEL", "subtitle": "Non-Technical Popular Categories", "icon": "train-front", "badge": "", "src": "ntpcg-data.json"},
@@ -345,6 +337,13 @@ def build_railway_artifacts(rrb_dir: Path, out_dir: Path) -> tuple[dict[str, byt
         ],
     }
     put_pub("catalog/v2/railway.json", railway_board)
+    boards_path = STUDYPLANNER_ROOT / "b2-seed" / "public" / "catalog" / "v2" / "boards.json"
+    if boards_path.is_file():
+        b_doc = json.loads(boards_path.read_text(encoding="utf-8"))
+        for b in b_doc.get("boards", []):
+            if b.get("id") == "railway":
+                b["examCount"] = len(railway_board["items"])
+        put_pub("catalog/v2/boards.json", b_doc)
 
     # ── 2. Load Chapter-wise (data-chapter-*.js) + GC Maths + Testbook Science ──
     chapter_quizzes: list[dict] = []

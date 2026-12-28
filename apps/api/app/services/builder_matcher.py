@@ -179,6 +179,7 @@ RRB_EXAM_IDS = {
     "rrb-technician-gr3",
     "rrb-section-controller",
     "rrb-sub",
+    "rrb-sub-top",
     "rrb-sci-chapter",
     "rrb-gc-maths",
 }
