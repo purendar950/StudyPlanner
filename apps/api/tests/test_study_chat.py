@@ -147,7 +147,7 @@ async def test_progress_only_counts_scored_answers_and_never_opens_packs(library
     query = builder.db.select.await_args
     assert query.args == ("attempts",)
     assert query.kwargs["filters"] == {"user_id":"eq.student", "status":"eq.completed"}
-    assert query.kwargs["select"] == "correct,wrong,sections" and query.kwargs["limit"] == 10
+    assert query.kwargs["select"] == "correct,wrong,sections,quiz_id,response_stream,resume_state" and query.kwargs["limit"] == 10
     assert result["attempts"] == 2 and result["accuracy"] == 61.5
     assert result["sections"][0] == dict(name="Maths", right=4, wrong=4, skipped=4, accuracy=50)
     assert result["sections"][-1]["name"] == "Reasoning"
@@ -230,3 +230,48 @@ async def test_current_affairs_range_on_real_archive(library, monkeypatch):
     with pytest.raises(HTTPException) as exc:
         await ask(query)
     assert exc.value.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_topic_accuracy_uses_scored_answers_only(library):
+    rows = [
+        dict(correct=1, wrong=2, resume_state={"sessionId": "private", "topicCounts": {
+            "Discount": dict(right=1, wrong=1, skipped=3),
+            "Profit": dict(right=0, wrong=1), "Skipped": dict(skipped=2),
+        }}),
+        dict(correct=1, wrong=1, resume_state={"topicCounts": {
+            "  DISCOUNT ": dict(right=0, wrong=1), "Interest": dict(right=1, wrong=0),
+        }}),
+    ]
+    builder.db.select.return_value = (rows, None)
+    progress = await chat.recent_progress(library)
+    assert progress["topics"][0] == dict(name="Discount", right=1, wrong=2, skipped=3, accuracy=33.3)
+    assert len(progress["topics"]) == 3
+    assert progress["topicAttempts"] == 2
+    assert "private" not in json.dumps(progress)
+    builder.b2_storage.get_json.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_existing_papers_use_scoring_and_ignore_unavailable_or_changed_results(library, monkeypatch):
+    row = dict(correct=1, wrong=1, quiz_id="paper", response_stream="1:2|2:3|0:0|1:2", sections={})
+    builder.db.select.return_value = ([row, {**row, "wrong": 2}, {**row, "quiz_id": "missing"}], None)
+    man = {"meta": {"qualifying_sections": ["Typing"], "section_order": ["Maths", "Typing"]},
+           "pack_keys": ["test-pack"], "sections": {
+               "Maths": [[1, "a"], [2, "b"], [3, "a"]], "Typing": [[4, "c"]]}}
+    resolve = AsyncMock(side_effect=lambda qid, user_id: (man if qid == "paper" else None, None))
+    monkeypatch.setattr(chat.answer_access, "resolve_manifest", resolve)
+    monkeypatch.setattr(chat.attempt_scoring, "load_overrides", AsyncMock(return_value={}))
+    builder.b2_storage.get_json.return_value = {
+        "a": {"answer": "1", "topic": {"en": "Ratios"}, "solution_text": "never return this"},
+        "b": {"answer": "1", "topic": "Ratios"},
+        "c": {"answer": "1", "topic": "Typing speed"},
+    }
+    progress = await chat.recent_progress(library)
+    assert progress["topics"] == [dict(name="Ratios", right=1, wrong=1, skipped=1, accuracy=50)]
+    assert progress["topicAttempts"] == 1
+    assert "never return" not in json.dumps(progress)
+    resolve.assert_any_await("paper", user_id="student")
+    assert resolve.await_count == 2
+    monkeypatch.setattr(catalog_policy, "enforce_effective_quiz_access", AsyncMock(side_effect=HTTPException(402)))
+    assert (await chat.recent_progress(library))["topics"] == []

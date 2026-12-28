@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getLocalProfile } from "@/lib/supabase";
 import type { Draft } from "./ChatQuiz";
-import type { Study } from "./ChatSources";
+import type { Source, Study } from "./ChatSources";
 import type { Language, Progress, Style } from "./teacher";
 import { styles } from "./teacher";
 
@@ -9,6 +9,7 @@ export type Request = { message: string; intent: "ask" | "quiz"; draft?: Draft; 
 export type Entry = {
   request: Request; display?: string; reply: string; study?: Study; provider?: string;
   teacherKey?: string; topic?: string; progress?: Progress; needsTopic?: number; newsQuizCount?: number;
+  grounding?: {request:Request; source:Source};
   refresh?: "search" | "progress" | "quiz" | "source";
 };
 type Thread = { id: string; updated: number; entries: Entry[] };

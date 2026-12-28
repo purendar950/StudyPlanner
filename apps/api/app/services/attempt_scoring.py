@@ -177,6 +177,7 @@ async def score_attempt_from_manifest(
     q_details: dict[str, dict[str, Any]] = {}
     solutions: dict[str, dict[str, Any]] = {}
 
+    topic_counts: dict[str, dict[str, int]] = {}
     tok_idx = 0
     for s_name in ordered_names:
         sec_val = raw_sections.get(s_name)
@@ -237,6 +238,17 @@ async def score_attempt_from_manifest(
                 ans = "0"
                 outcome = "skip"
 
+            # Collect only topic totals while the authoritative answers and
+            # overrides are already in memory. Never expose these on leaderboards.
+            topic = q_body.get("topic")
+            if isinstance(topic, dict):
+                topic = topic.get("en") or topic.get("hi")
+            if isinstance(topic, str) and s_name.lower() not in qual_set:
+                label = " ".join(topic.split())[:80]
+                if label and label.casefold() not in {"general", "unknown", "n/a"}:
+                    counts = topic_counts.setdefault(label, {"right": 0, "wrong": 0, "skipped": 0})
+                    counts["skipped" if outcome == "skip" else outcome] += 1
+
             q_details[lid] = {"outcome": outcome, "ans": ans, "time": q_sec}
             solutions[lid] = {
                 "answer": ans_key,
@@ -282,6 +294,7 @@ async def score_attempt_from_manifest(
         "wrong": total_wrong,
         "timeTaken": time_taken,
         "sections": sectional_data,
+        "topicCounts": topic_counts,
         "qDetails": q_details,
         "solutions": solutions,
     }

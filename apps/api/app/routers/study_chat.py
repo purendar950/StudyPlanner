@@ -10,7 +10,7 @@ from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.routers import builder
-from app.services import answer_access, bank_search, material_search, overrides
+from app.services import answer_access, attempt_scoring, bank_search, catalog_policy, material_search, overrides
 from app.services.chat_plan import Turn, plan
 from app.services.question_finder import _clean, _terms, _TOKEN
 
@@ -157,43 +157,95 @@ async def ensure_study(user):
         raise HTTPException(403, "Study chat is paused during a timed test. Finish the test to continue.")
 
 
+async def attempt_topics(rows, user):
+    """Use private scoring summaries. Replay older, accessible attempts within a bounded budget."""
+    summaries = []
+    legacy = {}
+    for row in rows:
+        state = row.get("resume_state")
+        counts = state.get("topicCounts") if isinstance(state, dict) else None
+        if isinstance(counts, dict):
+            summaries.append(counts)
+        elif row.get("quiz_id") and row.get("response_stream"):
+            legacy.setdefault(row["quiz_id"], []).append(row)
+    if not legacy:
+        return summaries
+
+    # Reuse the scorer for section ordering, optional subjects and corrected answers.
+    # A missing older paper should never prevent the basic progress card rendering.
+    slots = asyncio.Semaphore(2)
+    remaining = 24
+
+    async def replay(qid, attempts):
+        nonlocal remaining
+        async with slots:
+            man, section = await answer_access.resolve_manifest(qid, user_id=user.id)
+            if not man:
+                return
+            await catalog_policy.enforce_effective_quiz_access(qid, man, user, resolved_section=section)
+            cost = len(man.get("pack_keys") or []) * len(attempts)
+            if cost > remaining:
+                return
+            remaining -= cost
+            for row in attempts:
+                scored = await attempt_scoring.score_attempt_from_manifest(
+                    man, section, row.get("sections"), row["response_stream"], 0,
+                    is_custom=qid.startswith("CUSTOM-"),
+                )
+                if all(scored[k] == row.get(k) for k in ("correct", "wrong")):
+                    summaries.append(scored["topicCounts"])
+
+    try:
+        await asyncio.wait_for(asyncio.gather(
+            *(replay(qid, attempts) for qid, attempts in legacy.items()), return_exceptions=True
+        ), timeout=5)
+    except asyncio.TimeoutError:
+        pass
+    return summaries
+
+
+def ranked_stats(records, fields):
+    totals = {}
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        for name, stats in record.items():
+            if not isinstance(name, str) or not isinstance(stats, dict):
+                continue
+            label = " ".join(name.split())[:80]
+            if not label:
+                continue
+            item = totals.setdefault(label.casefold(), dict(name=label, right=0, wrong=0, skipped=0))
+            for output, field in zip(("right", "wrong", "skipped"), fields):
+                item[output] += count(stats.get(field))
+    ranked = []
+    for item in totals.values():
+        attempted = item["right"] + item["wrong"]
+        if attempted:
+            item["accuracy"] = round(item["right"] * 100 / attempted, 1)
+            ranked.append(item)
+    ranked.sort(key=lambda s: (s["right"] + s["wrong"] < 3, s["accuracy"], -s["wrong"]))
+    return ranked[:3]
+
+
+def count(value):
+    return value if type(value) is int and 0 <= value <= 2000 else 0
+
+
 async def recent_progress(user):
-    """Use scored totals only. Avoid opening manifests, question packs or answers."""
     rows, _ = await db.select(
-        "attempts", select="correct,wrong,sections",
+        "attempts", select="correct,wrong,sections,quiz_id,response_stream,resume_state",
         filters={"user_id": db.eq_(user.id), "status": "eq.completed"},
         order="created_at.desc,at_no.desc", limit=10,
     )
-
-    def count(value):
-        return value if type(value) is int and 0 <= value <= 2000 else 0
-
-    sections = {}
-    right = wrong = 0
-    for row in rows:
-        right += count(row.get("correct"))
-        wrong += count(row.get("wrong"))
-        if not isinstance(row.get("sections"), dict):
-            continue
-        for name, stats in row["sections"].items():
-            label = " ".join(name.split())[:80]
-            if not label or not isinstance(stats, dict):
-                continue
-            section = sections.setdefault(label.casefold(), dict(name=label, right=0, wrong=0, skipped=0))
-            section["right"] += count(stats.get("correct"))
-            section["wrong"] += count(stats.get("wrong"))
-            section["skipped"] += count(stats.get("unattempted"))
-    ranked = []
-    for section in sections.values():
-        attempted = section["right"] + section["wrong"]
-        if attempted:
-            section["accuracy"] = round(section["right"] * 100 / attempted, 1)
-            ranked.append(section)
-    # A single wrong answer is less informative than a repeatedly tested section.
-    ranked.sort(key=lambda s: (s["right"] + s["wrong"] < 3, s["accuracy"], -s["wrong"]))
+    right = sum(count(r.get("correct")) for r in rows)
+    wrong = sum(count(r.get("wrong")) for r in rows)
+    sections = ranked_stats((r.get("sections") for r in rows), ("correct", "wrong", "unattempted"))
+    summaries = await attempt_topics(rows, user)
+    topics = ranked_stats(summaries, ("right", "wrong", "skipped"))
     return dict(kind="progress", attempts=len(rows), right=right, wrong=wrong,
                 accuracy=round(right * 100 / (right + wrong), 1) if right + wrong else None,
-                sections=ranked[:3])
+                sections=sections, topics=topics, topicAttempts=sum(bool(ranked_stats([s], ("right", "wrong", "skipped"))) for s in summaries))
 
 
 @router.post("/chat")

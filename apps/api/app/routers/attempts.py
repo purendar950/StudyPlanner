@@ -575,7 +575,8 @@ async def save_attempt(body: SaveAttemptReq, background: BackgroundTasks, user: 
         "time_taken": scored["timeTaken"],
         "response_stream": body.responseStream,
         "sections": scored["sections"],
-        "resume_state": {"sessionId": sid_to_store} if sid_to_store else {},
+        "resume_state": {**({"sessionId": sid_to_store} if sid_to_store else {}),
+                         "topicCounts": scored.get("topicCounts", {})},
         "created_at": now_iso,
     }
     if existing_paused and not (practice_locked and int(existing_paused[0]["at_no"] or 1) == 1):
@@ -658,7 +659,7 @@ async def update_attempt(body: UpdateAttemptReq, user: AuthUser = Depends(requir
     await enforce_rate_limit("attempts_update", f"{user.id}:{body.quizId}", limit=30, window_sec=60.0)
     existing_rows, _ = await db.select(
         "attempts",
-        select="id,at_no,status,time_taken,response_stream,sections",
+        select="id,at_no,status,time_taken,response_stream,sections,resume_state",
         filters={"user_id": f"eq.{user.id}", "quiz_id": f"eq.{body.quizId}", "at_no": f"eq.{body.atNo}"},
         limit=1,
     )
@@ -693,6 +694,7 @@ async def update_attempt(body: UpdateAttemptReq, user: AuthUser = Depends(requir
             "wrong": scored["wrong"],
             "time_taken": scored["timeTaken"],
             "sections": scored["sections"],
+            "resume_state": {**(prev.get("resume_state") or {}), "topicCounts": scored.get("topicCounts", {})},
         },
     )
     if not rows:

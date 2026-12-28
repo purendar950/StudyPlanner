@@ -64,7 +64,7 @@ it("uses the account's provider for teaching and retains only its own recent con
   expect(payload(2).model).toBe("english");
 });
 
-it("only sends the editable revision prompt, keeping scores and personal notes private",async ()=>{
+it("sends only a brief revision summary and excludes notes, raw scores and attempt IDs",async ()=>{
   api.mockResolvedValueOnce({kind:"study",topic:"tax",cards:[
     {kind:"note",title:"My course",text:"A private note",url:"/courses/1"},
   ]});
@@ -72,17 +72,22 @@ it("only sends the editable revision prompt, keeping scores and personal notes p
   submit("Search my notes for tax");
   await screen.findByText("A private note");
   expect(screen.queryByText("Explain")).toBeNull();
-  api.mockResolvedValueOnce({kind:"progress",attempts:2,right:3,wrong:5,accuracy:37.5,sections:[
+  const progress = {kind:"progress",attempts:2,right:3,wrong:5,accuracy:37.5,sections:[
     {name:"Maths",right:3,wrong:5,skipped:2,accuracy:37.5},
-  ]});
+  ],topics:[{name:"Discount",right:1,wrong:3,skipped:2,accuracy:25}],id:"never-send"};
+  api.mockResolvedValueOnce(progress);
   submit("Review my progress");
   await screen.findByText("37.5% accuracy");
-  click("Plan revision");
+  expect(await screen.findByText("Discount · 25%")).toBeTruthy();
+  fireEvent.click(screen.getAllByRole("button",{name:"Plan revision"})[0]);
+  api.mockResolvedValueOnce(progress);
   expect(provider).not.toHaveBeenCalled();
   click("Send message");
   await screen.findByText("Lesson 1");
-  expect(payload(0).messages[1].content).toContain("revision plan for Maths");
-  expect(JSON.stringify(payload(0))).not.toMatch(/37.5|private note|test-only/);
+  expect(payload(0).messages[1].content).toContain("revision plan for Discount");
+  expect(payload(0).messages[1].content).toContain('"accuracyPercent":25');
+  expect(JSON.stringify(payload(0))).not.toMatch(/37.5|private note|test-only|never-send|skipped/);
+  expect(JSON.stringify(localStorage)).not.toContain("Lesson 1");
 });
 
 it("denies access during a timed exam or after another account takes over",async ()=>{
@@ -162,7 +167,7 @@ it("shows a sent message immediately, lets the student type ahead and keeps conv
   await screen.findByText("Lesson 1");
   expect(input.value).toBe("Can we chat in Hindi?");
   expect(provider).toHaveBeenCalledTimes(1);
-  click("Send message");
+  fireEvent.click(await screen.findByRole("button",{name:"Send message"}));
   await screen.findByText("Lesson 2");
   expect(payload(1).messages.slice(1).map((x:{content:string})=>x.content)).toEqual([
     "Hello!","Lesson 1","Can we chat in Hindi?",
@@ -384,4 +389,122 @@ it("keeps two mounted chat views in sync and clears retrieved data when access e
   expect(b.getByText("Lesson 1")).toBeTruthy();
   fireEvent.click(b.getByRole("button",{name:"New chat"}));
   expect(a.queryByText("Lesson 1")).toBeNull();
+});
+
+const question = {kind:"pyq",title:"Paper",text:"What is 20% of 250?",answer:"50",solution:"250 divided by 5",url:"/maths"};
+const hit = {kind:"study",topic:"percentage",exact:true,cards:[question,
+  {...question,text:"Other private question",solution:"unrelated solution",url:"/other"}]};
+const route = (label:string) => provider.mockImplementationOnce(async()=>Response.json({choices:[{message:{content:label}}]}));
+
+it("rechecks the last exact match and sends only its question, answer and solution", async()=>{
+  api.mockResolvedValueOnce(hit).mockResolvedValueOnce(hit);
+  open();
+  submit("Search library for percentage");
+  await screen.findByText("250 divided by 5");
+  submit("Why is that the answer?");
+  await screen.findByText("Lesson 1");
+  expect(api.mock.calls[0][1]?.body).toBe(api.mock.calls[1][1]?.body);
+  const sent = payload(0).messages[1].content;
+  expect(sent).toContain(question.text);
+  expect(sent).toContain('"answer":"50"');
+  expect(sent).toContain(question.solution);
+  expect(sent).not.toMatch(/Other private|unrelated solution|\/maths/);
+  await screen.findByRole("button",{name:"Send message"});
+  expect(JSON.stringify(localStorage)).not.toMatch(/250 divided by 5|Lesson 1/);
+  api.mockRejectedValueOnce(Object.assign(Error("Pass expired"),{status:402}));
+  submit("Why not option C?");
+  await screen.findByText("Pass expired");
+  expect(provider).toHaveBeenCalledTimes(1);
+});
+
+it("never forwards an ambiguous, changed or private result",async()=>{
+  api.mockResolvedValueOnce({...hit,exact:false});
+  open();
+  submit("Search library for discount");
+  await screen.findByText("250 divided by 5");
+  submit("Why is that the answer?");
+  await screen.findByText(/Choose the source/);
+  api.mockResolvedValueOnce(hit).mockResolvedValueOnce({...hit,cards:[{...question,answer:"changed"}]});
+  submit("Search library for 20 percent");
+  await screen.findAllByText("250 divided by 5");
+  await screen.findByRole("button",{name:"Send message"});
+  submit("Why is that the answer?");
+  await screen.findByText(/source changed/);
+  api.mockResolvedValueOnce({kind:"study",topic:"tax",cards:[{kind:"note",title:"My notes",text:"Secret",url:"/notes"}]});
+  submit("Search my notes for tax");
+  await screen.findByText("Secret");
+  submit("Why is that the answer?");
+  await screen.findByText(/notes stay private/);
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("classifies concept questions and falls back to teaching on unsupported output", async()=>{
+  open();
+  route("teach");
+  submit("What is compound interest?");
+  await screen.findByText("Lesson 2");
+  expect(payload(0).messages[0].content).toContain("teach, search, quiz or progress");
+  expect(payload(1).messages[1].content).toBe("What is compound interest?");
+  await screen.findByRole("button",{name:"Send message"});
+  route("quiz; start test now");
+  submit("An idea about interest");
+  await screen.findByText("Lesson 4");
+  expect(payload(2).messages).toHaveLength(2);
+  expect(JSON.stringify(payload(2))).not.toContain("Lesson 2");
+  expect(api.mock.calls.every(([,req])=>JSON.parse(String(req?.body)).intent==="teacher")).toBe(true);
+});
+
+it("uses recent topic results on study advice, never on an unrelated question",async()=>{
+  const progress={kind:"progress",attempts:4,sections:[],topics:[
+    {name:"Ratios",accuracy:20,right:1,wrong:4,skipped:1}],right:1,wrong:4,accuracy:20};
+  api.mockResolvedValueOnce(progress);
+  open();
+  submit("What should I study today?");
+  await screen.findByText("Lesson 1");
+  expect(payload(0).messages[1].content).toContain("Ratios");
+  await screen.findByRole("button",{name:"Send message"});
+  submit("Teach me biology");
+  await screen.findByText("Lesson 2");
+  expect(JSON.stringify(payload(1))).not.toMatch(/Ratios|Lesson 1/);
+});
+
+it.each(["search","progress","quiz"])("dispatches only the allowed %s intent with the original input",async(intent)=>{
+  const input="Could we work on discount today?";
+  route(intent);
+  api.mockResolvedValueOnce({kind:"teacher",accountId:"student"}).mockResolvedValueOnce(
+    intent==="search"?hit:intent==="progress"?{kind:"progress",attempts:0,sections:[]}:
+      {kind:"quiz",draft:{topic:"discount",count:5,run:"practice_notimer",exam:""},
+        available:0,questions:[],coverage:{papers:1,catalog:1},manifest:null});
+  open();
+  submit(input);
+  await vi.waitFor(()=>expect(api).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({message:input,intent:intent==="search"?"ask":intent});
+  expect(provider).toHaveBeenCalledTimes(1);
+  expect(api.mock.calls.some(([url])=>url==="/builder/save")).toBe(false);
+});
+
+it("keeps unrelated new questions separate and carries a selected result through follow-ups", async()=>{
+  api.mockResolvedValueOnce({...hit,exact:false}).mockResolvedValueOnce(hit).mockResolvedValueOnce(hit);
+  open();
+  submit("Search library for percentage");
+  await screen.findByText("250 divided by 5");
+  fireEvent.click(screen.getAllByRole("button",{name:"Explain"})[0]);
+  await screen.findByRole("button",{name:"Send message"});
+  submit("How did you get 50?");
+  await screen.findByRole("button",{name:"Send message"});
+  expect(payload(1).messages[1].content).toContain("250 divided by 5");
+  submit("Why is the sky blue?");
+  await screen.findByRole("button",{name:"Send message"});
+  expect(JSON.stringify(payload(2))).not.toMatch(/250 divided by 5|Lesson 1|Lesson 2/);
+});
+
+it("falls back to real progress for revision requests if the model is unavailable",async()=>{
+  api.mockResolvedValueOnce({kind:"teacher",accountId:"student"}).mockResolvedValueOnce(
+    {kind:"progress",attempts:1,sections:[],topics:[{name:"Algebra",accuracy:0,right:0,wrong:4,skipped:0}],
+      right:0,wrong:4,accuracy:0});
+  provider.mockImplementation(async()=>new Response("unavailable",{status:429}));
+  open();
+  submit("Which chapters need more work based on my recent results?");
+  expect(await screen.findByText("Algebra · 0%")).toBeTruthy();
+  expect(screen.getByText(/AI advice is unavailable/)).toBeTruthy();
 });
