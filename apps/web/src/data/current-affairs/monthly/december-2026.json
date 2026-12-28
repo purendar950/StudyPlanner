@@ -1,6 +1,6 @@
 {
   "month": "December 2026",
-  "total": 217,
+  "total": 222,
   "topics": [
     {
       "id": "polity",
@@ -83,9 +83,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/karnataka-assembly-passes-state-symbols-bill-giving-legal-status-state-tz2zts",
           "summary": "The Karnataka Legislative Assembly unanimously passed the Karnataka State Symbols (Prevention of Improper Use) Bill on 21 December 2026. Karnataka becomes the first State to protect its state flag, emblem and anthem through a law.",
           "weight": 1
+        },
+        {
+          "date": "28 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/president-assents-law-protecting-delhis-unauthorised-structures-till-zkqpq7",
+          "summary": "President Droupadi Murmu gave her assent on 26 December 2026 to the National Capital Territory of Delhi Laws (Special Provisions) Second (Amendment) Act, 2026. It extends protection from punitive action for certain unauthorised structures in Delhi by four years, till 31 December 2030.",
+          "weight": 2
         }
       ],
-      "count": 15
+      "count": 16
     },
     {
       "id": "appointments",
@@ -162,9 +168,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/justice-shalinder-kaur-appointed-chairperson-mediation-council-india-kf213w",
           "summary": "The Centre notified former Delhi High Court judge Justice Shalinder Kaur as full-time Chairperson of the Mediation Council of India on 24 December 2026. The Council was set up under the Mediation Act, 2023.",
           "weight": 3
+        },
+        {
+          "date": "28 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/former-supreme-court-judge-justice-pankaj-mithal-appointed-lokayukta-3m3slx",
+          "summary": "The Uttar Pradesh Government notified the appointment of former Supreme Court judge Justice Pankaj Mithal as the Lokayukta of the State on 26 December 2026. He succeeds Justice Sanjay Misra, who held the post since 31 January 2016.",
+          "weight": 2
         }
       ],
-      "count": 14
+      "count": 15
     },
     {
       "id": "economy",
@@ -805,9 +817,21 @@
           "url": "https://blackbook.co.in/current-affairs/news/shreyanka-patil-hits-31-runs-womens-list-world-record-d299sj",
           "summary": "Karnataka's Shreyanka Patil scored 31 runs in one over against Tripura in a Senior Women's One-Day Trophy match in Jaipur, a world record in women's List A cricket. She broke the record of 29 runs held by Australia's Annabel Sutherland.",
           "weight": 1
+        },
+        {
+          "date": "28 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/shafali-verma-becomes-first-batter-score-1-000-womens-t20i-runs-year-bz7vh0",
+          "summary": "India opener Shafali Verma became the first batter to score more than 1,000 runs in a calendar year in women's T20 Internationals. She did it during her unbeaten 61 against South Africa at Benoni on 26 December 2026, which India won by 5 wickets.",
+          "weight": 2
+        },
+        {
+          "date": "28 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/punjab-win-maiden-hockey-india-senior-women-national-championship-vkcxtx",
+          "summary": "Punjab beat Odisha 1-0 in the final of the 16th Hockey India Senior Women National Championship at Kolkata on 27 December 2026. It is Punjab's first title in the 16 editions held since Hockey India was formed in 2009.",
+          "weight": 1
         }
       ],
-      "count": 26
+      "count": 28
     },
     {
       "id": "awards-honours",
@@ -927,9 +951,15 @@
           "date": "25 December 2026",
           "summary": "Bihar's Bathua Mango (Samastipur) and Malbhog Rice (Bhagalpur) received Geographical Indication tags; Chief Minister Samrat Choudhary welcomed the recognition in December 2026.",
           "url": "https://blackbook.co.in/current-affairs/news/bihars-bathua-mango-malbhog-rice-get-geographical-indication-tags-jk995m"
+        },
+        {
+          "date": "28 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/vice-president-inaugurates-dweepotsav-2026-island-tourism-festival-sri-dvjhni",
+          "summary": "Vice-President C. P. Radhakrishnan inaugurated Dweepotsav 2026, the five-day Island Tourism Festival, at Sri Vijaya Puram in the Andaman and Nicobar Islands on 27 December 2026. The festival is organised by the Andaman and Nicobar Administration.",
+          "weight": 1
         }
       ],
-      "count": 14
+      "count": 15
     },
     {
       "id": "books-persons",
