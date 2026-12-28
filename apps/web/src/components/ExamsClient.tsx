@@ -27,9 +27,11 @@ export function ExamsClient({
   const urlBoard = sp.get("b");
   const board = (urlBoard || initialBoard || "ssc").toLowerCase();
 
-  const [data, setData] = useState<ServerBoardCatalog | null>(() =>
-    board === initialBoard && initialCatalog ? initialCatalog : null
-  );
+  // A dynamic route already has this deployment's board. A previous installation
+  // may still have an older home bundle and an unversioned localStorage entry.
+  const serverBoard = board === initialBoard ? initialCatalog : null;
+  const [fallback, setFallback] = useState<ServerBoardCatalog | null>(null);
+  const data = serverBoard ?? (fallback?.board === board ? fallback : null);
   const [query, setQuery] = useState("");
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
@@ -67,39 +69,40 @@ export function ExamsClient({
   }, [explicitBoard, urlBoard, profile?.target_exam, board, router]);
 
   useEffect(() => {
-    let active = true;
     setErr("");
-    if (typeof window !== "undefined") {
+    const key = `sp_v2_board:${board}`;
+    function remember(catalog: ServerBoardCatalog) {
       try {
-        const cached = localStorage.getItem(`sp_v2_board:${board}`);
-        if (cached) setData(JSON.parse(cached));
+        localStorage.setItem(key, JSON.stringify(catalog));
       } catch {}
     }
+    if (serverBoard) {
+      remember(serverBoard);
+      return;
+    }
+
+    let active = true;
+    try {
+      const cached = JSON.parse(localStorage.getItem(key) || "null");
+      if (cached?.board === board && Array.isArray(cached.items)) setFallback(cached);
+    } catch {}
     loadHomeBundle()
-      .then(async (bundle) => {
-        const fromBundle = bundle?.boardCatalogs?.[board];
-        if (fromBundle) return fromBundle;
-        return apiJson<ServerBoardCatalog>(`/catalog/v2/board/${encodeURIComponent(board)}`);
-      })
+      .then((bundle) =>
+        bundle?.boardCatalogs?.[board] ??
+        apiJson<ServerBoardCatalog>(`/catalog/v2/board/${encodeURIComponent(board)}`)
+      )
       .then((res) => {
         if (!active) return;
-        setData(res);
-        try {
-          localStorage.setItem(`sp_v2_board:${board}`, JSON.stringify(res));
-        } catch {}
+        setFallback(res);
+        remember(res);
       })
       .catch((e: unknown) => {
-        if (active) {
-          setData((cur) => {
-            if (!cur) setErr(e instanceof Error ? e.message : "Failed to load exams");
-            return cur;
-          });
-        }
+        if (active) setErr(e instanceof Error ? e.message : "Failed to load exams");
       });
     return () => {
       active = false;
     };
-  }, [board]);
+  }, [board, serverBoard]);
 
   const targetExam = profile?.target_exam || "";
 

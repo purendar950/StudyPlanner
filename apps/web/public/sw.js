@@ -6,7 +6,6 @@ const PRECACHE = [
   "/icon-192.png",
   "/icon-512.png",
   "/icon.svg",
-  "/catalog-bundles/manifest.json",
 ];
 const BYPASS_PREFIXES = ["/general-awareness-data/", "/ga-images/", "/api/", "/_next/", "/admin", "/reset-password", "/profile"];
 
@@ -121,28 +120,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Manifest: stale-while-revalidate and prune previous versions whenever a new version appears
+  // Only the manifest changes at a stable URL. Use the stored copy offline.
   if (url.pathname === "/catalog-bundles/manifest.json") {
-    event.respondWith(
-      caches.open(CATALOG_CACHE_NAME).then((cache) =>
-        cache.match(req).then((cached) => {
-          const net = fetch(req)
-            .then((res) => {
-              if (res && res.ok) {
-                const clone = res.clone();
-                cache.put(req, res.clone()).catch(() => {});
-                clone
-                  .json()
-                  .then((m) => pruneStaleCatalogEntries(m && m.version))
-                  .catch(() => {});
-              }
-              return res;
-            })
-            .catch(() => cached);
-          return cached || net;
-        })
-      )
-    );
+    event.respondWith((async () => {
+      const cache = await caches.open(CATALOG_CACHE_NAME);
+      try {
+        const res = await fetch(req, { cache: "no-cache" });
+        if (!res.ok) return (await cache.match(req)) || res;
+        const manifest = await res.clone().json();
+        if (!manifest.version || !manifest.homeUrl) throw new Error("Invalid catalog manifest");
+        await cache.put(req, res.clone()).catch(() => {});
+        await pruneStaleCatalogEntries(manifest.version);
+        return res;
+      } catch {
+        return (await cache.match(req)) || Response.error();
+      }
+    })());
     return;
   }
 
