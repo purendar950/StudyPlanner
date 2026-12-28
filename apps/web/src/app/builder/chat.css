@@ -158,9 +158,12 @@ html.dark-mode .ask-grid {--chat-accent:#61e6bf; --chat-mine:#62e9c0; --chat-ink
   .ask-typing i:nth-child(3) {animation-delay:.28s}
   @keyframes ask-dot {0%,60%,100%{transform:translateY(0);opacity:.55}30%{transform:translateY(-4px);opacity:1}}
 }
+.ask-bubble:has(.ask-news) {width:100%; max-width:min(520px,100% - 30px)}
+.ask-grid .news-quiz .nq-panel {background:var(--chat-paper)}
+.ask-grid .news-quiz .nq-action:hover:not(:disabled) {background:#51e0ad; color:#052e23}
 .ask-news > strong {font-size:16px}
 .ask-news > a {margin:4px 0}
-.ask-grid .ask-news select {
+.ask-grid .ask-news > select {
   display:block; width:100%; margin:7px 0 10px; padding:9px;
   background:var(--chat-paper); border:1px solid var(--chat-edge); border-radius:9px; font-size:13px;
 }

@@ -31,6 +31,7 @@ import {
   type ReadingStyle,
   type SavedEntry,
 } from "./monthly-utils";
+import { NewsQuiz } from "./NewsQuiz";
 import { archiveFilter } from "./archive-search";
 import "./monthly.css";
 
@@ -51,8 +52,8 @@ type FlatItem = {
   headline: string;
 };
 
-const MONTH_CATALOG = archive.map(({ key, data }) => ({
-  key, data: data as RawMonthData, label: data.month, total: data.total,
+const MONTH_CATALOG = archive.map(({ key, iso, data }) => ({
+  key, iso, data: data as RawMonthData, label: data.month, total: data.total,
 }));
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -133,7 +134,7 @@ export function MonthlyCurrentAffairsClient({
   const [pdfMenuMonth, setPdfMenuMonth] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(Boolean(initialQuery) || embedded);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [selectedMonth, setSelectedMonth] = useState("");
+  const [selectedMonths, setSelectedMonths] = useState<string[] | null>(null);
   const searching = searchOpen && !!searchQuery.trim();
   const [toastMsg, setToastMsg] = useState("");
   const gearRef = useRef<HTMLDivElement | null>(null);
@@ -373,15 +374,27 @@ export function MonthlyCurrentAffairsClient({
     if (!searching) return [];
     const matches = archiveFilter(searchQuery);
     // Use the news month, not the next day's edition date. Keep all results.
-    return [...MONTH_CATALOG].reverse().flatMap(({key,label})=>{
+    return [...MONTH_CATALOG].reverse().flatMap(({key,label,iso})=>{
       const items = monthBundles[key].flat.filter(matches)
         .sort((a,b)=>a.dates.isoNews.localeCompare(b.dates.isoNews));
-      return items.length ? [{key,label,items}] : [];
+      return items.length ? [{key,label,iso,items}] : [];
     });
   }, [searching, searchQuery, monthBundles]);
   const matchCount = searchResults.reduce((n,g)=>n+g.items.length,0);
   // Keep broad searches responsive while typing. "All months" is always available.
-  const visibleMonth = selectedMonth || (matchCount > 600 ? searchResults[0].key : "all");
+  const visibleMonths = selectedMonths ?? (matchCount > 600 ? [searchResults[0].iso] : []);
+  const visibleMonth = visibleMonths.length>1 ? "custom" : searchResults.find(g=>g.iso===visibleMonths[0])?.key ?? "all";
+  const visibleResults = searchResults.filter(g=>!visibleMonths.length || visibleMonths.includes(g.iso));
+  const visibleCount = visibleResults.reduce((total,g)=>total+g.items.length,0);
+  const searchScope = useMemo(()=>{
+    const items = searchResults.flatMap(g=>g.items);
+    const section = items[0]?.topicSlug;
+    return {
+      months:searchResults.map(g=>({month:g.iso,count:g.items.length})),
+      articleIds:items.map(item=>item.id),
+      label:section && items.every(item=>item.topicSlug===section) ? getTopicMeta(section).shortName : "Current affairs",
+    };
+  },[searchResults]);
 
   const styClasses = [
     stylePrefs.bold ? "st-bold" : "",
@@ -419,13 +432,13 @@ export function MonthlyCurrentAffairsClient({
             >
               Day by day
             </button>
-            <Link href="/current-affairs" className="spca-tab">
+            <Link href="/current-affairs?tab=quiz" className="spca-tab">
               Quizzes
             </Link>
             <button
               type="button"
               className={`spca-tab ${view === "hub" || view === "month" || view === "topic" ? "on" : ""}`}
-              onClick={() => {setView("hub");setSearchQuery("");setSelectedMonth("");}}
+              onClick={() => {setView("hub");setSearchQuery("");setSelectedMonths(null);}}
             >
               Monthly
             </button>
@@ -437,7 +450,7 @@ export function MonthlyCurrentAffairsClient({
               Saved {savedList.length > 0 && <span className="spca-badge-n">{savedList.length}</span>}
             </button>
             <div className="spca-right">
-              <Link href="/current-affairs" className="spca-pill">
+              <Link href="/current-affairs?tab=quiz" className="spca-pill">
                 Quizzes &amp; tests
               </Link>
               <button
@@ -478,12 +491,12 @@ export function MonthlyCurrentAffairsClient({
           <input
             type="search"
             value={searchQuery}
-            onChange={(e) => {setSearchQuery(e.target.value);setSelectedMonth("");}}
+            onChange={(e) => {setSearchQuery(e.target.value);setSelectedMonths(null);}}
             maxLength={200} placeholder="Search all months, e.g. Sci-Tech 2026 or ISRO…"
             aria-label="Search current affairs updates"
           />
           {searchQuery && (
-            <button type="button" className="spca-btn" onClick={() => {setSearchQuery("");setSelectedMonth("");}}>
+            <button type="button" className="spca-btn" onClick={() => {setSearchQuery("");setSelectedMonths(null);}}>
               Clear
             </button>
           )}
@@ -494,18 +507,23 @@ export function MonthlyCurrentAffairsClient({
         <section className="spca-search-results" aria-label="Archive results">
           <div className="spca-result-heading">
             <div>
-              <h2>{matchCount} {matchCount===1?"update":"updates"}</h2>
+              <h2>{visibleCount<matchCount && visibleCount+" of "}{matchCount} {matchCount===1?"update":"updates"}</h2>
               <span className="spca-sub">{searchResults.length ? "News by month · "+searchResults[0].label+
                 (searchResults.length>1 ? " – "+searchResults[searchResults.length-1].label : "")
                 : "Try another topic or date range."}</span>
             </div>
             {searchResults.length>1 && <select aria-label="Filter results by month" value={visibleMonth}
-              onChange={e=>setSelectedMonth(e.target.value)}>
+              onChange={e=>{
+                const group=searchResults.find(g=>g.key===e.target.value);
+                setSelectedMonths(group ? [group.iso] : []);
+              }}>
+              {visibleMonth==="custom" && <option value="custom" disabled>{visibleMonths.length} selected months</option>}
               <option value="all">All {searchResults.length} months</option>
               {searchResults.map(g=><option key={g.key} value={g.key}>{g.label} ({g.items.length})</option>)}
             </select>}
           </div>
-          {searchResults.filter(g=>visibleMonth==="all" || g.key===visibleMonth).map(g=>(
+          <NewsQuiz key={searchQuery} {...searchScope} selection={visibleMonths} onMonths={setSelectedMonths} expanded/>
+          {visibleResults.map(g=>(
             <section key={g.key} className="spca-feed" aria-label={g.label}>
               <h3>{g.label} <span>{g.items.length}</span></h3>
               {g.items.map(entry=>(
@@ -739,6 +757,12 @@ export function MonthlyCurrentAffairsClient({
             </button>
           </div>
 
+          <NewsQuiz key={currentCatalog.iso+activeTopicMeta.slug} label={activeTopicMeta.shortName}
+            initialMonth={currentCatalog.iso} section={activeTopicMeta.slug}
+            months={MONTH_CATALOG.filter(m=>m.iso.slice(0,4)===currentCatalog.iso.slice(0,4)).reverse().flatMap(m=>{
+              const count=monthBundles[m.key].topics.find(t=>t.slug===activeTopicMeta.slug)?.items.length;
+              return count ? [{month:m.iso,count}] : [];
+            })}/>
           <div className="spca-grid">
             {/* LEFT COLUMN: One-liner table OR Detailed single-card reader */}
             {mode === "oneliner" ? (

@@ -50,6 +50,7 @@ class NewsFilter:
     last: str
     terms: list[str]
     months_only: tuple[int, int] | None
+    selected: tuple[int, ...] = ()
 
     def match(self, url: str):
         link = _LINK.search(url)
@@ -57,6 +58,8 @@ class NewsFilter:
             return None
         # The 1 April edition belongs to March. Match the website's "News of" column.
         day = (date.fromisoformat(link[1]) - timedelta(days=1)).isoformat()
+        if self.selected and int(day[5:7]) not in self.selected:
+            return None
         if self.months_only and not self.months_only[0] <= int(day[5:7]) <= self.months_only[1]:
             return None
         return day if self.first <= day[:7] <= self.last else None
@@ -74,6 +77,14 @@ def parse(value: str):
     months = [_MONTHS[t] for t in tokens if t in _MONTHS]
     years = [t for t in tokens if re.fullmatch(r"20\d\d", t)]
     words = [t for t in tokens if t not in _MONTHS and t not in years and t != "&"]
+    # Explicit lists ("Jan and Mar") must not silently include February.
+    # Check the original separators because _clean also removes hyphens.
+    selected = ()
+    if len(months) > 1 and len(set(years)) <= 1 and not re.search(
+        r"\b(?:to|through|until|till|between)\b|[-‐‑–—]\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", value, re.I
+    ):
+        selected = tuple(months)
+        months.sort()
     first = f"{years[0] if years else '0000'}-{months[0] if months else 1:02d}"
     last = f"{years[-1] if years else '9999'}-{months[-1] if months else 12:02d}"
-    return NewsFilter(section, first, last, sorted(_terms(words))[:50], (months[0], months[-1]) if months and not years else None)
+    return NewsFilter(section, first, last, sorted(_terms(words))[:50], (months[0], months[-1]) if months and not years else None, selected)

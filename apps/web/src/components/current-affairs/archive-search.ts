@@ -26,13 +26,16 @@ export function archiveFilter(raw: string) {
     .split(/[\s.?!]+/).filter(Boolean);
   const years = tokens.filter(t=>/^20\d\d$/.test(t));
   const bounds = tokens.flatMap(t=>calendar.get(t) ?? []);
-  const keywords = tokens.filter(t=>!calendar.has(t) && !years.includes(t));
+  const explicit = bounds.length>1 && new Set(years).size<=1 &&
+    !/\b(?:to|through|until|till|between)\b|[-‐‑–—]\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(raw);
+  if (explicit) bounds.sort((a,b)=>a-b);
+  const keywords = tokens.filter(t=>!calendar.has(t) && !years.includes(t) && t!=="&");
   const start = (years[0] || "0000")+"-"+String(bounds[0] || 1).padStart(2,"0");
   const end = (years.at(-1) || "9999")+"-"+String(bounds.at(-1) || 12).padStart(2,"0");
   return (entry:SearchEntry) => {
     const iso = entry.dates.isoNews.slice(0,7);
     if (meta && meta.slug!==entry.topicSlug) return false;
-    if (iso<start || iso>end) return false;
+    if (iso<start || iso>end || (explicit && !bounds.includes(Number(iso.slice(5))))) return false;
     if (!years.length && bounds.length) {
       const m = Number(iso.slice(5));
       if (m<bounds[0] || m>bounds[bounds.length-1]) return false;

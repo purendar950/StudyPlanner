@@ -6,7 +6,7 @@ import re
 import time
 import zlib
 from contextlib import closing
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlsplit
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -121,6 +121,10 @@ def lookup(path, user, req):
                 bucket["count"] += 1
             result["news"] = dict(section=news.section, months=list(months.values()),
                                   latest=rows[-1][0] if rows else None, filtered=bool(news.terms or news.months_only))
+            if news.terms:
+                # Only public news. Preserve the exact keyword matches for quizzes
+                # without downloading every page or duplicating search in the browser.
+                result["news"]["articleIds"] = [parse_qs(urlsplit(row[-1]).query)["article"][0] for row in rows]
         hits = []
         for _,rid,kind,access,title,url in result["items"]:
             body = conn.execute("SELECT excerpt FROM resources WHERE rowid=?", (rid,)).fetchone()[0]

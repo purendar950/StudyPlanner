@@ -206,13 +206,19 @@ it("opens the complete Sci-Tech archive and pages through the current affairs re
   const result={kind:"study",topic:query,total:364,offset:0,nextOffset:6,
     cards:[{kind:"news",title:"Science, Space and Defence",url:"/current-affairs?date=2026-01-07",text:"January update"}],
     news:{section:"science-technology",filtered:false,latest:"2026-12-25",
-      months:[{month:"2026-01",offset:0,count:16},{month:"2026-12",offset:339,count:25}]}};
+      months:[16,16,22,25,29,27,37,33,54,44,36,25].map((count,i,counts)=>({
+        month:"2026-"+String(i+1).padStart(2,"0"),offset:counts.slice(0,i).reduce((a,b)=>a+b,0),count
+      }))}};
   api.mockResolvedValueOnce(result);
   open();
   submit(query);
   await screen.findByText("364 Sci-Tech updates");
   expect(screen.getByText("Read all 364 one-liners").getAttribute("href")).toBe("/current-affairs/monthly?q=Sci-Tech+2026");
   expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({message:query,intent:"ask"});
+  click("Quiz · choose months");
+  click("Jan 2026 · 16 questions");
+  click("Dec 2026 · 25 questions");
+  expect(screen.getByText("Start quiz · 41 Q")).toBeTruthy();
   api.mockResolvedValueOnce({...result,offset:339,nextOffset:345,
     cards:[{kind:"news",title:"Science",url:"/current-affairs?date=2026-12-06",text:"December update"}]});
   fireEvent.change(screen.getByLabelText("Jump to news month"),{target:{value:"339"}});
@@ -222,5 +228,24 @@ it("opens the complete Sci-Tech archive and pages through the current affairs re
   submit("show more");
   await screen.findByText("Showing 346–346 of 364");
   expect(JSON.parse(String(api.mock.calls[2][1]?.body))).toEqual({message:query,intent:"ask",offset:345});
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("supports direct and follow-up news quizzes without sending summaries to an AI model",async ()=>{
+  const query="Sci-Tech January and March 2026";
+  const result={kind:"study",topic:query,total:38,offset:0,nextOffset:6,
+    cards:[{kind:"news",title:"Science",url:"/current-affairs",text:"Hidden answer"}],
+    news:{section:"science-technology",filtered:false,latest:"2026-03-31",
+      months:[{month:"2026-01",offset:0,count:16},{month:"2026-03",offset:16,count:22}]}};
+  api.mockResolvedValue(result);
+  open();
+  submit("Make a 15-question quiz on "+query);
+  await screen.findByText("Start quiz · 15 Q");
+  expect(screen.queryByText("Hidden answer")).toBeNull();
+  expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({message:query,intent:"ask"});
+  expect(screen.getByText("Read all 38 one-liners").getAttribute("href")).toBe("/current-affairs/monthly?q=Sci-Tech+Jan%2C+Mar+2026");
+  submit("Quiz me on all of these");
+  await screen.findByText("Start quiz · 38 Q");
+  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({message:query,intent:"ask"});
   expect(provider).not.toHaveBeenCalled();
 });

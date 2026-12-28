@@ -58,6 +58,7 @@ function TestEngineInner() {
   const sectionParam = sp.get("section") || "";
   const boardParam = sp.get("b") || "";
   const akParam = sp.get("ak") || "";
+  const newsQuiz = quizId === "saved-custom" && akParam === "current-affairs";
   const initialIface: TestInterfaceMode = (sp.get("interface") || "").toLowerCase() === "tcs" ? "tcs" : "ediquity";
   const rawRun = sp.get("run");
   const initialRunMode: TestRunMode =
@@ -305,6 +306,9 @@ function TestEngineInner() {
           const rawCustom = sessionStorage.getItem("sp_saved_custom_quiz");
           if (!rawCustom) throw new Error("Custom saved test session expired. Please launch from Saved Questions.");
           loaded = JSON.parse(rawCustom) as AssembledQuiz;
+          if (newsQuiz !== (loaded.meta.attemptsKey === "current-affairs")) {
+            throw new Error("This test has been replaced. Please start a new quiz.");
+          }
           if (englishKey && loaded.meta.englishTopic?.topic !== englishKey) {
             throw new Error("This test has been replaced. Reopen it from your English topic.");
           }
@@ -729,7 +733,7 @@ function TestEngineInner() {
     return () => {
       active = false;
     };
-  }, [quizId, sectionParam, effectiveQuizId, isReattempt, isResume, wantsInstantWelcome, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
+  }, [quizId, newsQuiz, sectionParam, effectiveQuizId, isReattempt, isResume, wantsInstantWelcome, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
 
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
@@ -1550,7 +1554,7 @@ function TestEngineInner() {
     : Number(previewMeta?.marks || 0);
   const loaderBackFn = () =>
     quizId === "saved-custom"
-      ? router.push(englishBackPath(quiz?.meta) ?? "/saved")
+      ? router.push(newsQuiz ? "/current-affairs?tab=quiz" : englishBackPath(quiz?.meta) ?? "/saved")
       : quizId.startsWith("CUSTOM-") || (quiz?.meta.attemptsKey || akParam) === "ai-builder"
       ? router.push("/builder")
       : router.push(
@@ -1588,7 +1592,7 @@ function TestEngineInner() {
     const fallbackTitle =
       previewMeta?.title ||
       (sectionParam ? `${quizId} · ${sectionParam}` : quizId.replace(/-/g, " "));
-    const welcomeDurMins = englishKey && isNoTimer ? 0 : quiz
+    const welcomeDurMins = (englishKey || newsQuiz) && isNoTimer ? 0 : quiz
       ? Math.max(1, Math.round(totalDurSec / 60))
       : customMins > 0
       ? customMins
@@ -1654,7 +1658,7 @@ function TestEngineInner() {
         onSelectAttempt={switchToAttempt}
         onBack={() =>
           quizId === "saved-custom"
-            ? router.push(englishBackPath(quiz.meta, true) ?? "/saved")
+            ? router.push(newsQuiz ? "/current-affairs?tab=quiz" : englishBackPath(quiz.meta, true) ?? "/saved")
             : quizId.startsWith("CUSTOM-") || quiz.meta.attemptsKey === "ai-builder"
             ? router.push("/builder")
             : router.push(plannerBackLink(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=${encodeURIComponent(resolveExamBoard(quiz.meta, boardParam))}`, plannerItemId))

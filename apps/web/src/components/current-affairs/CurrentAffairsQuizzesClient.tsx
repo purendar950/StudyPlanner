@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { getDateLabels } from "./monthly-utils";
+import { NewsQuiz } from "./NewsQuiz";
+import { archive } from "@/data/current-affairs/archive";
+import { getTopicMeta, normalizeTopicSlug, getDateLabels } from "./monthly-utils";
 import { dates, editions, quizCount } from "./daily-editions";
 import "./quizzes.css";
 
@@ -59,21 +61,16 @@ function formatCountdown(ms: number): string {
   return `${mins}m`;
 }
 
-function nextScheduleText(kind: "week" | "month", nowMs: number): string {
+function nextWeeklyTest(nowMs: number): string {
   const n = new Date(nowMs + 330 * 60000);
   const y = n.getUTCFullYear();
   const mo = n.getUTCMonth();
   const d = n.getUTCDate();
-  if (kind === "week") {
-    const t = new Date(Date.UTC(y, mo, d, 6));
-    let add = (7 - n.getUTCDay()) % 7;
-    if (add === 0 && n >= t) add = 7;
-    t.setUTCDate(t.getUTCDate() + add);
-    return `Weekly test opens ${WEEKDAYS[t.getUTCDay()]} 6 AM · in ${formatCountdown(t.getTime() - n.getTime())}`;
-  }
-  const t = new Date(Date.UTC(y, mo, 1, 6));
-  if (n >= t) t.setUTCMonth(t.getUTCMonth() + 1);
-  return `Monthly test opens ${t.getUTCDate()} ${MONTHS_SHORT[t.getUTCMonth()]} 6 AM · in ${formatCountdown(t.getTime() - n.getTime())}`;
+  const t = new Date(Date.UTC(y, mo, d, 6));
+  let add = (7 - n.getUTCDay()) % 7;
+  if (add === 0 && n >= t) add = 7;
+  t.setUTCDate(t.getUTCDate() + add);
+  return `Weekly test opens ${WEEKDAYS[t.getUTCDay()]} 6 AM · in ${formatCountdown(t.getTime() - n.getTime())}`;
 }
 
 function loadSavedResults(): Record<string, SavedResult> {
@@ -153,38 +150,39 @@ const WEEKLY_TESTS: ScheduledTestRow[] = [
   },
 ];
 
-const MONTHLY_TESTS: ScheduledTestRow[] = [
-  {
-    key: "2026-12",
-    title: "December 2026",
-    subtitle: "News of the month",
-    questions: 200,
-    minutes: 120,
-    marking: "+2 / −0.5",
-    href: "/current-affairs/monthly",
-    ready: false,
-  },
-  {
-    key: "2026-11",
-    title: "November 2026",
-    subtitle: "News of the month",
-    questions: 200,
-    minutes: 120,
-    marking: "+2 / −0.5",
-    href: "/current-affairs/monthly",
-    ready: false,
-  },
-  {
-    key: "2026-10",
-    title: "October 2026",
-    subtitle: "News of the month",
-    questions: 100,
-    minutes: 60,
-    marking: "+2 / −0.5",
-    href: "/current-affairs/monthly",
-    ready: false,
-  },
-];
+const years = Array.from(new Set(archive.map(m=>m.iso.slice(0,4))));
+
+function MonthlyTests() {
+  const [year,setYear] = useState(years[0]);
+  const [section,setSection] = useState("");
+  const calendar = archive.filter(m=>m.iso.startsWith(year)).reverse();
+  const topics = Array.from(new Set(calendar.flatMap(m=>m.data.topics.map(t=>normalizeTopicSlug(t.id)))));
+  const months = calendar.flatMap(m=>{
+    const count = m.data.topics.filter(t=>!section || normalizeTopicSlug(t.id)===section)
+      .reduce((n,t)=>n+t.items.length,0);
+    return count ? [{month:m.iso,count}] : [];
+  });
+  return <section className="spqz-card" id="monthly-tests" aria-labelledby="spqz-monthly-h">
+    <div className="spqz-card-head">
+      <h2 id="spqz-monthly-h">Monthly tests</h2>
+      <div className="spqz-filters">
+        <select aria-label="Quiz year" value={year} onChange={e=>{
+          const next=e.target.value;
+          setYear(next);
+          if (!archive.some(m=>m.iso.startsWith(next) && m.data.topics.some(t=>normalizeTopicSlug(t.id)===section))) setSection("");
+        }}>
+          {years.map(y=><option key={y}>{y}</option>)}
+        </select>
+        <select aria-label="Quiz topic" value={section} onChange={e=>setSection(e.target.value)}>
+          <option value="">All topics</option>
+          {topics.map(t=><option key={t} value={t}>{getTopicMeta(t).shortName}</option>)}
+        </select>
+      </div>
+    </div>
+    <NewsQuiz key={year+section} label={section ? getTopicMeta(section).shortName : "Current affairs"}
+      section={section} months={months} expanded/>
+  </section>;
+}
 
 export function CurrentAffairsQuizzesClient({
   onOpenEdition,
@@ -247,8 +245,7 @@ export function CurrentAffairsQuizzesClient({
   }, [filteredDaily]);
 
   const latestEdition = dailyRows[0] || null;
-  const weekCountdown = useMemo(() => nextScheduleText("week", nowMs), [nowMs]);
-  const monthCountdown = useMemo(() => nextScheduleText("month", nowMs), [nowMs]);
+  const weekCountdown = useMemo(() => nextWeeklyTest(nowMs), [nowMs]);
 
   return (
     <div className="spqz">
@@ -260,7 +257,7 @@ export function CurrentAffairsQuizzesClient({
         <div>
           <h1>Quizzes and tests</h1>
           <p className="spqz-sub">
-            A daily quiz with every edition (6 AM) · weekly test every Sunday at 6 AM · monthly test on the 1st at 6 AM
+            Choose a topic and combine months, or open an edition for daily practice.
           </p>
         </div>
         {latestEdition && (
@@ -275,9 +272,7 @@ export function CurrentAffairsQuizzesClient({
         )}
       </div>
 
-      <div className="spqz-notice" role="status">
-        Open an edition to read the updates or take its daily practice quiz.
-      </div>
+      <MonthlyTests/>
 
       <div className="spqz-grid">
         {/* LEFT COLUMN: Daily quizzes */}
@@ -361,7 +356,7 @@ export function CurrentAffairsQuizzesClient({
           </div>
         </section>
 
-        {/* RIGHT COLUMN: Weekly & Monthly tests */}
+        {/* RIGHT COLUMN: Weekly tests */}
         <div className="spqz-side" id="tests">
           <section className="spqz-card" aria-labelledby="spqz-weekly-h">
             <h2 id="spqz-weekly-h">Weekly tests</h2>
@@ -387,35 +382,6 @@ export function CurrentAffairsQuizzesClient({
             </div>
           </section>
 
-          <section className="spqz-card" aria-labelledby="spqz-monthly-h">
-            <h2 id="spqz-monthly-h">Monthly tests</h2>
-            <p className="spqz-next">Next: {monthCountdown}</p>
-            <div className="spqz-list">
-              {MONTHLY_TESTS.map((t) => (
-                <div key={t.key} className="spqz-row is-side">
-                  <div className="spqz-qd">
-                    <b>{t.title}</b>
-                    <span className="spqz-mut">
-                      {t.subtitle} · {t.marking}
-                    </span>
-                  </div>
-                  <span className="spqz-qn">
-                    {t.questions} Q · {t.minutes} min
-                  </span>
-                  <span className="spqz-qs">Coming soon</span>
-                  {t.href ? (
-                    <Link className="spqz-btn ghost" href={t.href}>
-                      Read
-                    </Link>
-                  ) : (
-                    <button type="button" className="spqz-btn ghost" disabled>
-                      Soon
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
         </div>
       </div>
     </div>

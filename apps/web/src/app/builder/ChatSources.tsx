@@ -1,9 +1,10 @@
 import { ArrowUpRight } from "lucide-react";
+import { NewsQuiz } from "@/components/current-affairs/NewsQuiz";
 import { getTopicMeta } from "@/components/current-affairs/monthly-utils";
 
 export type Source = { kind: string; title: string; url: string; text: string; answer?: string; solution?: string };
 type News = {
-  section: string; filtered: boolean; latest: string | null;
+  section: string; filtered: boolean; articleIds?: string[]; latest: string | null;
   months: {month:string; count:number; offset:number}[];
 };
 export type Study = { kind: "study"; topic: string; exact?: boolean; cards: Source[];
@@ -17,14 +18,19 @@ const monthLabel = (iso:string) => new Date(iso+"-01T00:00:00Z")
 function archiveLink(news: News, label: string) {
   const first = news.months[0].month;
   const last = news.months[news.months.length-1].month;
-  const fullYear = first.slice(0,4) === last.slice(0,4) && first.endsWith("-01") && last.endsWith("-12");
-  const dates = fullYear ? first.slice(0,4) : first===last ? monthLabel(first) : monthLabel(first)+" to "+monthLabel(last);
+  const year = first.slice(0,4);
+  const sameYear = last.startsWith(year);
+  let dates = monthLabel(first);
+  if (sameYear && news.months.length===12) dates = year;
+  else if (sameYear && news.months.length !== Number(last.slice(5))-Number(first.slice(5))+1) {
+    dates = news.months.map(m=>monthLabel(m.month).split(" ")[0]).join(", ")+" "+year;
+  } else if (first!==last) dates += " to "+monthLabel(last);
   return "/current-affairs/monthly?" + new URLSearchParams({q:label+" "+dates});
 }
 
-type Props = { study: Study; busy: boolean; page: (offset:number, label:string) => void; explain: (source: Source, language: string) => void };
+type Props = { study: Study; quizCount?: number; busy: boolean; page: (offset:number, label:string) => void; explain: (source: Source, language: string) => void };
 
-export function ChatSources({study, busy, explain, page}: Props) {
+export function ChatSources({study, busy, explain, page, quizCount}: Props) {
   const [first, ...others] = study.cards;
   if (!first && study.news) return <p>No current affairs matched this topic and date range. Try another month or remove a keyword.</p>;
   if (!first) return <p>I couldn’t verify this in your library. Try a shorter phrase or check the spelling.</p>;
@@ -54,6 +60,10 @@ export function ChatSources({study, busy, explain, page}: Props) {
           {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}</small>
       {!news.filtered && <a href={archiveLink(news,label)} target="_blank" rel="noopener noreferrer">
         Read all {total} one-liners <ArrowUpRight size={14}/></a>}
+      <NewsQuiz label={label} months={news.months} section={news.section} articleIds={news.articleIds}
+        initialMonth={offset>0 && quizCount===undefined ? current?.month : undefined}
+        expanded={quizCount!==undefined} initialCount={quizCount}/>
+      {quizCount===undefined && <>
       {news.months.length>1 && <select aria-label="Jump to news month" disabled={busy} value={current?.offset}
         onChange={e=>{
           const m=news.months.find(month=>month.offset===Number(e.target.value));
@@ -67,6 +77,7 @@ export function ChatSources({study, busy, explain, page}: Props) {
         {offset>0 && <button disabled={busy} onClick={()=>page(Math.max(0,offset-6),"Previous updates")}>Previous</button>}
         {nextOffset!=null && <button disabled={busy} onClick={()=>page(nextOffset,"Next updates")}>Next updates</button>}
       </div>
+      </>}
     </div>;
   }
   return <>

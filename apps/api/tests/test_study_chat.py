@@ -210,7 +210,14 @@ async def test_current_affairs_range_on_real_archive(library, monkeypatch):
     assert march["total"] == expected["march-2026"]
     assert march["news"]["latest"] == "2026-03-31"
     assert (await ask("sci tech news Jan to Dec 2024"))["total"] == 0
-    assert (await ask("Sci-Tech 2026 ISRO"))["total"] < result["total"]
+    filtered = await ask("Sci-Tech 2026 ISRO")
+    assert 0 < filtered["total"] < result["total"]
+    assert len(set(filtered["news"]["articleIds"])) == filtered["total"]
+    for phrase in ("Sci-Tech March and January 2026", "Sci-Tech Jan, Mar 2026"):
+        pair = await ask(phrase)
+        assert [m["month"] for m in pair["news"]["months"]] == ["2026-01", "2026-03"]
+        assert pair["total"] == expected["january-2026"] + expected["march-2026"]
+    assert len((await ask("Sci-Tech Jan-Mar 2026"))["news"]["months"]) == 3
     links = []
     while True:
         links.extend(c["url"] for c in result["cards"])

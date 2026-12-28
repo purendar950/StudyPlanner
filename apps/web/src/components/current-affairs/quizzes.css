@@ -262,3 +262,13 @@ html.dark-mode .spqz {
     grid-row: 2;
   }
 }
+
+#monthly-tests {margin-bottom:16px}
+#monthly-tests .spqz-card-head {flex-wrap:wrap; gap:10px}
+#monthly-tests .news-quiz {margin-bottom:0}
+#monthly-tests .nq-panel {padding:0; border:none}
+.spqz-filters {display:flex; flex-wrap:wrap; gap:8px}
+.spqz-filters select {
+  border:1px solid var(--border); border-radius:10px; padding:9px;
+  font:inherit; font-size:14px; color:var(--text); background:var(--surface-2); max-width:100%;
+}

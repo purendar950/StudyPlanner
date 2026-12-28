@@ -24,6 +24,7 @@ export function CurrentAffairsHubClient() {
 
   useEffect(() => {
     const query = new URLSearchParams(location.search);
+    if (query.get("tab") === "quiz") setTab("Quiz");
     const day = query.get("date") || "";
     const list = editions.get(day);
     setOneLiner(query.get("mode") === "oneliner");
@@ -43,6 +44,7 @@ export function CurrentAffairsHubClient() {
     if (!active) return;
     saveReadSet(seen);
     const url = new URL(location.href);
+    url.searchParams.delete("tab");
     url.searchParams.set("date", date);
     if (oneLiner) {
       url.searchParams.set("mode", "oneliner");

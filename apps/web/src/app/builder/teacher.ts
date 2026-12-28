@@ -103,6 +103,26 @@ export function asksForNews(input: string) {
   return /\b(?:current\s*affairs?|news|sci(?:ence)?[\s‐‑–—-]*(?:and\s*|&\s*)?tech(?:nology)?)\b|\b(?:tech|ca)\b.*\b20\d\d\b/i.test(input);
 }
 
+// A month-based news quiz uses the dated archive. Leave explicit paper and
+// exam requests with the PYQ builder, which has a different question pool.
+export function newsQuizRequest(input: string, previous?: string) {
+  if (!asksForQuiz(input) || /\b(?:ssc|rrb|pyqs?|past papers?|previous year|mock)\b/i.test(input)) return;
+  const amount = input.match(/\b(?!20\d\d\b)(\d{1,4})[ -]*(?:questions?|qs?|mcqs?|quiz|test)\b/i);
+  const size = amount ? Number(amount[1]) : /\ball\b/i.test(input) ? 0 : 20;
+  const query = (amount ? input.replace(amount[0]," ") : input)
+    .replace(/\b(?:please|can you|could you|give|show|make|build|create|prepare|start|launch|generate|me|a|the|this|these|it|them|based on|quiz|quizzes|test|practice|drill|questions?|mcqs?|from|on|for|of|only|all|monthly|months?|selected|with)\b/gi," ")
+    .replace(/[.?!]+$/,"").replace(/\s+/g," ").trim();
+  if (asksForNews(input)) return {query, size};
+  if (!previous) return;
+  if (!query) return {query:previous,size};
+  const month = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/gi;
+  const other = query.replace(month,"").replace(/\b(?:20\d\d|and|to|through|between|till)\b|[ ,&–—-]/gi,"");
+  if (other || !month.test(query)) return;
+  const year = previous.match(/\b20\d\d\b/)?.[0];
+  const topic = previous.replace(month," ").replace(/\b(?:20\d\d|and|to|from|through|between|till)\b|[,–—-]/gi," ");
+  return {query:[topic,query,/\b20\d\d\b/.test(query)?"":year].join(" ").replace(/\s+/g," ").trim(),size};
+}
+
 export function looksLikeLookup(input: string) {
   if (asksForNews(input)) return true;
   if (/^(?:who (?:are|am) (?:you|i)|what (?:is|are|was|were) (?:the next|my|your|this|that|it|the answer)|which (?:one|step))\b/i.test(input)) return false;
