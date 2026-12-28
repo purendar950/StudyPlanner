@@ -1,0 +1,28 @@
+name: Phase 1 database migration
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply additive runtime schema to StudyPlanner
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT: zfjbhazcohkdcztijzwv
+        run: |
+          python - <<'PY'
+          import os, json, pathlib, urllib.request
+          sql = pathlib.Path('supabase/phase1_runtime.sql').read_text()
+          request = urllib.request.Request(
+              'https://api.supabase.com/v1/projects/' + os.environ['PROJECT'] + '/database/query',
+              data=json.dumps({'query': sql}).encode(),
+              headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + os.environ['TOKEN']})
+          with urllib.request.urlopen(request, timeout=40) as response:
+              print('Migration HTTP', response.status)
+          PY
