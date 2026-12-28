@@ -10,6 +10,7 @@ from urllib.parse import urlparse, urlunparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.core import ai_vault
@@ -98,6 +99,7 @@ class AiConfigPayload(BaseModel):
 
 
 class AiChatRequest(BaseModel):
+    stream: bool = False
     messages: list[ChatMessage] = Field(..., min_length=1, max_length=24)
     provider: CustomProviderConfig | None = None
     temperature: float = 0.45
@@ -427,6 +429,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
     last_err = "AI stream failed"
     client = await db.get_client()
     for key, acct_id in key_pairs:
+        emitted = False
         endpoint = _chat_endpoint(_apply_cf_account(base_url, acct_id), append_chat)
         headers = dict(base_headers)
         if key:
@@ -436,7 +439,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
         pin_endpoint, pin_headers, pin_ext = _pin_public_https_url(endpoint) if pin_dns else (endpoint, {}, {})
         headers.update(pin_headers)
         try:
-            async with client.stream("POST", pin_endpoint, headers=headers, json=payload, timeout=55.0, extensions=pin_ext) as res:
+            async with client.stream("POST", pin_endpoint, headers=headers, json=payload, timeout=55.0, follow_redirects=False, extensions=pin_ext) as res:
                 if res.status_code >= 400:
                     last_err = f"{prov_label} returned HTTP {res.status_code}."
                     continue
@@ -454,16 +457,20 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
                     last_err = "AI returned an empty response."
                     continue
 
-                emitted = False
+                completed = False
                 finish_reason: str | None = None
                 async for line in res.aiter_lines():
                     if not line or not line.startswith("data:"):
                         continue
                     chunk = line[5:].strip()
                     if chunk == "[DONE]":
+                        completed = True
                         break
                     try:
                         obj = json.loads(chunk)
+                        if obj.get("error"):
+                            yield 'data: {"error":"Provider interrupted the reply."}\n\n'
+                            return
                         choice0 = (obj.get("choices") or [{}])[0]
                         if choice0.get("finish_reason"):
                             finish_reason = str(choice0["finish_reason"])
@@ -474,11 +481,18 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
                     except Exception:
                         continue
 
+                if emitted and req.stream and not (completed or finish_reason):
+                    yield 'data: {"error":"Incomplete reply. Please retry."}\n\n'
+                    return
                 if emitted:
                     yield f"data: {json.dumps({'done': True, 'provider': prov_label, 'model': model, 'finish_reason': finish_reason})}\n\n"
                     return
                 last_err = "AI stream returned no tokens."
         except Exception as exc:
+            if emitted:
+                # Never append a second generation to an already visible answer.
+                yield 'data: {"error":"Interrupted reply. Please retry."}\n\n'
+                return
             last_err = f"AI stream error: {exc}"
             continue
 
@@ -567,6 +581,23 @@ async def _ai_chat_impl(req: AiChatRequest):
 
 @router.post("/chat")
 async def ai_chat(req: AiChatRequest, user: AuthUser = Depends(require_user)):
+    if req.stream:
+        # The same authenticated, rate-limited generator also serves course tutoring.
+        events = stream_ai_chat_events(req, user)
+        first = await anext(events)  # propagate access / quota errors before sending headers
+
+        async def body():
+            try:
+                yield first
+                async for event in events:
+                    yield event
+            finally:
+                await events.aclose()
+
+        return StreamingResponse(
+            body(), media_type="text/event-stream",
+            headers={"Cache-Control": "private, no-store", "X-Accel-Buffering": "no"},
+        )
     await enforce_rate_limit(
         "ai_chat",
         user.id,

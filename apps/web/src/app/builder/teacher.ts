@@ -28,12 +28,23 @@ export function selectedModel() {
   return { provider, key };
 }
 
+// Keep full endpoint URLs (which can contain query credentials) out of storage.
+export async function conversationKey(model: ReturnType<typeof selectedModel>) {
+  if (typeof model.provider === "string") return model.provider;
+  const bytes = new TextEncoder().encode(model.key);
+  if (!crypto.subtle) return JSON.stringify([model.provider.id, new URL(model.provider.baseUrl).origin, model.provider.model]);
+  const digest = await crypto.subtle.digest("SHA-256",bytes);
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+}
+
 export function teacherMessages(
   entries: TeacherTurn[], message: string, key: string, style: Style, language: Language,
 ): ChatMsg[] {
   const history: ChatMsg[] = [];
   // Never forward the library feed, quiz previews, progress records or other providers' replies.
-  for (let i = entries.length - 1; i >= 0 && history.length < 6 && entries[i].teacherKey === key; i--) {
+  for (let i = entries.length - 1; i >= 0 && history.length < 16; i--) {
+    if (!entries[i].teacherKey) continue;
+    if (entries[i].teacherKey !== key) break;
     history.unshift({ role: "user", content: entries[i].request.message },
       { role: "assistant", content: entries[i].reply.slice(0, 1800) });
   }
@@ -52,23 +63,37 @@ export function teacherMessages(
   ];
 }
 
-export async function callSelectedModel(model: ReturnType<typeof selectedModel>, owner: string, messages: ChatMsg[]) {
+export async function callSelectedModel(model: ReturnType<typeof selectedModel>, owner: string, messages: ChatMsg[],
+  signal: AbortSignal, onDelta: (text: string) => void) {
   function checkSelection() {
-    if (!owner || getLocalProfile()?.id !== owner || selectedModel().key !== model.key) {
+    if (signal.aborted || !owner || getLocalProfile()?.id !== owner || selectedModel().key !== model.key) {
       throw new Error("Your account or AI selection changed. Please send your message again.");
     }
   }
   checkSelection();
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  signal.addEventListener("abort",stop);
+  const timer = setTimeout(stop, 45000);
   try {
     const answer = await Promise.race([
-      callAiChat(messages, model.provider).catch(() => null),
-      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 45000); }),
+      callAiChat(messages, model.provider, {
+        signal:controller.signal,
+        onDelta: text => {
+          checkSelection();
+          if (!controller.signal.aborted) onDelta(text);
+        },
+      }).catch(() => null),
+      new Promise<null>(resolve => controller.signal.addEventListener("abort",()=>resolve(null),{once:true})),
     ]);
     checkSelection();
     if (!answer?.reply?.trim()) throw new Error("Your AI didn’t respond. Retry or check the provider in AI settings. Library search and quizzes still work.");
     return answer;
-  } finally { clearTimeout(timer); }
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort",stop);
+    controller.abort();
+  }
 }
 
 export function asksForProgress(input: string) {

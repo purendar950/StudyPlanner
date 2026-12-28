@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { apiJson } from "@/lib/api";
+import { apiJson, apiFetch } from "@/lib/api";
 import { clearLocalAiConfig, loadAiConfig, saveAiConfig, syncAiConfigFromAccount } from "@/lib/ai-client";
 import { FloatingAskAI } from "@/components/ai/FloatingAskAI";
 import { StudyChat } from "./StudyChat";
 
 const account = vi.hoisted(() => ({id:"student"}));
 vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => account }));
-vi.mock("@/lib/api", () => ({ apiJson: vi.fn() }));
+vi.mock("@/lib/api", () => ({ apiJson: vi.fn(), apiFetch: vi.fn() }));
 
 const api = vi.mocked(apiJson);
 const config = { activeId:"own", providers:[
@@ -259,10 +259,129 @@ it("keeps draft keys out of localStorage and uses saved references through the A
   expect(loadAiConfig().providers[0].apiKey).toEqual(ref);
   expect(JSON.stringify(localStorage)).not.toContain("test-only");
   api.mockResolvedValueOnce({kind:"teacher",accountId:"student"});
-  api.mockResolvedValueOnce({reply:"Sent securely",provider:"My provider",model:"math"});
+  vi.mocked(apiFetch).mockResolvedValueOnce(Response.json({reply:"Sent securely",provider:"My provider",model:"math"}));
   open();
   submit("Hello!");
   await screen.findByText("Sent securely");
   expect(provider).not.toHaveBeenCalled();
-  expect(api.mock.calls.at(-1)?.[0]).toBe("/ai/chat");
+  expect(vi.mocked(apiFetch).mock.calls.at(-1)?.[0]).toBe("/ai/chat");
+});
+
+it("restores the active chat, isolates accounts and resumes and deletes older chats", async () => {
+  open();
+  submit("Teach me fractions");
+  await screen.findByText("Lesson 1");
+  cleanup();
+  account.id = "other";
+  open();
+  click("Chat history");
+  expect(screen.getByText("No saved chats yet.")).toBeTruthy();
+  expect(screen.queryByText("Lesson 1")).toBeNull();
+  cleanup();
+  account.id = "student";
+  open();
+  expect(screen.getByText("Lesson 1")).toBeTruthy();
+  submit("Go on");
+  await screen.findByText("Lesson 2");
+  expect(payload(1).messages[2].content).toBe("Lesson 1");
+  click("New chat");
+  submit("Teach me algebra");
+  await screen.findByText("Lesson 3");
+  expect(payload(2).messages).toHaveLength(2);
+  click("Chat history");
+  fireEvent.click(screen.getByRole("button",{name:/Teach me fractions/}));
+  expect(screen.queryByText("Lesson 3")).toBeNull();
+  expect(screen.getByText("Lesson 2")).toBeTruthy();
+  click("Chat history");
+  fireEvent.click(screen.getAllByRole("button",{name:"Delete chat"})[1]);
+  click("Delete");
+  cleanup();
+  open();
+  expect(JSON.stringify(localStorage)).not.toMatch(/Lesson 1|test-only/);
+  expect(screen.queryByText("Lesson 1")).toBeNull();
+});
+
+it("shows split UTF-8 deltas before completion, then saves exactly one completed reply",async()=>{
+  let sink!: ReadableStreamDefaultController<Uint8Array>;
+  provider.mockImplementationOnce(async()=>new Response(new ReadableStream({
+    start(controller){sink=controller;},
+  }),{headers:{"Content-Type":"text/event-stream"}}));
+  open();
+  submit("Teach me in Hindi");
+  await vi.waitFor(()=>expect(sink).toBeDefined());
+  const bytes = new TextEncoder().encode('data: {"choices":[{"delta":{"content":"नमस्ते "}}]}\r\n\r\n');
+  for (const b of bytes) sink.enqueue(Uint8Array.of(b));
+  await screen.findByText("नमस्ते");
+  expect(payload(0).stream).toBe(true);
+  expect(JSON.stringify(localStorage)).not.toContain("नमस्ते");
+  sink.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"दोस्त"}}]}\n\ndata: [DONE]\n\n'));
+  sink.close();
+  await screen.findByText("नमस्ते दोस्त");
+  await screen.findByRole("button",{name:"Send message"});
+  cleanup();
+  open();
+  expect(screen.getAllByText("नमस्ते दोस्त")).toHaveLength(1);
+});
+
+it("streams saved account keys through the authenticated API and discards interrupted output", async()=>{
+  const ref = "spref_"+"9".repeat(32);
+  api.mockResolvedValueOnce({ok:true,config:{...config,providers:[{...config.providers[0],apiKey:ref,apiKeys:[ref]}]}});
+  await syncAiConfigFromAccount();
+  const response = (data:string)=>new Response(data,{headers:{"content-type":"text/event-stream"}});
+  vi.mocked(apiFetch).mockResolvedValueOnce(response('data: {"delta":"Partial text"}\n\n'))
+    .mockResolvedValueOnce(response('data: {"delta":"Complete answer"}\n\ndata: {"done":true}\n\n'));
+  open();
+  submit("Hello");
+  await screen.findByText(/didn’t respond/);
+  expect(JSON.stringify(localStorage)).not.toContain("Partial text");
+  click("Send message");
+  await screen.findByText("Complete answer");
+  expect(JSON.parse(String(vi.mocked(apiFetch).mock.calls.at(-1)?.[1]?.body)).stream).toBe(true);
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("does not persist retrieved notes or include them in follow-up prompts",async()=>{
+  open();
+  submit("Explain fractions");
+  await screen.findByText("Lesson 1");
+  api.mockResolvedValueOnce({kind:"study",topic:"fractions",cards:[
+    {kind:"note",title:"Private",text:"Secret excerpt",url:"/courses/private"},
+  ]});
+  submit("Search my notes for fractions");
+  await screen.findByText("Secret excerpt");
+  cleanup();
+  open();
+  expect(screen.getByText("Refresh results")).toBeTruthy();
+  expect(JSON.stringify(localStorage)).not.toMatch(/Secret excerpt|courses\/private/);
+  submit("Continue our lesson");
+  await screen.findByText("Lesson 2");
+  expect(payload(1).messages[2].content).toBe("Lesson 1");
+  expect(JSON.stringify(payload(1))).not.toMatch(/my notes|Secret excerpt/);
+});
+
+it("keeps two mounted chat views in sync and clears retrieved data when access expires",async()=>{
+  const first = open();
+  submit("Explain ratios");
+  await screen.findByText("Lesson 1");
+  const second = open();
+  const a = within(first.container);
+  const b = within(second.container);
+  expect(b.getByText("Lesson 1")).toBeTruthy();
+  function sendSecond(message:string) {
+    fireEvent.change(b.getByLabelText("Message study assistant"),{target:{value:message}});
+    fireEvent.click(b.getByRole("button",{name:"Send message"}));
+  }
+  api.mockResolvedValueOnce({kind:"study",topic:"tax",cards:[
+    {kind:"note",title:"My course",text:"Private note",url:"/courses/1"},
+  ]});
+  sendSecond("Search my notes for tax");
+  await b.findByText("Private note");
+  expect(a.getByText("Refresh results")).toBeTruthy();
+  api.mockRejectedValueOnce(Object.assign(Error("Timed test"), {status:403}));
+  sendSecond("Teach me fractions");
+  await b.findByText("Timed test");
+  expect(b.queryByText("Private note")).toBeNull();
+  expect(b.getByText("Lesson 1")).toBeTruthy();
+  fireEvent.click(b.getByRole("button",{name:"New chat"}));
+  expect(a.queryByText("Lesson 1")).toBeNull();
 });

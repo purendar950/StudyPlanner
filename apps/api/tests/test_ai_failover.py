@@ -73,3 +73,62 @@ def test_ai_chat_failover_between_keys(monkeypatch):
     assert res["reply"] == "Failover succeeded!"
     assert "finish_reason" in res
     assert calls == ["Bearer key_bad", "Bearer key_good"]
+
+
+def test_account_chat_stream_and_incomplete_reply(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    user = SimpleNamespace(id="student")
+    calls = []
+
+    async def rate(scope, uid, **kw):
+        calls.append((scope, uid))
+
+    async def flags():
+        return {}
+
+    async def resolve(uid, provider, pairs):
+        assert uid == user.id
+        return provider
+
+    async def exercise(complete):
+        async def lines():
+            yield 'data: {"choices":[{"delta":{"content":"First "}}]}'
+            yield 'data: {"choices":[{"delta":{"content":"second"}}]}'
+            if complete:
+                yield "data: [DONE]"
+
+        @asynccontextmanager
+        async def stream(method, url, **kw):
+            assert kw["json"]["stream"] is True
+            assert kw["follow_redirects"] is False
+            calls.append("stream")
+            yield SimpleNamespace(
+                status_code=200, headers={"content-type": "text/event-stream"}, aiter_lines=lines
+            )
+
+        async def client():
+            return SimpleNamespace(stream=stream)
+
+        monkeypatch.setattr(ai_router.db, "get_client", client)
+        req = ai_router.AiChatRequest(
+            stream=True, messages=[ai_router.ChatMessage(role="user", content="Hello")],
+            provider=ai_router.CustomProviderConfig(baseUrl="https://example.com", apiKeys=["first", "backup"]),
+        )
+        response = await ai_router.ai_chat(req, user=user)
+        assert response.media_type == "text/event-stream"
+        assert "no-store" in response.headers["cache-control"]
+        events = [line async for line in response.body_iterator]
+        assert len(events) == 3
+        assert "First " in events[0] and "second" in events[1]
+        assert ('"done": true' if complete else '"error"') in events[2]
+
+    monkeypatch.setattr(ai_router, "enforce_rate_limit", rate)
+    monkeypatch.setattr(ai_router, "read_flags", flags)
+    monkeypatch.setattr(ai_router.ai_vault, "resolve", resolve)
+    monkeypatch.setattr(ai_router, "_validate_public_https", lambda url: url)
+    monkeypatch.setattr(ai_router, "_pin_public_https_url", lambda url: (url, {}, {}))
+    asyncio.run(exercise(True))
+    asyncio.run(exercise(False))
+    assert calls == [("ai_chat", "student"), "stream"] * 2

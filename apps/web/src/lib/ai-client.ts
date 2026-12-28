@@ -1,6 +1,7 @@
 "use client";
 
-import { apiJson } from "./api";
+import { apiFetch, apiJson } from "./api";
+import { readAiStream, type ChatStream } from "./ai-stream";
 import { getLocalProfile } from "./supabase";
 import type { LangText, QuizQuestion, TestRunMode } from "./types";
 import { pickLang } from "@/components/MathText";
@@ -521,21 +522,28 @@ async function callPuterBrowserChat(
 }
 
 async function callPollinationsDirect(
-  messages: ChatMsg[]
+  messages: ChatMsg[], stream?: ChatStream
 ): Promise<{ reply: string; provider: string; model: string }> {
   let lastErr = "Pollinations request failed";
   for (const model of ["openai-fast", "openai"]) {
-    const res = await fetch("https://text.pollinations.ai/openai", {
+    const send = (streaming: boolean) => fetch("https://text.pollinations.ai/openai", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: { "Content-Type": "application/json", Accept: streaming ? "text/event-stream, application/json" : "application/json" },
+      signal: stream?.signal,
       body: JSON.stringify({
+        ...(streaming ? {stream:true} : {}),
         model,
         messages: messages.map((m) => ({ role: m.role, content: m.content })),
         temperature: 0.45,
         max_tokens: 1200,
       }),
     });
+    let res = await send(!!stream);
+    if (stream && [400,406,422].includes(res.status)) res = await send(false);
     if (res.ok) {
+      if (stream && res.headers.get("content-type")?.includes("text/event-stream")) {
+        return readAiStream(res, stream, "Pollinations AI", model);
+      }
       const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; text?: string };
       const reply = (data.choices?.[0]?.message?.content || data.text || "").trim();
       if (reply) return { reply, provider: "Pollinations AI", model };
@@ -736,7 +744,7 @@ async function singleCustomChatCall(
   prov: AiProviderEntry,
   modelId: string,
   messages: ChatMsg[],
-  opts?: { temperature?: number; max_tokens?: number; signal?: AbortSignal; overrideKey?: string; overrideAccountId?: string }
+  opts?: { stream?: ChatStream; temperature?: number; max_tokens?: number; signal?: AbortSignal; overrideKey?: string; overrideAccountId?: string }
 ): Promise<{ reply: string; provider: string; model: string }> {
   const endpoint = resolveAiEndpoint(prov.baseUrl, prov.appendChat !== false, opts?.overrideAccountId);
   if (!/^https?:\/\//i.test(endpoint)) throw new Error(`Invalid Base URL for ${prov.name || "provider"}.`);
@@ -749,22 +757,38 @@ async function singleCustomChatCall(
     temperature: opts?.temperature ?? 0.45,
     max_tokens: opts?.max_tokens ?? 1200,
   };
-  if (isStoredKey(useKey)) {
-    return apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
-      method: "POST", signal: opts?.signal,
-      body: JSON.stringify({...payload,provider: {
-        baseUrl: prov.baseUrl, apiKey: useKey, apiKeys: [useKey], accountIds: effAccountIds,
-        model: modelId, mode: prov.mode || "", appendChat: prov.appendChat !== false,
+  const stream = opts?.stream;
+  const signal = stream?.signal ?? opts?.signal;
+  const label = prov.name || aiHostOf(prov.baseUrl);
+  const proxy = async () => {
+    const init = {
+      method: "POST", signal,
+      body: JSON.stringify({...payload, ...(stream ? {stream:true} : {}), provider: {
+        baseUrl: isStoredKey(useKey) ? prov.baseUrl : effBase, apiKey: useKey,
+        apiKeys: opts?.overrideKey !== undefined || isStoredKey(useKey) ? [useKey] : providerApiKeys(prov),
+        accountIds: effAccountIds, model:modelId, mode:prov.mode || "", appendChat:prov.appendChat !== false,
       }}),
-    });
-  }
+    };
+    if (!stream) return apiJson<{reply:string; provider:string; model:string}>("/ai/chat", init);
+    const res = await apiFetch("/ai/chat", init);
+    if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
+      return await res.json() as {reply:string; provider:string; model:string};
+    }
+    return readAiStream(res, stream, label, modelId);
+  };
+  if (isStoredKey(useKey)) return proxy();
   try {
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      headers: buildDirectHeaders(endpoint, useKey),
-      signal: opts?.signal,
-      body: JSON.stringify(payload),
+    const send = (streaming: boolean) => fetch(endpoint, {
+      method: "POST", signal,
+      headers: { ...buildDirectHeaders(endpoint, useKey), ...(streaming ? {Accept:"text/event-stream, application/json"} : {}) },
+      body: JSON.stringify(streaming ? {...payload,stream:true} : payload),
     });
+    let resp = await send(!!stream);
+    if (stream && [400,406,422].includes(resp.status)) resp = await send(false);
+    if (stream && resp.ok && resp.headers.get("content-type")?.includes("text/event-stream")) {
+      // Don't retry a partially consumed stream through a second connection.
+      return readAiStream(resp, stream, label, modelId);
+    }
     const raw = await resp.text();
     if (!resp.ok) {
       let msg = `HTTP ${resp.status}`;
@@ -792,23 +816,7 @@ async function singleCustomChatCall(
     const isAbort = (err as { name?: string })?.name === "AbortError";
     const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)/i.test(endpoint);
     if (!isHttpFailure && !isAbort && !isLocal && /^https:\/\//i.test(endpoint)) {
-      return apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
-        method: "POST",
-        body: JSON.stringify({
-          messages: payload.messages,
-          provider: {
-            baseUrl: effBase,
-            apiKey: useKey,
-            apiKeys: opts?.overrideKey !== undefined ? [useKey] : providerApiKeys(prov),
-            accountIds: effAccountIds,
-            model: modelId,
-            mode: prov.mode || "",
-            appendChat: prov.appendChat !== false,
-          },
-          temperature: payload.temperature,
-          max_tokens: payload.max_tokens,
-        }),
-      });
+      return proxy();
     }
     throw err;
   }
@@ -891,7 +899,7 @@ export async function probeWorkingModels(
 
 async function runCustomProvider(
   prov: AiProviderEntry,
-  messages: ChatMsg[]
+  messages: ChatMsg[], stream?: ChatStream
 ): Promise<{ reply: string; provider: string; model: string }> {
   const tryModels: string[] = [];
   const pushM = (m?: string) => {
@@ -911,12 +919,17 @@ async function runCustomProvider(
   ];
 
   let lastErr: unknown = null;
+  let emitted = false;
+  const sink = stream && { signal:stream.signal, onDelta: (text:string) => {
+    emitted = true;
+    stream.onDelta(text);
+  }};
   for (const mId of tryModels) {
     for (const { key: k, accountId } of orderedPairs) {
       const endpoint = pairEp(accountId);
       try {
-        const out = await singleCustomChatCall(prov, mId, messages, { overrideKey: k, overrideAccountId: accountId });
-        if (mId !== prov.model) {
+        const out = await singleCustomChatCall(prov, mId, messages, { stream:sink, overrideKey: k, overrideAccountId: accountId });
+        if (!stream && mId !== prov.model) {
           const st = loadAiConfig();
           const t = st.providers.find((x) => x.id === prov.id);
           if (t) {
@@ -926,6 +939,7 @@ async function runCustomProvider(
         }
         return out;
       } catch (err) {
+        if (emitted || stream?.signal.aborted) throw err;
         lastErr = err;
         const stCode = (err as { status?: number })?.status;
         if (k && (stCode === 401 || stCode === 402 || stCode === 403 || stCode === 429 || (typeof stCode === "number" && stCode >= 500))) {
@@ -940,7 +954,8 @@ async function runCustomProvider(
 
 export async function callAiChat(
   messages: ChatMsg[],
-  override?: AiProviderEntry | BuiltinFreeId | null
+  override?: AiProviderEntry | BuiltinFreeId | null,
+  stream?: ChatStream
 ): Promise<{ reply: string; provider: string; model: string }> {
   if (override === "puter") return callPuterBrowserChat(messages);
   if (override === "aihorde") {
@@ -956,8 +971,8 @@ export async function callAiChat(
       return callHordeDirect(messages);
     }
   }
-  if (override === "pollinations") return callPollinationsDirect(messages);
-  if (override && typeof override === "object") return runCustomProvider(override, messages);
+  if (override === "pollinations") return callPollinationsDirect(messages, stream);
+  if (override && typeof override === "object") return runCustomProvider(override, messages, stream);
 
   const cfg = loadAiConfig();
   const activeId = normalizeActiveId(cfg.activeId);
