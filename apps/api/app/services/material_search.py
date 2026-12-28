@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 from app.core.supabase_db import db
-from app.services import bank_search
+from app.services import bank_search, news_search
 from app.services.catalog_policy import _user_has_pkg_access
 from app.services.question_finder import _clean, _terms, _TOKEN
 
@@ -74,14 +74,18 @@ def page(items, offset):
 
 def lookup(path, user, req):
     phrase, terms = search_terms(req)
-    if not terms:
+    news = None
+    if not req.exact and (req.kind == "news" or (not req.kind and news_search.is_news_request(req.query))):
+        news = news_search.parse(req.query)
+        terms = news.terms
+    if not terms and not news:
         return page([],req.offset)
     scopes = allowed_scopes(user)
     filters = ["access IN (" + ",".join("?" for _ in scopes) + ")"]
     args = list(scopes)
-    if req.kind:
+    if req.kind or news:
         filters.append("kind=?")
-        args.append(req.kind)
+        args.append("news" if news else req.kind)
     if not req.exact:
         filters.extend("instr(terms,?)>0" for _ in terms)
         args.extend(" "+t+" " for t in terms)
@@ -97,6 +101,11 @@ def lookup(path, user, req):
     with closing(bank_search.connect(path)) as conn:
         sql = "SELECT rowid,kind,access,title,url FROM resources WHERE " + " AND ".join(filters)
         for rid,kind,access,title,url in conn.execute(sql,args):
+            if news:
+                day = news.match(url)
+                if day:
+                    rows.append((day,rid,kind,access,title.replace(" · ", " edition · ", 1),url))
+                continue
             if req.exact:
                 body = conn.execute("SELECT excerpt FROM resources WHERE rowid=?", (rid,)).fetchone()[0]
                 if phrase not in _clean(title + " " + zlib.decompress(body).decode()):
@@ -105,6 +114,13 @@ def lookup(path, user, req):
             rows.append((rank,rid,kind,access,title,url))
         rows.sort()
         result = page(rows,req.offset)
+        if news:
+            months = {}
+            for offset, (day, *_) in enumerate(rows):
+                bucket = months.setdefault(day[:7], dict(month=day[:7], count=0, offset=offset))
+                bucket["count"] += 1
+            result["news"] = dict(section=news.section, months=list(months.values()),
+                                  latest=rows[-1][0] if rows else None, filtered=bool(news.terms or news.months_only))
         hits = []
         for _,rid,kind,access,title,url in result["items"]:
             body = conn.execute("SELECT excerpt FROM resources WHERE rowid=?", (rid,)).fetchone()[0]

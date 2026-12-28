@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from app.services.news_search import is_news_request
 from app.services.question_finder import _clean, _terms, _TOKEN
 
 
@@ -22,6 +23,7 @@ class Draft(BaseModel):
 class Turn(BaseModel):
     message: str = Field(min_length=1, max_length=600)
     draft: Draft | None = None
+    offset: int = Field(default=0, ge=0)
     intent: Literal["auto", "quiz", "ask", "teacher", "progress"] = "auto"
 
 
@@ -74,9 +76,8 @@ def plan(turn: Turn) -> tuple[str, Draft]:
         if re.search(r"\b(?:formulas?|formulae|सूत्र)\b", phrase):
             kind = "formula"
             phrase = re.sub(r"\b(?:important|all|formulas?|formulae|sheet|सूत्र|for|of|on|the|ka|ke)\b", " ", phrase)
-        elif re.search(r"\b(?:current affairs|news)\b", phrase):
+        elif is_news_request(phrase):
             kind = "news"
-            phrase = re.sub(r"\b(?:current affairs|news|about|on|for|latest)\b", " ", phrase)
         elif re.search(r"^(?:meaning of|define|definition of)\s", phrase):
             kind = "word"
             phrase = re.sub(r"^(?:meaning of|define|definition of)\s+", "", phrase)

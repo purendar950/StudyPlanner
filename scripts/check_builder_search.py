@@ -66,6 +66,11 @@ async def main():
     study_chat.enforce_rate_limit = AsyncMock()
     async def ask(message, draft=None):
         return await study_chat.chat(Turn(message=message, draft=draft), Response(), user)
+    news = await ask("Sci tech current affairs all January to December 2026")
+    assert news["news"]["section"] == "science-technology"
+    assert len(news["news"]["months"]) == 12 and news["total"] == sum(m["count"] for m in news["news"]["months"])
+    assert news["cards"] and all("-2026%3Ascience-technology%3A" in c["url"] for c in news["cards"])
+    print("Sci-Tech 2026", news["total"], "updates through", news["news"]["latest"])
     fact = await ask("Who wrote Indica?")
     print("Chat citation count", len(fact["cards"]))
     assert any("megasthenes" in card.get("answer","").lower() for card in fact["cards"])

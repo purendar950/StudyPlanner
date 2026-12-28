@@ -164,3 +164,62 @@ async def test_find_my_notes_only_uses_personal_search(library, monkeypatch):
     req = notes.await_args.args[1]
     assert (req.kind, req.query) == ("personal","discount")
     builder._get_catalog_index.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_current_affairs_range_on_real_archive(library, monkeypatch):
+    """Build the same news rows as the offline job, without any account credentials."""
+    import runpy
+    from pathlib import Path
+
+    from app.services.question_finder import _clean, _terms, _TOKEN
+
+    monkeypatch.chdir(Path(__file__).resolve().parents[3])
+    job = runpy.run_path("scripts/search_resources.py")
+    expected = {}
+    path, _ = bank_search.snapshot()
+    with sqlite3.connect(path) as db:
+        for file in job["months"].glob("*.json"):
+            if file.stem.endswith("-2026"):
+                record = json.loads(file.read_text())
+                expected[file.stem] = sum(len(t["items"]) for t in record["topics"]
+                                          if t["id"].removeprefix("t-") == "science-technology")
+            for kind, access, title, body, url in job["resources"](file, {}):
+                terms = " ".join(_terms(_TOKEN.findall(_clean(title+" "+body))))
+                db.execute("INSERT INTO resources VALUES (?,?,?,?,?,?)",
+                           (kind, access, title, url, zlib.compress(body.encode()), " "+terms+" "))
+    library.is_paid = False
+    query = "sci tech current affairs all January to December 2026"
+
+    async def ask(message, offset=0):
+        return await chat.chat(Turn(message=message, offset=offset), Response(), library)
+
+    result = await ask(query)
+    assert len(expected) == 12
+    assert result["total"] == sum(expected.values()) > 60
+    assert result["news"]["section"] == "science-technology"
+    assert len(result["news"]["months"]) == 12
+    assert [m["count"] for m in result["news"]["months"]][-1] == expected["december-2026"]
+    print("Archive matches", result["total"], result["news"])
+    for phrase in ("Start tech current affairs January to December  2026",
+                   "Science & Technology current affairs Jan–Dec 2026", "Sci-Tech 2026",
+                   "Start tech current affairs January to December 2026 " + query):
+        assert (await ask(phrase))["total"] == result["total"]
+    assert (await ask("Sci-Tech current affairs Dec 2026"))["total"] == expected["december-2026"]
+    march = await ask("sci tech news March 2026")
+    assert march["total"] == expected["march-2026"]
+    assert march["news"]["latest"] == "2026-03-31"
+    assert (await ask("sci tech news Jan to Dec 2024"))["total"] == 0
+    assert (await ask("Sci-Tech 2026 ISRO"))["total"] < result["total"]
+    links = []
+    while True:
+        links.extend(c["url"] for c in result["cards"])
+        if result["nextOffset"] is None:
+            break
+        result = await ask(query, result["nextOffset"])
+    assert len(links) == len(set(links)) == result["total"]
+    assert all("-2026%3Ascience-technology%3A" in url for url in links)
+    builder.db.select.return_value = ([{"resume_state":{"runMode":"cbt"}}], None)
+    with pytest.raises(HTTPException) as exc:
+        await ask(query)
+    assert exc.value.status_code == 403

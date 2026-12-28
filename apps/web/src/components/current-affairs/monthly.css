@@ -1,5 +1,7 @@
 /* Monthly Current Affairs — Blackbook v2 layout adapted to StudyPlanner theme tokens (light + html.dark-mode) */
 .spca {
+  width: 100%;
+  min-width: 0;
   max-width: 1240px;
   margin: 0 auto;
   padding: 18px 20px 64px;
@@ -923,3 +925,35 @@ html:not(.dark-mode) .spca-seg button.on {
 }
 .ca-edition-links {display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-top:14px}
 .ca-digest details summary {cursor:pointer;color:var(--ca-acc-text);font-weight:600}
+
+/* Search the archive by news month, including on the embedded Monthly tab. */
+.spca-sechead {flex-wrap:wrap}
+.spca-result-heading {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:12px; margin:20px 0 14px;
+}
+.spca-result-heading h2 {margin:0 0 4px; font-size:22px; letter-spacing:-.03em}
+.spca-result-heading select {
+  font:inherit; font-size:14px; padding:10px 14px; border:1px solid var(--ca-edge);
+  border-radius:12px; color:var(--text); background:var(--surface); max-width:100%;
+}
+.spca-search-results .spca-feed {margin-bottom:18px}
+.spca-search-results h3 {
+  display:flex; align-items:center; gap:10px; margin:0; padding:14px 18px;
+  border-bottom:1px solid var(--border); background:var(--surface-2); font-size:16px;
+}
+.spca-search-results h3 span {
+  color:var(--ca-acc-text); background:var(--ca-acc-soft);
+  border-radius:9px; font-size:13px; padding:3px 8px;
+}
+@media (max-width:600px) {
+  .spca {padding-inline:12px}
+  .spca-search-results .spca-row {grid-template-columns:minmax(0,1fr) auto; gap:5px}
+  .spca-search-results .tx {grid-row:2; grid-column:1 / -1; overflow-wrap:anywhere}
+  .spca-search-results .dt {color:var(--ca-acc-text); font-weight:700}
+  .spca-mswitch {flex-wrap:nowrap; overflow-x:auto; width:100%; padding-block:4px}
+  .spca-mchip {flex:none}
+  .spca-grid,.spca-duo {grid-template-columns:minmax(0,1fr)}
+  .spca-rcard {overflow-wrap:anywhere}
+  .spca-searchbar input {font-size:16px}
+}

@@ -99,10 +99,15 @@ export function lessonTopic(input: string) {
 
 // Only route clear requests for study data to the library. A conversational
 // reply such as “I got 720” should continue the lesson, not run a new search.
+export function asksForNews(input: string) {
+  return /\b(?:current\s*affairs?|news|sci(?:ence)?[\s‐‑–—-]*(?:and\s*|&\s*)?tech(?:nology)?)\b|\b(?:tech|ca)\b.*\b20\d\d\b/i.test(input);
+}
+
 export function looksLikeLookup(input: string) {
+  if (asksForNews(input)) return true;
   if (/^(?:who (?:are|am) (?:you|i)|what (?:is|are|was|were) (?:the next|my|your|this|that|it|the answer)|which (?:one|step))\b/i.test(input)) return false;
   if (/^(?:what is|what's|find)\s+.*\d\s*(?:[+*/×÷−%-]|\bpercent\b)/i.test(input)) return false;
-  return /^(?:(?:please |can you )?(?:find|search|look up|show me|define|meaning of)|who|where|when|which|what (?:is|are|was|were))\b|\b(?:formulas?|formulae|current affairs|news|kisne likh[ia]|ke lekhak)\b|किसने|के लेखक|सूत्र/i.test(input);
+  return /^(?:(?:please |can you )?(?:find|search|look up|show me|define|meaning of)|who|where|when|which|what (?:is|are|was|were))\b|\b(?:formulas?|formulae|kisne likh[ia]|ke lekhak)\b|किसने|के लेखक|सूत्र/i.test(input);
 }
 
 export function editsQuiz(input: string) {

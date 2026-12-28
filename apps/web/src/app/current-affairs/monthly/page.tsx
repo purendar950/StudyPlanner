@@ -7,6 +7,10 @@ export const metadata: Metadata = {
     "Month-wise current affairs by topic, with detailed and one-liner views, exam facts, reading progress, PDFs and monthly quizzes.",
 };
 
-export default function MonthlyCurrentAffairsPage() {
-  return <MonthlyCurrentAffairsClient />;
+export default async function MonthlyCurrentAffairsPage({ searchParams }: {
+  searchParams: Promise<{q?:string | string[]}>;
+}) {
+  const {q} = await searchParams;
+  const query = typeof q === "string" ? q.trim().slice(0,200) : "";
+  return <MonthlyCurrentAffairsClient key={query} initialQuery={query} />;
 }

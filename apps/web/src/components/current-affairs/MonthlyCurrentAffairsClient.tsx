@@ -31,6 +31,7 @@ import {
   type ReadingStyle,
   type SavedEntry,
 } from "./monthly-utils";
+import { archiveFilter } from "./archive-search";
 import "./monthly.css";
 
 type ViewMode = "hub" | "month" | "topic" | "days" | "saved";
@@ -100,6 +101,7 @@ function pickPdfButton(pdfs: RawMonthPdf[] | undefined, lang: "English" | "ह�
 export function MonthlyCurrentAffairsClient({
   embedded = false,
   initialMonth,
+  initialQuery = "",
   initialTopic = "polity",
   initialIndex = 0,
   initialMode = "detailed",
@@ -107,6 +109,7 @@ export function MonthlyCurrentAffairsClient({
 }: {
   embedded?: boolean;
   initialMonth?: string;
+  initialQuery?: string;
   initialTopic?: string;
   initialIndex?: number;
   initialMode?: ReadMode;
@@ -128,8 +131,10 @@ export function MonthlyCurrentAffairsClient({
   const [stylePrefs, setStylePrefs] = useState<ReadingStyle>(DEFAULT_STYLE);
   const [gearOpen, setGearOpen] = useState(false);
   const [pdfMenuMonth, setPdfMenuMonth] = useState<string | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(Boolean(initialQuery) || embedded);
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [selectedMonth, setSelectedMonth] = useState("");
+  const searching = searchOpen && !!searchQuery.trim();
   const [toastMsg, setToastMsg] = useState("");
   const gearRef = useRef<HTMLDivElement | null>(null);
 
@@ -206,10 +211,10 @@ export function MonthlyCurrentAffairsClient({
 
   // Viewing an article in Detailed mode marks it read automatically (matches Blackbook viewMonth)
   useEffect(() => {
-    if (view === "month" && mode === "detailed" && activeEntry) {
+    if (!searching && view === "month" && mode === "detailed" && activeEntry) {
       markRead(activeEntry.id);
     }
-  }, [view, mode, activeEntry, markRead]);
+  }, [view, mode, activeEntry, markRead, searching]);
 
   const openMonth = useCallback(
     (key: string, targetView: "month" | "days" = "month", targetMode?: ReadMode) => {
@@ -251,7 +256,7 @@ export function MonthlyCurrentAffairsClient({
 
   // Keyboard navigation (← / →) in Detailed month view
   useEffect(() => {
-    if (view !== "month" || mode !== "detailed") return;
+    if (searching || view !== "month" || mode !== "detailed") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const target = e.target as HTMLElement | null;
@@ -266,7 +271,7 @@ export function MonthlyCurrentAffairsClient({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [view, mode, stepArticle]);
+  }, [view, mode, stepArticle, searching]);
 
   const toggleStylePref = (key: keyof ReadingStyle) => {
     setStylePrefs((prev) => {
@@ -364,25 +369,19 @@ export function MonthlyCurrentAffairsClient({
     return Array.from(map.values()).sort((a, b) => b.iso.localeCompare(a.iso));
   }, [currentBundle.flat]);
 
-  // Search results across all ready months
   const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    const terms = q.split(/\s+/).filter(Boolean);
-    const matches: FlatItem[] = [];
-    for (const cat of MONTH_CATALOG) {
-      const b = monthBundles[cat.key];
-      if (!b) continue;
-      for (const entry of b.flat) {
-        const hay = `${entry.item.summary} ${entry.topic.name} ${entry.item.date}`.toLowerCase();
-        if (terms.every((t) => hay.includes(t))) {
-          matches.push(entry);
-          if (matches.length >= 60) return matches;
-        }
-      }
-    }
-    return matches;
-  }, [searchQuery, monthBundles]);
+    if (!searching) return [];
+    const matches = archiveFilter(searchQuery);
+    // Use the news month, not the next day's edition date. Keep all results.
+    return [...MONTH_CATALOG].reverse().flatMap(({key,label})=>{
+      const items = monthBundles[key].flat.filter(matches)
+        .sort((a,b)=>a.dates.isoNews.localeCompare(b.dates.isoNews));
+      return items.length ? [{key,label,items}] : [];
+    });
+  }, [searching, searchQuery, monthBundles]);
+  const matchCount = searchResults.reduce((n,g)=>n+g.items.length,0);
+  // Keep broad searches responsive while typing. "All months" is always available.
+  const visibleMonth = selectedMonth || (matchCount > 600 ? searchResults[0].key : "all");
 
   const styClasses = [
     stylePrefs.bold ? "st-bold" : "",
@@ -416,7 +415,7 @@ export function MonthlyCurrentAffairsClient({
             <button
               type="button"
               className={`spca-tab ${view === "days" ? "on" : ""}`}
-              onClick={() => openMonth(currentCatalog.key, "days")}
+              onClick={() => {setSearchOpen(false);openMonth(currentCatalog.key, "days");}}
             >
               Day by day
             </button>
@@ -426,14 +425,14 @@ export function MonthlyCurrentAffairsClient({
             <button
               type="button"
               className={`spca-tab ${view === "hub" || view === "month" || view === "topic" ? "on" : ""}`}
-              onClick={() => setView("hub")}
+              onClick={() => {setView("hub");setSearchQuery("");setSelectedMonth("");}}
             >
               Monthly
             </button>
             <button
               type="button"
               className={`spca-tab ${view === "saved" ? "on" : ""}`}
-              onClick={() => setView("saved")}
+              onClick={() => {setView("saved");setSearchOpen(false);}}
             >
               Saved {savedList.length > 0 && <span className="spca-badge-n">{savedList.length}</span>}
             </button>
@@ -453,7 +452,7 @@ export function MonthlyCurrentAffairsClient({
             </div>
           </div>
 
-          {stripDays.length > 0 && (
+          {!searching && stripDays.length > 0 && (
             <CurrentAffairsDateStrip
               days={stripDays}
               selected={activeStripDate}
@@ -471,61 +470,63 @@ export function MonthlyCurrentAffairsClient({
         </>
       )}
 
+      {!searchOpen && (embedded || searchQuery) && <button className="spca-pill" onClick={()=>setSearchOpen(true)}>
+        {searchQuery ? "← Back to search results" : "Search all months"}
+      </button>}
       {searchOpen && (
         <div className="spca-searchbar">
           <input
             type="search"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search updates (e.g. Census, RBI, ISRO, GST)…"
+            onChange={(e) => {setSearchQuery(e.target.value);setSelectedMonth("");}}
+            maxLength={200} placeholder="Search all months, e.g. Sci-Tech 2026 or ISRO…"
             aria-label="Search current affairs updates"
           />
           {searchQuery && (
-            <button type="button" className="spca-btn" onClick={() => setSearchQuery("")}>
+            <button type="button" className="spca-btn" onClick={() => {setSearchQuery("");setSelectedMonth("");}}>
               Clear
             </button>
           )}
         </div>
       )}
 
-      {searchOpen && searchQuery.trim() && (
-        <div className="spca-search-results">
-          <div className="spca-sub" style={{ marginBottom: 8 }}>
-            {searchResults.length}
-            {searchResults.length === 60 ? "+" : ""} update{searchResults.length === 1 ? "" : "s"} matching “{searchQuery.trim()}”
-          </div>
-          {searchResults.length > 0 && (
-            <div className="spca-feed">
-              {searchResults.map((entry) => {
-                const tm = getTopicMeta(entry.topicSlug);
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className="spca-row spca-row-btn"
-                    onClick={() => {
-                      openEntry(entry);
-                      setSearchOpen(false);
-                    }}
-                  >
-                    <span className="dt">{entry.dates.shortNews}</span>
-                    <span className="tx">
-                      <span className="spca-inline-tag">{tm.shortName}</span>{" "}
-                      <span dangerouslySetInnerHTML={{ __html: highlightTextHtml(entry.item.summary) }} />
-                    </span>
-                    <span className="fx">
-                      🔥<span>{entry.imp.times}x</span>
-                    </span>
-                  </button>
-                );
-              })}
+      {searching && (
+        <section className="spca-search-results" aria-label="Archive results">
+          <div className="spca-result-heading">
+            <div>
+              <h2>{matchCount} {matchCount===1?"update":"updates"}</h2>
+              <span className="spca-sub">{searchResults.length ? "News by month · "+searchResults[0].label+
+                (searchResults.length>1 ? " – "+searchResults[searchResults.length-1].label : "")
+                : "Try another topic or date range."}</span>
             </div>
-          )}
-        </div>
+            {searchResults.length>1 && <select aria-label="Filter results by month" value={visibleMonth}
+              onChange={e=>setSelectedMonth(e.target.value)}>
+              <option value="all">All {searchResults.length} months</option>
+              {searchResults.map(g=><option key={g.key} value={g.key}>{g.label} ({g.items.length})</option>)}
+            </select>}
+          </div>
+          {searchResults.filter(g=>visibleMonth==="all" || g.key===visibleMonth).map(g=>(
+            <section key={g.key} className="spca-feed" aria-label={g.label}>
+              <h3>{g.label} <span>{g.items.length}</span></h3>
+              {g.items.map(entry=>(
+                <button key={entry.id} type="button" className="spca-row spca-row-btn"
+                  onClick={() => {openEntry(entry);setSearchOpen(false);window.scrollTo(0,0);}}>
+                  <span className="dt">{entry.dates.shortNews}</span>
+                  <span className="tx">
+                    <span className="spca-inline-tag">{getTopicMeta(entry.topicSlug).shortName}</span>{" "}
+                    <span dangerouslySetInnerHTML={{ __html: highlightTextHtml(entry.item.summary) }} />
+                    {readIds.has(entry.id) && <span className="spca-rdmark" aria-label="Read"> ✓</span>}
+                  </span>
+                  <span className="fx">🔥<span>{entry.imp.times}x</span></span>
+                </button>
+              ))}
+            </section>
+          ))}
+        </section>
       )}
 
       {/* ───────────────────────────── HUB VIEW ───────────────────────────── */}
-      {view === "hub" && (
+      {!searching && view === "hub" && (
         <div>
           <div className="spca-crumb">
             <b>CA Home</b> › Monthly
@@ -628,7 +629,7 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── MONTH VIEW (Detailed + One-liner) ───────────────────────────── */}
-      {view === "month" && (
+      {!searching && view === "month" && (
         <div>
           <div className="spca-crumb">
             <button type="button" className="spca-linkbtn" onClick={() => setView("hub")}>
@@ -726,6 +727,10 @@ export function MonthlyCurrentAffairsClient({
             <span className="sec">
               {activeTopicIdx} · {activeTopicMeta.shortName.toUpperCase()}
             </span>
+            <Link className="spca-pill" prefetch={false}
+              href={"/current-affairs/monthly?"+new URLSearchParams({q:activeTopicMeta.shortName+" "+currentCatalog.key.slice(-4)})}>
+              Full year · {currentCatalog.key.slice(-4)}
+            </Link>
             <button type="button" className="spca-linkbtn st" onClick={() => setView("topic")}>
               <b>
                 {activeTopicMeta.shortName}: {topicReadCount}/{topicItems.length} read
@@ -942,7 +947,7 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── TOPIC LIST VIEW (list ›) ───────────────────────────── */}
-      {view === "topic" && activeTopicBundle && (
+      {!searching && view === "topic" && activeTopicBundle && (
         <div>
           <div className="spca-crumb">
             <button type="button" className="spca-linkbtn" onClick={() => setView("hub")}>
@@ -1007,7 +1012,7 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── DAY BY DAY VIEW ───────────────────────────── */}
-      {view === "days" && (
+      {!searching && view === "days" && (
         <div>
           <div className="spca-crumb">
             <button type="button" className="spca-linkbtn" onClick={() => setView("hub")}>
@@ -1077,7 +1082,7 @@ export function MonthlyCurrentAffairsClient({
       )}
 
       {/* ───────────────────────────── SAVED VIEW ───────────────────────────── */}
-      {view === "saved" && (
+      {!searching && view === "saved" && (
         <div>
           <div className="spca-crumb">
             <button type="button" className="spca-linkbtn" onClick={() => setView("hub")}>

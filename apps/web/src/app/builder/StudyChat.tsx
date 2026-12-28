@@ -11,14 +11,14 @@ import { StudyProgress } from "./StudyProgress";
 import { ChatQuiz, quizReply, type Draft, type Preview } from "./ChatQuiz";
 import { ChatSources, isPersonal, type Source, type Study } from "./ChatSources";
 import {
-  asksForNotes, asksForProgress, asksForQuiz, asksForTeacher, callSelectedModel, editsQuiz, lessonTopic,
+  asksForNews, asksForNotes, asksForProgress, asksForQuiz, asksForTeacher, callSelectedModel, editsQuiz, lessonTopic,
   looksLikeLookup, quizWithoutTopic, selectedModel, styles, teacherMessages,
   type Language, type Progress, type Style,
 } from "./teacher";
 import type { TestInterfaceMode, TestRunMode } from "@/lib/types";
 import "./chat.css";
 
-type Request = { message: string; intent: "ask" | "quiz"; draft?: Draft };
+type Request = { message: string; intent: "ask" | "quiz"; draft?: Draft; offset?: number };
 type Entry = {
   request: Request; display?: string; reply: string; study?: Study; provider?: string;
   teacherKey?: string; topic?: string; progress?: Progress; needsTopic?: number;
@@ -142,7 +142,7 @@ export function StudyChat({aiLabel, onSettings, iface, setIface, onBusy, onSaved
         return entry;
       }
       return {request,display,reply:"",study:result,
-        topic:result.cards.length && !isPersonal(result.cards[0]) ? result.topic : undefined};
+        topic:!result.news && result.cards.length && !isPersonal(result.cards[0]) ? result.topic : undefined};
     });
   }
 
@@ -170,6 +170,11 @@ export function StudyChat({aiLabel, onSettings, iface, setIface, onBusy, onSaved
       }
       return explain(last,last.study.cards[0],/hindi|हिंदी/.test(instruction)?"Hindi":"English",input);
     }
+    if (last?.study?.news && /^(?:show )?(?:more|next|next page|more updates)$/.test(instruction)) {
+      if (last.study.nextOffset == null) { setError("You’ve reached the last update."); return; }
+      return lookup({...last.request,offset:last.study.nextOffset},input);
+    }
+    if (asksForNews(input) && !asksForQuiz(input) && !asksForTeacher(input)) return lookup(promptFor(input),input);
     const quiz = preview?.quiz;
     if (quiz && editsQuiz(input)) return lookup({message:input,intent:"quiz",draft:{...quiz.draft,run}},input);
     const bare = quizWithoutTopic(input);
@@ -241,7 +246,8 @@ export function StudyChat({aiLabel, onSettings, iface, setIface, onBusy, onSaved
         <div ref={entry===last?latest:undefined}>
           <Incoming>
             {entry.progress ? <StudyProgress progress={entry.progress} busy={busy} preparePlan={planRevision}/> :
-              entry.study ? <ChatSources study={entry.study} busy={busy} explain={(s,lang)=>void explain(entry,s,lang)}/> :
+              entry.study ? <ChatSources study={entry.study} busy={busy}
+                page={(offset,label)=>void lookup({...entry.request,offset},label)} explain={(s,lang)=>void explain(entry,s,lang)}/> :
               entry.provider ? <MathText className="ask-lesson" html={formatAiMarkdown(entry.reply)}/> : <p>{entry.reply}</p>}
             {preview?.entry===entry && <ChatQuiz quiz={preview.quiz} busy={busy} iface={iface} setIface={setIface}
               run={run} setRun={setRun} start={()=>void start()} remove={()=>setPreview(undefined)}
@@ -249,7 +255,7 @@ export function StudyChat({aiLabel, onSettings, iface, setIface, onBusy, onSaved
           </Incoming>
           {entry.provider && <small className="ask-credit">{entry.provider}</small>}
           {entry===last && !busy && (entry.study || entry.teacherKey) && <div className="ask-suggestions ask-follow">
-            {entry.study && !entry.study.cards.length && !asksForNotes(entry.request.message) &&
+            {entry.study && !entry.study.news && !entry.study.cards.length && !asksForNotes(entry.request.message) &&
               <button onClick={()=>void teach(entry.request.message,"Ask "+aiLabel)}>Ask {aiLabel}</button>}
             {entry.topic && <button onClick={()=>void send("Quiz me")}>Quiz me</button>}
           </div>}

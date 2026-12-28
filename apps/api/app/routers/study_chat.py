@@ -216,7 +216,12 @@ async def chat(turn: Turn, response: Response, user: AuthUser = Depends(require_
     if len(_TOKEN.findall(_clean(phrase))) > 100:
         raise HTTPException(400, "Try a shorter question or a distinctive phrase.")
     if kind != "ask":
-        data = await material_search.search(user, material_search.MaterialQuery(query=phrase, kind=kind))
+        data = await material_search.search(user, material_search.MaterialQuery(query=phrase, kind=kind, offset=turn.offset))
+        if data.get("message"):
+            raise HTTPException(403, data["message"])
+        if kind == "news":
+            return dict(kind="study", topic=phrase, cards=data["items"], news=data["news"],
+                        total=data["total"], offset=data["offset"], nextOffset=data["nextOffset"])
         return dict(kind="study", topic=phrase, cards=data["items"][:4])
     index = await bank_search.open_index(await builder._get_catalog_index(), user)
     req = material_search.MaterialQuery(query=phrase, kind="fact")

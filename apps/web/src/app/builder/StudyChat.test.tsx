@@ -200,3 +200,27 @@ it("closes the floating conversation with Escape if a sending button loses focus
   fireEvent.keyDown(document.body,{key:"Escape"});
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+it("opens the complete Sci-Tech archive and pages through the current affairs results without a provider call", async ()=>{
+  const query="Start tech current affairs January to December 2026";
+  const result={kind:"study",topic:query,total:364,offset:0,nextOffset:6,
+    cards:[{kind:"news",title:"Science, Space and Defence",url:"/current-affairs?date=2026-01-07",text:"January update"}],
+    news:{section:"science-technology",filtered:false,latest:"2026-12-25",
+      months:[{month:"2026-01",offset:0,count:16},{month:"2026-12",offset:339,count:25}]}};
+  api.mockResolvedValueOnce(result);
+  open();
+  submit(query);
+  await screen.findByText("364 Sci-Tech updates");
+  expect(screen.getByText("Read all 364 one-liners").getAttribute("href")).toBe("/current-affairs/monthly?q=Sci-Tech+2026");
+  expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({message:query,intent:"ask"});
+  api.mockResolvedValueOnce({...result,offset:339,nextOffset:345,
+    cards:[{kind:"news",title:"Science",url:"/current-affairs?date=2026-12-06",text:"December update"}]});
+  fireEvent.change(screen.getByLabelText("Jump to news month"),{target:{value:"339"}});
+  await screen.findByText("December update");
+  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({message:query,intent:"ask",offset:339});
+  api.mockResolvedValueOnce({...result,offset:345,nextOffset:null});
+  submit("show more");
+  await screen.findByText("Showing 346–346 of 364");
+  expect(JSON.parse(String(api.mock.calls[2][1]?.body))).toEqual({message:query,intent:"ask",offset:345});
+  expect(provider).not.toHaveBeenCalled();
+});

@@ -86,3 +86,22 @@ describe("MonthlyCurrentAffairsClient", () => {
     expect(screen.getByText(/Polity · October 2026/)).toBeTruthy();
   });
 });
+
+it("finds every archived 2026 Sci-Tech one-liner and opens a December source", async ()=>{
+  const {archive} = await import("@/data/current-affairs/archive");
+  const topics = archive.filter(m=>m.iso.startsWith("2026-")).flatMap(m=>
+    m.data.topics.filter(t=>t.id.replace(/^t-/,"")==="science-technology"));
+  const expected=topics.flatMap(t=>t.items);
+  const december=dec.topics.find(t=>t.id==="science-technology")!;
+  expect(expected.length).toBeGreaterThan(60);
+  const {container}=render(<MonthlyCurrentAffairsClient initialQuery="Sci-Tech 2026"/>);
+  const rows=()=>container.querySelectorAll(".spca-search-results .spca-row");
+  expect(rows().length).toBe(expected.length);
+  expect(container.querySelectorAll(".spca-search-results h3")).toHaveLength(12);
+  fireEvent.change(screen.getByLabelText("Filter results by month"),{target:{value:"december-2026"}});
+  expect(rows()).toHaveLength(december.items.length);
+  expect(rows()[0].textContent).toContain(december.items[0].summary);
+  fireEvent.click(rows()[0]);
+  expect(screen.getByText(/7 · SCI-TECH/)).toBeTruthy();
+  expect(screen.getByText("Full year · 2026").getAttribute("href")).toBe("/current-affairs/monthly?q=Sci-Tech+2026");
+},30000);
