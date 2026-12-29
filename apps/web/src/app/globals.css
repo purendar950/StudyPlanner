@@ -196,6 +196,8 @@ a { color: inherit; text-decoration: none; }
 }
 
 .wm-card {
+  max-height: 100%;
+  overflow-y: auto;
   width: 100%;
   max-width: 420px;
   background: var(--surface);
@@ -222,8 +224,8 @@ a { color: inherit; text-decoration: none; }
 }
 
 .wm-logo {
-  width: 84px;
-  height: 84px;
+  width: 112px;
+  height: 112px;
   margin: 0 auto 10px;
 }
 
@@ -373,8 +375,8 @@ a { color: inherit; text-decoration: none; }
 }
 
 .au-brand-logo {
-  width: 40px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
 }
 
 .au-brand-word {
@@ -683,7 +685,7 @@ a { color: inherit; text-decoration: none; }
 
 .cbt-sp-logo {
   width: 28px;
-  height: 23px;
+  height: 28px;
 }
 
 .cbt-sp-word {
@@ -7166,19 +7168,17 @@ html.dark-mode .sp-logo img,
 
 /* Keep the mark moving even when a browser pauses embedded SVG timelines. */
 @media (prefers-reduced-motion: no-preference) {
-  .sp-logo img { animation: spLogoFloat 4s ease-in-out infinite; }
+  .sp-logo img { animation: spLogoFloat 6s ease-in-out infinite; }
 }
 @keyframes spLogoFloat {
   0%, 100% { transform: none; }
-  14% { transform: translateY(-5%) rotate(-4deg) scale(1.06); }
-  33% { transform: translateY(1%) rotate(1.5deg); }
-  54% { transform: translateY(-3%) rotate(2deg) scale(1.04); }
-  76% { transform: translateY(1%); }
+  25%, 75% { transform: translateY(-2%) scale(1.02); }
+  50% { transform: translateY(1%); }
 }
 
 .sp-brand-badge {
-  width: 38px;
-  height: 32px;
+  width: 46px;
+  height: 46px;
 }
 
 .sp-footer-brand {
@@ -7187,8 +7187,8 @@ html.dark-mode .sp-logo img,
 }
 
 .sp-footer-logo {
-  width: 26px;
-  height: 22px;
+  width: 32px;
+  height: 32px;
   margin-right: 6px;
 }
 
@@ -9392,8 +9392,8 @@ html.dark-mode .sp-ld-overlay {
   max-width: 100%;
 }
 .sp-ld-logo {
-  width: 148px;
-  height: 148px;
+  width: 180px;
+  height: 180px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -9401,7 +9401,7 @@ html.dark-mode .sp-ld-overlay {
 }
 
 .sp-ld-brand {
-  margin-top: 20px;
+  margin-top: 12px;
   font-size: 21px;
   font-weight: 800;
   color: #0f172a;
@@ -9534,11 +9534,15 @@ html.dark-mode .sp-ld-status {
   50% { opacity: 1; transform: scale(1.15); }
 }
 @media (max-width: 480px) {
-  .sp-ld-logo { width: 112px; height: 112px; }
+  .sp-ld-logo { width: 148px; height: 148px; }
   .sp-ld-brand { font-size: 19px; margin-top: 16px; }
   .sp-ld-dots { margin: 18px 0 18px; gap: 7px; }
   .sp-ld-title { font-size: 18px; }
   .sp-ld-chips span { font-size: 12px; padding: 5px 10px; }
+}
+@media (max-height: 500px) {
+  .sp-ld .sp-ld-logo { width: 96px; height: 96px; }
+  .sp-ld-overlay { overflow-y: auto; align-items: safe center; }
 }
 
 /* ==================== Small-screen layout fixes ==================== */
@@ -9554,6 +9558,7 @@ html.dark-mode .sp-ld-status {
 @media (max-width: 560px) {
   .sp-topbar { padding: 0 8px; gap: 6px; }
   .sp-topbar-left, .sp-topbar-right { gap: 5px; }
+  .sp-topbar .sp-brand-badge { width: 38px; height: 38px; }
   .sp-topbar .sp-brand-word, .sp-topbar-ai-btn { display: none; }
   .sp-topbar-pass-btn { padding: 6px 8px; white-space: nowrap; }
 }

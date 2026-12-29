@@ -1,16 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
-<title>StudyPlanner</title>
-<defs>
-<linearGradient id="silver" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset=".65" stop-color="#ecf4ff"/><stop offset="1" stop-color="#a5bdda"/></linearGradient>
-<linearGradient id="mint" x1=".18" y1="0" x2=".3" y2="1"><stop stop-color="#86ffc1"/><stop offset=".49" stop-color="#2fe89a"/><stop offset="1" stop-color="#00ac86"/></linearGradient>
-<path id="S" d="M121 41H65C42 41 27 54 27 75C27 92 39 102 58 105L78 108Q88 109 88 116Q88 124 76 124H29L13 149H77C100 149 116 136 116 115C116 96 104 87 83 84L65 81Q55 80 55 73Q55 66 66 66H105Z"/>
-<path id="P" d="M133 41H174C199 41 214 56 214 78C214 101 198 117 174 117H151V141L123 159V78H151V93H173C181 93 186 87 186 79C186 71 181 66 172 66H117Z"/>
-<path id="leafL" d="M23 156Q68 145 114 172L114 184Q74 163 31 166Z"/>
-<path id="leafR" d="M122 172Q162 141 217 141L208 152Q159 158 122 184Z"/>
-<path id="star" d="M201 2C204 16 207 18 220 21C207 24 204 27 201 40C198 27 195 24 182 21C195 18 198 16 201 2" fill="#ffe293"/>
-<g id="letters" transform="translate(22 0) skewX(-12)"><use href="#S" fill="url(#silver)"/><use href="#P" fill="url(#mint)"/></g>
-<g id="mark"><use href="#letters"/><use href="#leafL" fill="url(#silver)"/><use href="#leafR" fill="url(#mint)"/><use href="#star"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="116 116 368 368" role="img" aria-label="StudyPlanner"><title>StudyPlanner</title>
+
+<defs><linearGradient id="jade" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.000" stop-color="#36fdd1"/><stop offset="0.500" stop-color="#08c6ae"/><stop offset="1.000" stop-color="#008877"/></linearGradient>
+<linearGradient id="aqua" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.000" stop-color="#17e6bd"/><stop offset="0.500" stop-color="#079bbc"/><stop offset="1.000" stop-color="#085c93"/></linearGradient>
+<linearGradient id="blue" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.000" stop-color="#24c9f8"/><stop offset="0.500" stop-color="#2372ed"/><stop offset="1.000" stop-color="#112b92"/></linearGradient>
+<linearGradient id="ink" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.000" stop-color="#1953bc"/><stop offset="0.500" stop-color="#112e76"/><stop offset="1.000" stop-color="#081c45"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.000" stop-color="#fffac8"/><stop offset="0.500" stop-color="#ffb938"/><stop offset="1.000" stop-color="#e87a07"/></linearGradient>
+<linearGradient id="paper" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.000" stop-color="#26e0ff"/><stop offset="0.500" stop-color="#17a8f6"/><stop offset="1.000" stop-color="#1855e2"/></linearGradient>
+<linearGradient id="wing" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.000" stop-color="#4df9be"/><stop offset="0.500" stop-color="#00c49d"/><stop offset="1.000" stop-color="#008b8f"/></linearGradient>
+<linearGradient id="jet" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.000" stop-color="#2888ff"/><stop offset="0.500" stop-color="#114ad2"/><stop offset="1.000" stop-color="#122684"/></linearGradient>
+
+
+<path id="spark" d="M0 -17C2 -5 5 -2 16 0C5 2 2 5 0 17C-2 5 -5 2 -16 0C-5 -2 -2 -5 0 -17Z"/>
 </defs>
-<rect width="240" height="240" rx="48" fill="#0b172a"/>
-<use href="#mark" transform="translate(120 120) scale(1) translate(-112 -95)"/>
-</svg>
+<rect x="116" y="116" width="368" height="368" rx="92" fill="#f4faff"/>
+<g id="work">
+<g id="wings" transform="translate(0 96) scale(1 .805)">
+<path d="M150 309Q217 321 292 403L300 409L308 403Q383 321 450 309L437 397Q370 398 313 435Q300 448 287 435Q230 398 163 397Z" fill="url(#ink)"/>
+<path d="M300 416Q248 376 164 385L154 311L301 384L444 311L436 385Q354 375 300 416" fill="#effaff"/>
+<path d="M145 282Q213 297 300 387Q383 298 455 282L430 375Q356 377 300 416Q244 377 170 375Z" fill="#fff"/>
+<path d="M146 291Q220 305 296 391L296 410Q233 370 174 369Z" fill="url(#ink)"/>
+<path d="M454 291Q380 305 304 391L304 410Q367 370 426 369Z" fill="url(#aqua)"/>
+<g id="left">
+<path d="M163 257Q239 294 300 360V400Q244 350 184 348Z" fill="white" stroke="white" stroke-width="6"/>
+<path d="M163 257Q239 294 296 360V399Q244 350 184 348Z" fill="url(#blue)"/>
+<path d="M163 257Q228 311 296 399Q244 350 184 348Z" fill="url(#jet)"/>
+</g>
+<g id="right">
+<path d="M437 257Q361 294 300 360V400Q356 350 416 348Z" fill="white" stroke="white" stroke-width="6"/>
+<path d="M437 257Q361 294 304 360V399Q356 350 416 348Z" fill="url(#jade)"/>
+<path d="M437 257Q372 311 304 399Q356 350 416 348Z" fill="url(#aqua)"/>
+</g>
+</g>
+<g id="route">
+<path d="M206 272C201 228 258 244 249 215C242 193 213 206 220 225C229 251 269 217 267 189" stroke="#70c5f7" stroke-width="7" stroke-dasharray="7 13" stroke-linecap="round" fill="none"/>
+</g>
+<g id="liftPlane"><g transform="translate(66 33) scale(.755)"><g id="plane">
+<path d="M253 207L405 157L370 273L323 248L291 278L295 228Z" fill="white" stroke="white" stroke-width="6" stroke-linejoin="round"/>
+<path d="M295 228L405 157L291 278Z" fill="#152e78"/>
+<path d="M291 278L313 239L345 228Z" fill="#0f438d"/>
+<path d="M253 207L405 157L295 228Z" fill="url(#paper)"/>
+<path d="M405 157L370 273L313 239Z" fill="url(#wing)"/>
+<path d="M405 157L350 261L313 239Z" fill="#008798" opacity=".36"/>
+<path d="M295 228L405 157L313 239L291 278Z" fill="url(#ink)"/>
+<path d="M405 157L313 239L291 278L310 236Z" fill="#77eaf5"/>
+</g>
+</g>
+</g>
+<g id="monogram" transform="translate(242 232) scale(.635) skewX(-11)">
+<path id="jumpS" fill="url(#ink)" d="M121 41H65C42 41 27 54 27 75C27 92 39 102 58 105L78 108Q88 109 88 116Q88 124 76 124H29L13 149H77C100 149 116 136 116 115C116 96 104 87 83 84L65 81Q55 80 55 73Q55 66 66 66H105Z"/>
+<path id="jumpP" fill="url(#wing)" d="M133 41H174C199 41 214 56 214 78C214 101 198 117 174 117H151V141L123 159V78H151V93H173C181 93 186 87 186 79C186 71 181 66 172 66H117Z"/>
+
+
+</g>
+<g fill="url(#gold)">
+<g transform="translate(225 175)"><use id="st1" href="#spark"/></g>
+<g transform="translate(176 235) scale(.52)"><use id="st2" href="#spark"/></g>
+<g transform="translate(301 151) scale(.52)"><use id="st3" href="#spark"/></g>
+</g>
+</g></svg>

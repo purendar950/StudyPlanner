@@ -1,15 +1,16 @@
-const CACHE_NAME = "studyplanner-static-v6";
+const CACHE_NAME = "studyplanner-static-v7";
 const CATALOG_CACHE_NAME = "studyplanner-catalog-v3";
 const MAX_CACHE_ENTRIES = 100;
 const PRECACHE = [
   "/manifest.webmanifest",
-  "/sp-logo.svg",
-  "/sp-emblem.svg",
-  "/notification-badge.png",
-  "/apple-touch-icon.png?v=2",
-  "/icon-192.png?v=2",
-  "/icon-512.png?v=2",
-  "/icon.svg?v=2",
+  "/sp-logo.svg?v=3",
+  "/sp-emblem.svg?v=3",
+  "/sp-emblem-still.png",
+  "/notification-badge.png?v=3",
+  "/apple-touch-icon.png?v=3",
+  "/icon-192.png?v=3",
+  "/icon-512.png?v=3",
+  "/icon.svg?v=3",
 ];
 const BYPASS_PREFIXES = ["/general-awareness-data/", "/ga-images/", "/api/", "/_next/", "/admin", "/reset-password", "/profile"];
 
@@ -197,8 +198,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon-192.png?v=2",
-      badge: "/notification-badge.png",
+      icon: "/icon-192.png?v=3",
+      badge: "/notification-badge.png?v=3",
       data: { href: payload.href },
     })
   );
