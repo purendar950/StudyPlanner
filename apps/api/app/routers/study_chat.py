@@ -12,7 +12,7 @@ from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.routers import builder, quizzes
-from app.services import answer_access, attempt_scoring, bank_search, catalog_policy, material_search, overrides
+from app.services import coach_insights, answer_access, attempt_scoring, bank_search, catalog_policy, material_search, overrides
 from app.services.chat_plan import Draft, Turn, plan
 from app.services.question_finder import _clean, _terms, _TOKEN
 
@@ -48,7 +48,7 @@ async def personal_scope(user, draft):
     return None
 
 
-async def preview(user, draft, concepts=(), scan=None):
+async def preview(user, draft, concepts=(), scan=None, guided=False):
     if not getattr(builder.get_settings(), "strg_enabled", False):
         raise HTTPException(503, "Indexed quiz search is unavailable.")
     years = ([draft.year] if draft.year else []) + draft.years
@@ -83,6 +83,10 @@ async def preview(user, draft, concepts=(), scan=None):
         pageSize=draft.count, groupPatterns=draft.unique, repeatedFirst=draft.repeated, concepts=concepts)
     # Personal IDs are derived here, never accepted from a client.
     finder = SimpleNamespace(**request.model_dump(), chat=draft, personal=personal, phrases=topic.split(",") if topic else [])
+    if guided:
+        # Rotate practice daily without storing any personal seed in the manifest.
+        day = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+        finder.daily_seed = f"{day}:{user.id}:{draft.exam}:{topic}"
     if scan:
         # A copied question is a literal stem. Digits here are operands, not quiz settings.
         request.mode = scan.scanMode
@@ -96,7 +100,7 @@ async def preview(user, draft, concepts=(), scan=None):
     meta["_chatNonce"] = uuid4().hex
     meta["_builder_sig"] = builder._sign_builder_manifest(user.id, manifest)
     questions = result["quiz"]["sections"]["Matches"]
-    return dict(kind="quiz", draft=draft.model_dump(), available=report["total"], coverage=report["coverage"],
+    return dict(kind="quiz", draft=draft.model_dump(), available=report["total"], dailySample=guided, coverage=report["coverage"],
                 manifest=manifest if questions else None, concepts=concepts, matchedTopic=topic, level=bp.difficulty,
                 unrated=report.get("unrated", 0),
                 questions=[dict(text=plain(q["question"])[:330], source=citation(q), image=plain(q.get("question_image"))[:2048], repeatCount=q.get("repeatCount",1), diagram=q.get("hasDiagram",False)) for q in questions],
@@ -202,11 +206,12 @@ async def question_cards(user, index, topic):
     return cards
 
 
-async def review_mistake(user):
+async def review_mistake(user, topic=""):
     """Return one still-open, earned mistake. Never accept a client-selected answer."""
     from app.routers.mistakes import get_mistakes_overview
     overview = await get_mistakes_overview(user)
     candidates = [m for m in overview["mistakes"] if not m["resolved"] and m["wrongCount"] and
+                  (not topic or coach_insights.label(m.get("topic")).casefold() == topic.casefold()) and
                   re.fullmatch("[1-5]", str(m.get("myAns") or ""))]
     if not candidates:
         return []
@@ -353,6 +358,12 @@ async def chat(turn: Turn, response: Response, user: AuthUser = Depends(require_
         # Only the browser talks to the selected provider. Check the signed-in
         # account and live exam lock first, even for a conversational follow-up.
         return dict(kind="teacher", accountId=user.id)
+    if turn.intent == "guided":
+        if not turn.draft:
+            raise HTTPException(400, "Select a practice goal.")
+        result = await preview(user, turn.draft, guided=True)
+        await ensure_study(user)
+        return result
     if turn.intent == "scan":
         tokens = _TOKEN.findall(_clean(turn.message))
         if len(turn.message.strip()) < 3 or not _terms(tokens) or len(tokens)>100:
@@ -361,7 +372,7 @@ async def chat(turn: Turn, response: Response, user: AuthUser = Depends(require_
         await ensure_study(user)
         return {**result, "scanMode":turn.scanMode}
     if turn.intent == "mistake":
-        cards = await review_mistake(user)
+        cards = await review_mistake(user, turn.draft.topic if turn.draft else "")
         await ensure_study(user)
         return dict(kind="study", topic="Mistake review", cards=cards)
     if turn.intent == "progress":
@@ -468,3 +479,37 @@ async def practice_check(quiz_id: str, body: quizzes.CheckQuestionReq, response:
     # The test engine verifies ownership, current entitlements and the question,
     # then applies the standard practice lock before revealing a solution.
     return await quizzes.check_single_question(quiz_id,body,section=None,user=user)
+
+
+@router.get("/chat/insights")
+async def insights(response: Response, user: AuthUser = Depends(require_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    await enforce_rate_limit("coach_insights", user.id, limit=12, window_sec=60.0)
+    await ensure_study(user)
+    rows, _ = await db.select(
+        "attempts", select="quiz_id,at_no,created_at,correct,wrong,sections,response_stream,time_taken,resume_state",
+        filters={"user_id": db.eq_(user.id), "status": "eq.completed"},
+        order="created_at.desc,at_no.desc", limit=10,
+    )
+    ids = {r.get("quiz_id") for r in rows}
+    titles = {}
+    if ids:
+        try:
+            titles = {e["test_id"]: e.get("title") for e in await builder._get_catalog_index() if e.get("test_id") in ids}
+        except Exception:
+            # A catalogue outage should not hide the student's own test summaries.
+            pass
+    return coach_insights.report(rows, titles)
+
+
+@router.get("/chat/trends")
+async def exam_trends(response: Response, exam: str, year: str = "", user: AuthUser = Depends(require_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    await enforce_rate_limit("coach_trends", user.id, limit=10, window_sec=60.0)
+    await ensure_study(user)
+    if exam not in builder.EXAM_CATALOG_LABELS or (year and not re.fullmatch("20[12][0-9]", year)):
+        raise HTTPException(400, "Choose a supported exam and year.")
+    index = await bank_search.open_index(await builder._get_catalog_index(), user)
+    result = await coach_insights.trends(index, user, [exam], year)
+    await ensure_study(user)
+    return result

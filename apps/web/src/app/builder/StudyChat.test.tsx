@@ -711,3 +711,70 @@ it("offers adaptive practice from a mixed pool when asked for an adaptive quiz",
   await screen.findByText("Save & practise adaptively");
   expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toMatchObject({intent:"quiz",message:"Make a quiz on discount"});
 });
+
+const weakDiscount={name:"Discount",right:2,wrong:3,skipped:1,accuracy:40,missedTests:2};
+const insightSample={tests:[{title:"Private mock title",date:"2026-01-03T12:00:00Z",number:1,
+  right:2,wrong:3,accuracy:40,timed:4,slow:1,avg:30,elapsed:150,sections:[],topics:[weakDiscount]}],
+  tagged:1,affected:1,mistakes:[weakDiscount]};
+
+it("plans a time-boxed mission and requests a signed preview without saving personal topics in chat",async()=>{
+  api.mockResolvedValueOnce(insightSample).mockResolvedValueOnce(mixedPreview);
+  open();
+  click("Today's mission");
+  await screen.findByText("Discount");
+  fireEvent.change(screen.getByLabelText("Study time"),{target:{value:"15"}});
+  fireEvent.click(screen.getByLabelText("Discount"));
+  expect(screen.getByText("Mission complete")).toBeTruthy();
+  click("Preview up to 10 questions");
+  await screen.findByText("Save & practise adaptively");
+  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toMatchObject({intent:"guided",draft:{topic:"Discount",count:10}});
+  expect(localStorage.getItem("sp:study-chat:v1:student")).not.toContain("Discount");
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("uses a selected trend exam and year for practice",async()=>{
+  const trends={years:["2025","2024"],total:5,tagged:4,topics:[{name:"Percentage",count:4,years:{"2025":4}}]};
+  api.mockResolvedValueOnce(trends).mockResolvedValueOnce(trends).mockResolvedValueOnce(mixedPreview);
+  open();
+  submit("SSC CHSL 2024 exam trends");
+  await screen.findByText("Percentage · 4");
+  expect(api.mock.calls[0][0]).toContain("exam=chsl&year=2024");
+  fireEvent.change(screen.getByLabelText("Exam year"),{target:{value:"2025"}});
+  await screen.findByText("Practise this topic");
+  click("Practise this topic");
+  await screen.findByText("Save & practise adaptively");
+  expect(JSON.parse(String(api.mock.calls[2][1]?.body))).toMatchObject({intent:"guided",draft:{topic:"Percentage",exam:"chsl",year:"2025"}});
+});
+
+it("limits a mistake lookup to the chosen topic and handles a resolved mistake",async()=>{
+  api.mockResolvedValueOnce(insightSample).mockResolvedValueOnce({kind:"study",topic:"Mistake review",cards:[]});
+  open();submit("Mistake analysis");
+  await screen.findByText("Review open mistake");
+  click("Review open mistake");
+  await screen.findByText(/No eligible indexed mistake/);
+  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toMatchObject({intent:"mistake",draft:{topic:"Discount"}});
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("sends only a selected test summary to AI on request and excludes its response from saved history",async()=>{
+  api.mockResolvedValueOnce(insightSample);
+  open();submit("Analyse my last mock");
+  await screen.findByText("Get AI feedback");
+  expect(provider).not.toHaveBeenCalled();
+  click("Get AI feedback");
+  await screen.findByText("Lesson 1");
+  expect(payload(0).messages[1].content).toContain("Discount");
+  expect(JSON.stringify(payload(0))).not.toMatch(/Private mock title|2026-01-03/);
+  expect(localStorage.getItem("sp:study-chat:v1:student")).not.toMatch(/Lesson 1|Discount/);
+});
+
+it("offers target practice for new students and isolates data when changing accounts",async()=>{
+  api.mockResolvedValueOnce(insightSample).mockResolvedValueOnce({tests:[],mistakes:[],tagged:0,affected:0});
+  open();submit("Daily mission");
+  await screen.findByText("Discount");
+  account.id="new-student";
+  fireEvent(window,new Event("spProfileUpdated"));
+  submit("Daily mission");
+  await screen.findByText("Mixed practice for your target exam · 30 min");
+  expect(screen.queryByText("Discount")).toBeNull();
+});

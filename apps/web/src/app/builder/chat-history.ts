@@ -5,7 +5,7 @@ import type { Source, Study } from "./ChatSources";
 import type { Language, Progress, Style } from "./teacher";
 import { styles } from "./teacher";
 
-export type Request = { message: string; intent: "ask" | "quiz" | "mistake"; draft?: Draft; anchor?:string; concepts?:string[]; offset?: number };
+export type Request = { message: string; intent: "ask" | "quiz" | "mistake" | "guided"; draft?: Draft; anchor?:string; concepts?:string[]; offset?: number };
 export type Entry = {
   request: Request; display?: string; reply: string; study?: Study; provider?: string;
   teacherKey?: string; topic?: string; progress?: Progress; needsTopic?: number; newsQuizCount?: number;
@@ -24,6 +24,7 @@ const MAX_TURNS = 60;
 // scores, source explanations and signed quiz data require fresh access.
 function snapshot(entry: Entry): Entry {
   const {request, display, reply, provider, topic, needsTopic, newsQuizCount, teacherKey} = entry;
+  if(entry.coachReview && entry.request.intent!=="ask") return {request:{message:"Study insights",intent:"ask"},reply:"Open today's mission for a fresh review.",refresh:"source"};
   if(entry.coachReview) return {request:{message:"Review topic",intent:"ask"},reply:"Open Smart revision to practise again.",refresh:"source"};
   if(entry.scanResult) return {request:{message:"Image search",intent:"ask"},reply:"Reattach your image to search again.",refresh:"source"};
   if(entry.file) return {request:{message:"Attachment",intent:"ask"}, reply:"Reattach the file to ask again.",refresh:"source"};

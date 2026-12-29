@@ -9,7 +9,7 @@ export type Draft = {
 };
 export type Preview = {
   kind: "quiz"; draft: Draft; available: number; questions: { text: string; source: string; image?:string; repeatCount?:number; diagram?:boolean }[];
-  scanMode?:"pattern"|"similar"; concepts?:string[]; matchedTopic?:string; level?:string; unrated?:number;
+  dailySample?:boolean; scanMode?:"pattern"|"similar"; concepts?:string[]; matchedTopic?:string; level?:string; unrated?:number;
   manifest: { meta: { title: string } } | null; correct: number; penalty: number; seconds: number;
   coverage: { papers: number; catalog: number };
 };
@@ -39,7 +39,7 @@ export function ChatQuiz({reviewing,tracking,practice,adjustScan,save,saved,expa
   const n = quiz.questions.length;
   return <div className="ask-quiz" role="group" aria-label="Quiz preview">
     <div className="ask-quiz-line">
-      <small>{quiz.available.toLocaleString("en-IN")} matches</small>
+      <small>{quiz.available.toLocaleString("en-IN")} matches{quiz.dailySample?" in today’s sample":""}</small>
       <button disabled={busy} aria-label="Clear quiz" onClick={remove}><X size={15}/></button>
     </div>
     {!!quiz.concepts?.length && <small>Related terms · {quiz.concepts.join(" · ")}</small>}

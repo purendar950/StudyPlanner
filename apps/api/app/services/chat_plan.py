@@ -37,7 +37,7 @@ class Turn(BaseModel):
     anchor: str = Field(default="", max_length=160)
     concepts: list[str] = Field(default_factory=list, max_length=4)
     scanMode: Literal["pattern", "similar"] = "pattern"
-    intent: Literal["scan", "auto", "quiz", "ask", "teacher", "progress", "mistake"] = "auto"
+    intent: Literal["guided", "scan", "auto", "quiz", "ask", "teacher", "progress", "mistake"] = "auto"
 
 
 _QUIZ = re.compile(r"\b(?:quiz|mock(?: test)?|practice|test|drill|pyqs|questions|mcqs|sawal|sawaal|अभ्यास|क्विज़?|टेस्ट|सवाल|प्रश्न)\b")

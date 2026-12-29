@@ -201,6 +201,11 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
     exams, years = set(bp.exams), set(bp.years)
     excluded = set(bp.excludedTests or [])
     matches = []
+    # A broad exam can exceed the ordinary search ceiling. For daily practice
+    # keep a bounded uniform reservoir, then check policy and deduplicate as usual.
+    seed = getattr(finder, "daily_seed", None)
+    rng = random.Random(seed) if seed else None
+    candidates = 0
     query = "SELECT src,sec,lid,uid,pack,subject,topic,exam,yr,stem,diagram,fp,pattern FROM questions"
     if clauses:
         query += " WHERE "+" AND ".join(clauses)
@@ -250,9 +255,18 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
                 key = pattern[:24] if chat and group==fp and not diagram and subject=="Maths" else group
             else:
                 key = fp
+            if rng is not None:
+                candidates += 1
+                if len(matches) >= 800:
+                    position = rng.randrange(candidates)
+                    if position < len(matches):
+                        matches[position] = (score,key,tid,name,lid,uid,pack,subject,topic,exam,yr,kind,diagram)
+                    continue
             if chat and len(matches) >= 50000:
                 raise HTTPException(400, "More than 50,000 candidates. Narrow the topic, exam or year.")
             matches.append((score,key,tid,name,lid,uid,pack,subject,topic,exam,yr,kind,diagram))
+    if rng is not None:
+        rng.shuffle(matches)
     return matches
 
 

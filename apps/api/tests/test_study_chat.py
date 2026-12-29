@@ -456,3 +456,72 @@ async def test_practice_pool_and_check_keep_engine_access_controls(library, monk
     with pytest.raises(HTTPException) as exc:
         await chat.practice_check(saved["id"],req,Response(),library)
     assert exc.value.status_code==403
+
+
+@pytest.mark.anyio
+async def test_insights_are_personal_bounded_and_use_only_answered_times(library, monkeypatch):
+    monkeypatch.setattr(chat, "ensure_study", AsyncMock())
+    row = dict(quiz_id="paper", correct=1, wrong=1, time_taken=75, response_stream="1:10|2:50|0:15",
+               resume_state={"topicCounts":{"Discount":{"right":1,"wrong":1}}, "private":"not for display"},
+               sections={"Maths":{"correct":1,"wrong":1,"unattempted":1}})
+    builder.db.select.return_value = ([row, row, {"quiz_id":"private-test"}], None)
+    res = Response()
+    result = await chat.insights(res, library)
+    kwargs = builder.db.select.call_args.kwargs
+    assert kwargs["filters"] == {"user_id":builder.db.eq_(library.id),"status":"eq.completed"}
+    assert kwargs["limit"] == 10 and "no-store" in res.headers["cache-control"]
+    assert result["tagged"] == 2 and result["mistakes"][0]["missedTests"] == 2
+    assert result["tests"][0]["accuracy"] == 50 and result["tests"][0]["avg"] == 30
+    assert result["tests"][0]["slow"] == 1 and result["tests"][2]["avg"] is None
+    assert result["tests"][0]["sections"][0]["skipped"] == 1
+    assert "private" not in str(result) and "response_stream" not in str(result)
+
+
+@pytest.mark.anyio
+async def test_trends_filter_before_counting_and_remove_mirrors(library, monkeypatch):
+    with sqlite3.connect(bank_search.snapshot()[0]) as conn:
+        conn.execute("INSERT INTO questions SELECT * FROM questions WHERE uid='1'")
+        conn.execute("UPDATE questions SET yr='2024' WHERE uid='2'")
+    result = await chat.exam_trends(Response(), "cgl", "", library)
+    assert result["total"] == result["tagged"] == 3
+    assert result["topics"] == [{"name":"Discount","count":3,"years":{"2025":2,"2024":1}}]
+    assert (await chat.exam_trends(Response(),"cgl","2024",library))["total"] == 1
+    with pytest.raises(HTTPException):
+        await chat.exam_trends(Response(),"cgl","all",library)
+    monkeypatch.setattr(catalog_policy,"enforce_effective_quiz_access",AsyncMock(side_effect=HTTPException(403)))
+    assert (await chat.exam_trends(Response(),"cgl","",library))["topics"] == []
+    library.is_paid = False
+    assert not (await chat.exam_trends(Response(),"chsl","",library))["years"]
+
+
+@pytest.mark.anyio
+async def test_guided_uses_existing_signed_preview_and_live_lock(library):
+    turn = Turn(message="Practice", intent="guided",draft={"exam":"chsl","topic":"Discount","count":5})
+    result=await chat.chat(turn,Response(),library)
+    assert len(result["questions"]) == 1 and result["manifest"]["meta"]["_builder_sig"]
+    builder.db.select.return_value = ([{"resume_state":{"runMode":"cbt"}}],None)
+    for call in [chat.insights(Response(),library), chat.exam_trends(Response(),"cgl","",library), chat.chat(turn,Response(),library)]:
+        with pytest.raises(HTTPException) as exc:
+            await call
+        assert exc.value.status_code==403
+
+
+@pytest.mark.anyio
+async def test_daily_mixed_practice_uses_bounded_sample(library, monkeypatch):
+    path, _ = bank_search.snapshot()
+    with sqlite3.connect(path) as conn:
+        template = conn.execute("SELECT * FROM questions WHERE uid='0'").fetchone()
+        conn.executemany("INSERT INTO questions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                         ((*template[:12], str(i), template[13]) for i in range(4, 50010)))
+    observed = []
+    original=bank_search.sql_matches
+    def record(*args):
+        rows=original(*args)
+        observed.append([r[1] for r in rows])
+        return rows
+    monkeypatch.setattr(bank_search,"sql_matches",record)
+    turn=Turn(message="Mixed practice", intent="guided",draft={"exam":"cgl","count":1})
+    for _ in range(2):
+        result=await chat.chat(turn,Response(),library)
+        assert result["dailySample"] and len(result["questions"])==1
+    assert len(observed[0])==800 and observed[0]==observed[1]
