@@ -1,6 +1,8 @@
 """Study conversations use the same private index, permissions and scoring as the Builder."""
 import asyncio
 import html
+from types import SimpleNamespace
+from datetime import datetime, timedelta, timezone
 import re
 from uuid import uuid4
 
@@ -18,6 +20,8 @@ router = APIRouter(prefix="/api/builder", tags=["builder"])
 
 
 def exams_for(exam):
+    if exam in ("atoz-v","ssc-top"):
+        return [exam]
     if exam == "ntpc":
         return ["ntpcg", "ntpc-ug"]
     if exam in ("railway", "ssc"):
@@ -28,20 +32,57 @@ def exams_for(exam):
     return [exam] if exam else []
 
 
-async def preview(user, draft):
+async def personal_scope(user, draft):
+    if draft.library == "saved":
+        from app.routers.saved import get_saved_tree
+        return {item["quid"] for item in (await get_saved_tree(user))["items"]}
+    if draft.library in ("slow", "yesterday", "mistakes"):
+        from app.routers.mistakes import get_mistakes_overview, _parse_ts
+        items = (await get_mistakes_overview(user))["mistakes"]
+        ist = timezone(timedelta(hours=5, minutes=30))
+        yesterday = datetime.now(ist).date() - timedelta(days=1)
+        return {m["quid"] for m in items if not m["resolved"] and (
+            m["isTimeSink"] if draft.library == "slow" else
+            m["wrongCount"] > 0 and (draft.library != "yesterday" or
+            datetime.fromtimestamp(_parse_ts(m["lastAt"]), ist).date() == yesterday))}
+    return None
+
+
+async def preview(user, draft, concepts=()):
     if not getattr(builder.get_settings(), "strg_enabled", False):
         raise HTTPException(503, "Indexed quiz search is unavailable.")
-    if draft.year and not re.fullmatch("20[12][0-9]", draft.year):
+    years = ([draft.year] if draft.year else []) + draft.years
+    if any(not re.fullmatch("20[12][0-9]", year) for year in years):
         raise HTTPException(400, "Please select a valid exam year.")
-    exams = exams_for(draft.exam)
+    exams = list(dict.fromkeys(e for name in [draft.exam, *draft.exams] for e in exams_for(name)))
+    if not (draft.topic or draft.library or draft.anchor or exams or draft.diagram):
+        raise HTTPException(400, "Choose a topic or exam.")
+    personal = await personal_scope(user, draft)
+    level = draft.difficulty
+    topic = draft.topic
+    if draft.library == "weak" or level == "adaptive":
+        progress = await recent_progress(user)
+        weak = [t for t in progress["topics"] if t["right"]+t["wrong"] >= 3 and t["wrong"]]
+        if draft.library == "weak":
+            if not weak:
+                raise HTTPException(400, "No weak topic with three attempted questions yet. Complete a practice set first.")
+            topic = ", ".join(t["name"] for t in weak)
+        if level == "adaptive":
+            accuracy = next((t["accuracy"] for t in weak if t["name"] in topic), progress["accuracy"])
+            level = "all" if accuracy is None else "easy" if accuracy < 50 else "medium" if accuracy < 80 else "hard"
+    concepts = [v.strip() for v in concepts[:4] if 2 <= len(v.strip()) <= 60 and len(v.split()) <= 6]
+    title = topic or draft.library or ("Similar questions" if draft.anchor else draft.exam or "Diagrams")
     correct, penalty = builder.infer_marking_scheme(exams, draft.exam)
     bp = builder.QuizBlueprint(
-        title=("Practice · " + draft.topic)[:115], globalSearch=True,
-        exams=exams, years=[draft.year] if draft.year else [], durationMinutes=draft.minutes,
+        title=("Practice · " + title)[:115], globalSearch=True,
+        exams=exams, years=years, difficulty=level, onlyWithDiagram=draft.diagram, durationMinutes=draft.minutes,
         correctScore=correct, negativeScore=penalty, excludeAttempted=draft.skip, shuffle=False,
         sections=[builder.BlueprintSection(name="Matches", subject=draft.subject, count=draft.count)],
     )
-    finder = builder.FindQuestionsReq(query=draft.topic, globalSearch=True, strictTopic=True, pageSize=draft.count)
+    request = builder.FindQuestionsReq(query=topic or "all", globalSearch=True, strictTopic=True,
+        pageSize=draft.count, groupPatterns=draft.unique, repeatedFirst=draft.repeated, concepts=concepts)
+    # Personal IDs are derived here, never accepted from a client.
+    finder = SimpleNamespace(**request.model_dump(), chat=draft, personal=personal, phrases=topic.split(",") if topic else [])
     result = await builder._assemble_mock(bp, user, finder)
     report = result["report"]["search"]
     manifest = result["manifest"]
@@ -50,8 +91,9 @@ async def preview(user, draft):
     meta["_builder_sig"] = builder._sign_builder_manifest(user.id, manifest)
     questions = result["quiz"]["sections"]["Matches"]
     return dict(kind="quiz", draft=draft.model_dump(), available=report["total"], coverage=report["coverage"],
-                manifest=manifest if questions else None,
-                questions=[dict(text=plain(q["question"])[:330], source=citation(q)) for q in questions],
+                manifest=manifest if questions else None, concepts=concepts, matchedTopic=topic, level=bp.difficulty,
+                unrated=report.get("unrated", 0),
+                questions=[dict(text=plain(q["question"])[:330], source=citation(q), image=plain(q.get("question_image"))[:2048], repeatCount=q.get("repeatCount",1), diagram=q.get("hasDiagram",False)) for q in questions],
                 seconds=meta["duration_seconds"], correct=correct, penalty=penalty)
 
 
@@ -65,7 +107,7 @@ def citation(question):
     exam = question.get("sourceExam")
     label = builder.EXAM_CATALOG_LABELS.get(exam, (exam,))[0]
     return " · ".join(dict.fromkeys(str(x) for x in (
-        question.get("sourceTitle"), label, question.get("sourceYear")
+        question.get("sourceTitle"), label, question.get("sourceYear"), question.get("shift")
     ) if x and x != "all"))
 
 
@@ -90,7 +132,9 @@ def answer_card(q, raw):
             url = route + tid[len(prefix):] + ("?board=railway" if prefix.startswith("BANK-railway") else "")
             break
     return dict(kind="pyq", title=citation(q), text=stem, answer=correct,
-                solution=plain(raw.get("solution_text"))[:2200], url=url)
+                quid=q.get("quid"), subject=q.get("subject"), topic=q.get("topic"),
+                choices=[plain(raw.get("option_"+str(i)))[:400] for i in range(1,6)], choice="ABCDE"[int(key)-1],
+                repeatCount=q.get("repeatCount",1), solution=plain(raw.get("solution_text"))[:2200], url=url)
 
 
 def same_words(a, b):
@@ -150,6 +194,42 @@ async def question_cards(user, index, topic):
     ):
         await answer_access.apply_practice_locks(user, access.practice_quiz_ids)
     return cards
+
+
+async def review_mistake(user):
+    """Return one still-open, earned mistake. Never accept a client-selected answer."""
+    from app.routers.mistakes import get_mistakes_overview
+    overview = await get_mistakes_overview(user)
+    candidates = [m for m in overview["mistakes"] if not m["resolved"] and m["wrongCount"] and
+                  re.fullmatch("[1-5]", str(m.get("myAns") or ""))]
+    if not candidates:
+        return []
+    candidates.sort(key=lambda m:m["lastAt"],reverse=True)
+    access = await answer_access.get_answer_access(user)
+    candidates = [m for m in candidates if access.full or m["quid"] in access.earned_quids][:20]
+    if not candidates:
+        return []
+    index = await bank_search.open_index(await builder._get_catalog_index(),user)
+    locations = await bank_search.authorized_locations(index,user,[m["quid"] for m in candidates])
+    patches = await overrides.load_overrides()
+    loaded = {}
+    for m in candidates:
+        uid = m["quid"]
+        if uid not in locations:
+            continue
+        tid, _, pack = locations[uid]
+        if pack not in loaded:
+            if len(loaded)>=3:
+                continue
+            loaded[pack] = await builder.b2_storage.get_json("private",pack,ttl=builder.BUILDER_B2_TTL_SEC)
+        raw = {**(loaded[pack].get(uid) or {}), **(patches.get(uid,{}).get("patch") or {})}
+        source = dict(quiz_id=tid, quid=uid, subject=m["subject"],topic=m["topic"],sourceTitle=m["quizTitle"])
+        card = answer_card(source,raw)
+        picked = "ABCDE"[int(m["myAns"])-1]
+        if card and picked != card["choice"] and card["choices"][int(m["myAns"])-1]:
+            card.update(selected=picked)
+            return [card]
+    return []
 
 
 async def ensure_study(user):
@@ -243,7 +323,17 @@ async def recent_progress(user):
     sections = ranked_stats((r.get("sections") for r in rows), ("correct", "wrong", "unattempted"))
     summaries = await attempt_topics(rows, user)
     topics = ranked_stats(summaries, ("right", "wrong", "skipped"))
-    return dict(kind="progress", attempts=len(rows), right=right, wrong=wrong,
+    # Rows are newest first. Keep missing legacy scores out of both windows.
+    def trend(items):
+        correct = sum(count(r.get("correct")) for r in items)
+        attempted = correct + sum(count(r.get("wrong")) for r in items)
+        return round(100 * correct / attempted, 1) if attempted else None
+    half = (len(rows)+1)//2
+    latest, older = trend(rows[:half]), trend(rows[half:])
+    change = round(latest-older,1) if latest is not None and older is not None else None
+    slow = sum(1 for row in rows for cell in str(row.get("response_stream") or "").split("|")
+               if len(parts := cell.split(":")) > 1 and parts[1].isdigit() and int(parts[1]) >= 45)
+    return dict(kind="progress", change=change, slow=slow, recentAttempts=half, attempts=len(rows), right=right, wrong=wrong,
                 accuracy=round(right * 100 / (right + wrong), 1) if right + wrong else None,
                 sections=sections, topics=topics, topicAttempts=sum(bool(ranked_stats([s], ("right", "wrong", "skipped"))) for s in summaries))
 
@@ -257,11 +347,17 @@ async def chat(turn: Turn, response: Response, user: AuthUser = Depends(require_
         # Only the browser talks to the selected provider. Check the signed-in
         # account and live exam lock first, even for a conversational follow-up.
         return dict(kind="teacher", accountId=user.id)
+    if turn.intent == "mistake":
+        cards = await review_mistake(user)
+        await ensure_study(user)
+        return dict(kind="study", topic="Mistake review", cards=cards)
     if turn.intent == "progress":
         return await recent_progress(user)
     kind, draft = plan(turn)
     if kind == "quiz":
-        return await preview(user, draft)
+        result = await preview(user, draft, turn.concepts)
+        await ensure_study(user)
+        return result
     phrase = draft.topic
     if len(phrase) < 2 or not any(c.isalnum() for c in phrase):
         raise HTTPException(400, "Add a subject or question so I can find a source.")

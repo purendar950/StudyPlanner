@@ -2,7 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import { NewsQuiz } from "@/components/current-affairs/NewsQuiz";
 import { getTopicMeta } from "@/components/current-affairs/monthly-utils";
 
-export type Source = { kind: string; title: string; url: string; text: string; answer?: string; solution?: string };
+export type Source = { kind: string; quid?:string; subject?:string; topic?:string; choices?:string[]; selected?:string; choice?:string; repeatCount?:number; title: string; url: string; text: string; answer?: string; solution?: string };
 type News = {
   section: string; filtered: boolean; articleIds?: string[]; latest: string | null;
   months: {month:string; count:number; offset:number}[];
@@ -28,20 +28,27 @@ function archiveLink(news: News, label: string) {
   return "/current-affairs/monthly?" + new URLSearchParams({q:label+" "+dates});
 }
 
-type Props = { study: Study; quizCount?: number; busy: boolean; page: (offset:number, label:string) => void; explain: (source: Source, language: string) => void };
+type Props = { action?:(s:Source,mode:"save"|"similar")=>void; study: Study; quizCount?: number; busy: boolean; page: (offset:number, label:string) => void; explain: (source: Source, language: string) => void };
 
-export function ChatSources({study, busy, explain, page, quizCount}: Props) {
+export function ChatSources({action,study, busy, explain, page, quizCount}: Props) {
   const [first, ...others] = study.cards;
+  if (!first && study.topic==="Mistake review") return <p>No eligible indexed mistake to explain yet. <a href="/mistakes">Review your attempts</a></p>;
   if (!first && study.news) return <p>No current affairs matched this topic and date range. Try another month or remove a keyword.</p>;
   if (!first) return <p>I couldn’t verify this in your library. Try a shorter phrase or check the spelling.</p>;
   function result(s: Source, exact = false) {
     return <div className="ask-source">
       {(!exact || !s.answer) && <p>{s.text}</p>}
-      {s.answer && <strong>{s.answer}</strong>}
+      {s.selected && s.choices && <p>You picked {s.selected} · {s.choices["ABCDE".indexOf(s.selected)]}</p>}
+      {s.answer && <strong>{s.selected && "Correct · "+s.choice+" · "}{s.answer}</strong>}
       {s.solution && <details><summary>Show solution</summary><p>{s.solution}</p></details>}
-      <small>{s.title}</small>
+      {s.choices?.some(Boolean) && <details><summary>Options</summary>{s.choices.map((c,i)=>c && <p key={i}>{"ABCDE"[i]}. {c}</p>)}</details>}
+      <small>{s.title}{(s.repeatCount||0)>1 && " · ×"+s.repeatCount}</small>
       <div className="ask-links">
         {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer">Open source <ArrowUpRight size={13}/></a>}
+        {action && !isPersonal(s) && s.quid && <>
+          <button disabled={busy} onClick={()=>action(s,"save")}>Save question</button>
+          <button disabled={busy} onClick={()=>action(s,"similar")}>5 similar</button>
+        </>}
         {!isPersonal(s) && <>
           <button type="button" disabled={busy} onClick={()=>explain(s,"English")}>Explain</button>
           <button type="button" disabled={busy} onClick={()=>explain(s,"Hindi")}>हिन्दी में समझाएँ</button>
@@ -81,7 +88,7 @@ export function ChatSources({study, busy, explain, page, quizCount}: Props) {
     </div>;
   }
   return <>
-    {!study.exact && first.answer && <p>I found a related question in your library.</p>}
+    {!study.exact && !first.selected && first.answer && <p>I found a related question in your library.</p>}
     {result(first,study.exact)}
     {others.length>0 && <details><summary>More from your library ({others.length})</summary>
       {others.map((s,i)=><div key={i}>{result(s)}</div>)}

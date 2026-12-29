@@ -118,7 +118,64 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
     clauses, args = [], []
     if bp.onlyWithDiagram:
         clauses.append("diagram=1")
-    if finder:
+    chat = getattr(finder, "chat", None)
+    def allowed_exam(tid, exam):
+        return not bp.exams or exam in bp.exams or (
+            "ssc-top" in bp.exams and exam not in ("rrb-sub-top","cop-section") and "-top-" in tid.lower())
+    phrases = getattr(finder, "phrases", [])
+    options = []
+    if chat:
+        personal = finder.personal
+        if personal is not None:
+            if not personal:
+                return []
+            clauses.append("uid IN (SELECT value FROM json_each(?))")
+            args.append(json.dumps(list(personal)))
+        if bp.exams or bp.years or chat.tier:
+            sources = []
+            for tid,(meta,entry) in allowed.items():
+                if entry and ((not allowed_exam(tid,entry["exam"])) or
+                              (bp.years and entry["year"] not in bp.years)):
+                    continue
+                if chat.tier:
+                    tier = str((entry or {}).get("tier") or "")
+                    tier += " " + str((entry or meta).get("title") or "")
+                    target = "1|i" if chat.tier == "1" else "2|ii"
+                    if not re.search(rf"(?:^|tier[ _-]*)(?:{target})\b", tier, re.I):
+                        continue
+                sources.append(tid)
+            clauses.append("src IN (SELECT value FROM json_each(?))")
+            args.append(json.dumps(sources))
+        if chat.exam == "atoz-v" and re.fullmatch(r"[a-z]\d+", chat.topic):
+            clauses.append("lower(src) LIKE ?")
+            args.append("%-"+chat.topic)
+            phrases = []
+        if chat.anchor:
+            if not finder.anchor_source:
+                return []
+            with closing(connect(path)) as conn:
+                anchor = conn.execute("SELECT src,pattern,fp FROM questions WHERE uid=? AND src=? AND sec=? AND pack=?",
+                                      (chat.anchor,*finder.anchor_source)).fetchone()
+            if not anchor or not anchor[1]:
+                return []
+            src, pattern, fp = anchor
+            clauses.append("(substr(pattern,1,24)=? OR (src=? AND substr(pattern,26)=?)) AND fp<>? AND uid<>?")
+            args.extend((pattern[:24],src,pattern[25:] or "-",fp,chat.anchor))
+        if phrases:
+            for text in [*phrases, *finder.concepts]:
+                terms = prepare_search(text, "similar", []).terms
+                if terms:
+                    options.append(terms)
+            if not options:
+                return []
+            predicates = []
+            for terms in options:
+                predicates.append("("+" AND ".join("instr(terms,?)" for _ in terms)+")")
+                args.extend(" "+t+" " for t in terms)
+            clauses.append("("+" OR ".join(predicates)+")")
+        numbers = re.findall(r"\d+(?:\.\d+)?", phrases[0]) if len(phrases)==1 else []
+        search = prepare_search(finder.query, finder.mode, [])
+    elif finder:
         search = prepare_search(finder.query, finder.mode, finder.concepts)
         numbers = re.findall(r"\d+(?:\.\d+)?", search.phrase) if finder.strictTopic else []
         if not search.phrase:
@@ -156,7 +213,7 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
                 continue
             if e:
                 exam,yr = e["exam"],e["year"]
-            if (exams and exam not in exams) or (years and yr not in years):
+            if (exams and not allowed_exam(tid,exam)) or (years and yr not in years):
                 continue
             if finder and finder.library in ("attempted","saved") and uid not in attempted:
                 continue
@@ -167,14 +224,15 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
                     if sec.subject != "ALL" and norm(subject, name) != sec.subject:
                         continue
                     # A word in a distractor alone does not establish the question topic.
-                    content = _terms(stem.split() + _TOKEN.findall(_clean(topic or "")))
-                    if not search.terms.issubset(content):
-                        continue
+                    if not chat or options:
+                        content = _terms(stem.split() + _TOKEN.findall(_clean(topic or "")))
+                        if not any(t.issubset(content) for t in (options or [search.terms])):
+                            continue
                     operands = iter(stem.split())
                     if not all(value in operands for value in numbers):
                         continue
                 exact = " "+search.phrase+" " in stem
-                if search.expression and finder.mode == "similar" and not exact and search.expression not in stem:
+                if not chat and search.expression and finder.mode == "similar" and not exact and search.expression not in stem:
                     continue
                 kind = "exact" if exact else "similar"
                 score = 100 if exact else 80 if all(" "+t+" " in stem for t in search.terms) else 60
@@ -186,17 +244,61 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
                 if not kind:
                     continue
                 score = 2 if kind=="topic" else 1
-            key = pattern.split(":")[-1] if finder and finder.groupPatterns else fp
+            if finder and finder.groupPatterns:
+                group = pattern.split(":")[-1]
+                # A bank without a curated method uses its fingerprint as a suffix.
+                key = pattern[:24] if chat and group==fp and not diagram and subject=="Maths" else group
+            else:
+                key = fp
+            if chat and len(matches) >= 50000:
+                raise HTTPException(400, "More than 50,000 candidates. Narrow the topic, exam or year.")
             matches.append((score,key,tid,name,lid,uid,pack,subject,topic,exam,yr,kind,diagram))
     return matches
 
 
+async def rated_matches(rows, level):
+    """Limit the query budget. Never label unseen questions with a guessed difficulty."""
+    from app.core.supabase_db import db
+    ids = list(dict.fromkeys(row[2] for row in rows))[:160]
+    async def load(chunk):
+        data, _ = await db.select("question_stats", select="quiz_id,local_id,correct_count,wrong_count,skip_count",
+                                  filters={"quiz_id": db.in_(chunk)}, limit=5000)
+        return data
+    stats = {}
+    for batch in await asyncio.gather(*(load(ids[i:i+40]) for i in range(0,len(ids),40))):
+        for item in batch:
+            right = item.get("correct_count") or 0
+            total = right + (item.get("wrong_count") or 0) + (item.get("skip_count") or 0)
+            if total >= 2:
+                stats[item["quiz_id"],str(item["local_id"])] = right*100/total
+    matched, unrated = [], 0
+    for row in rows:
+        acc = stats.get((row[2],str(row[4])))
+        if acc is None:
+            unrated += 1
+        elif (level=="hard" and acc<50 or level=="medium" and 45<=acc<=78 or level=="easy" and acc>=70):
+            matched.append(row)
+    return matched, unrated
+
+
 async def select(index, user, bp, sec, finder, norm, attempted, mistakes, seen, used):
     path,stats,allowed = index
+    if getattr(finder, "chat", None) and finder.chat.anchor:
+        locations = await authorized_locations(index, user, [finder.chat.anchor])
+        finder.anchor_source = locations.get(finder.chat.anchor)
     rows = await asyncio.to_thread(sql_matches,path,allowed,bp,sec,finder,norm,attempted,mistakes,seen)
+    unrated = 0
+    chat = getattr(finder, "chat", None)
+    if chat and bp.difficulty in ("easy","medium","hard"):
+        rated, unrated = await rated_matches(rows, bp.difficulty)
+        if rated or chat.difficulty != "adaptive":
+            rows = rated
+        else:
+            bp.difficulty = "all"
     policies = {}
     distinct = {}
     counts = Counter()
+    counted = set()
     for row in rows:
         score,key,tid,name,lid,uid,*_ = row
         if key in used:
@@ -210,13 +312,26 @@ async def select(index, user, bp, sec, finder, norm, attempted, mistakes, seen, 
                 policies[tid,name] = None
         if not policies[tid,name]:
             continue
-        counts[key]+=1
+        if not chat or (key,uid) not in counted:
+            counts[key]+=1
+            if chat:
+                counted.add((key,uid))
         if key not in distinct or score > distinct[key][0]:
             distinct[key]=row
     keys=list(distinct)
     if bp.shuffle and not finder and not bp.returnAll:
         random.shuffle(keys)
     keys.sort(key=lambda k: (-counts[k] if finder and finder.repeatedFirst else 0,-distinct[k][0]))
+    if chat and len(finder.phrases)>1 and not chat.repeated:
+        # Interleave matching topics so a large chapter cannot take the whole first page.
+        groups = [[] for _ in finder.phrases]
+        terms = [prepare_search(v,"similar",[]).terms for v in finder.phrases]
+        for key in keys:
+            tags = _terms(_TOKEN.findall(_clean(distinct[key][8] or "")))
+            slot = next((i for i,t in enumerate(terms) if t and t.issubset(tags)),0)
+            groups[slot].append(key)
+        from itertools import zip_longest
+        keys = [key for batch in zip_longest(*groups) for key in batch if key is not None]
     offset = finder.offset if finder else bp.resultOffset if bp.returnAll else 0
     limit = finder.pageSize if finder else 100 if bp.returnAll else sec.count
     page=keys[offset:offset+limit]
@@ -231,7 +346,31 @@ async def select(index, user, bp, sec, finder, norm, attempted, mistakes, seen, 
                  sourceTitle=title,sourceExam=exam,sourceYear=yr,repeatCount=counts[key],
                  correct_score=bp.correctScore,negative_score=bp.negativeScore)
         picked.append((q,src,key))
-    info=dict(globalIndex=True,offset=offset,previousOffset=max(0,offset-limit),
+    info=dict(globalIndex=True,unrated=unrated,offset=offset,previousOffset=max(0,offset-limit),
               nextOffset=offset+limit if offset+limit<len(keys) else None,batchSize=len(page),
               total=len(keys),exams=bp.exams,years=bp.years,missingPacks=0,coverage=stats)
     return picked,info
+
+
+def indexed_locations(path, quids):
+    with closing(connect(path)) as conn:
+        return list(conn.execute(
+            "SELECT src,sec,uid,pack FROM questions WHERE uid IN (SELECT value FROM json_each(?))",
+            (json.dumps(list(quids)),)))
+
+
+async def authorized_locations(index, user, quids):
+    """Look up only server-owned pack paths and recheck the current section policy."""
+    path, _, allowed = index
+    found = {}
+    for tid, section, uid, pack in await asyncio.to_thread(indexed_locations, path, quids):
+        if tid not in allowed or uid in found:
+            continue
+        try:
+            await enforce_effective_quiz_access(tid, {"meta":allowed[tid][0]}, user, section)
+        except HTTPException as exc:
+            if exc.status_code not in (402,403):
+                raise
+            continue
+        found[uid] = (tid, section, pack)
+    return found

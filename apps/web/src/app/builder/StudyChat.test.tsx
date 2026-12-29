@@ -508,3 +508,104 @@ it("falls back to real progress for revision requests if the model is unavailabl
   expect(await screen.findByText("Algebra · 0%")).toBeTruthy();
   expect(screen.getByText(/AI advice is unavailable/)).toBeTruthy();
 });
+
+const mixedPreview={kind:"quiz",draft:{topic:"discount",count:1,run:"practice_notimer",exam:"cgl",exams:["chsl"],year:"2025",years:["2026"],unique:true},
+  manifest:{meta:{title:"Mixed practice"}},available:1,correct:2,penalty:.5,seconds:60,
+  questions:[{text:"Practice prompt",source:"SSC CGL Shift 1",repeatCount:7}],coverage:{papers:3,catalog:3}};
+
+it("previews a personal quiz locally and saves only after a click",async()=>{
+  api.mockResolvedValueOnce(mixedPreview).mockResolvedValueOnce({id:"CUSTOM-123"});
+  open();
+  submit("10 questions on my weak topics");
+  await screen.findByText(/CGL \+ CHSL/);
+  expect(screen.getByText(/SSC CGL Shift 1 · ×7/)).toBeTruthy();
+  expect(api).toHaveBeenCalledTimes(1);
+  click("Save quiz");
+  await screen.findByText("Quiz saved");
+  expect(api.mock.calls[1][0]).toBe("/builder/save");
+  expect(provider).not.toHaveBeenCalled();
+  expect(JSON.stringify(localStorage)).not.toMatch(/Practice prompt|Mixed practice/);
+});
+
+it("limits meaning expansion to a topic and retains the selected filters",async()=>{
+  api.mockResolvedValueOnce(mixedPreview).mockResolvedValueOnce({kind:"teacher",accountId:"student"})
+    .mockResolvedValueOnce({...mixedPreview,concepts:["price cut"]});
+  open();
+  submit("10 discount questions");
+  await screen.findByText("Find related by meaning");
+  route('["price cut"]');
+  click("Find related by meaning");
+  await screen.findByText(/Related terms/);
+  expect(payload(0).messages[1].content).toBe("discount");
+  expect(JSON.parse(String(api.mock.calls[2][1]?.body))).toMatchObject({concepts:["price cut"],draft:{exams:["chsl"]}});
+});
+
+it("revalidates a single PYQ before saving and before starting similar practice", async()=>{
+  const one={...hit,cards:[{...question,quid:"u1",kind:"pyq",subject:"Maths",topic:"Percentage"}]};
+  api.mockResolvedValueOnce(one).mockResolvedValueOnce(one).mockResolvedValueOnce({ok:true})
+    .mockResolvedValueOnce(one).mockResolvedValueOnce(mixedPreview);
+  open();
+  submit("Search library for percentage");
+  await screen.findByText("Save question");
+  click("Save question");
+  await screen.findByText(/Question saved/);
+  expect(api.mock.calls[2][0]).toBe("/saved/save");
+  submit("5 questions like this one");
+  await screen.findByText(/CGL \+ CHSL/);
+  expect(JSON.parse(String(api.mock.calls[4][1]?.body)).anchor).toBe("u1");
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("requires confirmation before creating a week and resumes a partial save",async()=>{
+  api.mockResolvedValueOnce({kind:"progress",attempts:2,sections:[],topics:[{name:"Decimals",right:1,wrong:4}]})
+    .mockResolvedValueOnce([{id:"p1",title:"Study"}]).mockResolvedValueOnce({ok:true}).mockRejectedValueOnce(Error("offline"));
+  open();
+  submit("Add a 7-day revision plan");
+  await screen.findByText("Add 7 days to Planner");
+  expect(api).toHaveBeenCalledTimes(2);
+  click("Add 7 days to Planner");
+  await screen.findByText(/1 of 7 added/);
+  click("Add remaining days");
+  await screen.findByText("Open Planner");
+  const calls=api.mock.calls.filter(([url])=>url==="/planner/items").map(([,opts])=>JSON.parse(String(opts?.body)));
+  expect(calls).toHaveLength(8);
+  expect(new Set(calls.map(r=>r.date)).size).toBe(7);
+  expect(calls[0].title).toContain("Decimals");
+  expect(JSON.stringify(localStorage)).not.toContain("Decimals");
+});
+
+it("keeps the file and generated answer out of local chat history",async()=>{
+  const files=await import("./chat-files");
+  const read=vi.spyOn(files,"readStudyFile").mockResolvedValue({label:"Image preview",image:"data:image/jpeg;base64,ABC"});
+  try{
+    open();
+    fireEvent.change(screen.getByLabelText("Attach a study file"),{target:{files:[new File(["x"],"private.jpg")]}});
+    await screen.findByText(/Image preview/);
+    expect(provider).not.toHaveBeenCalled();
+    submit("Check this handwritten step");
+    await screen.findByText("Lesson 1");
+    expect(payload(0).messages[1].content[1].image_url.url).toContain("data:image/jpeg");
+    expect(JSON.stringify(localStorage)).not.toMatch(/private.jpg|base64|Lesson 1|handwritten step/);
+  } finally {read.mockRestore();}
+});
+
+it("handles unavailable voice APIs and retains typed text",async()=>{
+  open();
+  fireEvent.change(screen.getByLabelText("Message study assistant"),{target:{value:"My draft"}});
+  click("Voice input");
+  expect(screen.getByText(/Voice input is unavailable/)).toBeTruthy();
+  expect(screen.getByDisplayValue("My draft")).toBeTruthy();
+});
+
+it("only sends the selected wrong option after an explicit explanation request",async()=>{
+  const reviewed={kind:"study",topic:"Mistake review",cards:[{...question,choice:"B",selected:"A",choices:["40","50"]}]};
+  api.mockResolvedValueOnce(reviewed).mockResolvedValueOnce(reviewed);
+  open();
+  submit("Review one mistake");
+  await screen.findByText("You picked A · 40");
+  expect(provider).not.toHaveBeenCalled();
+  submit("Why not option A?");
+  await screen.findByText("Lesson 1");
+  expect(payload(0).messages[1].content).toContain('"selected":"A"');
+  expect(JSON.stringify(localStorage)).not.toMatch(/250 divided by 5|Lesson 1/);
+});

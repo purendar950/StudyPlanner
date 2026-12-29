@@ -18,6 +18,8 @@ export function StudyProgress({ progress, busy, preparePlan }: Props) {
   return <div className="ask-progress">
     <p>Across your last {attempts} completed {attempts===1?"test":"tests"}, you had{" "}
       <strong>{accuracy===null?"no scored answers":accuracy+"% accuracy"}</strong>{accuracy!==null && <> with {right} correct and {wrong} wrong</>}.</p>
+    {progress.change!=null && <p>{progress.change>0?"+":""}{progress.change} percentage points · latest {progress.recentAttempts} vs earlier {attempts-(progress.recentAttempts||0)} tests</p>}
+    {!!progress.slow && <small>{progress.slow} responses took 45 seconds or more</small>}
     {first && first.wrong > 0 && first.right + first.wrong >= 3 &&
       <p>I’d start with <b>{first.name}</b>. Want a revision plan?</p>}
     {topics.length > 0 && <>

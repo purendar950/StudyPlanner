@@ -41,6 +41,11 @@ export function FloatingAskAI({ pathname, aiLabel, settingsOpen, onSettings }: P
     return () => query.removeEventListener("change", update);
   }, []);
   useEffect(() => { setVisible(false); }, [pathname]);
+  useEffect(()=>{
+    const hide=()=>setVisible(false);
+    window.addEventListener("spOpenLectureNotes",hide);
+    return ()=>window.removeEventListener("spOpenLectureNotes",hide);
+  },[]);
   useEffect(() => {
     if (!visible || settingsOpen || mobile) return;
     const escape = (e: KeyboardEvent) => {

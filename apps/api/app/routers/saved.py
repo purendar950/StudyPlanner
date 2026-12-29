@@ -257,6 +257,34 @@ def _accept_pack_entry(obj: Any) -> bool:
     return isinstance(obj, dict) and "question" in obj
 
 
+async def _indexed_saved(user, ids):
+    from app.routers import builder
+    from app.services import bank_search, material_search, overrides
+    if not user.is_paid or not getattr(get_settings(), "strg_enabled", False):
+        return {}
+    if not await material_search.can_read_materials(user):
+        raise HTTPException(403, "Finish the timed test before reviewing saved bank questions.")
+    saved = await get_saved_tree(user)
+    ids.intersection_update(it["quid"] for it in saved["items"])
+    if not ids:
+        return {}
+    index = await bank_search.open_index(await builder._get_catalog_index(), user)
+    locations = await bank_search.authorized_locations(index, user, ids)
+    by_pack = {}
+    for uid, (tid, _, pack) in locations.items():
+        if tid.startswith("BANK-"):
+            by_pack.setdefault(pack, []).append(uid)
+    patches = await overrides.load_overrides() if by_pack else {}
+    slots = asyncio.Semaphore(6)
+    async def load(key):
+        async with slots:
+            contents = await b2_storage.get_json("private", key, ttl=builder.BUILDER_B2_TTL_SEC)
+            return {uid:{**contents[uid], **(patches.get(uid, {}).get("patch") or {})}
+                    for uid in by_pack[key] if _accept_pack_entry(contents.get(uid))}
+    results = await asyncio.gather(*(load(key) for key in by_pack))
+    return {uid:q for result in results for uid,q in result.items()}
+
+
 @router.post("/questions")
 async def hydrate_saved_questions(body: QuidsReq, user: AuthUser = Depends(require_user)):
     wanted = [q for q in body.quids if q][:200]
@@ -266,8 +294,17 @@ async def hydrate_saved_questions(body: QuidsReq, user: AuthUser = Depends(requi
     questions: dict[str, Any] = {}
     remaining = set(wanted)
 
+    # Synthetic bank IDs live only in the private search index. Never cache
+    # these locations in the legacy process-wide, unscoped map.
+    indexed = {uid for uid in remaining if uid.startswith("bank-") and len(uid)==29}
+    if indexed:
+        remaining -= indexed
+        questions.update(await _indexed_saved(user, indexed))
+        if not remaining:
+            return await _finalize_hydration(user, questions)
+
     # 1. Fast path: any quids whose pack is already cached in _QID_TO_PACK
-    known_packs = sorted({pk for q in wanted if (pk := _QID_TO_PACK.get(q))})
+    known_packs = sorted({pk for q in remaining if (pk := _QID_TO_PACK.get(q))})
     if known_packs:
         packs = await asyncio.gather(
             *[b2_storage.get_json("private", pk) for pk in known_packs],

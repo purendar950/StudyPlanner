@@ -76,6 +76,11 @@ function CourseWorkspaceInner() {
   const [aiChaptersErr, setAiChaptersErr] = useState<Record<string, string>>({});
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
 
+  useEffect(()=>{
+    const openNotes=()=>{setFocusMode("none");setTab("notes");};
+    window.addEventListener("spOpenLectureNotes",openNotes);
+    return ()=>window.removeEventListener("spOpenLectureNotes",openNotes);
+  },[]);
   const [tab, setTab] = useState<TabKey>("content");
   const [quizRequest, setQuizRequest] = useState<TutorQuestion | null>(null);
   useEffect(() => {

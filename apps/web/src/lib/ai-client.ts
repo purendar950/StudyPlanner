@@ -62,6 +62,13 @@ export interface ChatMsg {
   role: "system" | "user" | "assistant";
   content: string;
   display?: string;
+  image?: string;
+}
+
+function wireMessage(m:ChatMsg) {
+  return { role:m.role, content:m.image ? [
+    {type:"text",text:m.content}, {type:"image_url",image_url:{url:m.image}}
+  ] : m.content };
 }
 
 export interface SmartPill {
@@ -533,7 +540,7 @@ async function callPollinationsDirect(
       body: JSON.stringify({
         ...(streaming ? {stream:true} : {}),
         model,
-        messages: messages.map((m) => ({ role: m.role, content: m.content })),
+        messages: messages.map(wireMessage),
         temperature: 0.45,
         max_tokens: 1200,
       }),
@@ -753,7 +760,7 @@ async function singleCustomChatCall(
   const effAccountIds = opts?.overrideAccountId ? [opts.overrideAccountId] : prov.accountIds || [];
   const payload = {
     model: modelId,
-    messages: messages.map((m) => ({ role: m.role, content: m.content })),
+    messages: messages.map(wireMessage),
     temperature: opts?.temperature ?? 0.45,
     max_tokens: opts?.max_tokens ?? 1200,
   };

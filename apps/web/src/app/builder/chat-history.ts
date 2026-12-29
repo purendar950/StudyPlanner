@@ -5,10 +5,11 @@ import type { Source, Study } from "./ChatSources";
 import type { Language, Progress, Style } from "./teacher";
 import { styles } from "./teacher";
 
-export type Request = { message: string; intent: "ask" | "quiz"; draft?: Draft; offset?: number };
+export type Request = { message: string; intent: "ask" | "quiz" | "mistake"; draft?: Draft; anchor?:string; concepts?:string[]; offset?: number };
 export type Entry = {
   request: Request; display?: string; reply: string; study?: Study; provider?: string;
   teacherKey?: string; topic?: string; progress?: Progress; needsTopic?: number; newsQuizCount?: number;
+  week?: import("./ChatTools").Week; file?:boolean; lecture?:boolean;
   grounding?: {request:Request; source:Source};
   refresh?: "search" | "progress" | "quiz" | "source";
 };
@@ -23,10 +24,11 @@ const MAX_TURNS = 60;
 // scores, source explanations and signed quiz data require fresh access.
 function snapshot(entry: Entry): Entry {
   const {request, display, reply, provider, topic, needsTopic, newsQuizCount, teacherKey} = entry;
-  const refresh = entry.refresh ?? (entry.study ? "search" : entry.progress ? "progress" :
+  if(entry.file) return {request:{message:"Attachment",intent:"ask"}, reply:"Reattach the file to ask again.",refresh:"source"};
+  const refresh = entry.refresh ?? (entry.week ? "progress" : entry.study ? "search" : entry.progress ? "progress" :
     request.intent === "quiz" ? "quiz" : provider && !teacherKey ? "source" : undefined);
   return {
-    request: { message:request.message, intent:request.intent, offset:request.offset, draft:request.draft },
+    request: { message:request.message, intent:request.intent, offset:request.offset, draft:request.draft, anchor:request.anchor, concepts:request.concepts },
     display, provider, teacherKey, topic, needsTopic, newsQuizCount, refresh,
     reply: refresh === "source" ? "Refresh the original search to explain this source again." :
       refresh === "search" ? "Library search" : refresh === "progress" ? "Progress review" : reply,
