@@ -778,3 +778,57 @@ it("offers target practice for new students and isolates data when changing acco
   await screen.findByText("Mixed practice for your target exam · 30 min");
   expect(screen.queryByText("Discount")).toBeNull();
 });
+
+const supportInbox={available:true,hasMore:false,messages:[]};
+const supportMessage={id:"1",sender:"student",text:"Private problem",status:"sent",createdAt:"2026-12-29T12:00:00Z"};
+
+it("keeps an explicit support request separate from AI and shows the admin reply",async()=>{
+  api.mockResolvedValueOnce(supportInbox).mockResolvedValueOnce(supportMessage)
+    .mockResolvedValueOnce({...supportInbox,messages:[supportMessage,{...supportMessage,id:"2",sender:"admin",text:"Try again now."}]});
+  open();
+  submit("/admin Private problem");
+  await screen.findByRole("button",{name:"Send to admin"});
+  await screen.findByDisplayValue("Private problem");
+  expect(api.mock.calls.length).toBe(1);
+  click("Send to admin");
+  await screen.findByText("Private problem",{selector:"p"});
+  expect(api.mock.calls[1][0]).toBe("/notifications/support");
+  expect(api.mock.calls[1][1]?.headers).toMatchObject({"X-Support-Account":"student"});
+  const payload=JSON.parse(String(api.mock.calls[1][1]?.body));
+  expect(payload.text).toBe("Private problem");
+  expect(payload.clientId).toBeTruthy();
+  click("Refresh support");
+  await screen.findByText("Try again now.");
+  click("Back to AI chat");
+  expect(screen.queryByText("Private problem")).toBeNull();
+  expect(provider).not.toHaveBeenCalled();
+  expect(JSON.stringify(localStorage)).not.toMatch(/Private problem|Try again now/);
+});
+
+it("never carries support messages into another signed-in account",async()=>{
+  api.mockResolvedValueOnce({...supportInbox,messages:[supportMessage]}).mockResolvedValueOnce(supportInbox);
+  open();click("Contact admin");
+  await screen.findByText("Private problem");
+  account.id="other-student";
+  fireEvent(window,new Event("spProfileUpdated"));
+  click("Message admin");
+  await screen.findByText("How can we help?");
+  expect(screen.queryByText("Private problem")).toBeNull();
+});
+
+it("reuses the request id for uncertain support delivery and disables unconfigured sends",async()=>{
+  api.mockResolvedValueOnce(supportInbox).mockRejectedValueOnce(Error("timeout")).mockResolvedValueOnce(supportMessage)
+    .mockResolvedValueOnce({...supportInbox,available:false});
+  open();click("Contact admin");
+  await screen.findByText("How can we help?");
+  fireEvent.change(screen.getByLabelText("Message admin"),{target:{value:"Private problem"}});
+  click("Send to admin");
+  await screen.findByText(/Delivery unconfirmed/);
+  click("Send to admin");
+  await screen.findByText("Private problem",{selector:"p"});
+  expect(api.mock.calls[1][1]?.body).toBe(api.mock.calls[2][1]?.body);
+  click("Refresh support");
+  await screen.findByText(/Admin support is currently unavailable/);
+  fireEvent.change(screen.getByLabelText("Message admin"),{target:{value:"Hello"}});
+  expect(screen.getByRole("button",{name:"Send to admin"}).hasAttribute("disabled")).toBe(true);
+});

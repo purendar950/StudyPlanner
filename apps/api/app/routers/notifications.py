@@ -8,7 +8,7 @@ import html
 import secrets
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Header, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Header, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
@@ -16,7 +16,7 @@ from app.core.logging_utils import get_logger
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_admin, require_user
 from app.core.supabase_db import db
-from app.services import telegram_bot as tg
+from app.services import admin_support, telegram_bot as tg
 
 logger = get_logger("notifications")
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
@@ -55,6 +55,26 @@ def _verify_secret(expected: str, provided: str | None) -> bool:
     if not expected:
         return False
     return hmac.compare_digest(expected, str(provided or ""))
+
+
+@router.get("/support")
+async def support_history(response: Response, x_support_account: str = Header(...),
+                          before: int | None = Query(None, ge=1, le=9223372036854775807),
+                          user: AuthUser = Depends(require_user)):
+    if user.id != x_support_account:
+        raise HTTPException(403, "Account changed. Reopen support.")
+    response.headers["Cache-Control"] = "private, no-store"
+    await enforce_rate_limit("support_read", user.id, limit=40, window_sec=60.0)
+    return await admin_support.inbox(user, before)
+
+
+@router.post("/support")
+async def support_send(body: admin_support.SupportRequest, response: Response,
+                       x_support_account: str = Header(...), user: AuthUser = Depends(require_user)):
+    if user.id != x_support_account:
+        raise HTTPException(403, "Account changed. Reopen support.")
+    response.headers["Cache-Control"] = "private, no-store"
+    return await admin_support.deliver(user, body)
 
 
 @router.get("/telegram/status")
@@ -312,6 +332,9 @@ async def telegram_webhook(
     from_u = message.get("from") or {}
     tg_user = str(from_u.get("username") or "")
     first_name = str(from_u.get("first_name") or "Student")
+
+    if message.get("reply_to_message") and await admin_support.handle_reply(message):
+        return {"ok": True}
 
     if not chat_id or not text:
         return {"ok": True}

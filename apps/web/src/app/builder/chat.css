@@ -248,3 +248,28 @@ html.dark-mode .ask-grid {--chat-accent:#61e6bf; --chat-mine:#62e9c0; --chat-ink
   .study-desk .desk-tabs {grid-template-columns:repeat(4,minmax(0,1fr))}
   .ask-grid .study-desk {padding:18px 26px}
 }
+
+.support-page {max-width:760px;margin:18px auto;padding:0 12px;height:clamp(360px,75dvh,840px)}
+.support-page .support-room {border-radius:18px}
+.support-room .support-log {padding:14px 16px}
+.support-room .support-intro {margin:18px auto;max-width:32em;display:grid;gap:10px;justify-items:center;text-align:center;padding:16px}
+.support-room .support-intro svg,.support-room .ask-bubble b {color:var(--chat-accent)}
+.support-room .support-intro strong {font-size:18px}
+.support-row {display:grid;justify-items:start;gap:4px;margin:0 0 15px}
+.support-room .support-row[data-by=student] {justify-items:end}
+.support-room .support-row .ask-user {margin:0}
+.support-room .support-row p {white-space:pre-wrap;overflow-wrap:anywhere}
+.support-room .support-row b {display:block;font-size:12px;margin-bottom:4px}
+.support-room .support-compose > div {display:flex;gap:8px;align-items:center;border-radius:16px;padding:10px;border:1px solid var(--chat-edge);background:var(--surface)}
+.support-room .support-compose textarea {width:100%;resize:vertical;min-height:42px;max-height:25dvh;line-height:1.5;outline:none}
+.support-room .support-compose > div:focus-within {border-color:var(--chat-accent)}
+.support-room .support-compose [role=alert] {color:var(--text);margin:0 0 8px}
+.support-room .support-compose .ask-send {flex:none;width:40px;height:40px}
+.support-room .support-earlier {display:flex;margin:4px auto 14px;color:var(--chat-accent)}
+@container chat (max-width:400px) {
+  .ask-grid .ask-head {padding:10px 8px;gap:2px}
+  .ask-grid .ask-head .ask-avatar {display:none}
+  .ask-grid .ask-identity strong {font-size:14px;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  .ask-grid .ask-identity button {max-width:100%}
+  .support-room .support-intro {margin:0 auto;padding:10px}
+}

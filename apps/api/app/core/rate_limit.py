@@ -80,7 +80,7 @@ async def _redis_has_mark(key: str) -> bool | None:
 
 
 _SHARED = {"login_ip", "login_id", "reset_ip", "reset_id", "upi_submit", "coupon_check",
-           "ai_chat", "ai_models", "ai_cfg_save"}
+           "support_send", "ai_chat", "ai_models", "ai_cfg_save"}
 
 
 async def _shared_hits(key: str, seconds: int) -> int | None:

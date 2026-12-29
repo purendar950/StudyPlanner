@@ -3,11 +3,12 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCoach, type PracticeItem } from "./coach";
 import { StudyDesk, examFrom, type Goal, type View, type TestReport } from "./StudyDesk";
+import { AdminSupport } from "./AdminSupport";
 import { CoachPanel } from "./CoachPanel";
 import { AdaptiveQuiz } from "./AdaptiveQuiz";
 import { ReplyActions, Schedule, revisionWeek, useDictation } from "./ChatTools";
 import { readStudyFile, type StudyFile } from "./chat-files";
-import { Mic, Paperclip, Expand, Shrink, ArrowUp, ChartNoAxesColumn, ChevronDown, FileText, Library, Plus, SquarePen, History, Trash2, Square, X } from "lucide-react";
+import { Headphones, Mic, Paperclip, Expand, Shrink, ArrowUp, ChartNoAxesColumn, ChevronDown, FileText, Library, Plus, SquarePen, History, Trash2, Square, X } from "lucide-react";
 import { apiJson } from "@/lib/api";
 import { formatAiMarkdown } from "@/lib/ai-client";
 import { getLocalProfile } from "@/lib/supabase";
@@ -55,6 +56,10 @@ export function StudyChat(props: Props) {
 function Conversation({owner,aiLabel,onSettings,iface,setIface,onBusy,onSaved,controls,topic,visible=true}: Props & {owner:string}) {
   const history = useChatHistory(owner);
   const coach=useCoach(owner);
+  const [support,setSupport]=useState<string>();
+  function openSupport(draft=""){
+    mic.stop();clearFile();setOptions(false);setSupport(draft);
+  }
   const [panel,setPanel]=useState<false|true|View>(false);
   const [exam,setExam]=useState(()=>examFrom(getLocalProfile()?.target_exam||"")||"cgl");
   const [minutes,setMinutes]=useState(30);
@@ -466,6 +471,12 @@ function Conversation({owner,aiLabel,onSettings,iface,setIface,onBusy,onSaved,co
   function send(message: string, fromComposer=false) {
     const input = message.trim();
     if (locked.current || reading) return;
+    const contact=input.match(/^(?:\/(?:admin|support)|(?:contact|message|talk to|chat with)(?: the)? (?:admin|support)|admin support|human support|एडमिन से बात|admin se baat)(?:[.!?]|(?:\s*[:\-]\s*|\s+)([\s\S]*))?$/i);
+    if(contact){
+      setText("");
+      openSupport(contact[1] || "");
+      return;
+    }
     if(fromComposer && attachment?.image && /(?:find|search|similar|match|खोज|ढूंढ).*(?:questions?|pyqs?|सवाल|प्रश्न)|screenshot to pyq/i.test(input))return readScreenshot(attachment);
     if (fromComposer && attachment) return studyFile(input || "Explain this attachment step by step",attachment);
     if (!input) return;
@@ -611,6 +622,9 @@ function Conversation({owner,aiLabel,onSettings,iface,setIface,onBusy,onSaved,co
     });
   }
 
+  if(support!==undefined)return <AdminSupport owner={owner} visible={visible}
+    initial={support} back={()=>setSupport(undefined)} controls={controls} full={full}/>;
+
   return <section className={"ask-grid"+(full?" ask-full":"")} aria-label="Study assistant"
     onKeyDown={e=>{if((panel || drill) && e.key==="Escape"){e.stopPropagation();setPanel(false);setDrill(undefined);}
       else if(full && !options && !showHistory && e.key==="Escape"){e.stopPropagation();setFull(false);}
@@ -624,6 +638,7 @@ function Conversation({owner,aiLabel,onSettings,iface,setIface,onBusy,onSaved,co
           <span>{aiLabel}</span><ChevronDown size={12}/>
         </button>
       </div>
+      <button type="button" disabled={busy} onClick={()=>openSupport()} aria-label="Contact admin" title="Contact admin"><Headphones size={18}/></button>
       <button type="button" disabled={busy} aria-label="Chat history" aria-expanded={showHistory} title="Chat history"
         onClick={()=>{setDrill(undefined);setPanel(false);setOptions(false);setDeleting("");setShowHistory(!showHistory);}}>
         {showHistory ? <X size={17}/> : <History size={18}/>}
@@ -669,6 +684,7 @@ function Conversation({owner,aiLabel,onSettings,iface,setIface,onBusy,onSaved,co
       {(!entries.length || coach.due.length>0) && !busy && <div className="ask-suggestions">
         <button onClick={()=>openDesk("mission")}><ChartNoAxesColumn size={15}/>Today's mission</button>
         <button onClick={()=>openDesk("trends")}>Exam trends</button>
+        <button onClick={()=>openSupport()}><Headphones size={15}/>Message admin</button>
         <button onClick={openCoach}>Smart revision{coach.due.length?" · "+coach.due.length+" due":""}</button>
       </div>}
       {!entries.length && !busy && <div className="ask-suggestions ask-greeting">
