@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCoach, type PracticeItem } from "./coach";
 import { StudyDesk, examFrom, type Goal, type View, type TestReport } from "./StudyDesk";
+import { issueKind } from "@/lib/support";
 import { AdminSupport } from "./AdminSupport";
 import { CoachPanel } from "./CoachPanel";
 import { AdaptiveQuiz } from "./AdaptiveQuiz";
@@ -56,6 +57,7 @@ export function StudyChat(props: Props) {
 function Conversation({owner,aiLabel,onSettings,iface,setIface,onBusy,onSaved,controls,topic,visible=true}: Props & {owner:string}) {
   const history = useChatHistory(owner);
   const coach=useCoach(owner);
+  const [handoff,setHandoff]=useState("");
   const [support,setSupport]=useState<string>();
   function openSupport(draft=""){
     mic.stop();clearFile();setOptions(false);setSupport(draft);
@@ -471,6 +473,12 @@ function Conversation({owner,aiLabel,onSettings,iface,setIface,onBusy,onSaved,co
   function send(message: string, fromComposer=false) {
     const input = message.trim();
     if (locked.current || reading) return;
+    const concern=issueKind(input);
+    setHandoff("");
+    if(fromComposer && concern && !attachment && !/^\/(admin|support)\b/i.test(input)){
+      setHandoff(concern);
+      return;
+    }
     const contact=input.match(/^(?:\/(?:admin|support)|(?:contact|message|talk to|chat with)(?: the)? (?:admin|support)|admin support|human support|एडमिन से बात|admin se baat)(?:[.!?]|(?:\s*[:\-]\s*|\s+)([\s\S]*))?$/i);
     if(contact){
       setText("");
@@ -750,6 +758,16 @@ function Conversation({owner,aiLabel,onSettings,iface,setIface,onBusy,onSaved,co
       {error && <div className="ask-error" role="alert">{error}</div>}
     </div>
     <div className="ask-compose" hidden={showHistory || !!panel || !!drill}>
+      {handoff && <div className="ask-bubble support-prompt">
+        <strong>{handoff} support</strong>
+        <p>Review your message before sending it to the admin. AI history stays private.</p>
+        <div className="ask-suggestions">
+          <button onClick={()=>{openSupport(handoff+" · "+text.trim());setText("");setHandoff("");}}>Review & contact admin</button>
+          {handoff==="Payment" && <a href="/my-passes">Check payment status</a>}
+          <button onClick={()=>send(text,false)}>Ask AI instead</button>
+          <button onClick={()=>setHandoff("")}>Cancel</button>
+        </div>
+      </div>}
       {options && <div className="ask-options" role="group" aria-label="Chat preferences">
         <div className="ask-fields">
           <label>Reply style<select aria-label="Teaching style" value={style} onChange={e=>setStyle(e.target.value as Style)}>

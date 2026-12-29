@@ -10,6 +10,7 @@ export function QuizLoader({
   error = "",
   onRetry,
   onBack,
+  help,
   backLabel = "Back",
 }: {
   title: string;
@@ -21,6 +22,7 @@ export function QuizLoader({
   error?: string;
   onRetry?: () => void;
   onBack?: () => void;
+  help?: React.ReactNode;
   backLabel?: string;
 }) {
   const chips: string[] = [];
@@ -77,6 +79,7 @@ export function QuizLoader({
           <div className="sp-ld-error-box">
             <p className="sp-ld-error-msg">{error}</p>
             <div className="sp-ld-error-actions">
+              {help}
               {onRetry && (
                 <button type="button" className="sp-btn sp-btn-primary" onClick={onRetry}>
                   Retry

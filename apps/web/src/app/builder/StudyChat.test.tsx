@@ -7,7 +7,7 @@ import { FloatingAskAI } from "@/components/ai/FloatingAskAI";
 import { StudyChat } from "./StudyChat";
 
 const account = vi.hoisted(() => ({id:"student"}));
-vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => account }));
+vi.mock("@/lib/supabase", () => ({ getSupabase: () => null, getLocalProfile: () => account }));
 vi.mock("@/lib/api", () => ({ apiJson: vi.fn(), apiFetch: vi.fn() }));
 
 const api = vi.mocked(apiJson);
@@ -831,4 +831,21 @@ it("reuses the request id for uncertain support delivery and disables unconfigur
   await screen.findByText(/Admin support is currently unavailable/);
   fireEvent.change(screen.getByLabelText("Message admin"),{target:{value:"Hello"}});
   expect(screen.getByRole("button",{name:"Send to admin"}).hasAttribute("disabled")).toBe(true);
+});
+
+it("offers a private payment handoff with an editable draft and no automatic sending",async()=>{
+  api.mockResolvedValue(supportInbox);
+  open();submit("Payment done but pass not activated");
+  expect(api).not.toHaveBeenCalled();
+  click("Review & contact admin");
+  await screen.findByText("How can we help?");
+  expect((screen.getByLabelText("Message admin") as HTMLTextAreaElement).value).toContain("pass not activated");
+  expect(api.mock.calls.every(c=>!c[1]?.method)).toBe(true);
+  expect(provider).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Message admin"),{target:{value:"Revised message"}});
+  click("Back to AI chat");click("Contact admin");
+  await screen.findByDisplayValue("Revised message");
+  account.id="different";fireEvent(window,new Event("spProfileUpdated"));click("Contact admin");
+  expect(screen.queryByDisplayValue("Revised message")).toBeNull();
+  sessionStorage.clear();
 });

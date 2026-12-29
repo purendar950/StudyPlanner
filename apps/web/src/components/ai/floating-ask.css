@@ -41,3 +41,4 @@
   .sp-ask-layer:not([hidden]) .sp-ask-window {transform-origin:bottom right; animation:sp-ask-enter .2s ease-out}
   @keyframes sp-ask-enter {from {opacity:0;transform:translateY(8px) scale(.97)}}
 }
+.sp-ask-launch .sp-help-count {position:absolute;right:-5px;top:-6px;min-width:22px;height:22px;padding:0 4px;border:2px solid var(--surface);border-radius:13px;background:#d72447;color:white;font:700 12px/18px system-ui}

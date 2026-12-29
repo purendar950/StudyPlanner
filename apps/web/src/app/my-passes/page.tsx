@@ -1,4 +1,5 @@
 "use client";
+import {ContactSupport} from "@/components/ContactSupport";
 
 import Link from "next/link";
 import styles from "./checkout.module.css";
@@ -891,7 +892,7 @@ export default function MyPassesPage() {
                       {ord.coupon_code ? <span className="sp-badge sp-badge-free">{ord.coupon_code}</span> : null}
                     </div>
                     <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                      Order <code>{ord.order_id}</code> · UTR <code>{ord.utr}</code> · {fmtDateTime(ord.created_at)}
+                      <ContactSupport label="Order help" draft={"Payment · Order "+ord.order_id+" · "+ord.status+"\n"}/> Order <code>{ord.order_id}</code> · UTR <code>{ord.utr}</code> · {fmtDateTime(ord.created_at)}
                     </div>
                     {ord.admin_note ? (
                       <div style={{ fontSize: 12, color }}>{ord.admin_note}</div>

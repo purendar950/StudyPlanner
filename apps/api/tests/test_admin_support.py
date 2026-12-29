@@ -28,7 +28,7 @@ def reply(to, *, sender=555, chat=555, mid=40, topic=None, text="Check your save
 
 @pytest.fixture
 def bot(monkeypatch):
-    state = SimpleNamespace(messages=[], topics=[], calls=[], forum=False, failed=False, notify=AsyncMock())
+    state = SimpleNamespace(messages=[], cases=[], topics=[], calls=[], forum=False, failed=False, notify=AsyncMock())
     settings = SimpleNamespace(telegram_bot_token="123:test", telegram_admin_chat_ids="-456,555,777",
                                telegram_webhook_secret="secret")
     for mod in (support, support.tg, notifications):
@@ -44,7 +44,7 @@ def bot(monkeypatch):
             return {"ok":True,"result":{"message_id":100+len(state.messages)}}
         return {}
     def table(name):
-        return state.messages if name==support.MESSAGES else state.topics
+        return {support.MESSAGES:state.messages,support.TOPICS:state.topics,support.CASES:state.cases}.get(name,[])
     def match(row, filters):
         return all((row.get(k)<int(v[3:]) if v.startswith("lt.") else str(row.get(k))==v[3:])
                    for k,v in filters.items())
@@ -59,7 +59,13 @@ def bot(monkeypatch):
         return [row]
     async def update(name, filters, data):
         rows,_=await select(name,filters,1)
+        if not rows:
+            return []
         rows[0].update(data)
+        if name==support.MESSAGES and data["status"]=="sent":
+            uid=rows[0]["user_id"]
+            state.cases[:]=[x for x in state.cases if x["user_id"]!=uid]
+            state.cases.append(dict(user_id=uid,latest=rows[0]["id"],last_student=rows[0]["id"],seen=0,state="pending"))
         return rows
     monkeypatch.setattr(support.db,"select",select)
     monkeypatch.setattr(support.db,"insert",insert)
@@ -171,3 +177,49 @@ async def test_group_and_telegram_replays_cannot_reroute_messages(bot):
     assert not await support.handle_reply(reply(101))
     assert not await support.handle_reply(reply(101,sender=777,chat=777))
     bot.notify.assert_not_awaited()
+
+
+async def test_buttons_bound_to_original_and_stale_resolution_refused(bot):
+    await support.deliver(student("alice"),request())
+    data=next(d for m,d in bot.calls if m=="sendMessage")
+    action=data["reply_markup"]["inline_keyboard"][0][1]["callback_data"]
+    event={"data":action, "from":{"id":555}, "message":{"chat":{"type":"private","id":555},
+           "from":{"id":123,"is_bot":True},"message_id":101}}
+    assert await support.callback({**event,"from":{"id":999}})=="Unavailable"
+    assert await support.callback({**event,"message":{**event["message"],"message_id":102}})=="Unavailable"
+    assert await support.callback(event)=="Updated"
+    assert bot.cases[0]["state"]=="resolved" and bot.cases[0]["seen"]==1
+    await support.deliver(student("alice"),request("next"))
+    assert "latest" in await support.callback(event)
+    assert bot.cases[0]["state"]=="pending"
+
+
+async def test_web_reply_private_idempotent_and_blocked(bot):
+    await support.deliver(student("alice"),request())
+    await support.deliver(student("bob"),request())
+    for _ in range(2):
+        await support.web_reply("alice","Your test is ready","same-request")
+    assert [m["text"] for m in (await support.inbox(student("alice")))["messages"]][-1]=="Your test is ready"
+    assert len((await support.inbox(student("bob")))["messages"])==1
+    bot.notify.assert_awaited_once()
+    await support.change_case("alice",1,"blocked")
+    with pytest.raises(HTTPException) as exc:
+        await support.deliver(student("alice"), request())
+    assert exc.value.status_code==403
+
+
+async def test_screenshot_private_and_reject_bad_upload(bot,monkeypatch):
+    import base64
+    user=student("alice")
+    with pytest.raises(HTTPException):
+        await support.deliver(user,support.SupportRequest(clientId=uuid4(),text="photo",image="invalid"))
+    jpeg=base64.b64encode(b"\xff\xd8\xffjpeg\xff\xd9").decode()
+    call=AsyncMock(return_value={"ok":True,"result":{"message_id":123,"photo":[{"file_id":"secret-photo"}]}})
+    monkeypatch.setattr(support,"bot_call",call)
+    row=await support.deliver(user,support.SupportRequest(clientId=uuid4(),text="help",image=jpeg))
+    assert call.call_args.args[0]=="sendPhoto" and row["photo"]
+    assert "secret-photo" not in str(await support.inbox(user))
+    with pytest.raises(HTTPException) as exc:
+        await support.screenshot(1,"bob")
+    assert exc.value.status_code==404
+    assert call.await_count==2

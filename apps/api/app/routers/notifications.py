@@ -6,7 +6,9 @@ from datetime import datetime, timedelta, timezone
 import hmac
 import html
 import secrets
-from typing import Any
+from typing import Any, Literal
+from types import SimpleNamespace
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Header, Query, Request, Response
 from pydantic import BaseModel, Field
@@ -287,6 +289,10 @@ async def telegram_webhook(
         from_user = cq.get("from") or {}
         actor_label = from_user.get("username") or from_user.get("first_name") or chat_id
 
+        if data.startswith("sphelp:"):
+            answer = await admin_support.callback(cq)
+            await tg.answer_callback_query(cb_id, answer)
+            return {"ok": True}
         if data.startswith(("upi:approve:", "upi:reject:")):
             _, action, order_id = data.split(":", 2)
             admin_actor = await _resolve_admin_actor_for_chat(chat_id)
@@ -468,6 +474,11 @@ async def dispatch_scheduled_notifications(
     sent_morning = 0
     sent_overdue = 0
     sent_reminders = 0
+    if job in ("all","reminders"):
+        try:
+            await admin_support.remind_pending()
+        except Exception:
+            logger.warning("Support reminder unavailable")
     admin_sent = 0
 
     links, _ = await db.select("telegram_links", limit=1000)
@@ -613,3 +624,81 @@ async def _digest_batches(links):
                 tasks[uid].append(row)
         for lk in group:
             yield lk, tasks[str(lk["user_id"])]
+
+
+@router.post("/support/read/{latest}")
+async def support_read(latest: int, x_support_account: str = Header(...), user: AuthUser = Depends(require_user)):
+    if user.id != x_support_account:
+        raise HTTPException(403, "Account changed.")
+    await enforce_rate_limit("support_read", user.id, limit=40, window_sec=60.0)
+    await db.update(admin_support.CASES, {"user_id":db.eq_(user.id), "latest":db.eq_(latest),
+                                        "unread":"gt.0"}, {"unread":0})
+    return {"ok":True}
+
+
+@router.get("/support/photo/{mid}")
+async def support_image(mid: int, x_support_account: str = Header(...), user: AuthUser = Depends(require_user)):
+    if user.id != x_support_account:
+        raise HTTPException(403,"Account changed.")
+    await enforce_rate_limit("support_photo", user.id, limit=20, window_sec=60.0)
+    return await admin_support.screenshot(mid,user.id)
+
+
+@admin_router.get("/support/photo/{mid}")
+async def admin_image(mid: int, user: AuthUser = Depends(require_admin)):
+    return await admin_support.screenshot(mid)
+
+
+class SupportAction(BaseModel):
+    action: Literal["reply","urgent","normal","pending","working","resolved","blocked","seen"]
+    text: str = Field(default="",max_length=3000)
+    clientId: UUID
+
+
+@admin_router.get("/support")
+async def support_queue(response: Response, offset: int = Query(default=0,ge=0),
+                        state: Literal["all","pending","working","resolved","urgent","blocked"]="all",
+                        user: AuthUser = Depends(require_admin)):
+    response.headers["Cache-Control"]="private, no-store"
+    filters={} if state=="all" else ({"urgent":"eq.true"} if state=="urgent" else {"state":db.eq_(state)})
+    (rows,total),mode,(counts,_)=await asyncio.gather(
+        db.select(admin_support.CASES,filters=filters,order="urgent.desc,updated_at.desc",limit=25,
+                  offset=offset,count_exact=True),admin_support.presence(),db.select("support_counts",limit=1))
+    return {"items":rows,"total":total,"mode":mode,"counts":counts[0]}
+
+
+@admin_router.post("/support/presence/{mode}")
+async def admin_presence(mode: Literal["Online","Away","Offline"], user: AuthUser = Depends(require_admin)):
+    await db.insert(admin_support.PRESENCE,dict(id=1,mode=mode,updated_at=datetime.now(timezone.utc).isoformat()),
+                    upsert=True,on_conflict="id")
+    return {"ok":True}
+
+
+@admin_router.get("/support/thread/{mid}")
+async def admin_thread(mid: int, response: Response, before: int | None = Query(default=None,gt=0),
+                       user: AuthUser = Depends(require_admin)):
+    response.headers["Cache-Control"]="private, no-store"
+    row=await admin_support.find_message(mid)
+    uid=row["user_id"]
+    from app.core.security import load_user_with_passes
+    case,student=await asyncio.gather(admin_support.case_for(uid),load_user_with_passes(uid))
+    if not case:
+        raise HTTPException(404,"Conversation not found.")
+    page=await admin_support.inbox(SimpleNamespace(id=uid),before,case=case)
+    return {**page,"case":case,"profile":{"full_name":student.full_name,"username":student.username},"paid":student.is_paid}
+
+
+@admin_router.post("/support/thread/{mid}")
+async def admin_action(mid: int, body: SupportAction, user: AuthUser = Depends(require_admin)):
+    await enforce_rate_limit("staff_support",user.id,limit=60,window_sec=60.0)
+    row=await admin_support.find_message(mid)
+    uid=row["user_id"]
+    if body.action=="reply":
+        await admin_support.web_reply(uid,body.text,str(body.clientId))
+    elif body.action=="seen":
+        if row["sender"]!="student":
+            raise HTTPException(400,"Choose a student message.")
+        await admin_support.mark_seen(uid,mid)
+    else:
+        await admin_support.change_case(uid,mid,body.action)
+    return {"ok":True}

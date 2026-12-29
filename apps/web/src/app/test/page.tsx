@@ -1,4 +1,5 @@
 "use client";
+import {ContactSupport} from "@/components/ContactSupport";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -1583,6 +1584,7 @@ function TestEngineInner() {
 
   if (loading || error) {
     return (
+      <>
       <QuizLoader
         title={fallbackLoaderTitle}
         qs={loaderTotalQs}
@@ -1599,8 +1601,10 @@ function TestEngineInner() {
           setLoading(true);
           setBootNonce((n) => n + 1);
         }}
+        help={<ContactSupport draft={"Test · Unable to open test "+quizId+" ("+(/expired/i.test(error)?"session expired":/network/i.test(error)?"network error":"loading error")+")"}/>}
         onBack={loaderBackFn}
       />
+      </>
     );
   }
 
@@ -2123,6 +2127,8 @@ function TestEngineInner() {
                   >
                     <Flag size={12} /> Report
                   </button>
+                  <ContactSupport label="Help" className="btn-report-q"
+                    draft={"Question · Test "+quizId+" · "+activeSection+" · Question "+(qIdx+1)+" ("+currentQ.quid+")\n"}/>
                   <button
                     type="button"
                     className="btn-ai-q"

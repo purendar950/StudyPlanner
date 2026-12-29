@@ -273,3 +273,15 @@ html.dark-mode .ask-grid {--chat-accent:#61e6bf; --chat-mine:#62e9c0; --chat-ink
   .ask-grid .ask-identity button {max-width:100%}
   .support-room .support-intro {margin:0 auto;padding:10px}
 }
+
+.support-room .support-tools,.support-room .support-search{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:12px}
+.support-room .support-tools :is(button,select),.support-room .support-search input{display:inline-flex;gap:5px;align-items:center;min-height:32px;padding:4px 8px;border:1px solid var(--chat-edge);border-radius:10px;background:var(--surface);color:var(--text)}
+.support-room .support-search{padding:8px 14px;margin:0;background:var(--chat-paper)}
+.support-room .support-search input{flex:1;min-width:60px}
+.support-room .support-day{display:block;text-align:center;color:var(--muted);font-size:11px;letter-spacing:.03em;margin:10px auto}
+.support-room .support-tools img{border-radius:7px}
+.support-room .support-tools small{flex:1}
+.support-room .ask-identity small{text-transform:capitalize}
+.support-room .support-compose{max-height:48dvh;overflow:auto}
+.support-room .support-row button{color:inherit;text-decoration:underline;margin-top:6px;max-width:100%}
+@container chat (max-width:410px){.support-room .support-tools{gap:4px;font-size:11px}.support-room .support-tools :is(button,select){padding:4px 5px}.support-room .ask-head{gap:2px}}

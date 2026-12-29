@@ -15,6 +15,7 @@ import {
   Flag,
   IndianRupee,
   LayoutGrid,
+  Headphones,
   Link2,
   Megaphone,
   RefreshCw,
@@ -28,11 +29,12 @@ import {
 import { apiJson, getAccessToken } from "@/lib/api";
 import type { AdminCatalogTestRow, ServerBoardSummary } from "@/lib/catalog-server";
 import { AdminCardsTab, type AdminCardsPayload } from "@/components/AdminCardsTab";
+import { SupportInbox } from "./SupportInbox";
 import { AdminBillingTab } from "@/components/AdminBillingTab";
 import { AdminMmhTab } from "@/components/AdminMmhTab";
 import { getLocalProfile } from "@/lib/supabase";
 
-type AdminTab = "overview" | "cards" | "payments" | "reports" | "questions" | "users" | "catalog" | "mmh" | "flags";
+type AdminTab = "support" | "overview" | "cards" | "payments" | "reports" | "questions" | "users" | "catalog" | "mmh" | "flags";
 
 interface OverviewData {
   kpis: {
@@ -174,7 +176,7 @@ export function AdminClient({
     try {
       const sp = new URLSearchParams(window.location.search);
       const t = sp.get("tab") as AdminTab | null;
-      const valid: AdminTab[] = ["overview", "cards", "catalog", "questions", "mmh", "reports", "users", "payments", "flags"];
+      const valid: AdminTab[] = ["support", "overview", "cards", "catalog", "questions", "mmh", "reports", "users", "payments", "flags"];
       if (t && valid.includes(t)) setTab(t);
     } catch {}
   }, []);
@@ -583,6 +585,7 @@ export function AdminClient({
       {
         title: "Operations",
         items: [
+          { id: "support", label: "Support Inbox", desc: "Private student conversations and Telegram replies", icon: <Headphones size={16} /> },
           { id: "reports", label: "Reports Inbox", desc: "Review student question reports & reply", icon: <Flag size={16} />, badge: overview?.kpis.open_reports || undefined, badgeTone: "danger" },
           { id: "users", label: "Users & Passes", desc: "Search accounts, grant Pro & manage roles", icon: <Users size={16} />, badge: overview?.kpis.total_users || undefined },
           { id: "payments", label: "Payments & Coupons", desc: "Verify UPI screenshots, plans & promo codes", icon: <IndianRupee size={16} />, badge: overview?.kpis.pending_payments || undefined, badgeTone: "warn" },
@@ -1298,6 +1301,7 @@ export function AdminClient({
         </div>
       )}
 
+      {tab === "support" && <SupportInbox/>}
       {/* REPORTS INBOX */}
       {tab === "reports" && (
         <div style={{ display: "grid", gap: 12 }}>

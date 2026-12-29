@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ChevronDown, Maximize2, Minimize2, X } from "lucide-react";
 import { ChatMark } from "./ChatMark";
+import { useSupportSignal } from "@/lib/support";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import type { TestInterfaceMode } from "@/lib/types";
 import "./floating-ask.css";
@@ -21,6 +22,7 @@ export function pageTopic(pathname: string) {
 type Props = { pathname: string; aiLabel: string; settingsOpen: boolean; onSettings: () => void };
 export function FloatingAskAI({ pathname, aiLabel, settingsOpen, onSettings }: Props) {
   const [opened, setOpened] = useState(false);
+  const {unread}=useSupportSignal();
   const [visible, setVisible] = useState(false);
   const [wide, setWide] = useState(false);
   const [iface, setIface] = useState<TestInterfaceMode>("tcs");
@@ -94,6 +96,7 @@ export function FloatingAskAI({ pathname, aiLabel, settingsOpen, onSettings }: P
   return <>
     <button type="button" className="sp-ask-launch no-print" ref={trigger} hidden={visible && mobile}
       aria-label={visible ? "Hide chat" : "Ask AI"} aria-haspopup="dialog" aria-expanded={visible} onClick={launch}>
+      {unread>0 && !visible && <b className="sp-help-count" title="Unread admin replies">{unread>99?"99+":unread}</b>}
       {visible ? <ChevronDown size={26}/> : <><ChatMark size={31}/><span>Ask AI</span></>}
     </button>
     {opened && <div hidden={!visible} className="sp-ask-layer no-print" ref={overlay}>
