@@ -7164,6 +7164,18 @@ html.dark-mode .sp-logo img,
   color-scheme: dark;
 }
 
+/* Keep the mark moving even when a browser pauses embedded SVG timelines. */
+@media (prefers-reduced-motion: no-preference) {
+  .sp-logo img { animation: spLogoFloat 4s ease-in-out infinite; }
+}
+@keyframes spLogoFloat {
+  0%, 100% { transform: none; }
+  14% { transform: translateY(-5%) rotate(-4deg) scale(1.06); }
+  33% { transform: translateY(1%) rotate(1.5deg); }
+  54% { transform: translateY(-3%) rotate(2deg) scale(1.04); }
+  76% { transform: translateY(1%); }
+}
+
 .sp-brand-badge {
   width: 38px;
   height: 32px;
