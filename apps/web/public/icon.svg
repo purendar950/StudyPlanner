@@ -1,7 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0a0f1e"/>
-  <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="#22c55e" stroke-opacity="0.45" stroke-width="10"/>
-  <text x="256" y="318" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="220" font-weight="900" letter-spacing="-8">
-    <tspan fill="#ffffff">S</tspan><tspan fill="#22c55e">P</tspan>
-  </text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+<title>StudyPlanner</title>
+<defs>
+<linearGradient id="silver" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset=".65" stop-color="#ecf4ff"/><stop offset="1" stop-color="#a5bdda"/></linearGradient>
+<linearGradient id="mint" x1=".18" y1="0" x2=".3" y2="1"><stop stop-color="#86ffc1"/><stop offset=".49" stop-color="#2fe89a"/><stop offset="1" stop-color="#00ac86"/></linearGradient>
+<path id="S" d="M121 41H65C42 41 27 54 27 75C27 92 39 102 58 105L78 108Q88 109 88 116Q88 124 76 124H29L13 149H77C100 149 116 136 116 115C116 96 104 87 83 84L65 81Q55 80 55 73Q55 66 66 66H105Z"/>
+<path id="P" d="M133 41H174C199 41 214 56 214 78C214 101 198 117 174 117H151V141L123 159V78H151V93H173C181 93 186 87 186 79C186 71 181 66 172 66H117Z"/>
+<path id="leafL" d="M23 156Q68 145 114 172L114 184Q74 163 31 166Z"/>
+<path id="leafR" d="M122 172Q162 141 217 141L208 152Q159 158 122 184Z"/>
+<path id="star" d="M201 2C204 16 207 18 220 21C207 24 204 27 201 40C198 27 195 24 182 21C195 18 198 16 201 2" fill="#ffe293"/>
+<g id="letters" transform="translate(22 0) skewX(-12)"><use href="#S" fill="url(#silver)"/><use href="#P" fill="url(#mint)"/></g>
+<g id="mark"><use href="#letters"/><use href="#leafL" fill="url(#silver)"/><use href="#leafR" fill="url(#mint)"/><use href="#star"/></g>
+</defs>
+<rect width="240" height="240" rx="48" fill="#0b172a"/>
+<use href="#mark" transform="translate(120 120) scale(1) translate(-112 -95)"/>
 </svg>

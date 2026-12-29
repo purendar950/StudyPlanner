@@ -34,14 +34,8 @@
 .adm-hero { border-bottom: 1px solid var(--border); padding-bottom: 17px; }
 .adm-hero h1 { font-size: 18px; letter-spacing: -.035em; margin: 0; }
 .adm-hero-ico {
-  display: grid;
-  place-items: center;
-  width: 35px;
+  width: 40px;
   height: 35px;
-  border-radius: 11px;
-  color: var(--green);
-  background: var(--emerald-soft);
-  border: 1px solid color-mix(in srgb, var(--green) 25%, transparent);
 }
 .adm-role-pill, .ac-item small {
   font-size: 10px;

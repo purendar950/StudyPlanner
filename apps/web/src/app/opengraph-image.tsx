@@ -1,10 +1,13 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 export const alt = "StudyPlanner — every mock tells you exactly what to fix";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default function OpengraphImage() {
+export default async function OpengraphImage() {
+  const logo = await readFile(join(process.cwd(), "public", "icon-192.png"));
   const pill = (t: string) => (
     <div
       style={{
@@ -36,22 +39,7 @@ export default function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div
-            style={{
-              display: "flex",
-              width: 64,
-              height: 64,
-              borderRadius: 16,
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#3b5bfd",
-              fontSize: 32,
-              fontWeight: 800,
-            }}
-          >
-            <span>S</span>
-            <span style={{ color: "#22c55e" }}>P</span>
-          </div>
+          <img width={72} height={72} alt="" src={`data:image/png;base64,${logo.toString("base64")}`} />
           <div style={{ display: "flex", fontSize: 36, fontWeight: 800 }}>StudyPlanner</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>

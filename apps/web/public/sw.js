@@ -1,11 +1,15 @@
-const CACHE_NAME = "studyplanner-static-v5";
+const CACHE_NAME = "studyplanner-static-v6";
 const CATALOG_CACHE_NAME = "studyplanner-catalog-v3";
 const MAX_CACHE_ENTRIES = 100;
 const PRECACHE = [
   "/manifest.webmanifest",
-  "/icon-192.png",
-  "/icon-512.png",
-  "/icon.svg",
+  "/sp-logo.svg",
+  "/sp-emblem.svg",
+  "/notification-badge.png",
+  "/apple-touch-icon.png?v=2",
+  "/icon-192.png?v=2",
+  "/icon-512.png?v=2",
+  "/icon.svg?v=2",
 ];
 const BYPASS_PREFIXES = ["/general-awareness-data/", "/ga-images/", "/api/", "/_next/", "/admin", "/reset-password", "/profile"];
 
@@ -153,7 +157,7 @@ self.addEventListener("fetch", (event) => {
 
   // Stale-while-revalidate strictly for static PWA icons & vocab bundles
   if (
-    url.pathname === "/manifest.webmanifest" ||
+    PRECACHE.includes(url.pathname + url.search) ||
     url.pathname.startsWith("/icon") ||
     url.pathname.startsWith("/vocab/")
   ) {
@@ -193,8 +197,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: "/icon-192.png?v=2",
+      badge: "/notification-badge.png",
       data: { href: payload.href },
     })
   );

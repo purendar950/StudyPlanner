@@ -459,7 +459,7 @@ html.dark-mode .lp {
   .lp-wrap { padding: 0 16px; }
   .lp-nav-in { gap: 8px; }
   .lp-actions { gap: 6px; }
-  .lp .sp-brand-badge { display: none; }
+  .lp .lp-brand .sp-brand-word { display: none; }
   .lp-btn-sm { padding: 8px 11px; }
   .lp-verdict { grid-template-columns: 96px 1fr; gap: 12px; padding: 12px; }
   .lp-ring { width: 96px; height: 96px; }

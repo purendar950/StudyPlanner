@@ -1,5 +1,7 @@
 "use client";
 
+import { BrandLogo } from "@/components/BrandLogo";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -52,7 +54,8 @@ export function Footer() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <strong style={{ fontSize: 13.5 }}>
+          <strong className="sp-footer-brand" style={{ fontSize: 13.5 }}>
+            <BrandLogo className="sp-footer-logo" />
             <span className="sp-brand-study">Study</span>
             <span className="sp-brand-planner">Planner</span>
           </strong>

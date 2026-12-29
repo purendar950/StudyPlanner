@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 195">
+<title>StudyPlanner</title>
+<style>
+:root {--s1:#244675;--s2:#142c50;--s3:#091d39;--p1:#10c880;--p2:#00ab75;--p3:#00836a;--spark:#ffa119;}
+@media (prefers-color-scheme: dark) { :root {--s1:#fff;--s2:#ecf4ff;--s3:#a5bdda;--p1:#86ffc1;--p2:#2fe89a;--p3:#00ac86;--spark:#ffe293;} }
+
+#sMotion { animation: riseS 4s ease-in-out infinite; transform-origin: 70px 92px }
+#pMotion { animation: riseP 4s ease-in-out infinite; transform-origin: 160px 92px }
+#pages { animation: open 4s ease-in-out infinite; transform-origin: 118px 180px }
+#turn { animation: leaf 4s ease-in-out infinite; transform-origin: 118px 178px }
+#spark { animation: flash 4s ease-in-out infinite; transform-origin: 201px 21px }
+#twins { opacity: 0; animation: flicker 4s ease-in-out infinite }
+#shine { animation: beam 4s linear infinite }
+@keyframes riseS {
+  0%,25%,100% { transform: none }
+  12% { transform: translate(-5px,-13px) scale(1.045) }
+}
+@keyframes riseP {
+  0%,7%,32%,100% { transform: none }
+  19% { transform: translate(5px,-13px) scale(1.045) }
+}
+@keyframes open {
+  0%,15%,44%,100% { transform: none }
+  30% { transform: scale(1.052) }
+}
+@keyframes leaf {
+  0%,18% { transform: scale(1); opacity: 0 }
+  24% { opacity: 1 }
+  30% { transform: scale(.06,2.25); fill: var(--s2) }
+  36% { opacity: 1 }
+  42%,100% { transform: scale(-1,1); opacity: 0 }
+}
+@keyframes flash {
+  0%,38% { transform: rotate(0) }
+  52% { transform: rotate(45deg) scale(1.36) }
+  67%,78% { transform: rotate(90deg) }
+  89% { transform: rotate(135deg) scale(1.25) }
+  100% { transform: rotate(180deg) }
+}
+@keyframes flicker {
+  0%,38%,67%,78%,100% { opacity: 0 }
+  52%,89% { opacity: 1 }
+}
+@keyframes beam {
+  0%,32%,73% { transform: translateX(0) skewX(-17deg); opacity: 0 }
+  39%,52%,80%,93% { opacity: 1 }
+  57%,100% { transform: translateX(380px) skewX(-17deg); opacity: 0 }
+  58% { opacity: 0 }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+</style>
+<defs>
+<linearGradient id="silver" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="var(--s1)"/><stop offset=".65" stop-color="var(--s2)"/><stop offset="1" stop-color="var(--s3)"/></linearGradient>
+<linearGradient id="mint" x1=".18" y1="0" x2=".3" y2="1"><stop stop-color="var(--p1)"/><stop offset=".49" stop-color="var(--p2)"/><stop offset="1" stop-color="var(--p3)"/></linearGradient>
+<linearGradient id="sweep"><stop stop-color="white" stop-opacity="0"/><stop offset=".48" stop-color="white" stop-opacity=".66"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+<path id="S" d="M121 41H65C42 41 27 54 27 75C27 92 39 102 58 105L78 108Q88 109 88 116Q88 124 76 124H29L13 149H77C100 149 116 136 116 115C116 96 104 87 83 84L65 81Q55 80 55 73Q55 66 66 66H105Z"/>
+<path id="P" d="M133 41H174C199 41 214 56 214 78C214 101 198 117 174 117H151V141L123 159V78H151V93H173C181 93 186 87 186 79C186 71 181 66 172 66H117Z"/>
+<path id="leafL" d="M23 156Q68 145 114 172L114 184Q74 163 31 166Z"/>
+<path id="leafR" d="M122 172Q162 141 217 141L208 152Q159 158 122 184Z"/>
+<path id="star" d="M201 2C204 16 207 18 220 21C207 24 204 27 201 40C198 27 195 24 182 21C195 18 198 16 201 2" fill="var(--spark)"/>
+<g id="letters" transform="translate(22 0) skewX(-12)"><use href="#S" fill="url(#silver)"/><use href="#P" fill="url(#mint)"/></g>
+<mask id="lmask" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="-12" y="-15" width="270" height="226"><use href="#letters"/></mask>
+</defs>
+<g transform="translate(22 0) skewX(-12)">
+<use id="sMotion" href="#S" fill="url(#silver)"/>
+<use id="pMotion" href="#P" fill="url(#mint)"/>
+</g>
+<g id="pages"><use id="bookLeft" href="#leafL" fill="url(#silver)"/><use id="bookRight" href="#leafR" fill="url(#mint)"/></g>
+<path id="turn" d="M118 175Q162 145 208 143L201 150Q162 154 118 183Z" fill="var(--p1)" opacity="0"/><g mask="url(#lmask)"><rect id="shine" x="-80" y="0" width="74" height="185" fill="url(#sweep)"/></g>
+<g id="twins" fill="var(--spark)"><path d="M0 -7Q1 -1 7 0Q1 1 0 7Q-1 1 -7 0Q-1 -1 0 -7Z" transform="translate(176 16)"/><path d="M0 -9Q1 -1 9 0Q1 1 0 9Q-1 1 -9 0Q-1 -1 0 -9Z" transform="translate(219 42)"/></g><use id="spark" href="#star"/>
+</svg>

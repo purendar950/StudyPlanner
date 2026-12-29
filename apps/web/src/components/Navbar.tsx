@@ -1,5 +1,7 @@
 "use client";
 
+import { BrandLogo } from "@/components/BrandLogo";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -111,25 +113,7 @@ export function Navbar() {
           >
             <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
               <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 800, fontSize: 18 }}>
-                <span
-                  style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 9,
-                    background: "#0f172a",
-                    border: "1px solid rgba(34, 197, 94, 0.35)",
-                    color: "#fff",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 13,
-                    fontWeight: 900,
-                    letterSpacing: "-0.02em",
-                  }}
-                >
-                  <span style={{ color: "#ffffff" }}>S</span>
-                  <span style={{ color: "#22c55e" }}>P</span>
-                </span>
+                <BrandLogo className="sp-brand-badge" />
                 <span style={{ letterSpacing: "-0.015em" }}>
                   <span className="sp-brand-study">Study</span>
                   <span className="sp-brand-planner">Planner</span>

@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">
+<title>StudyPlanner</title>
+<style>
+:root {--secondary:#536780;--s1:#244675;--s2:#142c50;--s3:#091d39;--p1:#10c880;--p2:#00ab75;--p3:#00836a;--face:#fafcff;--top:white;--ring:#c6dfe3;--spark:#ffa119;}
+@media (prefers-color-scheme: dark) { :root {--secondary:#9caeca;--s1:#fff;--s2:#ecf4ff;--s3:#a5bdda;--p1:#86ffc1;--p2:#2fe89a;--p3:#00ac86;--face:#0b172a;--top:#14273e;--ring:#1b4053;--spark:#ffe293;} }
+
+#sMotion { animation: riseS 4s ease-in-out infinite; transform-origin: 70px 92px }
+#pMotion { animation: riseP 4s ease-in-out infinite; transform-origin: 160px 92px }
+#pages { animation: open 4s ease-in-out infinite; transform-origin: 118px 180px }
+#turn { animation: leaf 4s ease-in-out infinite; transform-origin: 118px 178px }
+#spark { animation: flash 4s ease-in-out infinite; transform-origin: 201px 21px }
+#twins { opacity: 0; animation: flicker 4s ease-in-out infinite }
+#shine { animation: beam 4s linear infinite }
+@keyframes riseS {
+  0%,25%,100% { transform: none }
+  12% { transform: translate(-5px,-13px) scale(1.045) }
+}
+@keyframes riseP {
+  0%,7%,32%,100% { transform: none }
+  19% { transform: translate(5px,-13px) scale(1.045) }
+}
+@keyframes open {
+  0%,15%,44%,100% { transform: none }
+  30% { transform: scale(1.052) }
+}
+@keyframes leaf {
+  0%,18% { transform: scale(1); opacity: 0 }
+  24% { opacity: 1 }
+  30% { transform: scale(.06,2.25); fill: var(--s2) }
+  36% { opacity: 1 }
+  42%,100% { transform: scale(-1,1); opacity: 0 }
+}
+@keyframes flash {
+  0%,38% { transform: rotate(0) }
+  52% { transform: rotate(45deg) scale(1.36) }
+  67%,78% { transform: rotate(90deg) }
+  89% { transform: rotate(135deg) scale(1.25) }
+  100% { transform: rotate(180deg) }
+}
+@keyframes flicker {
+  0%,38%,67%,78%,100% { opacity: 0 }
+  52%,89% { opacity: 1 }
+}
+@keyframes beam {
+  0%,32%,73% { transform: translateX(0) skewX(-17deg); opacity: 0 }
+  39%,52%,80%,93% { opacity: 1 }
+  57%,100% { transform: translateX(380px) skewX(-17deg); opacity: 0 }
+  58% { opacity: 0 }
+}
+
+#outer { transform-origin: 160px 160px; transform: rotate(-55deg); animation: spin 4s linear infinite }
+#symbol { transform-origin: 160px 160px; animation: float 2s ease-in-out infinite }
+#glow { animation: breathe 2s ease-in-out infinite alternate }
+@keyframes spin { to { transform: rotate(305deg) } }
+@keyframes float { 25% { transform: translateY(-4px) } 75% { transform: translateY(4px) } }
+@keyframes breathe { from { opacity: .4 } to { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+</style>
+<defs>
+<linearGradient id="silver" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="var(--s1)"/><stop offset=".65" stop-color="var(--s2)"/><stop offset="1" stop-color="var(--s3)"/></linearGradient>
+<linearGradient id="mint" x1=".18" y1="0" x2=".3" y2="1"><stop stop-color="var(--p1)"/><stop offset=".49" stop-color="var(--p2)"/><stop offset="1" stop-color="var(--p3)"/></linearGradient>
+<linearGradient id="edge" x1="0" y1=".2" x2=".8" y2="1"><stop stop-color="#63ffba"/><stop offset=".49" stop-color="#22dfaa"/><stop offset="1" stop-color="#158e95"/></linearGradient>
+<linearGradient id="sweep"><stop stop-color="white" stop-opacity="0"/><stop offset=".48" stop-color="white" stop-opacity=".66"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+<radialGradient id="plate" cx=".39" cy=".08" r=".9"><stop stop-color="var(--top)"/><stop offset="1" stop-color="var(--face)"/></radialGradient>
+<radialGradient id="aura"><stop offset=".61" stop-color="#12e8aa" stop-opacity=".13"/><stop offset="1" stop-color="#00cca5" stop-opacity="0"/></radialGradient>
+<radialGradient id="flare"><stop stop-color="#5affcf" stop-opacity=".85"/><stop offset="1" stop-color="#06e9ba" stop-opacity="0"/></radialGradient>
+<path id="S" d="M121 41H65C42 41 27 54 27 75C27 92 39 102 58 105L78 108Q88 109 88 116Q88 124 76 124H29L13 149H77C100 149 116 136 116 115C116 96 104 87 83 84L65 81Q55 80 55 73Q55 66 66 66H105Z"/>
+<path id="P" d="M133 41H174C199 41 214 56 214 78C214 101 198 117 174 117H151V141L123 159V78H151V93H173C181 93 186 87 186 79C186 71 181 66 172 66H117Z"/>
+<path id="leafL" d="M23 156Q68 145 114 172L114 184Q74 163 31 166Z"/>
+<path id="leafR" d="M122 172Q162 141 217 141L208 152Q159 158 122 184Z"/>
+<path id="star" d="M201 2C204 16 207 18 220 21C207 24 204 27 201 40C198 27 195 24 182 21C195 18 198 16 201 2" fill="var(--spark)"/>
+<g id="letters" transform="translate(22 0) skewX(-12)"><use href="#S" fill="url(#silver)"/><use href="#P" fill="url(#mint)"/></g>
+<mask id="lmask" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="-12" y="-15" width="270" height="226"><use href="#letters"/></mask>
+</defs>
+<circle id="glow" cx="160" cy="160" r="160" fill="url(#aura)"/>
+<g id="disk">
+<circle cx="160" cy="160" r="138" fill="url(#plate)" stroke="var(--ring)" stroke-width="1.4"/>
+<circle cx="160" cy="160" r="131" fill="none" stroke="var(--ring)" stroke-width=".9"/>
+<g id="ticks" stroke="var(--secondary)" stroke-width="1.35" stroke-linecap="round" opacity=".46">
+<path d="M160 34v4 M160 282v4" transform="rotate(0 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(6 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(12 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(18 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(24 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(30 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(36 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(42 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(48 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(54 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(60 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(66 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(72 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(78 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(84 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(90 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(96 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(102 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(108 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(114 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(120 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(126 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(132 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(138 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(144 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(150 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(156 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(162 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(168 160 160)"/>
+<path d="M160 34v4 M160 282v4" transform="rotate(174 160 160)"/>
+</g>
+</g>
+<g id="outer" fill="none" stroke-linecap="round">
+<circle cx="160" cy="160" r="144" stroke="var(--ring)" stroke-width="1.5"/>
+<circle id="arc1" stroke-dasharray="148 360" cx="160" cy="160" r="144" stroke="url(#edge)" stroke-width="5.6" pathLength="360"/>
+<circle id="arc2" stroke-dasharray="148 360" transform="rotate(180 160 160)" cx="160" cy="160" r="144" stroke="url(#edge)" stroke-width="5.6" pathLength="360"/>
+<g id="orbit" transform="rotate(148 160 160)"><circle cx="304" cy="160" r="26" fill="url(#flare)"/><circle cx="304" cy="160" r="5" fill="#caffea"/></g>
+<g id="orbit2" transform="rotate(328 160 160)"><circle cx="304" cy="160" r="18" fill="url(#flare)"/><circle cx="304" cy="160" r="4" fill="#b9ffda"/></g>
+</g>
+<g id="symbol"><g transform="translate(47 65) scale(.956)">
+<g transform="translate(22 0) skewX(-12)">
+<use id="sMotion" href="#S" fill="url(#silver)"/>
+<use id="pMotion" href="#P" fill="url(#mint)"/>
+</g>
+<g id="pages"><use id="bookLeft" href="#leafL" fill="url(#silver)"/><use id="bookRight" href="#leafR" fill="url(#mint)"/></g>
+<path id="turn" d="M118 175Q162 145 208 143L201 150Q162 154 118 183Z" fill="var(--p1)" opacity="0"/><g mask="url(#lmask)"><rect id="shine" x="-80" y="0" width="74" height="185" fill="url(#sweep)"/></g>
+<g id="twins" fill="var(--spark)"><path d="M0 -7Q1 -1 7 0Q1 1 0 7Q-1 1 -7 0Q-1 -1 0 -7Z" transform="translate(176 16)"/><path d="M0 -9Q1 -1 9 0Q1 1 0 9Q-1 1 -9 0Q-1 -1 0 -9Z" transform="translate(219 42)"/></g><use id="spark" href="#star"/>
+</g>
+</g>
+</svg>

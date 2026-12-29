@@ -1,5 +1,7 @@
 "use client";
 
+import { BrandLogo } from "@/components/BrandLogo";
+
 import { useEffect, useState } from "react";
 import { apiJson } from "@/lib/api";
 import { fetchAndCacheProfile, getSupabase } from "@/lib/supabase";
@@ -189,7 +191,7 @@ export function AuthModal({
           <button type="button" className="wm-x" onClick={markSeenAndClose} aria-label="Close">
             ×
           </button>
-          <div className="wm-logo">SP</div>
+          <BrandLogo className="wm-logo" emblem />
           <div className="wm-brand">
             <span style={{ color: "var(--text)" }}>STUDY</span>
             <span style={{ color: "#059669" }}>PLANNER</span>
@@ -254,7 +256,7 @@ export function AuthModal({
           <div className="au-side">
             <div>
               <div className="au-brand-row">
-                <div className="au-brand-logo">SP</div>
+                <BrandLogo className="au-brand-logo" />
                 <span className="au-brand-word">STUDYPLANNER</span>
               </div>
               <div style={{ marginTop: 18 }}>

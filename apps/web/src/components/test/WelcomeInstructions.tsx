@@ -1,5 +1,7 @@
 "use client";
 
+import { BrandLogo } from "@/components/BrandLogo";
+
 import { useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Moon, RefreshCw, Sun, X } from "lucide-react";
 import type { QuizQuestion, TestInterfaceMode } from "@/lib/types";
@@ -104,7 +106,7 @@ export function WelcomeInstructions({
         </button>
 
         <div className="cbt-sp-brand">
-          <div className="cbt-sp-logo">SP</div>
+          <BrandLogo className="cbt-sp-logo" />
           <span className="cbt-sp-word">
             <span className="sp-study">STUDY</span>
             <span className="sp-planner">PLANNER</span>

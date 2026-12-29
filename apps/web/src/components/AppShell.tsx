@@ -1,5 +1,7 @@
 "use client";
 
+import { BrandLogo } from "@/components/BrandLogo";
+
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -374,11 +376,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Menu size={18} />
           </button>
 
-          <Link href="/" className="sp-brand-link">
-            <span className="sp-brand-badge">
-              <span style={{ color: "#ffffff" }}>S</span>
-              <span style={{ color: "#22c55e" }}>P</span>
-            </span>
+          <Link href="/" aria-label="StudyPlanner home" className="sp-brand-link">
+            <BrandLogo className="sp-brand-badge" />
             <span className="sp-brand-word">
               <span className="sp-brand-study">Study</span>
               <span className="sp-brand-planner">Planner</span>
@@ -477,11 +476,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           {/* Mobile Drawer Brand Header */}
           <div className="sp-mobile-drawer-head sp-mobile-only">
-            <Link href="/" className="sp-brand-link" onClick={() => setMobileOpen(false)}>
-              <span className="sp-brand-badge">
-                <span style={{ color: "#ffffff" }}>S</span>
-                <span style={{ color: "#22c55e" }}>P</span>
-              </span>
+            <Link href="/" aria-label="StudyPlanner home" className="sp-brand-link" onClick={() => setMobileOpen(false)}>
+              <BrandLogo className="sp-brand-badge" />
               <span className="sp-brand-word">
                 <span className="sp-brand-study">Study</span>
                 <span className="sp-brand-planner">Planner</span>

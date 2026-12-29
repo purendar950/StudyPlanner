@@ -1,5 +1,7 @@
 "use client";
 
+import { BrandLogo } from "@/components/BrandLogo";
+
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -187,10 +189,7 @@ export function LandingPage({ examGroups }: { examGroups?: LandingExamGroup[] })
       <header className="lp-nav">
         <div className="lp-wrap lp-nav-in">
           <Link href="/" className="sp-brand-link lp-brand" aria-label="StudyPlanner home">
-            <span className="sp-brand-badge">
-              <span style={{ color: "#ffffff" }}>S</span>
-              <span style={{ color: "#22c55e" }}>P</span>
-            </span>
+            <BrandLogo className="sp-brand-badge" />
             <span className="sp-brand-word">
               <span className="sp-brand-study">Study</span>
               <span className="sp-brand-planner">Planner</span>
@@ -496,7 +495,7 @@ export function LandingPage({ examGroups }: { examGroups?: LandingExamGroup[] })
       <footer className="lp-foot">
         <div className="lp-wrap lp-foot-in">
           <div>
-            <b>StudyPlanner</b>
+            <b className="sp-footer-brand"><BrandLogo className="sp-footer-logo" />StudyPlanner</b>
             <span>Mock tests, AI diagnosis &amp; study plans for SSC, Railway &amp; Police exams.</span>
           </div>
           <nav className="lp-foot-links" aria-label="Legal and company">

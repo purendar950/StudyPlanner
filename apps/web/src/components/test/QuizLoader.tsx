@@ -1,5 +1,7 @@
 "use client";
 
+import { BrandLogo } from "@/components/BrandLogo";
+
 export function QuizLoader({
   title,
   qs,
@@ -35,14 +37,10 @@ export function QuizLoader({
   return (
     <div className="sp-ld-overlay" role="status" aria-live="polite">
       <div className="sp-ld">
-        <div className="sp-ld-logo">
-          <div className="sp-ld-ring" />
-          <div className="sp-ld-disc" />
-          <img src="/icon.svg" alt="StudyPlanner" width={97} height={97} />
-        </div>
+        <BrandLogo className="sp-ld-logo" emblem />
 
         <div className="sp-ld-brand">
-          Study <b>Planner</b>
+          Study<b>Planner</b>
         </div>
         <div className="sp-ld-tag">PRACTICE TO PERFECTION</div>
 

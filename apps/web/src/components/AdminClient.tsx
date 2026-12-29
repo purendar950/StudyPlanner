@@ -1,5 +1,7 @@
 "use client";
 
+import { BrandLogo } from "@/components/BrandLogo";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -635,7 +637,7 @@ export function AdminClient({
     <div className="sp-container adm-wrap">
       <header className="adm-hero">
         <div className="adm-hero-brand">
-          <span className="adm-hero-ico"><ShieldCheck size={21} /></span>
+          <BrandLogo className="adm-hero-ico" />
           <div className="adm-switch">
             <h1>Admin Console</h1>
             <nav className="adm-mobile-nav" aria-label="Admin sections">

@@ -1,4 +1,6 @@
 "use client";
+
+import { BrandLogo } from "@/components/BrandLogo";
 import {ContactSupport} from "@/components/ContactSupport";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1785,7 +1787,7 @@ function TestEngineInner() {
           </button>
 
           <div className="cbt-sp-brand">
-            <div className="cbt-sp-logo">SP</div>
+            <BrandLogo className="cbt-sp-logo" />
             <span className="cbt-sp-word">
               <span className="sp-study">STUDY</span>
               <span className="sp-planner">PLANNER</span>

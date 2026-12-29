@@ -42,13 +42,13 @@ export function NotificationCenter() {
         void navigator.serviceWorker.ready.then((reg) => {
           void reg.showNotification(n.title, {
             body: n.body,
-            icon: "/icon-192.png",
-            badge: "/icon-192.png",
+            icon: "/icon-192.png?v=2",
+            badge: "/notification-badge.png",
             data: { href: n.href || "/" },
           });
         });
       } else {
-        new Notification(n.title, { body: n.body, icon: "/icon-192.png" });
+        new Notification(n.title, { body: n.body, icon: "/icon-192.png?v=2" });
       }
     } catch {}
   };
