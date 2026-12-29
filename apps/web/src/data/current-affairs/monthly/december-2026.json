@@ -1,6 +1,6 @@
 {
   "month": "December 2026",
-  "total": 222,
+  "total": 230,
   "topics": [
     {
       "id": "polity",
@@ -89,9 +89,21 @@
           "url": "https://blackbook.co.in/current-affairs/news/president-assents-law-protecting-delhis-unauthorised-structures-till-zkqpq7",
           "summary": "President Droupadi Murmu gave her assent on 26 December 2026 to the National Capital Territory of Delhi Laws (Special Provisions) Second (Amendment) Act, 2026. It extends protection from punitive action for certain unauthorised structures in Delhi by four years, till 31 December 2030.",
           "weight": 2
+        },
+        {
+          "date": "29 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/rajya-sabha-passes-railways-amendment-bill-2026-high-speed-rail-jyw450",
+          "summary": "The Rajya Sabha passed the Railways (Amendment) Bill, 2026 on 28 December 2026 amid an Opposition walkout. It creates a legal framework for high-speed railways and sets a penalty of Rs 3,000 for stone-pelting on trains.",
+          "weight": 2
+        },
+        {
+          "date": "29 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/government-introduces-gi-trade-marks-designs-amendment-bills-2026-7doqtq",
+          "summary": "On 28 December 2026 the Government introduced three intellectual property Bills: the Geographical Indications of Goods (Registration and Protection) (Amendment) Bill, the Trade Marks (Amendment) Bill and the Designs (Amendment) Bill, 2026. The GI Bill makes GI registration valid in perpetuity.",
+          "weight": 1
         }
       ],
-      "count": 16
+      "count": 18
     },
     {
       "id": "appointments",
@@ -213,9 +225,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/union-cabinet-approves-revised-model-bilateral-investment-treaty-kv0jnq",
           "summary": "The Union Cabinet approved a revised Model Bilateral Investment Treaty (BIT) on 24 December 2026, according to government sources. It replaces the 2015 model and aims to be more investor-friendly.",
           "weight": 2
+        },
+        {
+          "date": "29 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/rbi-report-banks-gross-npa-ratio-falls-multi-decade-low-1-5-percent-oq787s",
+          "summary": "The RBI released its 'Report on Trend and Progress of Banking in India 2025-26' on 28 December 2026. The gross NPA ratio of scheduled commercial banks fell to 1.7% in March 2026 and further to 1.5% at end-September 2026.",
+          "weight": 2
         }
       ],
-      "count": 6
+      "count": 7
     },
     {
       "id": "schemes",
@@ -325,9 +343,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/sikkim-tops-scheduled-tribe-human-development-index-score-0-89-c0m6ei",
           "summary": "Sikkim ranked first in the Scheduled Tribe Human Development Index (ST HDI) of the Scheduled Tribes Human Development Report 2025. The Ministry of Tribal Affairs held a special programme in New Delhi on 24 December 2026.",
           "weight": 2
+        },
+        {
+          "date": "29 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/acled-conflict-index-2026-myanmar-first-pakistan-sixth-india-ranked-5fdyiy",
+          "summary": "The 2026 Conflict Index of the Armed Conflict Location & Event Data Project (ACLED) ranks Myanmar as the most conflict-affected country, Pakistan sixth and India 21st. The index covers political violence from 1 December 2025 to 30 November 2026.",
+          "weight": 2
         }
       ],
-      "count": 9
+      "count": 10
     },
     {
       "id": "international",
@@ -592,9 +616,21 @@
           "url": "https://blackbook.co.in/current-affairs/news/drdo-completes-deep-dive-trials-high-endurance-autonomous-underwater-8kedug",
           "summary": "DRDO's Naval Science and Technological Laboratory (NSTL) completed the deep dive trials of the High Endurance Autonomous Underwater Vehicle (HEAUV) in the Arabian Sea. The Ministry of Defence announced it on 25 December 2026.",
           "weight": 2
+        },
+        {
+          "date": "29 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/isro-completes-environmental-tests-gaganyaan-g1-orbital-module-ursc-ravz79",
+          "summary": "ISRO said on 28 December 2026 that the Orbital Module for the Gaganyaan G1 mission completed its environmental tests on 27 December at the U. R. Rao Satellite Centre, Bengaluru. The G1 launch is targeted for the first quarter of 2027.",
+          "weight": 2
+        },
+        {
+          "date": "29 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/spadex-02-spadex-03-docking-missions-approved-precursors-chandrayaan-4-dviywm",
+          "summary": "The Department of Space has confirmed approval of two follow-on missions to the Space Docking Experiment (SpaDeX). SpaDeX-02 is a precursor to Chandrayaan-4 and SpaDeX-03 to the first module of the Bharatiya Antariksh Station.",
+          "weight": 1
         }
       ],
-      "count": 25
+      "count": 27
     },
     {
       "id": "environment",
@@ -676,9 +712,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/new-fossil-turtle-species-gokakelys-eos-discovered-gokak-karnataka-lt3e42",
           "summary": "Researchers identified a new species of prehistoric turtle, Gokakelys eos, from fossils found near Upparahatti village in Gokak taluk of Karnataka. The fossil is about 6.5 to 6.6 crore years old.",
           "weight": 1
+        },
+        {
+          "date": "29 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/new-deep-sea-fish-zenopsis-prokofievi-indian-mirror-dory-described-34oru3",
+          "summary": "Scientists of the Zoological Survey of India and ICAR-CMFRI have described a new deep-sea fish, the Indian mirror dory (Zenopsis prokofievi), from the Arabian Sea off Kerala. The specimens came as bycatch at Sakthikulangara Fishing Harbour in Kollam.",
+          "weight": 1
         }
       ],
-      "count": 15
+      "count": 16
     },
     {
       "id": "sports",
@@ -829,9 +871,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/punjab-win-maiden-hockey-india-senior-women-national-championship-vkcxtx",
           "summary": "Punjab beat Odisha 1-0 in the final of the 16th Hockey India Senior Women National Championship at Kolkata on 27 December 2026. It is Punjab's first title in the 16 editions held since Hockey India was formed in 2009.",
           "weight": 1
+        },
+        {
+          "date": "29 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/v-pranav-wins-world-rapid-chess-championship-2026-istanbul-second-91ixte",
+          "summary": "Indian Grandmaster V. Pranav, 20, won the FIDE World Rapid Chess Championship 2026 in Istanbul on 28 December 2026 with 10 points from 13 rounds. He is only the second Indian after Viswanathan Anand to win the open title; China's Lei Tingjie won the women's title.",
+          "weight": 3
         }
       ],
-      "count": 28
+      "count": 29
     },
     {
       "id": "awards-honours",
