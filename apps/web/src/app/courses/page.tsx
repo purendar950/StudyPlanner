@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -206,9 +207,7 @@ export default function CoursesPage() {
       )}
 
       {loading ? (
-        <div className="sp-card" style={{ padding: 28, textAlign: "center", color: "var(--muted)" }}>
-          Loading your courses...
-        </div>
+        <PageSkeleton inline title="your courses" />
       ) : courses.length === 0 && loadFailed ? null : courses.length === 0 ? (
         <div className="sp-card" style={{ padding: 36, textAlign: "center", color: "var(--muted)" }}>
           No courses imported yet. Paste any public YouTube playlist link above to turn it into a structured study course.

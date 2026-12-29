@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -269,16 +270,7 @@ function VocabMatrixInner() {
     return masterIdx.byKey.get(popupState.entry.key) || popupState.entry;
   }, [popupState, masterIdx]);
 
-  if (loading) {
-    return (
-      <div className="sp-container">
-        <div className="sp-card" style={{ padding: 32, textAlign: "center", display: "grid", gap: 8 }}>
-          <b>Loading VOCAB MATRIX (SSC 2025–26)...</b>
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>5,445 Study Entries (cached offline in IndexedDB after first load)</span>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton title="Vocab Matrix" />;
 
   if (error || !words) {
     return (
@@ -925,7 +917,7 @@ function VocabMatrixInner() {
 
 export default function VocabPage() {
   return (
-    <Suspense fallback={<div className="sp-container">Loading Vocab Matrix...</div>}>
+    <Suspense fallback={<PageSkeleton title="Vocab Matrix" />}>
       <VocabMatrixInner />
     </Suspense>
   );

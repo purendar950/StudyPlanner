@@ -1,10 +1,11 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { BrandLogo } from "@/components/BrandLogo";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { subscribeThemeChange, toggleThemePreference } from "@/lib/theme";
 import {
   Bookmark,
@@ -83,6 +84,21 @@ const PUBLIC_PATHS = new Set([
   "/reset-password",
 ]);
 
+// Fast, prefetched navigations should never flash a replacement page.
+function SidebarWait({ title }: { title: string }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 120);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <div className="sp-route-wait">
+      <PageSkeleton title={title} search={title === "Exams"} />
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -105,6 +121,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [navSearch, setNavSearch] = useState("");
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [pending, startNavigation] = useTransition();
+  const [destination, setDestination] = useState("");
+
+  // onNavigate only handles same-tab app navigation. Keep modified clicks native.
+  function navigateTo(href: string, title: string) {
+    return (event: { preventDefault: () => void }) => {
+      event.preventDefault();
+      setMobileOpen(false);
+      setUserMenuOpen(false);
+      setDestination(title);
+      startNavigation(() => router.push(href));
+    };
+  }
+
   const userCardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -364,6 +394,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="sp-app-frame">
+      <div className="sp-loading-line" aria-hidden="true" />
       {/* TOP BAR matching router.bynara.id/dashboard */}
       <header className="no-print sp-topbar">
         <div className="sp-topbar-left">
@@ -476,7 +507,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           {/* Mobile Drawer Brand Header */}
           <div className="sp-mobile-drawer-head sp-mobile-only">
-            <Link href="/" aria-label="StudyPlanner home" className="sp-brand-link" onClick={() => setMobileOpen(false)}>
+            <Link href="/" aria-label="StudyPlanner home" className="sp-brand-link" onNavigate={navigateTo("/", "Home")}>
               <BrandLogo className="sp-brand-badge" />
               <span className="sp-brand-word">
                 <span className="sp-brand-study">Study</span>
@@ -583,6 +614,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Link
                           key={item.id}
                           href={item.href || "/"}
+                          onNavigate={navigateTo(item.href || "/", item.label)}
                           className={`sp-nav-item ${active ? "is-active" : ""}`}
                           title={item.label}
                         >
@@ -620,14 +652,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <strong>{displayName}</strong>
                   <span>{profile?.email || ""}</span>
                 </div>
-                <Link href="/profile" className="sp-user-pop-item" onClick={() => setUserMenuOpen(false)}>
+                <Link href="/profile" className="sp-user-pop-item" onNavigate={navigateTo("/profile", "My Profile")}>
                   <User size={15} /> My Profile
                 </Link>
-                <Link href="/my-passes" className="sp-user-pop-item" onClick={() => setUserMenuOpen(false)}>
+                <Link href="/my-passes" className="sp-user-pop-item" onNavigate={navigateTo("/my-passes", "My Passes")}>
                   <Crown size={15} /> My Passes &amp; UPI
                 </Link>
                 {isAdmin && (
-                  <Link href="/admin" className="sp-user-pop-item" onClick={() => setUserMenuOpen(false)}>
+                  <Link href="/admin" className="sp-user-pop-item" onNavigate={navigateTo("/admin", "Admin Panel")}>
                     <ShieldCheck size={15} /> Admin Panel
                   </Link>
                 )}
@@ -651,13 +683,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {collapsed && !mobileOpen ? (
               <Link
                 href="/my-passes"
+                onNavigate={navigateTo("/my-passes", "My Passes")}
                 className={`sp-rail-footer-btn ${isPaid ? "is-paid" : ""}`}
                 title={isPaid ? "Pro Pass Active — View Validity" : "Free Plan — Upgrade to 1-Year Pass for ₹99 (SP2026)"}
               >
                 <Crown size={17} />
               </Link>
             ) : (
-              <Link href="/my-passes" className={`sp-tier-card ${isPaid ? "is-paid" : ""}`}>
+              <Link href="/my-passes" onNavigate={navigateTo("/my-passes", "My Passes")} className={`sp-tier-card ${isPaid ? "is-paid" : ""}`}>
                 <div className="sp-tier-row">
                   <span className="sp-tier-badge">
                     <Crown size={14} />
@@ -739,7 +772,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Main Content Column */}
-        <div className="sp-main-area">{children}</div>
+        <div className="sp-page-stack">
+          <div className="sp-main-area" inert={pending} aria-busy={pending}>{children}</div>
+          {pending && <SidebarWait title={destination} />}
+        </div>
       </div>
 
       <AuthModal open={authOpen} initialStage={authStage} initialMode={authMode} onClose={() => setAuthOpen(false)} />

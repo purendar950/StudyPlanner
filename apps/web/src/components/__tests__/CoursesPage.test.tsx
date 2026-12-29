@@ -25,7 +25,7 @@ it("shows the last list at once, then the current one", async () => {
   vi.spyOn(client, "listCourses").mockReturnValue(new Promise((r) => (finish = r)));
   render(<CoursesPage />);
   expect(await screen.findByText("Course old")).toBeTruthy();
-  expect(screen.queryByText("Loading your courses...")).toBeNull();
+  expect(screen.queryByRole("status")).toBeNull();
   finish([course("new")]);
   expect(await screen.findByText("Course new")).toBeTruthy();
   expect(screen.queryByText("Course old")).toBeNull();
@@ -36,6 +36,7 @@ it("shows the last list at once, then the current one", async () => {
 it("does not claim there are no courses when loading fails", async () => {
   const list = vi.spyOn(client, "listCourses").mockRejectedValueOnce(new Error("503"));
   render(<CoursesPage />);
+  expect(screen.getByRole("status").textContent).toContain("Loading your courses");
   expect(await screen.findByText("Could not load your courses.")).toBeTruthy();
   expect(screen.queryByText(/No courses imported yet/)).toBeNull();
   list.mockResolvedValue([course("a")]);

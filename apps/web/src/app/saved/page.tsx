@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -359,15 +360,7 @@ function SavedLibraryInner() {
     showToast("Updated folder");
   };
 
-  if (loadingTree) {
-    return (
-      <div className="sp-container">
-        <div className="sp-card" style={{ padding: 28, textAlign: "center" }}>
-          Loading your Saved Questions library...
-        </div>
-      </div>
-    );
-  }
+  if (loadingTree) return <PageSkeleton title="Saved Questions" />;
 
   if (authNeeded) {
     return (
@@ -1115,7 +1108,7 @@ function SavedLibraryInner() {
 
 export default function SavedPage() {
   return (
-    <Suspense fallback={<div className="sp-container">Loading Saved Questions...</div>}>
+    <Suspense fallback={<PageSkeleton title="Saved Questions" />}>
       <SavedLibraryInner />
     </Suspense>
   );

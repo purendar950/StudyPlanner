@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { BrandLogo } from "@/components/BrandLogo";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -612,7 +613,7 @@ export function AdminClient({
   }, [navGroups, tab]);
 
   if (checking) {
-    return <div className="sp-container"><div className="sp-card" style={{ padding: 28 }}>Verifying Admin access...</div></div>;
+    return <PageSkeleton title="Admin Panel" />;
   }
 
   if (authErr) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -329,15 +330,7 @@ function MistakesPageInner() {
     return base.filter((t) => t.activeMistakes > 0 || t.slowCount > 0).map((t) => t.topic);
   }, [data, subjectFilter]);
 
-  if (loading) {
-    return (
-      <div className="sp-container">
-        <div className="sp-card" style={{ padding: 28, textAlign: "center" }}>
-          Analyzing your attempts &amp; building Topic Mastery Heatmap...
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton title="Mistake Notebook" />;
 
   if (authNeeded) {
     return (
@@ -870,7 +863,7 @@ function MistakesPageInner() {
 
 export default function MistakesPage() {
   return (
-    <Suspense fallback={<div className="sp-container">Loading Mistake Notebook...</div>}>
+    <Suspense fallback={<PageSkeleton title="Mistake Notebook" />}>
       <MistakesPageInner />
     </Suspense>
   );

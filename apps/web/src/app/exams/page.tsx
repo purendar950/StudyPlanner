@@ -1,3 +1,4 @@
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { Suspense } from "react";
 import { readServerBoard } from "@/lib/catalog-server";
 import { ExamsClient } from "@/components/ExamsClient";
@@ -16,7 +17,7 @@ export default async function ExamsPage({
   const catalog = readServerBoard(board);
 
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton title="Exams" search />}>
       <ExamsClient initialBoard={board} initialCatalog={catalog} explicitBoard={explicitBoard} />
     </Suspense>
   );

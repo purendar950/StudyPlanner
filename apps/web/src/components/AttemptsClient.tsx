@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -561,15 +562,7 @@ export function AttemptsClient({ quizIndex }: { quizIndex: Record<string, QuizIn
     };
   }, [visibleRows, trendExam]);
 
-  if (loading) {
-    return (
-      <div className="sp-container">
-        <div className="sp-card" style={{ padding: 28, textAlign: "center" }}>
-          Loading your attempted tests...
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton title="My Attempts" />;
 
   if (authNeeded) {
     return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -216,13 +217,7 @@ export default function ProfilePage() {
   };
 
   if (loading && !profile) {
-    return (
-      <main className="mmh-prof-wrap">
-        <div className="sp-card" style={{ padding: 28, textAlign: "center", color: "var(--muted)" }}>
-          Loading profile...
-        </div>
-      </main>
-    );
+    return <PageSkeleton title="My Profile" />;
   }
 
   if (!profile) {

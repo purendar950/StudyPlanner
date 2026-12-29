@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -179,6 +180,7 @@ export function ExamsClient({
         </div>
       )}
 
+      {!data && !err && <PageSkeleton inline title="exams" />}
       <div className="mmh-nav-list">
         {items.map((item, idx) => {
           const isSoon = Boolean(item.comingSoon);

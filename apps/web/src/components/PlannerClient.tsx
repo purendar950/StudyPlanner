@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch, apiJson } from "@/lib/api";
@@ -349,6 +350,7 @@ export function PlannerClient() {
   const [planExamSlug, setPlanExamSlug] = useState(targetExamMatch?.examSlug || "cgl");
   const [planBoardSlug, setPlanBoardSlug] = useState(targetExamMatch?.boardId || "ssc");
   const [loading, setLoading] = useState(true);
+  const [initialLoad, setInitialLoad] = useState(true);
   const [authNeeded, setAuthNeeded] = useState(false);
   const [msg, setMsg] = useState("");
   const [modal, setModal] = useState<ModalState>(null);
@@ -410,6 +412,7 @@ export function PlannerClient() {
       setTasks([]);
     } finally {
       setLoading(false);
+      setInitialLoad(false);
     }
   }, []);
 
@@ -1430,6 +1433,8 @@ export function PlannerClient() {
       </div>
     );
   };
+
+  if (initialLoad) return <PageSkeleton title="Planner" />;
 
   const content = view === "day" ? (layout === "list" ? listLayout() : layout === "table" ? tableLayout() : boardLayout()) : view === "week" ? weekView() : view === "month" ? monthView() : yearView();
 

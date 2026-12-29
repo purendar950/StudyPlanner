@@ -1,4 +1,5 @@
 "use client";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import {ContactSupport} from "@/components/ContactSupport";
 
 import Link from "next/link";
@@ -361,13 +362,7 @@ export default function MyPassesPage() {
   }
 
   if (loading && !profile && plans.length === 0) {
-    return (
-      <main className="mmh-prof-wrap">
-        <div className="sp-card" style={{ padding: 28, textAlign: "center", color: "var(--muted)" }}>
-          Loading passes...
-        </div>
-      </main>
-    );
+    return <PageSkeleton title="My Passes" />;
   }
 
   const displayName = profile ? profile.full_name || profile.username || profile.email : "Student";

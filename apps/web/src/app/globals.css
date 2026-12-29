@@ -10412,3 +10412,86 @@ html.dark-mode .ca-tone-teal { color: #2dd4bf; }
 @media (prefers-reduced-motion: reduce) {
   .ca-quiz-card, .ca-option, .ca-bar > span { transition: none; }
 }
+
+/* Keep the header and sidebar interactive while the old route stays mounted. */
+.sp-page-stack {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.sp-route-wait {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  background: var(--bg);
+}
+@media (max-width: 899px) {
+  .sp-route-wait { position: fixed; top: 56px; }
+}
+.sp-loading-line {
+  display: none;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 80;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--primary-soft);
+}
+.sp-app-frame:has(.sp-loading, .ca-month-wait) > .sp-loading-line { display: block; }
+.sp-loading-line::after {
+  content: "";
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary), #89adff, var(--emerald));
+  animation: sp-load-travel 1.35s ease-in-out infinite;
+}
+.sp-loading-title {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 750;
+  margin: 4px 0;
+}
+.sp-loading-caption {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+.sp-loading-search, .sp-loading-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px 15px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.sp-loading-search { height: 44px; margin-bottom: 14px; }
+.sp-loading i {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--muted) 23%, transparent) 50%, transparent 70%)
+    100% 0 / 240% 100% color-mix(in srgb, var(--surface) 35%, var(--border));
+  animation: sp-load-shimmer 1.65s linear infinite;
+}
+.sp-loading-search i { width: min(42%, 200px); }
+.sp-loading-card > i { width: 42px; height: 42px; border-radius: 11px; }
+.sp-loading-card span { flex: 1; display: grid; gap: 8px; }
+.sp-loading-card span i:first-child { width: 61%; }
+.sp-loading-card span i:last-child { width: 81%; height: 10px; }
+.sp-loading-card:nth-child(3n+2) span i:first-child { width: 48%; }
+.sp-loading-card:nth-child(3n) span i:last-child { width: 72%; }
+@keyframes sp-load-travel {
+  from { transform: translateX(-90%); }
+  to { transform: translateX(228%); }
+}
+@keyframes sp-load-shimmer { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sp-loading i, .sp-loading-line::after { animation: none; }
+  .sp-loading-line::after { width: 100%; }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import "./builder.css";
 import { StudyChat } from "./StudyChat";
 import { QuestionFinder } from "./QuestionFinder";
@@ -898,7 +899,7 @@ function AiBuilderInner() {
         <QuestionFinder key={profileId} exams={facets.exams} years={facets.years} aiLabel={aiShortLabel}
           onSaved={fetchSavedMocks} onBusy={setFinding}/>
       </div>}
-      {mode!=="build" && loadingFacets && <p role="status">Loading exam catalogue…</p>}
+      {mode!=="build" && loadingFacets && <PageSkeleton inline title="exam catalogue" rows={4} />}
       <div hidden={mode!=="build" && !!facets}>
       <div ref={resultRef} className="pyq-output">
         {error && <div role="alert" className="pyq-error"><AlertTriangle size={17}/>{error}
@@ -971,7 +972,7 @@ function AiBuilderInner() {
                 </button>;
               })}
             </div>
-            {loadingFacets && <p role="status">Loading exam catalogue…</p>}
+            {mode==="build" && loadingFacets && <PageSkeleton inline title="exam catalogue" rows={2} />}
             {facets && !visibleExams.length && <p>No matching exams. <button className="pyq-link" onClick={() => setExamSearch("")}>Clear search</button></p>}
             {!examSearch.trim() && filteredExams.length > 6 &&
               <button type="button" className="pyq-link pyq-all" aria-expanded={allExams} onClick={() => setAllExams(!allExams)}>
@@ -1269,7 +1270,7 @@ function AiBuilderInner() {
 
 export default function BuilderPage() {
   return (
-    <Suspense fallback={<div className="sp-container">Loading AI Mock Builder...</div>}>
+    <Suspense fallback={<PageSkeleton title="AI Mock Builder" />}>
       <AiBuilderInner />
     </Suspense>
   );

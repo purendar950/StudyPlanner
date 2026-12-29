@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { apiJson } from "@/lib/api";
@@ -16,21 +17,28 @@ interface ReportRow {
 
 export default function ReportedPage() {
   const [tab, setTab] = useState<"updated" | "review">("review");
+  const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<ReportRow[]>([]);
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [err, setErr] = useState("");
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setItems([]);
     setErr("");
     apiJson<{ items: ReportRow[] }>(`/reports/my?tab=${tab}`)
       .then((res) => {
+        if (!active) return;
         setItems(res.items || []);
         const unseen = (res.items || []).filter((r) => !r.seen_by_user).map((r) => r.quid);
         if (unseen.length) {
           apiJson("/reports/seen", { method: "POST", body: JSON.stringify({ quids: unseen }) }).catch(() => {});
         }
       })
-      .catch((e) => setErr(e.message || "Login to view your reports"));
+      .catch((e) => { if (active) setErr(e.message || "Login to view your reports"); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [tab]);
 
   const sendReply = async (quid: string) => {
@@ -57,6 +65,10 @@ export default function ReportedPage() {
         </button>
       </div>
 
+      {loading && <PageSkeleton inline title="reports" rows={4} />}
+      {!loading && !err && items.length === 0 && (
+        <div className="sp-card">No reports in this tab yet.</div>
+      )}
       {err && <div className="sp-card" style={{ color: "var(--rose)" }}>{err}</div>}
 
       <div style={{ display: "grid", gap: 12 }}>

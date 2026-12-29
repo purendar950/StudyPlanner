@@ -43,6 +43,9 @@ it("keeps the server's Railway cards when local storage and the old home bundle 
 it("loads the board bundle if the server could not preload the exam list", async () => {
   const railway = readServerBoard("railway")!;
   mock.bundle.mockResolvedValue({ boardCatalogs: { railway } });
-  const { findByText } = render(<ExamsClient initialBoard="railway" initialCatalog={null} />);
+  const { findByText, getByRole, queryByRole } = render(<ExamsClient initialBoard="railway" initialCatalog={null} />);
+  expect(getByRole("status").textContent).toContain("Loading exams");
+  expect(getByRole("textbox")).toBeTruthy();
   expect(await findByText("RRB TOP QUESTIONS")).toBeTruthy();
+  expect(queryByRole("status")).toBeNull();
 });
