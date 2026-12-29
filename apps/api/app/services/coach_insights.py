@@ -1,6 +1,6 @@
 """Private study summaries. No model, answer keys or writes required."""
 import asyncio
-from collections import Counter, defaultdict
+from collections import defaultdict
 from contextlib import closing
 import json
 import re
