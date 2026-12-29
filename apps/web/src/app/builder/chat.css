@@ -202,3 +202,28 @@ html.dark-mode .ask-grid {--chat-accent:#61e6bf; --chat-mine:#62e9c0; --chat-ink
 .bld-wrap .ask-grid.ask-full {position:fixed;inset:0;z-index:1500;width:100%;max-width:none;height:100dvh;border-radius:0;margin:0}
 .ask-grid .ask-links {flex-wrap:wrap}
 .ask-grid .ask-options {max-height:min(345px,calc(100dvh - 195px))}
+
+.ask-grid .coach-panel {display:flex;flex-direction:column;gap:12px;background:var(--chat-paper);align-items:stretch}
+.ask-grid .coach-panel > * {flex-shrink:0;max-width:100%}
+.coach-panel > button:first-child,.coach-panel > button:last-child {align-self:flex-start;color:var(--chat-accent);padding:6px 0}
+.coach-panel h3,.coach-panel form,.coach-topic,.ask-grid .coach-scan {display:flex;align-items:center;gap:10px;margin:0}
+.ask-grid .coach-panel form input,.ask-grid .coach-scan textarea {min-width:0;flex:1;font-size:14px;line-height:1.45;padding:10px;border:1px solid var(--chat-edge);border-radius:10px;background:var(--surface);color:inherit}
+.ask-grid .coach-panel button:not(.coach-option):not(.ask-start) {padding:7px;font-size:13px}
+.ask-grid .coach-panel button[aria-pressed=true],.ask-grid .coach-topic button,.ask-grid .coach-panel form button {background:var(--chat-tint);color:var(--chat-accent)}
+.coach-topic,.coach-feedback {border:1px solid var(--chat-edge);background:var(--surface);padding:12px;border-radius:14px}
+.coach-topic > div {flex:1;min-width:0}
+.coach-panel label {display:flex;align-items:baseline;gap:7px}
+.coach-panel :is(input,progress) {accent-color:var(--chat-accent)}
+.coach-panel progress {height:7px;width:100%}
+.ask-grid .coach-option {display:flex;justify-content:flex-start;text-align:left;gap:12px;font-size:14px;line-height:1.5;padding:11px 12px;background:var(--surface);font-weight:400;border-radius:12px;border:1px solid var(--chat-edge)}
+.ask-grid .coach-option b {width:24px;flex:none;text-align:center;color:var(--muted)}
+.ask-grid .coach-option[data-state=correct] {opacity:1;color:var(--chat-accent);border-color:currentColor;background:var(--chat-tint)}
+.ask-grid .coach-option[data-state=wrong] {opacity:1;border-color:#eb677c;text-decoration:line-through}
+.ask-grid .coach-panel img {display:block;max-width:100%;max-height:260px;object-fit:contain}
+.coach-feedback > b {display:block;margin-bottom:9px}
+.ask-grid .coach-scan {align-items:stretch;flex-direction:column;gap:5px}
+.ask-grid .coach-scan textarea {flex:auto;resize:vertical;max-height:20dvh}
+.ask-grid .coach-scan .ask-suggestions {margin:0}
+.ask-grid .ask-file {flex-wrap:wrap}
+.ask-grid .ask-file .ask-suggestions {width:100%;margin:4px 0 0}
+.ask-grid [hidden] {display:none!important}

@@ -609,3 +609,105 @@ it("only sends the selected wrong option after an explicit explanation request",
   expect(payload(0).messages[1].content).toContain('"selected":"A"');
   expect(JSON.stringify(localStorage)).not.toMatch(/250 divided by 5|Lesson 1/);
 });
+
+it("shows a transcribed stem for correction before a private pattern search",async()=>{
+  const files=await import("./chat-files");
+  const read=vi.spyOn(files,"readStudyFile").mockResolvedValue({label:"Image preview",image:"data:image/jpeg;base64,QABC"});
+  try {
+    api.mockResolvedValueOnce({kind:"teacher",accountId:"student"}).mockResolvedValueOnce({...mixedPreview,scanMode:"pattern"});
+    route("private stem 35");
+    open();
+    fireEvent.change(screen.getByLabelText("Attach a study file"),{target:{files:[new File(["x"],"original.jpg")]}});
+    await screen.findByText("Find PYQs from image");
+    click("Find PYQs from image");
+    const stem=await screen.findByLabelText("Scanned question");
+    expect(screen.getByDisplayValue("private stem 35")).toBeTruthy();
+    expect(api).toHaveBeenCalledTimes(1);
+    fireEvent.change(stem,{target:{value:"private stem 25"}});
+    click("Same pattern");
+    await screen.findByText("Edit scanned question");
+    expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({intent:"scan",message:"private stem 25",scanMode:"pattern"});
+    expect(JSON.stringify(localStorage)).not.toMatch(/private stem|Practice prompt|original.jpg|QABC/);
+    click("Edit scanned question");
+    expect(screen.getByDisplayValue("private stem 25")).toBeTruthy();
+  } finally {read.mockRestore();}
+});
+
+it("adapts the next question, remembers topic scores per account and clears them", async()=>{
+  const q=(id:string,topic:string,level:number)=>({id,quid:"u"+id,question:{en:"Prompt "+id},option_1:{en:"One"},option_2:{en:"Two"},topic,level});
+  api.mockResolvedValueOnce(mixedPreview).mockResolvedValueOnce({id:"CUSTOM-123"})
+    .mockResolvedValueOnce({questions:[q("1","Discount",2),q("2","Ratio",3),q("3","Discount",1)]})
+    .mockResolvedValueOnce({answer:"2",solution_text:{en:"Worked solution"}});
+  open();
+  submit("10 discount questions");
+  await screen.findByText("Save & practise adaptively");
+  click("Save & practise adaptively");
+  await screen.findByText("Prompt 1");
+  expect(screen.queryByText("Worked solution")).toBeNull();
+  fireEvent.click(screen.getByText("One"));
+  await screen.findByText("Worked solution");
+  expect(api.mock.calls[3][0]).toBe("/builder/chat/practice/CUSTOM-123/check");
+  expect(JSON.parse(String(api.mock.calls[3][1]?.body))).toEqual({lid:"1",quid:"u1",runMode:"practice_notimer"});
+  click("Next question");
+  await screen.findByText("Prompt 3");
+  expect(JSON.stringify(localStorage)).not.toMatch(/Worked solution|Prompt 1|Prompt 3/);
+  click("End practice");
+  submit("Smart revision");
+  expect(await screen.findByText(/0\/1 correct/)).toBeTruthy();
+  cleanup();account.id="another";open();
+  click("Smart revision");
+  expect(screen.queryByText(/0\/1 correct/)).toBeNull();
+  cleanup();account.id="student";open();
+  submit("Smart revision");
+  expect(await screen.findByText(/0\/1 correct/)).toBeTruthy();
+  click("Clear coach memory");
+  click("Delete all topic scores and dates");
+  expect(screen.queryByText(/0\/1 correct/)).toBeNull();
+});
+
+it("keeps local scores private unless the student chooses to share them for advice",async()=>{
+  const data={enabled:true,share:false,topics:[{name:"Conic sections",right:1,total:5,stage:0,due:1,updated:1}]};
+  localStorage.setItem("sp:coach:v1:student",JSON.stringify(data));
+  open();
+  click("Smart revision · 1 due");
+  expect(screen.getByText("Conic sections")).toBeTruthy();
+  click("Back to chat");
+  const stats={kind:"progress",sections:[],attempts:1,right:1,wrong:1,accuracy:50};
+  api.mockResolvedValueOnce(stats);
+  submit("What should I study today?");
+  await screen.findByText("Lesson 1");
+  expect(JSON.stringify(payload(0))).not.toContain("Conic sections");
+  click("Smart revision · 1 due");
+  fireEvent.click(screen.getByLabelText(/Share up to 3 topic scores/));
+  click("Back to chat");
+  api.mockResolvedValueOnce(stats);
+  submit("What should I study today?");
+  await screen.findByText("Lesson 2");
+  expect(JSON.stringify(payload(1))).toContain("Conic sections");
+  expect(localStorage.getItem("sp:study-chat:v1:student")).not.toContain("Conic sections");
+});
+
+it("adds only supported weak topics and revises the chosen topic without storing the query in chat",async()=>{
+  api.mockResolvedValueOnce({kind:"progress",attempts:3,right:4,wrong:3,accuracy:57,sections:[],topics:[
+    {name:"Average",accuracy:60,right:3,wrong:2,skipped:0},{name:"Other",accuracy:50,right:1,wrong:1,skipped:0}
+  ]}).mockResolvedValueOnce(mixedPreview);
+  open();
+  submit("Review my progress");
+  await screen.findByText("Add weak topics to revision");
+  click("Add weak topics to revision");
+  const panel=within(screen.getByRole("region",{name:"Study coach"}));
+  expect(panel.getByText("Average")).toBeTruthy();
+  expect(panel.queryByText("Other")).toBeNull();
+  click("Practice");
+  await screen.findByText("Save & practise adaptively");
+  expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toMatchObject({intent:"quiz",message:"10 questions on Average"});
+  expect(localStorage.getItem("sp:study-chat:v1:student")).not.toContain("Average");
+});
+
+it("offers adaptive practice from a mixed pool when asked for an adaptive quiz",async()=>{
+  api.mockResolvedValueOnce(mixedPreview);
+  open();
+  submit("Make an adaptive quiz on discount");
+  await screen.findByText("Save & practise adaptively");
+  expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toMatchObject({intent:"quiz",message:"Make a quiz on discount"});
+});

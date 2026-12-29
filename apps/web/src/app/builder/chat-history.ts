@@ -9,7 +9,7 @@ export type Request = { message: string; intent: "ask" | "quiz" | "mistake"; dra
 export type Entry = {
   request: Request; display?: string; reply: string; study?: Study; provider?: string;
   teacherKey?: string; topic?: string; progress?: Progress; needsTopic?: number; newsQuizCount?: number;
-  week?: import("./ChatTools").Week; file?:boolean; lecture?:boolean;
+  week?: import("./ChatTools").Week; file?:boolean; scanResult?:boolean; coachReview?:boolean; lecture?:boolean;
   grounding?: {request:Request; source:Source};
   refresh?: "search" | "progress" | "quiz" | "source";
 };
@@ -24,6 +24,8 @@ const MAX_TURNS = 60;
 // scores, source explanations and signed quiz data require fresh access.
 function snapshot(entry: Entry): Entry {
   const {request, display, reply, provider, topic, needsTopic, newsQuizCount, teacherKey} = entry;
+  if(entry.coachReview) return {request:{message:"Review topic",intent:"ask"},reply:"Open Smart revision to practise again.",refresh:"source"};
+  if(entry.scanResult) return {request:{message:"Image search",intent:"ask"},reply:"Reattach your image to search again.",refresh:"source"};
   if(entry.file) return {request:{message:"Attachment",intent:"ask"}, reply:"Reattach the file to ask again.",refresh:"source"};
   const refresh = entry.refresh ?? (entry.week ? "progress" : entry.study ? "search" : entry.progress ? "progress" :
     request.intent === "quiz" ? "quiz" : provider && !teacherKey ? "source" : undefined);

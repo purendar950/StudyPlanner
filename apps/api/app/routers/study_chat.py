@@ -11,9 +11,9 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
-from app.routers import builder
+from app.routers import builder, quizzes
 from app.services import answer_access, attempt_scoring, bank_search, catalog_policy, material_search, overrides
-from app.services.chat_plan import Turn, plan
+from app.services.chat_plan import Draft, Turn, plan
 from app.services.question_finder import _clean, _terms, _TOKEN
 
 router = APIRouter(prefix="/api/builder", tags=["builder"])
@@ -48,7 +48,7 @@ async def personal_scope(user, draft):
     return None
 
 
-async def preview(user, draft, concepts=()):
+async def preview(user, draft, concepts=(), scan=None):
     if not getattr(builder.get_settings(), "strg_enabled", False):
         raise HTTPException(503, "Indexed quiz search is unavailable.")
     years = ([draft.year] if draft.year else []) + draft.years
@@ -83,6 +83,12 @@ async def preview(user, draft, concepts=()):
         pageSize=draft.count, groupPatterns=draft.unique, repeatedFirst=draft.repeated, concepts=concepts)
     # Personal IDs are derived here, never accepted from a client.
     finder = SimpleNamespace(**request.model_dump(), chat=draft, personal=personal, phrases=topic.split(",") if topic else [])
+    if scan:
+        # A copied question is a literal stem. Digits here are operands, not quiz settings.
+        request.mode = scan.scanMode
+        request.query = scan.message.strip()
+        request.strictTopic = False
+        finder = SimpleNamespace(**request.model_dump(), scan=True)
     result = await builder._assemble_mock(bp, user, finder)
     report = result["report"]["search"]
     manifest = result["manifest"]
@@ -347,6 +353,13 @@ async def chat(turn: Turn, response: Response, user: AuthUser = Depends(require_
         # Only the browser talks to the selected provider. Check the signed-in
         # account and live exam lock first, even for a conversational follow-up.
         return dict(kind="teacher", accountId=user.id)
+    if turn.intent == "scan":
+        tokens = _TOKEN.findall(_clean(turn.message))
+        if len(turn.message.strip()) < 3 or not _terms(tokens) or len(tokens)>100:
+            raise HTTPException(400, "Use one clear question without the answer or options (up to 100 words).")
+        result = await preview(user, Draft(topic="Image practice",count=10), scan=turn)
+        await ensure_study(user)
+        return {**result, "scanMode":turn.scanMode}
     if turn.intent == "mistake":
         cards = await review_mistake(user)
         await ensure_study(user)
@@ -405,3 +418,53 @@ async def chat(turn: Turn, response: Response, user: AuthUser = Depends(require_
     exact = [c for c in cards if c.get("answer") and same_words(c["text"], phrase)]
     verified = bool(exact) and len({_clean(c["answer"]) for c in exact}) == 1
     return dict(kind="study", topic=phrase, exact=verified, cards=cards[:4])
+
+
+async def guard_drill(quiz_id, user, response):
+    response.headers["Cache-Control"] = "private, no-store"
+    if not re.fullmatch(r"CUSTOM-[A-Za-z0-9_-]{1,64}",quiz_id):
+        raise HTTPException(400, "Choose a saved chat quiz.")
+    await enforce_rate_limit("chat_drill",user.id,limit=60,window_sec=60.0)
+    await ensure_study(user)
+
+
+@router.get("/chat/practice/{quiz_id}")
+async def practice_pool(quiz_id: str, response: Response, user: AuthUser = Depends(require_user)):
+    await guard_drill(quiz_id,user,response)
+    _, _, _, manifest = await quizzes._load_manifest_checked(quiz_id,user)
+    sources = manifest.get("sources", {})
+    if not manifest.get("meta",{}).get("_chatNonce") or not sources or len(sources)>100:
+        raise HTTPException(400, "Choose a quiz generated in chat.")
+    async def ratings():
+        ids = [s["id"] for s in sources.values() if s.get("localId")]
+        try:
+            return await asyncio.wait_for(bank_search.peer_accuracy(ids),timeout=3)
+        except Exception:
+            # Missing peer stats must not block practice or fabricate difficulty.
+            return {}
+    bank, stats = await asyncio.gather(quizzes._load_question_bank(manifest,allow_missing=True),ratings())
+    quiz = quizzes.assemble_question_bank_v4(manifest,bank,allow_missing=True,include_answers=False)
+    questions = []
+    for q in quiz["sections"].get("Matches", []):
+        src = sources.get(q["id"], {})
+        accuracy = stats.get((src.get("id"),src.get("localId")))
+        level = None if accuracy is None else 1 if accuracy>=70 else 2 if accuracy>=50 else 3
+        # Whitelist display fields. Never ship solutions in a practice pool.
+        fields = ["id", "quid", "question", "question_image"]
+        fields.extend(f"option_{prefix}{i}" for i in range(1,6) for prefix in ("","image_"))
+        item = {k: q[k] for k in fields if k in q}
+        for label in ("subject", "topic"):
+            if q.get(label):
+                item[label] = plain(q[label])[:80]
+        questions.append({**item, "level": level})
+    await ensure_study(user)
+    return {"questions":questions}
+
+
+@router.post("/chat/practice/{quiz_id}/check")
+async def practice_check(quiz_id: str, body: quizzes.CheckQuestionReq, response: Response,
+                         user: AuthUser = Depends(require_user)):
+    await guard_drill(quiz_id,user,response)
+    # The test engine verifies ownership, current entitlements and the question,
+    # then applies the standard practice lock before revealing a solution.
+    return await quizzes.check_single_question(quiz_id,body,section=None,user=user)

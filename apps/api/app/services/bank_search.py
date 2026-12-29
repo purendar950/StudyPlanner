@@ -256,10 +256,10 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
     return matches
 
 
-async def rated_matches(rows, level):
+async def peer_accuracy(ids):
     """Limit the query budget. Never label unseen questions with a guessed difficulty."""
     from app.core.supabase_db import db
-    ids = list(dict.fromkeys(row[2] for row in rows))[:160]
+    ids = list(dict.fromkeys(ids))[:160]
     async def load(chunk):
         data, _ = await db.select("question_stats", select="quiz_id,local_id,correct_count,wrong_count,skip_count",
                                   filters={"quiz_id": db.in_(chunk)}, limit=5000)
@@ -271,6 +271,11 @@ async def rated_matches(rows, level):
             total = right + (item.get("wrong_count") or 0) + (item.get("skip_count") or 0)
             if total >= 2:
                 stats[item["quiz_id"],str(item["local_id"])] = right*100/total
+    return stats
+
+
+async def rated_matches(rows, level):
+    stats = await peer_accuracy(row[2] for row in rows)
     matched, unrated = [], 0
     for row in rows:
         acc = stats.get((row[2],str(row[4])))
@@ -342,6 +347,8 @@ async def select(index, user, bp, sec, finder, norm, attempted, mistakes, seen, 
         access,pkgs = policies[tid,name]
         title = e["title"] if e else meta["title"]
         src = dict(id=tid,section=name,pack=pack,meta=meta,access=access,packages=pkgs)
+        if chat or getattr(finder, "scan", False):
+            src["localId"] = str(lid)
         q = dict(quid=uid,quiz_id=tid,subject=subject,topic=topic,matchType=kind,hasDiagram=bool(diagram),
                  sourceTitle=title,sourceExam=exam,sourceYear=yr,repeatCount=counts[key],
                  correct_score=bp.correctScore,negative_score=bp.negativeScore)

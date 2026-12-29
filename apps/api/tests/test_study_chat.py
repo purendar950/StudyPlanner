@@ -392,3 +392,67 @@ async def test_mistake_review_needs_earned_answer_and_uses_correction(library,mo
     assert first["selected"]=="A" and first["choice"]=="E" and first["answer"]=="Corrected"
     record["resolved"]=True
     assert (await chat.chat(turn,Response(),library))["cards"]==[]
+
+
+@pytest.mark.anyio
+async def test_transcribed_question_stays_out_of_manifest(library):
+    import hashlib
+    path, _ = bank_search.snapshot()
+    digest = hashlib.sha256(b"successive discount # % # %").hexdigest()[:24]
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE questions SET pattern=? WHERE uid!='2'", (digest,))
+    turn = Turn(intent="scan", message="Successive discount 2025% 13%")
+    preview = await chat.chat(turn, Response(), library)
+    assert preview["available"] == 3 and preview["scanMode"] == "pattern"
+    assert preview["draft"]["year"] == "" and "2025% 13%" not in json.dumps(preview)
+    assert "hidden" not in json.dumps(preview)
+    search = Turn(intent="scan", message="successive discount", scanMode="similar")
+    assert (await chat.chat(search, Response(), library))["available"] >= 3
+    library.active_pkgs = {"rrb"}
+    assert (await chat.chat(turn, Response(), library))["manifest"] is None
+    builder.db.select.return_value = ([{"resume_state":{"runMode":"cbt"}}], None)
+    with pytest.raises(HTTPException) as exc:
+        await chat.chat(turn, Response(), library)
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_practice_pool_and_check_keep_engine_access_controls(library, monkeypatch):
+    from app.routers import quizzes
+    preview = await chat.chat(Turn(intent="quiz", message="5 discount questions"), Response(), library)
+    saved = await builder.save_custom_mock(builder.SaveCustomMockReq(title="Practice", manifest=preview["manifest"]), library)
+    manifest = builder.db.insert.await_args.args[1]["manifest"]
+    async def select(table, **kwargs):
+        if table=="custom_mocks":
+            assert kwargs["filters"]["user_id"]=="eq.student"
+            return [{"manifest":manifest}],None
+        if table=="question_stats":
+            return [{"quiz_id":"BANK-ssc-topic-discount","local_id":"0","correct_count":2,"wrong_count":6}],None
+        return [],None
+    monkeypatch.setattr(builder.db, "select", select)
+    monkeypatch.setattr(quizzes, "load_overrides", overrides.load_overrides)
+    monkeypatch.setattr(quizzes, "enforce_rate_limit", AsyncMock())
+    lock = AsyncMock()
+    monkeypatch.setattr(quizzes, "mark_key_ttl", lock)
+    response = Response()
+    items = (await chat.practice_pool(saved["id"], response, library))["questions"]
+    assert len(items)==4 and response.headers["Cache-Control"]=="private, no-store"
+    assert all("answer" not in q and "solution_text" not in q for q in items)
+    question = next(q for q in items if q["quid"]=="0")
+    assert question["level"] == 3
+    req = quizzes.CheckQuestionReq(lid=question["id"],quid="0",runMode="practice_notimer")
+    checked = await chat.practice_check(saved["id"], req, Response(), library)
+    assert checked["answer"]=="5"
+    lock.assert_awaited()
+    req.quid="invalid"
+    with pytest.raises(HTTPException) as exc:
+        await chat.practice_check(saved["id"],req,Response(),library)
+    assert exc.value.status_code==404
+    library.active_pkgs={"rrb"}
+    with pytest.raises(HTTPException) as exc:
+        await chat.practice_pool(saved["id"],Response(),library)
+    assert exc.value.status_code==402
+    monkeypatch.setattr(chat.material_search,"can_read_materials",AsyncMock(return_value=False))
+    with pytest.raises(HTTPException) as exc:
+        await chat.practice_check(saved["id"],req,Response(),library)
+    assert exc.value.status_code==403

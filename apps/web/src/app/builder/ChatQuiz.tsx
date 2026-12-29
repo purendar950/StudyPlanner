@@ -9,7 +9,7 @@ export type Draft = {
 };
 export type Preview = {
   kind: "quiz"; draft: Draft; available: number; questions: { text: string; source: string; image?:string; repeatCount?:number; diagram?:boolean }[];
-  concepts?:string[]; matchedTopic?:string; level?:string; unrated?:number;
+  scanMode?:"pattern"|"similar"; concepts?:string[]; matchedTopic?:string; level?:string; unrated?:number;
   manifest: { meta: { title: string } } | null; correct: number; penalty: number; seconds: number;
   coverage: { papers: number; catalog: number };
 };
@@ -18,6 +18,10 @@ const examName = (id: string) => ({ntpcg:"NTPC Graduate","ntpc-ug":"NTPC UG",rai
 export function quizReply(result: Preview) {
   const n = result.questions.length;
   const d = result.draft;
+  if(result.scanMode){
+    const match=result.scanMode==="pattern"?"same wording pattern":"related keywords";
+    return n?n+" indexed questions with the "+match+". Check the preview before starting.":"No match for the "+match+". Check the text or try related keywords.";
+  }
   const scope = [[d.exam,...d.exams||[]].filter(Boolean).map(examName).join(" + "),[d.year,...d.years||[]].filter(Boolean).join(", "),
     d.tier && "Tier "+d.tier,d.library,d.anchor && "Similar pattern",d.unique && "Unique patterns",d.repeated && "Most repeated",
     d.diagram && "Diagrams",result.level && result.level!=="all" && result.level,d.subject!=="ALL" && d.subject,result.matchedTopic || d.topic,d.skip && "excluding attempted questions"].filter(Boolean).join(" · ");
@@ -28,10 +32,10 @@ export function quizReply(result: Preview) {
 type Props = {
   quiz: Preview; busy: boolean; iface: TestInterfaceMode; setIface: (v: TestInterfaceMode) => void;
   run: TestRunMode; setRun: (v: TestRunMode) => void;
-  save:()=>void; saved:boolean; expand:()=>void; start: () => void; remove: () => void; edit: (v: string) => void;
+  reviewing:boolean; tracking:boolean; practice:()=>void; adjustScan:()=>void; save:()=>void; saved:boolean; expand:()=>void; start: () => void; remove: () => void; edit: (v: string) => void;
 };
 
-export function ChatQuiz({save,saved,expand,quiz, busy, iface, setIface, run, setRun, start, remove, edit}: Props) {
+export function ChatQuiz({reviewing,tracking,practice,adjustScan,save,saved,expand,quiz, busy, iface, setIface, run, setRun, start, remove, edit}: Props) {
   const n = quiz.questions.length;
   return <div className="ask-quiz" role="group" aria-label="Quiz preview">
     <div className="ask-quiz-line">
@@ -62,11 +66,14 @@ export function ChatQuiz({save,saved,expand,quiz, busy, iface, setIface, run, se
       </details>
       <button disabled={busy || !quiz.manifest} className="ask-start" onClick={start}><Play size={15}/>Start {n} {n===1?"question":"questions"}</button>
     </>}
+    {n>0 && <small>Adaptive practice saves the quiz and checks one answer at a time. {tracking?"Topic scores and review dates stay on this device.":"Coach memory is paused."}</small>}
     <div className="ask-suggestions">
+      {n>0 && <button disabled={busy || !quiz.manifest} onClick={practice}>{saved?"Adaptive practice":"Save & practise adaptively"}</button>}
+      {quiz.scanMode && <button disabled={busy} onClick={adjustScan}>Edit scanned question</button>}
       {n>0 && <button disabled={busy || saved || !quiz.manifest} onClick={save}>{saved?"Quiz saved":"Save quiz"}</button>}
-      {quiz.draft.topic && !quiz.draft.anchor && !quiz.draft.library && !quiz.concepts?.length && <button disabled={busy} onClick={expand}>Find related by meaning</button>}
+      {!reviewing && !quiz.scanMode && quiz.draft.topic && !quiz.draft.anchor && !quiz.draft.library && !quiz.concepts?.length && <button disabled={busy} onClick={expand}>Find related by meaning</button>}
       {quiz.level && quiz.level!=="all" && <button disabled={busy} onClick={()=>edit("All levels")}>All levels</button>}
-      {[...(n && quiz.draft.count !== 5 ? ["Make it 5"] : []), ...(n && quiz.draft.minutes !== 8 ? ["8 minutes"] : []),
+      {!reviewing && !quiz.scanMode && [...(n && quiz.draft.count !== 5 ? ["Make it 5"] : []), ...(n && quiz.draft.minutes !== 8 ? ["8 minutes"] : []),
         quiz.draft.skip?"Include attempted":"Skip attempted", ...(quiz.draft.year ? ["All years"] : [])].map(s=>
           <button type="button" key={s} disabled={busy} onClick={()=>edit(s)}>{s}</button>)}
     </div>
