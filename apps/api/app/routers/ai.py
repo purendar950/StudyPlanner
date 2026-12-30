@@ -750,6 +750,11 @@ async def save_user_ai_config(body: AiConfigPayload, user: AuthUser = Depends(re
     return {"ok": True, "config": ai_vault.public_config(clean_cfg), "updatedAt": now_iso}
 
 
+def _has_content(value: Any) -> bool:
+    parts = (value.get("en"), value.get("hi")) if isinstance(value, dict) else (value,)
+    return any(str(part).strip() for part in parts if part is not None)
+
+
 @router.get("/related-pyqs")
 async def get_related_pyqs(
     quiz_id: str = Query(default=""),
@@ -861,12 +866,7 @@ async def get_related_pyqs(
         key = str(body.get("answer") or "").strip()
         if key not in ("1", "2", "3", "4", "5"):
             continue
-        def populated(field):
-            value = body.get(field)
-            parts = (value.get("en"), value.get("hi")) if isinstance(value, dict) else (value,)
-            return any(str(part).strip() for part in parts if part is not None)
-
-        if not (populated("option_" + key) or populated("option_image_" + key)):
+        if not (_has_content(body.get("option_" + key)) or _has_content(body.get("option_image_" + key))):
             continue
         items.append({
             **{k: q.get(k) for k in ("quid", "topic", "subject", "sourceTitle", "sourceExam", "sourceYear")},
