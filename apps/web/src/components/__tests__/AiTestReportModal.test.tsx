@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => null }));
+vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => ({ id:"coach-student" }) }));
 vi.mock("@/lib/api", () => ({ apiJson: vi.fn(), apiFetch: vi.fn() }));
 
 const callAiChat = vi.fn();
@@ -68,7 +68,7 @@ describe("AiTestReportModal", () => {
     const { unmount } = renderModal();
     unmount();
     renderModal();
-    const hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    const hist = JSON.parse(localStorage.getItem(HISTORY_KEY+":coach-student") || "[]");
     expect(hist).toHaveLength(1);
     expect(hist[0].id).toBe("2934902#1");
 
@@ -76,7 +76,7 @@ describe("AiTestReportModal", () => {
     fireEvent.change(screen.getByLabelText("Target score"), { target: { value: "120" } });
     fireEvent.click(screen.getByRole("button", { name: "Save target" }));
     expect(screen.getByText(/Need \+/)).toBeTruthy();
-    expect(Object.values(JSON.parse(localStorage.getItem(TARGET_KEY) || "{}"))).toEqual([120]);
+    expect(Object.values(JSON.parse(localStorage.getItem(TARGET_KEY+":coach-student") || "{}"))).toEqual([120]);
   });
 
   it("switches tabs: weak topics, plan", () => {
@@ -106,7 +106,7 @@ describe("AiTestReportModal", () => {
     await waitFor(() => expect(screen.getByText(/mistakes diagnosed/)).toBeTruthy());
     expect(callAiChat).toHaveBeenCalled();
     expect(screen.getAllByText(/concepts? to fix/).length).toBe(1);
-    expect(Object.keys(JSON.parse(localStorage.getItem(NOTES_KEY) || "{}")).length).toBeGreaterThan(0);
+    expect(Object.keys(JSON.parse(localStorage.getItem(NOTES_KEY+":coach-student") || "{}")).length).toBeGreaterThan(0);
   });
 
   it("sends coach prompts with the full digest as system context", async () => {

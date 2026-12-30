@@ -20,6 +20,7 @@ export interface QuizQuestion {
   option_image_2?: string;
   option_image_3?: string;
   option_image_4?: string;
+  option_image_5?: string | LangText;
   answer: string;
   solution_text: LangText;
   solution_image?: string | LangText;

@@ -106,6 +106,16 @@ class AiChatRequest(BaseModel):
     max_tokens: int = 1200
 
 
+def _chat_payload(req: AiChatRequest, model: str) -> dict[str, Any]:
+    payload = {"model": model, "messages": [{"role": m.role, "content": m.content} for m in req.messages]}
+    budget = min(4000, max(200, req.max_tokens))
+    if re.match(r"^(?:o[134]|gpt-5)(?:[.:-]|$)", model.lower().split("/")[-1]):
+        payload["max_completion_tokens"] = max(3000, budget)
+    else:
+        payload.update(temperature=max(0.0, min(1.2, req.temperature)), max_tokens=budget)
+    return payload
+
+
 class AiModelsRequest(BaseModel):
     baseUrl: str
     apiKey: str = ""
@@ -418,13 +428,8 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
         base_headers["HTTP-Referer"] = "https://study-planner-sepia.vercel.app"
         base_headers["X-Title"] = "StudyPlanner AI Tutor"
 
-    payload = {
-        "model": model,
-        "messages": [{"role": m.role, "content": m.content} for m in req.messages],
-        "temperature": max(0.0, min(1.2, req.temperature)),
-        "max_tokens": min(4000, max(200, req.max_tokens)),
-        "stream": True,
-    }
+    payload = _chat_payload(req, model)
+    payload["stream"] = True
 
     last_err = "AI stream failed"
     client = await db.get_client()
@@ -439,7 +444,7 @@ async def stream_ai_chat_events(req: AiChatRequest, user: AuthUser) -> AsyncIter
         pin_endpoint, pin_headers, pin_ext = _pin_public_https_url(endpoint) if pin_dns else (endpoint, {}, {})
         headers.update(pin_headers)
         try:
-            async with client.stream("POST", pin_endpoint, headers=headers, json=payload, timeout=55.0, follow_redirects=False, extensions=pin_ext) as res:
+            async with client.stream("POST", pin_endpoint, headers=headers, json=payload, timeout=85.0, follow_redirects=False, extensions=pin_ext) as res:
                 if res.status_code >= 400:
                     last_err = f"{prov_label} returned HTTP {res.status_code}."
                     continue
@@ -524,12 +529,7 @@ async def _ai_chat_impl(req: AiChatRequest):
         base_headers["HTTP-Referer"] = "https://study-planner-sepia.vercel.app"
         base_headers["X-Title"] = "StudyPlanner AI Tutor"
 
-    payload = {
-        "model": model,
-        "messages": [{"role": m.role, "content": m.content} for m in req.messages],
-        "temperature": max(0.0, min(1.2, req.temperature)),
-        "max_tokens": min(4000, max(200, req.max_tokens)),
-    }
+    payload = _chat_payload(req, model)
 
     client = await db.get_client()
     last_exc: HTTPException | None = None
@@ -774,7 +774,6 @@ async def get_related_pyqs(
     )
 
     clean_quiz = "".join(c for c in quiz_id if c.isalnum() or c in ("-", "_"))
-    pack_candidates: list[str] = []
     manifest: dict[str, Any] | None = None
     clean_base_id = clean_quiz
     is_paid_pkg_user = user.role in ("admin", "owner")
@@ -786,7 +785,6 @@ async def get_related_pyqs(
     if clean_quiz:
         clean_base_id, resolved_sec, _, manifest = await _load_manifest_checked(clean_quiz, user)
         eff_qid = f"{clean_base_id}-{resolved_sec.replace(' ', '').lower()}" if resolved_sec else clean_base_id
-        pack_candidates.extend((manifest.get("pack_keys") or [])[:4])
         meta = manifest.get("meta") or {}
         req_pkgs = _normalize_pkg_list(meta.get("pkg")) or [infer_pkg_for_filename(clean_base_id)]
         if not is_paid_pkg_user:
@@ -804,8 +802,7 @@ async def get_related_pyqs(
             if eff_qid in access.practice_quiz_ids or clean_base_id in access.practice_quiz_ids:
                 await apply_practice_locks(user, {eff_qid, clean_base_id})
     else:
-        # No quiz context: pick the board from the explicit ?board= param, else
-        # from the user's passes (an RRB-only pass holder browses RRB packs).
+        # Synthetic practice sets have no paper manifest.
         board_norm = board.strip().lower() if isinstance(board, str) else ""
         if board_norm in ("rrb", "railway"):
             prefix = "rrb"
@@ -822,41 +819,64 @@ async def get_related_pyqs(
                 status_code=402,
                 detail="Pro Pass or an active quiz attempt is required to browse PYQs.",
             )
-        pack_candidates = [f"packs/{prefix}-qb-001.json", f"packs/{prefix}-qb-002.json"]
 
-    want_topic = topic.strip().lower()
-    want_subj = subject.strip().lower()
-    matches: list[dict] = []
-    fallback_subj: list[dict] = []
-    restrict_to_revealed = not (access.full or is_paid_pkg_user)
+    from app.routers import builder
+    from app.services import bank_search, material_search, overrides
 
-    for pk in pack_candidates:
-        try:
-            pack = await b2_storage.get_json("private", pk)
-        except Exception:
+    if not await material_search.can_read_materials(user):
+        raise HTTPException(403, "Related questions are unavailable during a timed test.")
+    query = topic.strip()[:160]
+    if len(query) < 2 or query.casefold() in {"general", "mixed", "other", "unknown", "miscellaneous"}:
+        return {"items": []}
+
+    index = await bank_search.open_index(await builder._get_catalog_index(), user)
+    section = builder.BlueprintSection(subject=builder._norm_subject(subject) if subject.strip() else "ALL")
+    bp = builder.QuizBlueprint(sections=[section], shuffle=False)
+    finder = builder.FindQuestionsReq(query=query, globalSearch=True, strictTopic=True, pageSize=limit * 2)
+
+    def answerable(tid, uid):
+        return access.full or uid in revealed_quids or (tid.startswith("BANK-") and user.is_paid)
+
+    # select also checks source package and section rights. Never trust URLs supplied by a client.
+    seen = blocked_quids | {exclude}
+    used = await asyncio.to_thread(bank_search.question_fingerprints, index[0], exclude) if exclude else set()
+    picked, _ = await bank_search.select(index, user, bp, section, finder, builder._norm_subject,
+                                         set(), set(), seen, used, answerable=answerable)
+    if not picked:
+        return {"items": []}
+    patches = await overrides.load_overrides()
+    keys = list(dict.fromkeys(src["pack"] for _, src, _ in picked))[:limit]
+    packs = await asyncio.gather(*(b2_storage.get_json("private", key, ttl=builder.BUILDER_B2_TTL_SEC)
+                                   for key in keys))
+    bodies = dict(zip(keys, packs))
+    items = []
+    for q, src, _ in picked:
+        uid = q["quid"]
+        if uid in seen or not answerable(src["id"], uid):
             continue
-        if not isinstance(pack, dict):
+        raw = bodies.get(src["pack"], {}).get(uid)
+        if not raw:
             continue
-        for qid, body in pack.items():
-            if qid == exclude or qid in blocked_quids or not isinstance(body, dict):
-                continue
-            if restrict_to_revealed and qid not in revealed_quids:
-                continue
-            q_tp = str(body.get("topic") or "").strip().lower()
-            q_sb = str(body.get("subject") or "").strip().lower()
-            item = {
-                "quid": qid,
-                "topic": body.get("topic") or topic,
-                "subject": body.get("subject") or subject,
-                "answer": str(body.get("answer") or "1"),
-                **{f: _fill_lang(body.get(f)) for f in LANG_FIELDS},
-                **{f: body.get(f, "") for f in STR_FIELDS},
-            }
-            if want_topic and (want_topic in q_tp or q_tp in want_topic):
-                matches.append(item)
-                if len(matches) >= limit:
-                    return {"items": matches[:limit]}
-            elif want_subj and (want_subj in q_sb or q_sb in want_subj) and len(fallback_subj) < limit:
-                fallback_subj.append(item)
+        body = {**raw, **(patches.get(uid, {}).get("patch") or {})}
+        key = str(body.get("answer") or "").strip()
+        if key not in ("1", "2", "3", "4", "5"):
+            continue
+        def populated(field):
+            value = body.get(field)
+            parts = (value.get("en"), value.get("hi")) if isinstance(value, dict) else (value,)
+            return any(str(part).strip() for part in parts if part is not None)
 
-    return {"items": (matches + fallback_subj)[:limit]}
+        if not (populated("option_" + key) or populated("option_image_" + key)):
+            continue
+        items.append({
+            **{k: q.get(k) for k in ("quid", "topic", "subject", "sourceTitle", "sourceExam", "sourceYear")},
+            "answer": key,
+            **{f: _fill_lang(body.get(f)) for f in LANG_FIELDS},
+            **{f: body.get(f, "") for f in STR_FIELDS if f != "solution_video"},
+        })
+        seen.add(uid)
+        if len(items) >= limit:
+            break
+    if any(item["quid"] in access.practice_quids - access.earned_quids for item in items):
+        await apply_practice_locks(user, access.practice_quiz_ids)
+    return {"items": items}

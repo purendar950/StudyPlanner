@@ -4,7 +4,7 @@ import { apiFetch, apiJson } from "./api";
 import { readAiStream, type ChatStream } from "./ai-stream";
 import { getLocalProfile } from "./supabase";
 import type { LangText, QuizQuestion, TestRunMode } from "./types";
-import { pickLang } from "@/components/MathText";
+import { pickImg, pickLang } from "@/components/MathText";
 
 export interface AiProviderEntry {
   id: string;
@@ -747,6 +747,15 @@ function markKeyCooldown(endpoint: string, key: string, status?: number): void {
   keyCooldownUntil.set(`${endpoint}::${key}`, Date.now() + ms);
 }
 
+export function modelCapabilities(model: string) {
+  const id = model.toLowerCase().split("/").pop() || "";
+  return {
+    reasoning: /^(?:o[134]|gpt-5)(?:[.:-]|$)/.test(id),
+    vision: /^(?:gpt-4o|gpt-4\.1|gpt-5|o3|o4-mini|gemini-|claude-(?:3|sonnet|opus|haiku)|pixtral)|vision|[-_]vl\b/.test(id)
+      && !/^(?:o3-mini|gpt-4o-mini-tts)|audio|transcribe|embedding|codex/.test(id),
+  };
+}
+
 async function singleCustomChatCall(
   prov: AiProviderEntry,
   modelId: string,
@@ -758,11 +767,13 @@ async function singleCustomChatCall(
   const useKey = opts?.overrideKey !== undefined ? opts.overrideKey : prov.apiKey;
   const effBase = resolveProviderBaseForAccount(prov.baseUrl, opts?.overrideAccountId);
   const effAccountIds = opts?.overrideAccountId ? [opts.overrideAccountId] : prov.accountIds || [];
+  const reasoning = modelCapabilities(modelId).reasoning;
   const payload = {
     model: modelId,
     messages: messages.map(wireMessage),
-    temperature: opts?.temperature ?? 0.45,
-    max_tokens: opts?.max_tokens ?? 1200,
+    ...(reasoning
+      ? {max_completion_tokens: Math.max(opts?.max_tokens ?? 0, 3000)}
+      : {temperature: opts?.temperature ?? 0.45, max_tokens: opts?.max_tokens ?? 1200}),
   };
   const stream = opts?.stream;
   const signal = stream?.signal ?? opts?.signal;
@@ -914,7 +925,7 @@ async function runCustomProvider(
     if (clean && !tryModels.includes(clean)) tryModels.push(clean);
   };
   pushM(prov.model);
-  prov.workingModels?.forEach(pushM);
+  if (!messages.some(m => m.image)) prov.workingModels?.forEach(pushM);
   if (!tryModels.length) pushM("gpt-4o-mini");
 
   const pairs = providerKeyAccountPairs(prov);
@@ -1047,9 +1058,10 @@ export function stripHtmlPlain(html: string): string {
     .trim();
 }
 
-export function detectSubjectKind(q: QuizQuestion): "math" | "reasoning" | "english" | "gk" {
+export function detectSubjectKind(q: QuizQuestion): "math" | "reasoning" | "english" | "science" | "gk" {
   const s = `${q.subject || ""} ${q.topic || ""}`.toLowerCase();
-  if (/math|quant|arith|algebra|geom|trig|percent|profit|ratio|si|ci|mensuration|number system/.test(s)) return "math";
+  if (/\b(?:science|physics|chemistry|biology|botany|zoology)\b|विज्ञान|भौतिक|रसायन/.test(s)) return "science";
+  if (/math|quant|arith|algebra|geom|trig|percent|profit|discount|\bratios?\b|\b(?:si|ci)\b|interest|गणित|mensuration|number system/.test(s)) return "math";
   if (/reason|series|analogy|coding|syllog|blood|dice|puzzle|venn/.test(s)) return "reasoning";
   if (/english|synonym|antonym|idiom|grammar|vocab|cloz|spelling|voice|narration|error/.test(s)) return "english";
   return "gk";
@@ -1067,19 +1079,23 @@ export function buildQuestionDigest(
   externalPrompt: string;
 } {
   const stem = stripHtmlPlain(pickLang(q.question, lang));
-  const opts = (["1", "2", "3", "4"] as const).map((k, i) => {
-    const label = ["A", "B", "C", "D"][i];
-    const txt = stripHtmlPlain(pickLang(q[`option_${k}` as keyof QuizQuestion] as LangText, lang));
-    return `${label}) ${txt}`;
+  const options = ["1", "2", "3", "4", "5"].map((k, index) => {
+    const html = pickLang(q[`option_${k}` as keyof QuizQuestion] as LangText, lang);
+    const txt = stripHtmlPlain(html) || (/<(?:img|svg)\b/i.test(html) ? "[diagram]" : "");
+    const image = pickImg(q[`option_image_${k}` as keyof QuizQuestion] as LangText, lang);
+    return txt || image ? `${"ABCDE"[index]}) ${txt || "[diagram]"}` : "";
   });
-  const ansIdx = Math.max(0, Math.min(3, Number(q.answer || 1) - 1));
-  const ansLabel = ["A", "B", "C", "D"][ansIdx];
-  const ansText = stripHtmlPlain(pickLang(q[`option_${ansIdx + 1}` as keyof QuizQuestion] as LangText, lang));
-  const existingSol = stripHtmlPlain(pickLang(q.solution_text, lang)).slice(0, 450);
+  const opts = options.filter(Boolean);
+  const key = String(q.answer ?? "").trim();
+  const answer = /^[1-5]$/.test(key) ? options[Number(key)-1] : "";
+  const ansLine = answer ? "Option " + answer : "Official answer unavailable";
+  const existingSol = stripHtmlPlain(pickLang(q.solution_text, lang)).slice(0, 2400);
 
   const subKind = detectSubjectKind(q);
   const subjectRule =
-    subKind === "math"
+    subKind === "science"
+      ? "Explain the scientific principle, relevant units and application. Include a formula only if applicable."
+      : subKind === "math"
       ? "When writing equations or fractions, wrap LaTeX math cleanly inside \\(...\\) so MathJax renders it nicely. Always include both the formal formula and a 10-second exam shortcut (ratio, option check, unit digit, or approximation)."
       : subKind === "reasoning"
         ? "Show the exact pattern rule step-by-step (letter positions, difference gaps, or visual rule) and how to spot it in under 10 seconds."
@@ -1088,25 +1104,25 @@ export function buildQuestionDigest(
           : "Cite exact SSC/RRB exam facts, dates, Articles, or related NCERT/Lucent points cleanly in bullet points.";
 
   const systemPrompt = includeAnswer
-    ? `You are an elite SSC & Railway exam mentor. ${subjectRule} Format cleanly with short headings (**bold** headers) and crisp bullets. Never ramble.`
-    : `You are an SSC & Railway exam coach helping a student during a LIVE timed CBT test. CRITICAL RULE: DO NOT name, hint at, or reveal which option (A, B, C, or D) is correct. Only teach the underlying concept or formula so the student can solve it themselves.`;
+    ? `You are an elite SSC & Railway exam mentor. ${subjectRule} Format cleanly with short headings (**bold** headers) and crisp bullets. Never invent a past exam question or attribution. Use the official key when available. Flag inconsistencies and do not claim a verified answer if the key is missing.`
+    : `You are an SSC & Railway exam coach helping a student during a LIVE timed CBT test. CRITICAL RULE: DO NOT name, hint at, or reveal which option (A, B, C, D, or E) is correct. Only teach the underlying concept or formula so the student can solve it themselves.`;
 
   const ctxBlock = [
     `Topic: ${q.subject || "General"} · ${q.topic || "PYQ"}`,
     `Question: ${stem}`,
     `Options:\n${opts.join("\n")}`,
-    includeAnswer ? `Correct Answer: Option ${ansLabel} (${ansText})` : `Live CBT Mode: Answer Hidden`,
+    includeAnswer ? (answer ? "Correct Answer: " + ansLine : ansLine) : `Live CBT Mode: Answer Hidden`,
     includeAnswer && existingSol ? `Reference Solution: ${existingSol}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
 
-  const externalPrompt = `${ctxBlock}\n\nPlease explain this clearly with shortcuts, why the other 3 options are wrong, and 3 quick exam facts.`;
+  const externalPrompt = !includeAnswer ? "" : `${ctxBlock}\n\nPlease explain this clearly with shortcuts, why the other options are wrong, and 3 quick exam facts.`;
 
   return {
     stem,
     optionsText: opts.join("\n"),
-    ansLine: `Option ${ansLabel}: ${ansText}`,
+    ansLine: includeAnswer ? ansLine : "",
     systemPrompt: `${systemPrompt}\n\nQUESTION CONTEXT:\n${ctxBlock}`,
     externalPrompt,
   };
@@ -1123,7 +1139,7 @@ export function buildSmartQuestionPills(
         id: "hint",
         label: "💡 Concept Hint (No Answer)",
         prompt:
-          "Explain ONLY the starting formula, concept, or background fact needed to solve this question. Strictly DO NOT hint at or reveal the final numerical answer or correct option A/B/C/D.",
+          "Explain ONLY the starting formula, concept, or background fact needed to solve this question. Strictly DO NOT hint at or reveal the final numerical answer or correct option A/B/C/D/E.",
       },
     ];
     if (mode === "practice" || mode === "practice_notimer") {
@@ -1163,14 +1179,14 @@ export function buildSmartQuestionPills(
       id: "related",
       label: "❓ 3 Related PYQs",
       prompt:
-        "Create 3 high-probability SSC/RRB practice questions from this exact same concept (mix difficulty) with concise 1-line answers hidden cleanly at the bottom under **Answers**.",
+        "Find up to 3 related questions in the StudyPlanner question bank.",
       kind: "related_pyqs",
     },
     {
       id: "why_wrong",
       label: "🆚 Why Others Wrong?",
       prompt:
-        "Do an **Option-by-Option Teardown** for all 4 options (A, B, C, D):\n- Explain why the correct option is right.\n- For **each** of the 3 wrong options, explain specifically why the examiner included it as a distractor AND what correct concept/value/fact it actually belongs to (turning 1 question into 4 revision notes).",
+        "Do an **Option-by-Option Teardown** for all available options:\n- Explain why the correct option is right.\n- For **each** of the wrong options, explain specifically why the examiner included it as a distractor AND what correct concept/value/fact it actually belongs to (turning 1 question into 4 revision notes).",
     },
     {
       id: "hindi",

@@ -74,17 +74,18 @@ export function teacherMessages(
 }
 
 export async function callSelectedModel(model: ReturnType<typeof selectedModel>, owner: string, messages: ChatMsg[],
-  signal: AbortSignal, onDelta: (text: string) => void) {
+  signal: AbortSignal, onDelta: (text: string) => void, timeoutMs = 45000) {
   function checkSelection() {
     if (signal.aborted || !owner || getLocalProfile()?.id !== owner || selectedModel().key !== model.key) {
       throw new Error("Your account or AI selection changed. Please send your message again.");
     }
   }
   checkSelection();
+  signal.throwIfAborted();
   const controller = new AbortController();
   const stop = () => controller.abort();
   signal.addEventListener("abort",stop);
-  const timer = setTimeout(stop, 45000);
+  const timer = setTimeout(stop, timeoutMs);
   try {
     const answer = await Promise.race([
       callAiChat(messages, model.provider, {

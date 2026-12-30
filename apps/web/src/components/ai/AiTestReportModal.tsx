@@ -1,14 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Brain, CalendarCheck, Gauge, MessageCircle, Send, Settings2, Sparkles, Target, X } from "lucide-react";
+import { Brain, CalendarCheck, Gauge, MessageCircle, Settings2, Sparkles, Target, X } from "lucide-react";
 import {
   callAiChat,
-  formatAiMarkdown,
   getActiveProvider,
   getActiveProviderShortLabel,
   loadAiConfig,
-  type ChatMsg,
 } from "@/lib/ai-client";
 import {
   buildActionPlan,
@@ -20,7 +18,6 @@ import {
   CONCEPT_SYSTEM_PROMPT,
   examFamily,
   groupConcepts,
-  loadHistory,
   loadNotes,
   loadTarget,
   noteKey,
@@ -40,7 +37,7 @@ import {
 } from "@/lib/ai-diagnosis";
 import type { AnalyzedQuestion, TestAnalysisResult } from "@/lib/analysis";
 import type { RankSummary } from "@/lib/types";
-import { MathText } from "@/components/MathText";
+import { TutorComposer, TutorMessages, useTutorChat, useTutorOwner } from "./TutorConversation";
 import { AiSettingsModal } from "./AiSettingsModal";
 import { VerdictTab } from "./diagnosis/VerdictTab";
 import { TopicsTab } from "./diagnosis/TopicsTab";
@@ -66,19 +63,7 @@ export function activeModelLabel(): string {
   return getActiveProviderShortLabel(cfg);
 }
 
-export function AiTestReportModal({
-  open,
-  onClose,
-  quizTitle,
-  quizId,
-  examKey,
-  runKey,
-  submittedAt,
-  analysis,
-  score,
-  maxScore,
-  rankData,
-}: {
+type ReportProps = {
   open: boolean;
   onClose: () => void;
   quizTitle: string;
@@ -90,11 +75,22 @@ export function AiTestReportModal({
   score: number;
   maxScore: number;
   rankData?: RankSummary | null;
-}) {
+};
+
+export function AiTestReportModal(props: ReportProps) {
+  const owner = useTutorOwner(props.open, props.onClose);
+  if (!props.open || owner === null) return null;
+  return <ReportSession {...props} owner={owner} key={JSON.stringify([owner,props.quizId,props.runKey])}/>;
+}
+
+function ReportSession({owner,open,onClose,quizTitle,quizId,examKey,runKey,submittedAt,analysis,score,maxScore,rankData}:
+  ReportProps & {owner:string}) {
   const [tab, setTab] = useState<Tab>("verdict");
-  const [messages, setMessages] = useState<ChatMsg[]>([]);
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [diagnosing, setBusy] = useState(false);
+  const storage = useMemo(()=>({
+    getItem:(key:string)=>owner ? localStorage.getItem(key+":"+owner) : null,
+    setItem:(key:string,value:string)=>{ if (owner) localStorage.setItem(key+":"+owner,value); },
+  }),[owner]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [modelLabel, setModelLabel] = useState("");
   const family = useMemo(() => examFamily(quizTitle, examKey), [quizTitle, examKey]);
@@ -119,8 +115,8 @@ export function AiTestReportModal({
   // Load per-device state and record this attempt in the cross-mock history.
   useEffect(() => {
     if (!open) return;
-    setTarget(loadTarget(family));
-    setNotes(loadNotes());
+    setTarget(loadTarget(family, storage));
+    setNotes(loadNotes(storage));
     const base = buildVerdict(analysis, { score, maxScore });
     const entry = summarizeAttempt({
       analysis,
@@ -131,8 +127,8 @@ export function AiTestReportModal({
       family,
       date: submittedAt || Date.now(),
     });
-    setHistory(saveHistoryEntry(entry));
-  }, [open, analysis, score, maxScore, quizId, runKey, quizTitle, family, submittedAt]);
+    setHistory(saveHistoryEntry(entry, storage));
+  }, [open, analysis, score, maxScore, quizId, runKey, quizTitle, family, submittedAt, storage]);
 
   useEffect(() => {
     const sync = () => setModelLabel(activeModelLabel());
@@ -149,10 +145,6 @@ export function AiTestReportModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose, settingsOpen]);
-
-  useEffect(() => {
-    if (tab === "coach" && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-  }, [messages, busy, tab]);
 
   const goTab = useCallback((t: Tab) => {
     setTab(t);
@@ -176,38 +168,27 @@ export function AiTestReportModal({
   );
 
   const saveTargetValue = (v: number | null) => {
-    saveTarget(family, v);
+    saveTarget(family, v, storage);
     setTarget(v);
   };
 
-  const sendPrompt = async (promptText: string, displayLabel?: string) => {
-    if (!promptText.trim() || busy) return;
-    const userMsg: ChatMsg = { role: "user", content: promptText.trim(), display: displayLabel || promptText.trim() };
-    const next = [...messages, userMsg];
+  const chat = useTutorChat({owner,id:"coach:"+currentId,system:COACH_SYSTEM_PREFIX+digest,language:"Auto"});
+  const busy = diagnosing || chat.busy;
+  useEffect(() => {
+    if (tab==="coach" && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+  }, [chat.turns, chat.partial, busy, tab]);
+
+  const sendPrompt = async (prompt: string, label?: string) => {
+    if (busy) return;
     setTab("coach");
-    setMessages(next);
-    setInput("");
-    setBusy(true);
-    try {
-      const res = await callAiChat([
-        { role: "system", content: COACH_SYSTEM_PREFIX + digest },
-        ...next.map((m) => ({ role: m.role, content: m.content })),
-      ]);
-      setModelLabel(activeModelLabel());
-      setMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "AI request failed";
-      setMessages((prev) => [...prev, { role: "assistant", content: `⚠️ **Error:** ${msg}\n\nTip: switch provider or model in AI settings (⚙).` }]);
-    } finally {
-      setBusy(false);
-    }
+    await chat.send(prompt,label);
   };
 
   const runConcepts = async (qs: AnalyzedQuestion[]) => {
     if (busy || !qs.length) return;
     setBusy(true);
     setRunError("");
-    let all = { ...loadNotes(), ...notes };
+    let all = { ...loadNotes(storage), ...notes };
     try {
       for (let i = 0; i < qs.length; i += BATCH) {
         const batch = qs.slice(i, i + BATCH);
@@ -225,7 +206,7 @@ export function AiTestReportModal({
           all = { ...all, [noteKey(q)]: { ...note, topic: q.topic } };
         }
         setNotes(all);
-        saveNotes(all);
+        saveNotes(all, storage);
       }
     } catch (e) {
       setRunError(`Stopped: ${e instanceof Error ? e.message : "AI request failed"}. Progress is saved — tap the button to continue.`);
@@ -341,48 +322,20 @@ export function AiTestReportModal({
                       </button>
                     ))}
                   </div>
-                  {messages.length === 0 && (
+                  {chat.turns.length === 0 && (
                     <div className="ai-pop-empty">
                       Your coach already knows this mock's score, weak topics, concept gaps, past mocks and your 7-day plan. Ask anything or tap a prompt.
                     </div>
                   )}
-                  <div className="ai-pop-msgs" aria-live="polite">
-                    {messages.map((m, idx) => (
-                      <div key={idx} className={`ai-pop-msg ${m.role === "user" ? "is-user" : "is-bot"}`}>
-                        {m.role === "user" ? <span>{m.display || m.content}</span> : <MathText className="ai-md-body" html={formatAiMarkdown(m.content)} />}
-                      </div>
-                    ))}
-                    {busy && (
-                      <div className="ai-pop-msg is-bot">
-                        <span className="ai-typing">Coach is thinking<span className="dx-dots-anim" aria-hidden="true"><i /><i /><i /></span></span>
-                      </div>
-                    )}
-                  </div>
+                  <TutorMessages chat={chat}/>
                 </div>
               )}
             </div>
           </div>
 
           <div className="ai-pop-foot">
-            <form
-              className="ai-pop-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                sendPrompt(input);
-              }}
-            >
-              <input
-                type="text"
-                aria-label="Ask the AI coach"
-                placeholder="Ask your coach (e.g. How do I stop losing marks in GA?)"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                disabled={busy}
-              />
-              <button type="submit" disabled={busy || !input.trim()} aria-label="Send">
-                <Send size={15} />
-              </button>
-            </form>
+            <TutorComposer chat={chat} label="Ask the AI coach" disabled={diagnosing}
+              onSend={message=>void sendPrompt(message)} />
           </div>
         </div>
       </div>

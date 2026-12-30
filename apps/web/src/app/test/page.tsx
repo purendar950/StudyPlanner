@@ -2553,7 +2553,10 @@ function TestEngineInner() {
         lang={lang}
         onReveal={() => {
           if (!currentQ) return;
-          if (isPractice) setChecked((prev) => ({ ...prev, [currentQ.id]: true }));
+          if (isPractice) {
+            if (!currentQ.answer) void prefetchSolution(currentQ);
+            setChecked((prev) => ({ ...prev, [currentQ.id]: true }));
+          }
           if (viewMode === "solution" && reattemptToggle) {
             setSolRevealed((prev) => ({ ...prev, [currentQ.id]: true }));
           }

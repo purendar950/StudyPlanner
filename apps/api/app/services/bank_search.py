@@ -89,6 +89,12 @@ def connect(path):
     return sqlite3.connect(path.as_uri()+"?mode=ro&immutable=1", uri=True)
 
 
+def question_fingerprints(path, uid):
+    """An exam and a study bank can use different IDs for the same question."""
+    with closing(connect(path)) as db:
+        return {fp for fp, in db.execute("SELECT DISTINCT fp FROM questions WHERE uid=?", (uid,)) if fp}
+
+
 def sources(path):
     with closing(connect(path)) as db:
         return {k: json.loads(v) for k,v in db.execute("SELECT id,meta FROM sources")}
@@ -300,7 +306,7 @@ async def rated_matches(rows, level):
     return matched, unrated
 
 
-async def select(index, user, bp, sec, finder, norm, attempted, mistakes, seen, used):
+async def select(index, user, bp, sec, finder, norm, attempted, mistakes, seen, used, *, answerable=None):
     path,stats,allowed = index
     if getattr(finder, "chat", None) and finder.chat.anchor:
         locations = await authorized_locations(index, user, [finder.chat.anchor])
@@ -320,7 +326,9 @@ async def select(index, user, bp, sec, finder, norm, attempted, mistakes, seen, 
     counted = set()
     for row in rows:
         score,key,tid,name,lid,uid,*_ = row
-        if key in used:
+        # Filter before deduplication so a locked paper cannot displace an
+        # authorized copy of the same question from a study bank.
+        if key in used or (answerable is not None and not answerable(tid, uid)):
             continue
         if (tid,name) not in policies:
             try:
