@@ -1,6 +1,6 @@
 {
   "month": "December 2026",
-  "total": 230,
+  "total": 234,
   "topics": [
     {
       "id": "polity",
@@ -186,9 +186,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/former-supreme-court-judge-justice-pankaj-mithal-appointed-lokayukta-3m3slx",
           "summary": "The Uttar Pradesh Government notified the appointment of former Supreme Court judge Justice Pankaj Mithal as the Lokayukta of the State on 26 December 2026. He succeeds Justice Sanjay Misra, who held the post since 31 January 2016.",
           "weight": 2
+        },
+        {
+          "date": "30 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/irs-officer-sunil-kumar-singh-appointed-cbdt-chairman-succeed-ravi-o8u9px",
+          "summary": "The Government on 29 December 2026 appointed IRS officer Sunil Kumar Singh as Chairman of the Central Board of Direct Taxes (CBDT). He will replace Ravi Agrawal, who retires on 31 December 2026.",
+          "weight": 2
         }
       ],
-      "count": 15
+      "count": 16
     },
     {
       "id": "economy",
@@ -628,9 +634,21 @@
           "url": "https://blackbook.co.in/current-affairs/news/spadex-02-spadex-03-docking-missions-approved-precursors-chandrayaan-4-dviywm",
           "summary": "The Department of Space has confirmed approval of two follow-on missions to the Space Docking Experiment (SpaDeX). SpaDeX-02 is a precursor to Chandrayaan-4 and SpaDeX-03 to the first module of the Bharatiya Antariksh Station.",
           "weight": 1
+        },
+        {
+          "date": "30 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/drdo-flight-tests-advanced-pinaka-long-range-guided-rocket-chandipur-bk1a46",
+          "summary": "DRDO successfully flight-tested an advanced version of the Pinaka Long Range Guided Rocket (LRGR) from the Integrated Test Range, Chandipur, Odisha on 29 December 2026. The rocket flew to its desired maximum range and hit the target precisely.",
+          "weight": 3
+        },
+        {
+          "date": "30 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/coast-guard-fast-patrol-vessels-parakram-prashast-launched-mdl-mumbai-g0i0n4",
+          "summary": "The first two of 14 Fast Patrol Vessels being built by Mazagon Dock Shipbuilders Limited (MDL), Mumbai for the Indian Coast Guard were launched on 29 December 2026 and named 'Parakram' and 'Prashast'.",
+          "weight": 1
         }
       ],
-      "count": 27
+      "count": 29
     },
     {
       "id": "environment",
@@ -1113,9 +1131,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/gandhinagar-becomes-indias-first-tehsil-all-villages-piped-natural-gas-f8mow5",
           "summary": "Gandhinagar tehsil in Gujarat became the first tehsil in the country to have 100% of its villages connected to a Piped Natural Gas (PNG) network on 26 December 2026. Union Home Minister Amit Shah inaugurated the gas connection of Ranasan, its 58th and last village.",
           "weight": 1
+        },
+        {
+          "date": "30 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/president-murmu-inaugurates-132-acre-rashtrapati-udyan-dehradun-gfkgun",
+          "summary": "President Droupadi Murmu inaugurated the Rashtrapati Udyan at Dehradun, Uttarakhand on 29 December 2026. The park of about 132 acres opens to the public from 1 January 2027.",
+          "weight": 2
         }
       ],
-      "count": 12
+      "count": 13
     },
     {
       "id": "important-days",
