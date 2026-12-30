@@ -3839,6 +3839,7 @@ html:not(.dark-mode) .mmh-mock-card.is-recommended {
 }
 
 .ai-pop-foot {
+  grid-template-columns: minmax(0, 1fr);
   padding: 10px 14px 13px;
   border-top: 1px solid var(--border);
   background: var(--surface-2);
@@ -3848,6 +3849,7 @@ html:not(.dark-mode) .mmh-mock-card.is-recommended {
 
 .ai-pop-ext {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
@@ -10503,7 +10505,7 @@ html.dark-mode .ca-tone-teal { color: #2dd4bf; }
 .ai-pop-card .tutor-stream, .tutor-turn .is-user { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-pop-card .ai-pop-msgs [role="alert"] { font-size: 13px; color: var(--rose); padding: 8px 0; }
 .ai-pop-card .tutor-caption { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.ai-pop-card .tutor-form { align-items: flex-end; gap: 6px; }
+.ai-pop-card .tutor-form { min-width: 0; align-items: flex-end; gap: 6px; }
 .ai-pop-card .tutor-form textarea {
   flex: 1; min-width: 0; min-height: 40px; max-height: 112px; resize: none;
   font: inherit; font-size: 14px; line-height: 20px; padding: 9px 11px;
