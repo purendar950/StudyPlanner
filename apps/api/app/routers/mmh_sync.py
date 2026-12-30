@@ -294,6 +294,7 @@ async def run_auto_sync(
     sess = await mmh_session.ensure_valid_session()
     if not sess:
         state["remaining_pending"] = total_pending
+        now_ts = int(time.time())
         last_alert = int(state.get("last_auth_alert_at") or 0)
         if notify_telegram and (now_ts - last_alert) >= 43200:
             await _notify_admins_telegram(

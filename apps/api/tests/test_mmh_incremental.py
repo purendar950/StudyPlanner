@@ -114,3 +114,16 @@ def test_coming_soon_is_not_an_error(monkeypatch):
     assert asyncio.run(catalog.check_for_new(set()))["errors"] == []
     assert fetch.await_count == 2
     assert fetch.await_args.args[0].endswith("ssc.json")
+
+
+def test_session_expiry_preserves_queue_and_throttles_alerts(storage, monkeypatch):
+    storage[sync.FEED_KEY]["items"] = [{"id": "pending", "status": "new"}]
+    alert = AsyncMock()
+    monkeypatch.setattr(sync, "_notify_admins_telegram", alert)
+    sync.mmh_session.ensure_valid_session.return_value = None
+    for _ in range(2):
+        info = asyncio.run(sync.run_auto_sync(sync_mode="recent"))
+        assert info["reason"] == "MMH_SESSION_EXPIRED"
+        assert info["remaining_pending"] == 1
+    alert.assert_awaited_once()
+    importer._http_get.assert_not_awaited()
