@@ -1,6 +1,7 @@
 """Import selected MMH mocks into StudyPlanner."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -12,8 +13,8 @@ from pydantic import BaseModel
 from app.core.b2 import b2_storage
 from app.core.security import AuthUser, require_admin
 from app.routers.admin import _attach_quiz_to_exam_hub, _log_audit
-from app.routers.mmh_sync import load_feed, save_feed
-from app.services import mmh_session
+from app.routers.mmh_sync import load_feed, save_feed, sync_guard
+from app.services import mmh_catalog, mmh_session
 
 mmh_import_router = APIRouter(prefix="/api/admin/mmh", tags=["mmh-sync"])
 
@@ -30,6 +31,7 @@ class ImportItem(BaseModel):
     list_key: str = "full_mocks"
     kind: str = "full"
     type: str = ""  # "", "free", "paid"
+    review: str = ""  # Only sent by an admin confirming a specific pending revision.
 
 
 class ImportReq(BaseModel):
@@ -79,27 +81,26 @@ def convert_question(q: dict) -> dict:
     return out
 
 
-async def _free_pack_key() -> tuple[str, dict]:
-    """Find the latest non-full MMH question pack in 1 list_keys + 1 get_json call."""
-    existing = await b2_storage.list_keys("private", PACK_PREFIX, ttl=30)
-    numbered: list[tuple[int, str]] = []
-    for k in existing:
-        m = re.search(r"ssc-mmh-qb-(\d+)\.json$", k)
-        if m:
-            numbered.append((int(m.group(1)), k))
-    if not numbered:
-        return f"{PACK_PREFIX}001.json", {}
+def _encode(data: dict) -> bytes:
+    return json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
-    numbered.sort()
-    last_num, last_key = numbered[-1]
-    try:
-        pack = dict(await b2_storage.get_json("private", last_key, ttl=0))
-        if len(pack) < 500:
-            return last_key, pack
-    except (FileNotFoundError, KeyError):
-        return last_key, {}
-    nxt = min(999, last_num + 1)
-    return f"{PACK_PREFIX}{nxt:03d}.json", {}
+
+def _fingerprint(q: dict) -> bytes:
+    # Ignore categorisation, never fold case, signs, option order, figures or different answers.
+    fields = {k: v for k, v in q.items() if k not in ("subject", "topic")}
+    return hashlib.sha256(_encode(fields)).digest()
+
+
+async def _attach(manifest: dict, location: dict) -> dict:
+    meta = manifest["meta"]
+    if not (location.get("exam_id") or location.get("src_file")):
+        return {}
+    return await _attach_quiz_to_exam_hub({
+        "id": meta["id"], "title": meta["title"], "type": meta["type"], "pkg": meta["pkg"],
+        "manualType": True, "qs": meta["total_questions"],
+        "time": f"{max(1, round(meta['duration_seconds'] / 60))} Min",
+        "marks": round(meta["total_questions"] * meta["correct_score"], 1), "releaseDate": "New",
+    }, **location)
 
 
 async def import_mmh_items(
@@ -110,46 +111,56 @@ async def import_mmh_items(
     user: AuthUser | None = None,
     max_seconds: float = 0.0,
 ) -> dict:
-    """Fetch, convert, upload to B2 private, attach to catalog, and update MMH feed."""
+    """Fetch, convert, upload to private storage, attach to catalog, and update MMH feed."""
     if not items:
         return {"ok": True, "imported": 0, "failed": 0, "results": [], "stopped_early": False}
     started = time.monotonic()
     feed = await load_feed()
-    feed_map = {(i.get("id"), i.get("section")): i for i in feed.get("items") or []}
+    feed_map = {mmh_catalog.identity(i): i for i in feed.get("items") or []}
     results = []
     imported = failed = skipped = 0
     stopped_early = False
 
-    # Load all existing B2 test manifests once so already-added mocks are never duplicated
     try:
         existing_keys = await b2_storage.list_keys("private", "tests/", ttl=0)
-        existing_ids = {k.split("/")[-1][:-5].lower() for k in existing_keys if k.endswith(".json")}
-    except Exception:
-        existing_ids = set()
+    except Exception as exc:
+        raise HTTPException(503, "Cannot verify existing tests. No imports started.") from exc
+    existing = {k[6:-5].casefold(): k[6:-5] for k in existing_keys if k.startswith("tests/") and k.endswith(".json")}
 
-    pack_key, pack = await _free_pack_key()
-    pack_dirty = False
+    if not existing and any(r.get("status") == "imported" for r in feed_map.values()):
+        raise HTTPException(503, "Test inventory is unexpectedly empty. Import paused.")
 
     for idx, it in enumerate(items):
         if max_seconds > 0 and idx > 0 and (time.monotonic() - started) >= max_seconds:
             stopped_early = True
             break
+        source = {"id": it.id, "section": it.section}
+        item = feed_map.get(mmh_catalog.identity(source))
+        old = None
         try:
-            pre_sec_slug = re.sub(r"\s+", "", it.section.strip().lower()) if it.section else ""
-            pre_stored_id = f"{it.id}-{pre_sec_slug}" if pre_sec_slug else it.id
-            if pre_stored_id.lower() in existing_ids:
-                item = feed_map.get((it.id, it.section))
-                if item is not None:
-                    item["status"] = "imported"
-                    item["error"] = ""
+            if not it.id.strip() or any(c in it.id + it.section for c in ("/", "\\")):
+                raise ValueError("Invalid MMH ID")
+            found = mmh_catalog.manifest_id(source, existing)
+            if it.review:
+                exact = mmh_catalog.manifest_id(source, existing, exact_section=True)
+                if (not user or not item or not item.get("changes") or it.review != item.get("review")
+                        or not exact or item.get("status") != "imported"):
+                    raise ValueError("Update no longer available. Refresh the catalogue.")
+                old = await b2_storage.get_json("private", f"tests/{exact}.json", ttl=0)
+                if old["meta"]["id"] != exact:
+                    raise ValueError("Stored ID mismatch")
+            elif found or (item and item.get("status") == "imported"):
+                if item and item.get("repair"):
+                    if found != item["repair"]:
+                        raise ValueError("Cannot verify test for catalogue repair.")
+                    saved = await b2_storage.get_json("private", f"tests/{found}.json", ttl=0)
+                    await _attach(saved, item["location"])
+                    item.pop("repair")
+                    item["imported_at"] = int(time.time())
+                if item is not None and item.get("status") != "imported":
+                    item.update(status="imported", error="")
                 skipped += 1
-                results.append({
-                    "id": it.id,
-                    "section": it.section,
-                    "ok": True,
-                    "skipped": True,
-                    "test_id": pre_stored_id,
-                })
+                results.append({**source, "ok": True, "skipped": True, "test_id": found or it.id})
                 continue
 
             from urllib.parse import quote
@@ -172,44 +183,29 @@ async def import_mmh_items(
             tid = str(meta.get("id") or it.id)
             sec_slug = re.sub(r"\s+", "", it.section.strip().lower()) if it.section else ""
             stored_id = f"{tid}-{sec_slug}" if sec_slug else tid
-            if stored_id.lower() in existing_ids:
-                item = feed_map.get((it.id, it.section))
+            if "/" in stored_id or "\\" in stored_id:
+                raise ValueError("Invalid MMH response ID")
+            resolved = mmh_catalog.manifest_id({**source, "id": tid}, existing)
+            if old:
+                if tid.casefold() != it.id.casefold():
+                    raise ValueError("MMH returned a different test. Review again.")
+                stored_id = old["meta"]["id"]
+            elif resolved:
                 if item is not None:
-                    item["status"] = "imported"
-                    item["error"] = ""
+                    item.update(status="imported", error="", stored_id=resolved)
                 skipped += 1
-                results.append({
-                    "id": it.id,
-                    "section": it.section,
-                    "ok": True,
-                    "skipped": True,
-                    "test_id": stored_id,
-                })
+                results.append({**source, "ok": True, "skipped": True, "test_id": resolved})
                 continue
             sections = payload.get("sections") or {}
             questions = payload.get("questions") or {}
             if not sections or not questions:
                 raise ValueError("MMH returned no questions")
 
-            if len(pack) >= 500:
-                if pack_dirty:
-                    await b2_storage.upload_bytes(
-                        "private",
-                        pack_key,
-                        json.dumps(pack, ensure_ascii=False).encode("utf-8"),
-                        "application/json",
-                    )
-                    b2_storage.purge_cache(pack_key)
-                    pack_dirty = False
-                m_cur = re.search(r"ssc-mmh-qb-(\d+)\.json$", pack_key)
-                nxt_num = min(999, (int(m_cur.group(1)) if m_cur else 1) + 1)
-                pack_key = f"{PACK_PREFIX}{nxt_num:03d}.json"
-                pack = {}
-
-            for qid, q in questions.items():
-                pack[str(qid)] = convert_question(q)
-            pack_dirty = True
-
+            # A new immutable pack prevents a new test or approved revision from
+            # changing an older paper which happens to use the same question ID.
+            pack = {}
+            fingerprints = set()
+            duplicates = 0
             secs = {}
             ordered = []
             total = 0
@@ -218,8 +214,20 @@ async def import_mmh_items(
                 qlist = []
                 for x in pairs:
                     qid = x[1] if isinstance(x, (list, tuple)) and len(x) > 1 else x
-                    if str(qid) in pack:
-                        qlist.append(str(qid))
+                    uid = str(qid)
+                    if uid not in questions:
+                        raise ValueError("Incomplete question data. Import paused.")
+                    if uid in pack:
+                        duplicates += 1
+                        continue
+                    converted = convert_question(questions[uid])
+                    fp = _fingerprint(converted)
+                    if fp in fingerprints:
+                        duplicates += 1
+                        continue
+                    fingerprints.add(fp)
+                    pack[uid] = converted
+                    qlist.append(uid)
                 if not qlist:
                     continue
                 ordered.append(sname)
@@ -236,7 +244,13 @@ async def import_mmh_items(
             if not ordered:
                 raise ValueError("No matching questions")
 
-            feed_rec = feed_map.get((it.id, it.section)) or {}
+            feed_rec = item or {}
+            if old:
+                expected = item["changes"].get("qs", item.get("qs"))
+                if expected and total + duplicates != int(expected):
+                    raise ValueError("MMH question count changed. Check the catalogue again.")
+            pack_data = _encode(pack)
+            pack_key = f"{PACK_PREFIX}{hashlib.sha256(pack_data).hexdigest()}.json"
             eff_board = (it.board or str(feed_rec.get("board") or "ssc")).strip().lower()
             eff_exam = (it.exam or str(feed_rec.get("exam") or "")).strip().lower()
             if "/" in eff_exam:
@@ -270,40 +284,32 @@ async def import_mmh_items(
                 "pack_keys": [pack_key],
                 "sections": secs,
             }
-            raw = json.dumps(manifest, ensure_ascii=False).encode("utf-8")
+            location = dict(board_id=eff_board, exam_id=eff_exam, src_file=eff_src,
+                            list_key=it.list_key, kind=it.kind)
+            if old:
+                # Preserve access, placement and any local settings on approved changes.
+                previous = old["meta"]
+                manifest["meta"] = {**previous, **{k: manifest["meta"][k] for k in
+                                    ("duration_seconds", "total_questions", "section_order", "qualifying_sections")}}
+                manifest["meta"]["title"] = item["changes"].get("title") or previous["title"]
+                location = item.get("location") or dict(board_id=item.get("board") or "ssc",
+                    exam_id=item.get("exam") or "", src_file=item.get("src_file") or "",
+                    list_key=item.get("list_key") or "full_mocks", kind=item.get("kind") or "full")
             test_key = f"tests/{stored_id}.json"
-            await b2_storage.upload_bytes("private", test_key, raw, "application/json")
-            b2_storage.purge_cache(test_key)
-            existing_ids.add(stored_id.lower())
-
-            attached = {}
-            if eff_exam or eff_src:
-                mins = max(1, round(dur_sec / 60))
-                quiz_entry = {
-                    "id": stored_id,
-                    "title": manifest["meta"]["title"],
-                    "type": eff_type,
-                    "pkg": pkg_key,
-                    "manualType": True,
-                    "qs": total,
-                    "time": f"{mins} Min",
-                    "marks": round(total * c_score, 1),
-                    "releaseDate": "New",
-                }
-                attached = await _attach_quiz_to_exam_hub(
-                    quiz_entry,
-                    eff_board or "ssc",
-                    eff_exam,
-                    eff_src,
-                    it.list_key,
-                    it.kind,
-                )
-
-            item = feed_map.get((it.id, it.section))
+            await b2_storage.upload_bytes("private", pack_key, pack_data, "application/json")
+            await b2_storage.upload_bytes("private", test_key, _encode(manifest), "application/json")
+            existing[stored_id.casefold()] = stored_id
             if item is not None:
-                item["status"] = "imported"
-                item["imported_at"] = int(time.time())
-                item["error"] = ""
+                item.update(location=location, stored_id=stored_id)
+                if not old:
+                    item["repair"] = stored_id
+            attached = await _attach(manifest, location)
+            if item is not None:
+                if old:
+                    item.update(item.pop("changes"))
+                    item.pop("review", None)
+                item.pop("repair", None)
+                item.update(status="imported", imported_at=int(time.time()), error="", duplicates=duplicates)
             imported += 1
             results.append({
                 "id": it.id,
@@ -311,28 +317,21 @@ async def import_mmh_items(
                 "ok": True,
                 "test_id": stored_id,
                 "title": manifest["meta"]["title"],
-                "type": eff_type,
+                "type": manifest["meta"]["type"],
+                "duplicates": duplicates,
                 "questions": total,
                 "attached": attached,
             })
             if user is not None:
-                await _log_audit(user, "mmh.import", "mmh", stored_id, {"questions": total, "board": eff_board, "exam": eff_exam})
+                await _log_audit(user, "mmh.update" if old else "mmh.import", "mmh", stored_id, {"questions": total, "board": eff_board, "exam": eff_exam})
         except Exception as exc:  # one bad mock must not stop the rest
             failed += 1
-            item = feed_map.get((it.id, it.section))
+            message = str(exc.detail if isinstance(exc, HTTPException) else exc)[:300]
             if item is not None:
-                item["status"] = "failed"
-                item["error"] = str(exc)[:300]
-            results.append({"id": it.id, "section": it.section, "ok": False, "error": str(exc)[:300]})
-
-    if pack_dirty:
-        await b2_storage.upload_bytes(
-            "private",
-            pack_key,
-            json.dumps(pack, ensure_ascii=False).encode("utf-8"),
-            "application/json",
-        )
-        b2_storage.purge_cache(pack_key)
+                if not it.review:
+                    item["status"] = "failed"
+                item["error"] = message
+            results.append({**source, "ok": False, "error": message})
 
     await save_feed(feed)
     return {
@@ -352,9 +351,6 @@ async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -
     sess = await mmh_session.ensure_valid_session()
     if not sess:
         raise HTTPException(status_code=401, detail="MMH_SESSION_EXPIRED")
-    return await import_mmh_items(
-        body.items,
-        token=str(sess["access_token"]),
-        username=str(sess.get("username") or ""),
-        user=user,
-    )
+    async with sync_guard():
+        return await import_mmh_items(body.items, token=str(sess["access_token"]),
+                                      username=str(sess.get("username") or ""), user=user, max_seconds=35)

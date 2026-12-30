@@ -7,7 +7,7 @@ It requires a browser-like User-Agent and a mockmatrixhub.in Referer.
 from __future__ import annotations
 
 import json
-from urllib.parse import parse_qs, urljoin, urlparse
+from urllib.parse import parse_qs, unquote_plus, urljoin, urlparse
 
 import httpx
 
@@ -123,7 +123,7 @@ def collect_tests(
             section = ""
             for kv in q.split("&"):
                 if kv.startswith("section="):
-                    section = kv.split("=", 1)[1]
+                    section = unquote_plus(kv.split("=", 1)[1]).strip()
             key = f"{tid}|{section}"
             eff_exam = exam_id or _infer_exam_from_id(tid, board)
             is_subj = (
@@ -142,6 +142,7 @@ def collect_tests(
                 "src_file": src_file,
                 "path": "/".join(path),
                 "qs": int(x.get("qs") or x.get("totalQs") or 0),
+                "revision": str(x.get("version") or x.get("updatedAt") or x.get("updated_at") or ""),
                 "type": str(x.get("type") or "").lower(),
                 "list_key": "chapter_sets" if is_subj else "full_mocks",
                 "kind": "subject" if is_subj else "full",
@@ -170,24 +171,38 @@ def _src_refs_with_exam(node: dict, board: str, parent_exam: str = "") -> list[t
     return refs
 
 
-def _covered(item: dict, known: set[str]) -> bool:
-    """A test counts as known if any manifest alias (case/whitespace-normalized) exists."""
-    tid = str(item.get("id") or "").strip()
-    sec = str(item.get("section") or "").strip()
+def identity(item: dict) -> tuple[str, str]:
+    return (str(item.get("id") or "").strip().casefold(),
+            "".join(str(item.get("section") or "").casefold().split()))
+
+
+def manifest_id(item: dict, known: dict[str, str], *, exact_section: bool = False) -> str:
+    """Check section aliases before whole papers. Never replace a whole paper with one section."""
+    tid, compact = identity(item)
     if not tid:
-        return False
-    cands = {tid, f"{tid}|{sec}"}
-    if sec:
-        sl = sec.lower()
-        cands |= {
-            f"{tid}-{sl}",
-            f"{tid}-{sl.replace(' ', '-')}",
-            f"{tid}-{''.join(sl.split())}",
-        }
-    if cands & known:
-        return True
-    known_low = {k.lower() for k in known}
-    return any(c.lower() in known_low for c in cands)
+        return ""
+    section = " ".join(str(item.get("section") or "").casefold().split())
+    candidates = []
+    if section:
+        candidates.extend([f"{tid}-{compact}", f"{tid}-{section.replace(' ', '-')}",
+                           f"{tid}-{section}", f"{tid}|{section}"])
+    if not section or not exact_section:
+        candidates.append(tid)
+    if not section:
+        candidates.append(tid + "|")
+    return next((known[c] for c in candidates if c in known), "")
+
+
+def _covered(item: dict, known: set[str]) -> bool:
+    return bool(manifest_id(item, {k.casefold(): k for k in known}))
+
+
+def _partition(out: dict, known: set[str]) -> tuple[list, list]:
+    lookup = {k.casefold(): k for k in known}
+    new, existing = [], []
+    for row in out.values():
+        (existing if manifest_id(row, lookup) else new).append(row)
+    return new, existing
 
 
 async def _resolve_child_doc(
@@ -415,11 +430,11 @@ async def check_whats_new(known: set[str], max_docs_per_entry: int = 120) -> dic
             item["kind"] = "subject" if is_subj else "full"
             out.setdefault(key, item)
 
-    items = [v for v in out.values() if not _covered(v, known)]
+    items, existing = _partition(out, known)
     # Sort newest What's New date first, then board/id/section ascending
     items.sort(key=lambda x: (x["board"], x["id"], x["section"]))
     items.sort(key=lambda x: str(x.get("whats_new_date") or ""), reverse=True)
-    return {"entries": entries, "items": items, "errors": errors}
+    return {"entries": entries, "items": items, "existing": existing, "errors": errors}
 
 
 async def check_for_new(known: set[str]) -> dict:
@@ -429,6 +444,9 @@ async def check_for_new(known: set[str]) -> dict:
     boards = await fetch_mmh_doc(SITE_BASE + "boards.json")
     board_ids = []
     for b in (boards or {}).get("boards") or []:
+        if isinstance(b, dict) and (str(b.get("comingSoon")).lower() == "true"
+                                    or str(b.get("badge")).strip().upper() == "COMING SOON"):
+            continue
         bid = str(b.get("id") or "") if isinstance(b, dict) else str(b)
         if bid:
             board_ids.append(bid)
@@ -453,6 +471,8 @@ async def check_for_new(known: set[str]) -> dict:
             if child:
                 tail = target.rsplit("/", 1)[-1].replace(".json", "")
                 queue.append((board, child, path + [tail], target, child_exam or exam_id, clean_rel))
-    items = [v for v in out.values() if not _covered(v, known)]
+    if queue:
+        errors.append("Catalogue scan reached its document limit")
+    items, existing = _partition(out, known)
     items.sort(key=lambda x: (x["board"], x["id"], x["section"]))
-    return {"items": items, "errors": errors}
+    return {"items": items, "existing": existing, "errors": errors}

@@ -2,7 +2,7 @@ name: MMH What's New Auto-Sync Cron
 
 on:
   schedule:
-    # Check mockmatrixhub.in/whats-new.json every 6 hours and import missing tests into Backblaze B2
+    # Check What's New every 6 hours. The Vercel cron does the daily full check.
     - cron: "15 */6 * * *"
   workflow_dispatch:
     inputs:
@@ -11,11 +11,15 @@ on:
         required: false
         default: "12"
 
+concurrency:
+  group: mmh-incremental
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Sync MMH What's New to Backblaze B2
+      - name: Sync new MMH tests to STRG
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
@@ -26,15 +30,22 @@ jobs:
             exit 0
           fi
           BASE="${API_BASE_URL%/}"
+          [[ "$BATCH_SIZE" =~ ^([1-9]|[1-4][0-9]|50)$ ]] || exit 1
+          MODE=recent
           for i in $(seq 1 15); do
             echo "=== Batch $i ==="
-            RESP=$(curl -sfS -X POST "${BASE}/api/admin/mmh/cron-check?batch=${BATCH_SIZE}&notify=1&mode=all" \
+            RESP=$(curl -sfS -X POST "${BASE}/api/admin/mmh/cron-check?batch=${BATCH_SIZE}&notify=1&mode=${MODE}" \
               -H "Authorization: Bearer ${CRON_SECRET}" \
               -H "Content-Type: application/json")
+            MODE=queue
             echo "$RESP"
             REMAINING=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(int(d.get("remaining_pending") or 0))' "$RESP")
             REASON=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get("whats_new",{}).get("reason",""))' "$RESP")
-            if [ "$REMAINING" -le 0 ] || [ "$REASON" = "MMH_SESSION_EXPIRED" ]; then
+            if [ "$REASON" = "MMH_SESSION_EXPIRED" ]; then
+              echo "::error::MMH sign-in required to import queued tests."
+              exit 1
+            fi
+            if [ "$REMAINING" -le 0 ]; then
               break
             fi
             sleep 2

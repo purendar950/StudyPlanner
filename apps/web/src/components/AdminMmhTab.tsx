@@ -20,6 +20,12 @@ type FeedItem = {
   whats_new?: boolean;
   whats_new_title?: string;
   whats_new_date?: string;
+  review?: string;
+  revision?: string;
+  changes?: Partial<Record<"title" | "qs" | "revision", string | number>>;
+  list_key?: string;
+  kind?: string;
+  duplicates?: number;
   status?: "new" | "imported" | "failed";
   checked_at?: number;
   imported_at?: number;
@@ -63,7 +69,13 @@ type MigrateResult = {
   };
 };
 
-type Feed = { last_check_at?: string; items: FeedItem[] };
+type Queue = "new" | "updated" | "failed" | "history";
+const queues: Record<Queue, string> = {new: "New", updated: "Updated", failed: "Failed", history: "History"};
+function queueOf(item: FeedItem): Queue {
+  if (item.status === "imported") return item.review ? "updated" : "history";
+  return item.status === "failed" ? "failed" : "new";
+}
+type Feed = { warnings?: string[]; last_existing?: number; last_new?: number; last_check_at?: string; items: FeedItem[] };
 
 const keyOf = (i: FeedItem) => `${i.id}|${i.section || ""}`;
 
@@ -97,9 +109,11 @@ export function AdminMmhTab() {
   const [migOk, setMigOk] = useState(false);
   const [migResult, setMigResult] = useState<MigrateResult | null>(null);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [queue, setQueue] = useState<Queue>("new");
+  const [visible, setVisible] = useState(50);
   const [flt, setFlt] = useState<string>("all");
   const [importType, setImportType] = useState<"" | "free" | "paid">("");
-  const [importListKey, setImportListKey] = useState<"full_mocks" | "chapter_sets">("full_mocks");
+  const [importListKey, setImportListKey] = useState<"" | "full_mocks" | "chapter_sets">("");
   const [examOverride, setExamOverride] = useState("");
 
   const load = useCallback(async () => {
@@ -111,6 +125,7 @@ export function AdminMmhTab() {
       ]);
       setStatus(st);
       setFeed(fd);
+      setPicked({});
       setWhatsNew(wn);
     } catch (e) {
       setOk(false);
@@ -221,7 +236,7 @@ export function AdminMmhTab() {
       } else {
         setOk(r.failed === 0);
         setMsg(
-          `Auto-sync: imported ${r.imported} into Backblaze` +
+          `Auto-sync: imported ${r.imported} into STRG` +
           (r.skipped ? ` · skipped ${r.skipped} already added` : "") +
           (r.remaining_pending ? ` · ${r.remaining_pending} remaining in queue` : "") +
           (r.failed ? ` · ${r.failed} failed` : "")
@@ -235,31 +250,35 @@ export function AdminMmhTab() {
   };
 
   const importPicked = async () => {
-    const items = feed.items.filter((i) => picked[keyOf(i)] && i.status !== "imported");
+    const items = eligible.filter(i => picked[keyOf(i)]);
+    if (queue === "updated" && items.length && !window.confirm(
+      `Replace the questions in ${items.length} selected test(s) with the current MMH versions? Existing access settings will be kept.`
+    )) return;
     if (!items.length) { setMsg("Select at least one mock first."); setOk(false); return; }
     setBusy("import"); setMsg("");
     try {
-      const r = await apiJson<{ imported: number; skipped?: number; failed: number }>("/admin/mmh/import", {
+      const r = await apiJson<{ imported: number; skipped?: number; failed: number; stopped_early?: boolean }>("/admin/mmh/import", {
         method: "POST",
         body: JSON.stringify({
           items: items.map((i) => ({
             id: i.id,
             section: i.section || "",
             board: i.board || "",
-            exam: examOverride.trim() || i.exam || (i.path ? i.path.split("/").pop() : "") || "",
-            src_file: examOverride.trim() ? "" : i.src_file || "",
-            list_key: importListKey,
-            kind: importListKey === "chapter_sets" ? "subject" : "full",
-            type: importType,
+            exam: (queue === "new" && examOverride.trim()) || i.exam || (i.path ? i.path.split("/").pop() : "") || "",
+            src_file: queue === "new" && examOverride.trim() ? "" : i.src_file || "",
+            list_key: importListKey || i.list_key || "full_mocks",
+            kind: importListKey ? (importListKey === "chapter_sets" ? "subject" : "full") : i.kind || "full",
+            type: queue === "new" ? importType : "",
+            review: queue === "updated" ? i.review : undefined,
           })),
         }),
       });
       setOk(r.failed === 0);
       setMsg(
-        `Imported ${r.imported} mock${r.imported === 1 ? "" : "s"}` +
+        `${queue === "updated" ? "Updated" : "Imported"} ${r.imported} mock${r.imported === 1 ? "" : "s"}` +
         (r.skipped ? ` · skipped ${r.skipped} already added` : "") +
         (r.failed ? ` · ${r.failed} failed` : "") +
-        "."
+        (r.stopped_early ? ". Batch time limit reached. Select the remaining tests to continue." : ".")
       );
       setPicked({});
       await load();
@@ -270,26 +289,27 @@ export function AdminMmhTab() {
   };
 
   const counts = useMemo(() => {
-    const c = { new: 0, imported: 0, failed: 0 };
-    for (const i of feed.items) {
-      if (i.status === "imported") c.imported += 1;
-      else if (i.status === "failed") c.failed += 1;
-      else c.new += 1;
-    }
-    return c;
+    const result = { new: 0, updated: 0, failed: 0, history: 0 };
+    for (const item of feed.items) result[queueOf(item)]++;
+    return result;
   }, [feed.items]);
-
+  const rows = useMemo(() => feed.items.filter(i => queueOf(i) === queue), [feed.items, queue]);
+  const switchFilter = (filter: string) => {
+    setPicked({});
+    setFlt(filter);
+    setVisible(50);
+  };
   const boards = useMemo(() => {
     const b = new Map<string, number>();
-    for (const i of feed.items) {
+    for (const i of rows) {
       const k = String(i.board || "").toLowerCase();
       if (k) b.set(k, (b.get(k) || 0) + 1);
     }
     return [...b.entries()].sort((a, b) => b[1] - a[1]);
-  }, [feed.items]);
-  const topCount = feed.items.filter((i) => /-TOP\b|TOP-/.test(i.id)).length;
-  const wnCount = feed.items.filter((i) => i.whats_new).length;
-  const shown = feed.items.filter((i) =>
+  }, [rows]);
+  const topCount = rows.filter((i) => /-TOP\b|TOP-/.test(i.id)).length;
+  const wnCount = rows.filter((i) => i.whats_new).length;
+  const shown = rows.filter((i) =>
     flt === "all"
       ? true
       : flt === "whats_new"
@@ -298,7 +318,9 @@ export function AdminMmhTab() {
       ? /-TOP\b|TOP-/.test(i.id)
       : String(i.board || "").toLowerCase() === flt
   );
-  const eligible = shown.filter((i) => i.status !== "imported");
+  const page = shown.slice(0, visible);
+  const eligible = queue === "history" ? [] : page;
+  const action = queue === "updated" ? "Approve update" : queue === "failed" ? "Retry" : "Import";
   const pickedCount = eligible.filter((i) => picked[keyOf(i)]).length;
   const allPicked = eligible.length > 0 && pickedCount === eligible.length;
 
@@ -315,8 +337,8 @@ export function AdminMmhTab() {
       <div className="mmh-sync-hero">
         <div className="mmh-sync-hero-ico"><Sparkles size={20} /></div>
         <div>
-          <h2>MockMatrixHub Sync</h2>
-          <p>Pull newly published mocks from mockmatrixhub.in into your catalog.</p>
+          <h2>MMH Smart Sync</h2>
+          <p>Only new tests import automatically. Review changes to existing tests before applying them.</p>
         </div>
         {statusPill}
       </div>
@@ -365,16 +387,16 @@ export function AdminMmhTab() {
                   onChange={(e) => setSyncMode(e.target.value as "all" | "whats_new")}
                   aria-label="Auto-sync scope"
                 >
-                  <option value="all">Full MMH Catalog (All New)</option>
+                  <option value="all">Full catalogue</option>
                   <option value="whats_new">MMH What&apos;s New Only</option>
                 </select>
                 <button className="mmh-sync-btn is-primary" disabled={busy !== ""} onClick={() => void syncWhatsNew()}>
                   {busy === "whats_new" ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                  Auto-Sync → B2
+                  Sync New Only
                 </button>
                 <button className="mmh-sync-btn" disabled={busy !== ""} onClick={() => void check()}>
                   {busy === "check" ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-                  Check catalog only
+                  Check only
                 </button>
                 <button className="mmh-sync-btn" disabled={busy !== ""} onClick={() => void logout()}>
                   <LogOut size={14} /> Sign out of MMH
@@ -394,34 +416,42 @@ export function AdminMmhTab() {
         <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
           <span className="mmh-sync-dot" style={{ color: status?.connected ? "var(--emerald)" : "var(--amber)" }} />
           <span>
-            <b>Auto-Sync:</b> {whatsNew.last_sync_at ? `last run ${whatsNew.last_sync_at}` : "Cron active (daily + 6h workflow)"}
+            <b>Auto-Sync:</b> {whatsNew.last_sync_at ? `last run ${whatsNew.last_sync_at}` : "What’s New every 6 hours · Full check daily"}
             {whatsNew.remaining_pending ? ` · ${whatsNew.remaining_pending} queued` : ""}
           </span>
         </span>
-        <span>Student Home &ldquo;What&apos;s New?&rdquo; shows newly imported mocks automatically.</span>
+        <span>STRG · {feed.last_existing ?? 0} already present at last check</span>
       </div>
 
       <div className="mmh-sync-card">
+        {!!feed.warnings?.length && <div className="mmh-sync-msg" role="alert">
+          Incomplete check · {feed.warnings.join(" · ")}
+        </div>}
+        <div className="mmh-sync-filter" aria-label="Sync status">
+          {(Object.keys(queues) as Queue[]).map(key => (
+            <button key={key} className={`mmh-sync-chip${queue === key ? " is-on" : ""}`}
+              aria-pressed={queue === key} onClick={() => {setQueue(key); switchFilter("all"); setImportListKey("");}}>
+              {queues[key]} · {counts[key]}
+            </button>
+          ))}
+        </div>
         <div className="mmh-sync-card-h">
           <Database size={15} />
-          <h3>New mocks feed</h3>
+          <h3>{queue === "history" ? "Imported tests" : queue === "updated" ? "Changes awaiting approval" : queue === "failed" ? "Failed imports" : "New mocks"}</h3>
           <span className="mmh-sync-sub">{feed.last_check_at ? `last check ${feed.last_check_at}` : "not checked yet"}</span>
           <div className="mmh-sync-actions">
-            <div className="mmh-sync-badges">
-              <span className="mmh-sync-badge is-new">{counts.new} new</span>
-              <span className="mmh-sync-badge is-ok">{counts.imported} imported</span>
-              {counts.failed > 0 && <span className="mmh-sync-badge is-err">{counts.failed} failed</span>}
-            </div>
-            <button className="mmh-sync-btn" disabled={busy !== "" || pickedCount === 0} onClick={() => void importPicked()}>
-              {busy === "import" ? <RefreshCw size={14} className="animate-spin" /> : <CloudDownload size={14} />}
-              Import {pickedCount ? `(${pickedCount})` : "selected"}
-            </button>
+            {queue !== "history" && shown.length > 0 && (
+              <button className="mmh-sync-btn" disabled={!status?.connected || busy !== "" || !pickedCount} onClick={() => void importPicked()}>
+                {busy === "import" ? <RefreshCw size={14} className="animate-spin" /> : <CloudDownload size={14} />}
+                {action} {pickedCount ? `(${pickedCount})` : "selected"}
+              </button>
+            )}
           </div>
         </div>
 
-        {feed.items.length > 0 && (
+        {rows.length > 0 && (
           <>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+            {queue === "new" && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
               <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
                 <span style={{ color: "var(--muted)", fontWeight: 700 }}>Access:</span>
                 <select
@@ -441,8 +471,9 @@ export function AdminMmhTab() {
                   className="mmh-sync-input"
                   style={{ padding: "5px 8px", width: "auto" }}
                   value={importListKey}
-                  onChange={(e) => setImportListKey(e.target.value as "full_mocks" | "chapter_sets")}
+                  onChange={(e) => setImportListKey(e.target.value as "" | "full_mocks" | "chapter_sets")}
                 >
+                  <option value="">Auto (from MMH)</option>
                   <option value="full_mocks">Full Mocks</option>
                   <option value="chapter_sets">Practice / Chapter Sets</option>
                 </select>
@@ -457,26 +488,26 @@ export function AdminMmhTab() {
                   onChange={(e) => setExamOverride(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
                 />
               </label>
-            </div>
+            </div>}
             <div className="mmh-sync-filter">
-              <button className={`mmh-sync-chip${flt === "all" ? " is-on" : ""}`} onClick={() => setFlt("all")}>All · {feed.items.length}</button>
+              <button className={`mmh-sync-chip${flt === "all" ? " is-on" : ""}`} onClick={() => switchFilter("all")}>All · {rows.length}</button>
               {wnCount > 0 && (
-                <button className={`mmh-sync-chip${flt === "whats_new" ? " is-on" : ""}`} onClick={() => setFlt("whats_new")}>🆕 What&apos;s New · {wnCount}</button>
+                <button className={`mmh-sync-chip${flt === "whats_new" ? " is-on" : ""}`} onClick={() => switchFilter("whats_new")}>🆕 What&apos;s New · {wnCount}</button>
               )}
               {topCount > 0 && (
-                <button className={`mmh-sync-chip${flt === "top" ? " is-on" : ""}`} onClick={() => setFlt("top")}>⚡ TOP questions · {topCount}</button>
+                <button className={`mmh-sync-chip${flt === "top" ? " is-on" : ""}`} onClick={() => switchFilter("top")}>⚡ TOP questions · {topCount}</button>
               )}
               {boards.map(([b, n]) => (
-                <button key={b} className={`mmh-sync-chip${flt === b ? " is-on" : ""}`} onClick={() => setFlt(b)}>{b.toUpperCase()} · {n}</button>
+                <button key={b} className={`mmh-sync-chip${flt === b ? " is-on" : ""}`} onClick={() => switchFilter(b)}>{b.toUpperCase()} · {n}</button>
               ))}
             </div>
           </>
         )}
-        {!feed.items.length ? (
+        {!shown.length ? (
           <div className="mmh-sync-empty">
             <CloudDownload size={36} />
-            <b>Nothing in the feed yet</b>
-            <span>Sign in to MockMatrixHub and run a check to discover newly published mocks.</span>
+            <b>{queue === "new" ? "No new tests waiting" : queue === "updated" ? "No changes to review" : queue === "failed" ? "No failed imports" : "No imports yet"}</b>
+            {queue === "new" && <span>Check the catalogue or open History for previously imported tests.</span>}
           </div>
         ) : (
           <div className="mmh-sync-scroll">
@@ -484,7 +515,7 @@ export function AdminMmhTab() {
               <thead>
                 <tr>
                   <th style={{ width: 36 }}>
-                    <input type="checkbox" aria-label="Select all" checked={allPicked}
+                    <input type="checkbox" disabled={!eligible.length} aria-label="Select all visible tests" checked={allPicked}
                       onChange={(e) => {
                         const next: Record<string, boolean> = {};
                         if (e.target.checked) for (const i of eligible) next[keyOf(i)] = true;
@@ -499,16 +530,19 @@ export function AdminMmhTab() {
                 </tr>
               </thead>
               <tbody>
-                {shown.map((i) => {
+                {page.map((i) => {
                   const k = keyOf(i);
                   return (
                     <tr key={k}>
                       <td>
-                        <input type="checkbox" checked={!!picked[k]} disabled={i.status === "imported"}
+                        <input type="checkbox" aria-label={`Select ${i.title || i.id}`} checked={!!picked[k]} disabled={queue === "history"}
                           onChange={(e) => setPicked((cur) => ({ ...cur, [k]: e.target.checked }))} />
                       </td>
                       <td>
                         <div className="mmh-sync-t-title" title={i.title || i.id}>{i.title || i.id}</div>
+                        {queue === "updated" && Object.entries(i.changes || {}).map(([field, value]) =>
+                          <div key={field} className="mmh-sync-sub">{field === "qs" ? "Questions" : field} · {i[field as "title" | "qs" | "revision"]} → {value}</div>)}
+                        {!!i.duplicates && <div className="mmh-sync-sub">{i.duplicates} duplicate questions skipped</div>}
                         <div className="mmh-sync-t-id">{i.id}{i.section ? ` · ${i.section}` : ""}</div>
                       </td>
                       <td style={{ textTransform: "uppercase" }}>
@@ -518,7 +552,7 @@ export function AdminMmhTab() {
                       <td>{i.qs || "—"}</td>
                       <td>
                         <span className={`mmh-sync-badge ${i.status === "imported" ? "is-ok" : i.status === "failed" ? "is-err" : "is-new"}`}>
-                          {i.status || "new"}
+                          {queue === "updated" ? "review" : i.status || "new"}
                         </span>
                         {i.error ? <div className="mmh-sync-err">{i.error}</div> : null}
                       </td>
@@ -528,7 +562,9 @@ export function AdminMmhTab() {
                 })}
               </tbody>
             </table>
-            <div className="mmh-sync-more">Showing {shown.length} of {feed.items.length} · select rows and press Import</div>
+            <div className="mmh-sync-more">Showing {page.length} of {shown.length}
+              {page.length < shown.length && <button className="mmh-sync-chip" onClick={() => setVisible(n => n + 50)}>Show more</button>}
+            </div>
           </div>
         )}
       </div>

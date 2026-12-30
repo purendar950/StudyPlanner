@@ -6,7 +6,10 @@ See docs/superpowers/specs/2026-12-20-mmh-admin-sync-design.md
 """
 from __future__ import annotations
 
+import asyncio
+from contextlib import asynccontextmanager
 import hmac
+import uuid
 import time
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -83,14 +86,26 @@ def require_cron_secret(authorization: str = Header(default="")) -> None:
         raise HTTPException(status_code=401, detail="Invalid cron secret")
 
 
+_sync_lock = asyncio.Lock()
+
+
+@asynccontextmanager
+async def sync_guard():
+    if _sync_lock.locked():
+        raise HTTPException(409, "Another MMH sync is running. Refresh and try again.")
+    async with _sync_lock:
+        yield
+
+
 async def load_feed() -> dict:
     try:
         data = await b2_storage.get_json("private", FEED_KEY, ttl=0)
-    except Exception:      # missing file or B2 unavailable (cap, network)
+    except FileNotFoundError:
         return {"last_check_at": "", "items": []}
-    if not isinstance(data, dict):
-        return {"last_check_at": "", "items": []}
-    data.setdefault("items", [])
+    except Exception as exc:
+        raise HTTPException(503, "Cannot read MMH history. Sync paused.") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        raise HTTPException(503, "Invalid MMH history. Sync paused.")
     return data
 
 
@@ -106,8 +121,10 @@ async def load_whats_new_state() -> dict:
         data = await b2_storage.get_json("private", WHATS_NEW_STATE_KEY, ttl=0)
         if isinstance(data, dict):
             return data
-    except Exception:
+    except FileNotFoundError:
         pass
+    except Exception as exc:
+        raise HTTPException(503, "Cannot read sync status. Sync paused.") from exc
     return {"last_sync_at": "", "entries": [], "remaining_pending": 0, "last_auth_alert_at": 0}
 
 
@@ -138,27 +155,84 @@ async def _notify_admins_telegram(text: str) -> int:
 
 async def _known_test_keys() -> set[str]:
     """Tests already in the catalog: manifest ids in the private bucket."""
-    keys = await b2_storage.list_keys("private", "tests/", ttl=0)
+    try:
+        keys = await b2_storage.list_keys("private", "tests/", ttl=0)
+    except Exception as exc:
+        raise HTTPException(503, "Cannot verify stored tests. Sync paused.") from exc
     return {k.split("/")[-1][:-5] for k in keys if k.endswith(".json")}
+
+
+def _reconcile(feed: dict, known: set[str], *scans: dict) -> int:
+    """Only metadata is compared here. Question bodies require a new ID or explicit approval."""
+    if not known and any(r.get("status") == "imported" for r in feed["items"]):
+        raise HTTPException(503, "Test inventory is unexpectedly empty. Sync paused.")
+    lookup = {k.casefold(): k for k in known}
+    rows = {}
+    for row in feed["items"]:
+        key = mmh_catalog.identity(row)
+        if row.get("status") != "imported" and not row.get("repair") and mmh_catalog.manifest_id(row, lookup):
+            row.update(status="imported", error="")
+        if key not in rows or row.get("status") == "imported":
+            rows[key] = row
+    observed = {}
+    for scan in scans:
+        for item in (scan.get("items") or []) + (scan.get("existing") or []):
+            key = mmh_catalog.identity(item)
+            if not key[0]:
+                continue
+            merged = observed.setdefault(key, {})
+            merged.update({k: v for k, v in item.items() if v or k not in merged})
+    added = 0
+    for key, item in observed.items():
+        row = rows.get(key)
+        covered = mmh_catalog.manifest_id(item, lookup)
+        if row is None:
+            rows[key] = {**item, "status": "imported" if covered else "new", "checked_at": int(time.time())}
+            added += int(not covered)
+            continue
+        for field in ("whats_new", "whats_new_title", "whats_new_date", "exam", "src_file", "list_key", "kind"):
+            if item.get(field) and (field.startswith("whats_new") or not row.get(field)):
+                row[field] = item[field]
+        if row.get("status") != "imported":
+            for field in ("title", "qs", "revision", "type"):
+                if item.get(field):
+                    row[field] = item[field]
+            continue
+        # Direct ticker links have a promotional headline, not the test title.
+        if item.get("path") == "whats-new" or not mmh_catalog.manifest_id(item, lookup, exact_section=True):
+            continue
+        changes = dict(row.get("changes") or {})
+        for field in ("title", "qs", "revision"):
+            value = item.get(field)
+            if not value:
+                continue
+            if not row.get(field) or (field == "title" and row.get("path") == "whats-new"):
+                row[field] = value
+            if str(row[field]).strip() != str(value).strip():
+                changes[field] = value
+            else:
+                changes.pop(field, None)
+        if item.get("path"):
+            row["path"] = item["path"]
+        if changes != (row.get("changes") or {}):
+            row["changes"] = changes
+            row["review"] = uuid.uuid4().hex if changes else ""
+            row["error"] = ""
+    feed["items"] = list(rows.values())
+    feed["last_check_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    feed["warnings"] = [e for scan in scans for e in scan.get("errors", [])][:20]
+    feed["last_new"] = added
+    feed["last_existing"] = sum(bool(mmh_catalog.manifest_id(i, lookup)) for i in observed.values())
+    return added
 
 
 async def run_check() -> dict:
     known = await _known_test_keys()
     res = await mmh_catalog.check_for_new(known)
     feed = await load_feed()
-    have = {(i.get("id"), i.get("section")): i for i in feed.get("items") or []}
-    added = 0
-    for it in res.get("items") or []:
-        key = (it.get("id"), it.get("section"))
-        if key in have:
-            continue
-        it["status"] = "new"
-        it["checked_at"] = int(time.time())
-        feed["items"].append(it)
-        added += 1
-    feed["last_check_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    added = _reconcile(feed, known, res)
     await save_feed(feed)
-    return {"items": feed["items"], "errors": res.get("errors") or [], "total_new": added}
+    return {"items": feed["items"], "errors": feed["warnings"], "total_new": added}
 
 
 async def run_auto_sync(
@@ -168,67 +242,28 @@ async def run_auto_sync(
     sync_mode: str = "all",
     actor: AuthUser | None = None,
 ) -> dict:
-    """Discover new mocks from MMH (full catalog and/or whats-new.json) and auto-import into Backblaze B2."""
+    """Discover new mocks from MMH (full catalog and/or whats-new.json) and auto-import into STRG."""
     import html as html_lib
     from app.routers.mmh_import import ImportItem, import_mmh_items
 
-    known = await _known_test_keys()
-    wn_res = await mmh_catalog.check_whats_new(known)
-    wn_items = list(wn_res.get("items") or [])
-    wn_keys = {(i.get("id"), i.get("section")) for i in wn_items}
-    errors = list(wn_res.get("errors") or [])
-
-    discovered_items: list[dict] = list(wn_items)
-    if sync_mode != "whats_new":
-        full_res = await mmh_catalog.check_for_new(known)
-        errors.extend(full_res.get("errors") or [])
-        for it in full_res.get("items") or []:
-            k = (it.get("id"), it.get("section"))
-            if k not in wn_keys:
-                discovered_items.append(it)
-
+    state = await load_whats_new_state()
     feed = await load_feed()
-    have = {(i.get("id"), i.get("section")): i for i in feed.get("items") or []}
-    now_ts = int(time.time())
+    known = await _known_test_keys()
     discovered_new = 0
+    if sync_mode != "queue":
+        scans = [await mmh_catalog.check_whats_new(known)]
+        if sync_mode not in ("whats_new", "recent"):
+            scans.append(await mmh_catalog.check_for_new(known))
+        discovered_new = _reconcile(feed, known, *scans)
+        await save_feed(feed)
+    errors = feed.get("warnings") or []
 
-    # Sync any already-existing feed rows that were added to B2 outside this loop
-    for row in feed.get("items") or []:
-        if row.get("status") != "imported" and mmh_catalog._covered(row, known):
-            row["status"] = "imported"
-            row["error"] = ""
-
-    for it in discovered_items:
-        key = (it.get("id"), it.get("section"))
-        existing = have.get(key)
-        if existing is None:
-            it["status"] = "new"
-            it["checked_at"] = now_ts
-            if it.get("whats_new"):
-                feed["items"].insert(0, it)
-            else:
-                feed["items"].append(it)
-            have[key] = it
-            discovered_new += 1
-        else:
-            if it.get("whats_new"):
-                existing["whats_new"] = True
-                existing["whats_new_title"] = it.get("whats_new_title") or existing.get("whats_new_title") or ""
-                existing["whats_new_date"] = it.get("whats_new_date") or existing.get("whats_new_date") or ""
-            for fld in ("exam", "src_file", "list_key", "kind"):
-                if it.get(fld) and not existing.get(fld):
-                    existing[fld] = it[fld]
-            if existing.get("status") == "failed" and "401" in str(existing.get("error") or ""):
-                existing["status"] = "new"
-                existing["error"] = ""
-
-    feed["last_check_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    await save_feed(feed)
+    inventory = {k.casefold(): k for k in known}
 
     def _is_pending(row: dict) -> bool:
         if row.get("status") != "new":
             return False
-        if mmh_catalog._covered(row, known):
+        if mmh_catalog.manifest_id(row, inventory):
             return False
         if sync_mode == "whats_new":
             return bool(row.get("whats_new"))
@@ -238,8 +273,8 @@ async def run_auto_sync(
     pending_rows = [i for i in feed.get("items") or [] if _is_pending(i)]
     pending_rows.sort(key=lambda r: (0 if r.get("whats_new") else 1, -(int(r.get("checked_at") or 0))))
     total_pending = len(pending_rows)
-    state = await load_whats_new_state()
-    state["last_sync_at"] = feed["last_check_at"]
+    state.update(last_imported=0, last_failed=0)
+    state["last_sync_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     state["sync_mode"] = sync_mode
 
     if not pending_rows:
@@ -250,6 +285,7 @@ async def run_auto_sync(
             "sync_mode": sync_mode,
             "discovered_new": discovered_new,
             "imported": 0,
+            "skipped": feed.get("last_existing", 0),
             "failed": 0,
             "remaining_pending": 0,
             "errors": errors,
@@ -262,7 +298,7 @@ async def run_auto_sync(
         if notify_telegram and (now_ts - last_alert) >= 43200:
             await _notify_admins_telegram(
                 "⚠️ <b>MMH Auto-Sync Paused</b>\n\n"
-                f"Found <b>{total_pending}</b> new mock(s) waiting to import to Backblaze, "
+                f"Found <b>{total_pending}</b> new mock(s) waiting to import to STRG, "
                 "but the MMH session token expired.\n"
                 "Sign in once in <b>Admin → MMH Sync</b> so auto-import can resume."
             )
@@ -274,6 +310,7 @@ async def run_auto_sync(
             "sync_mode": sync_mode,
             "discovered_new": discovered_new,
             "imported": 0,
+            "skipped": feed.get("last_existing", 0),
             "failed": 0,
             "remaining_pending": total_pending,
             "errors": errors,
@@ -314,13 +351,13 @@ async def run_auto_sync(
         ok_names = [
             html_lib.escape(str(r.get("title") or r.get("test_id") or r.get("id") or ""))
             for r in (imp_res.get("results") or [])
-            if r.get("ok")
+            if r.get("ok") and not r.get("skipped")
         ]
         sample_lines = "\n".join(f"• {name}" for name in ok_names[:6])
         if len(ok_names) > 6:
             sample_lines += f"\n• …and {len(ok_names) - 6} more"
         msg_lines = [
-            "🆕 <b>MMH → Backblaze Auto-Sync</b>",
+            "🆕 <b>MMH → STRG Auto-Sync</b>",
             f"✅ Imported: <b>{imported_cnt}</b> test(s)"
             + (f" · ❌ Failed: <b>{failed_cnt}</b>" if failed_cnt else "")
             + (f" · ⏳ Remaining: <b>{remaining_after}</b>" if remaining_after else ""),
@@ -335,7 +372,7 @@ async def run_auto_sync(
         "sync_mode": sync_mode,
         "discovered_new": discovered_new,
         "imported": imported_cnt,
-        "skipped": int(imp_res.get("skipped") or 0),
+        "skipped": int(imp_res.get("skipped") or 0) + (0 if sync_mode == "queue" else feed.get("last_existing", 0)),
         "failed": failed_cnt,
         "remaining_pending": remaining_after,
         "stopped_early": bool(imp_res.get("stopped_early")),
@@ -378,7 +415,8 @@ async def mmh_sync_whats_new(
     user: AuthUser = Depends(require_admin),
 ) -> dict:
     eff_mode = "whats_new" if mode == "whats_new" else "all"
-    out = await run_auto_sync(batch_limit=batch, notify_telegram=notify, sync_mode=eff_mode, actor=user)
+    async with sync_guard():
+        out = await run_auto_sync(batch_limit=batch, notify_telegram=notify, sync_mode=eff_mode, actor=user)
     await _log_audit(
         user,
         "mmh.auto_sync",
@@ -391,7 +429,8 @@ async def mmh_sync_whats_new(
 
 @mmh_router.post("/check")
 async def mmh_check(user: AuthUser = Depends(require_admin)) -> dict:
-    out = await run_check()
+    async with sync_guard():
+        out = await run_check()
     await _log_audit(user, "mmh.check", "mmh", "", {"total_new": out["total_new"]})
     return out
 
@@ -404,7 +443,10 @@ async def mmh_cron_check(
     _: None = Depends(require_cron_secret),
 ) -> dict:
     eff_mode = "whats_new" if mode == "whats_new" else "all"
-    sync_out = await run_auto_sync(batch_limit=batch, notify_telegram=notify, sync_mode=eff_mode)
+    if mode in ("recent", "queue"):
+        eff_mode = mode
+    async with sync_guard():
+        sync_out = await run_auto_sync(batch_limit=batch, notify_telegram=notify, sync_mode=eff_mode)
     return {
         "ok": sync_out.get("ok", True),
         "sync": sync_out,
