@@ -10525,3 +10525,35 @@ html.dark-mode .ca-tone-teal { color: #2dd4bf; }
   .ai-pop-card .tutor-form button { width: 34px; }
   .ai-pop-card .tutor-form { gap: 4px; }
 }
+
+.mmh-sync .mmh-sync-t-id, .mmh-sync-table .mmh-sync-sub, .mmh-sync-err { overflow-wrap: anywhere; }
+.mmh-sync-table .mmh-sync-sub { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.mmh-sync-more button { margin-left: 10px; }
+.mmh-sync-scroll { container-type: inline-size; }
+@container (max-width: 610px) {
+  .mmh-sync-table, .mmh-sync-table tbody, .mmh-sync-table thead { display: block; }
+  .mmh-sync-table tr {
+    display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
+    padding: 10px 8px; gap: 6px 4px; align-items: start; border-bottom: 1px solid var(--border);
+  }
+  .mmh-sync-table thead { position: sticky; top: 0; z-index: 2; background: var(--surface-2); }
+  .mmh-sync-table tr > :is(th,td):nth-child(n) {
+    width: auto; min-width: 0; padding: 2px; border: 0; position: static; overflow-wrap: anywhere;
+  }
+  .mmh-sync-table tr > :nth-child(2) { grid-column: 2 / 4; }
+  .mmh-sync-table th:nth-child(n+3) { display: none; }
+  .mmh-sync-table td:is(:nth-child(3),:nth-child(5)) { grid-column: 2; }
+  .mmh-sync-table td:nth-child(n+3) { font-size: 11px; color: var(--muted); }
+  .mmh-sync-table td:nth-child(4)::after { content: " Qs"; }
+  .mmh-sync-table td:nth-child(6)::before { content: "Checked "; }
+  .mmh-sync-table .mmh-sync-t-title { white-space: normal; font-weight: 700; }
+  .mmh-sync-table input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); }
+}
+@media (max-width: 600px) {
+  .mmh-sync .mmh-sync-card { padding: 12px; min-width: 0; }
+  .mmh-sync .mmh-sync-hero, .mmh-sync .mmh-sync-status-strip { flex-wrap: wrap; }
+  .mmh-sync .mmh-sync-filter[aria-label] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .mmh-sync .mmh-sync-chip { padding: 8px 9px; }
+  .mmh-sync .mmh-sync-actions { width: 100%; }
+  .mmh-sync .mmh-sync-actions > * { max-width: 100%; flex-grow: 1; justify-content: center; }
+}
