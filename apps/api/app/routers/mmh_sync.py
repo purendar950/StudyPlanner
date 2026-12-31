@@ -263,7 +263,7 @@ async def run_auto_sync(
     def _is_pending(row: dict) -> bool:
         if row.get("status") != "new":
             return False
-        if mmh_catalog.manifest_id(row, inventory):
+        if not row.get("repair") and mmh_catalog.manifest_id(row, inventory):
             return False
         if sync_mode == "whats_new":
             return bool(row.get("whats_new"))

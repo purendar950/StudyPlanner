@@ -140,7 +140,9 @@ async def import_mmh_items(
         try:
             if not it.id.strip() or any(c in it.id + it.section for c in ("/", "\\")):
                 raise ValueError("Invalid MMH ID")
-            found = mmh_catalog.manifest_id(source, existing)
+            # MMH sometimes returns a canonical ID different from the feed ID.
+            repair = item.get("repair") if item else None
+            found = existing.get(repair.casefold()) if repair else mmh_catalog.manifest_id(source, existing)
             if it.review:
                 exact = mmh_catalog.manifest_id(source, existing, exact_section=True)
                 if (not user or not item or not item.get("changes") or it.review != item.get("review")
@@ -150,19 +152,29 @@ async def import_mmh_items(
                 if old["meta"]["id"] != exact:
                     raise ValueError("Stored ID mismatch")
             elif found or (item and item.get("status") == "imported"):
-                if item and item.get("repair"):
-                    if found != item["repair"]:
+                if repair:
+                    if found != repair:
                         raise ValueError("Cannot verify test for catalogue repair.")
                     saved = await b2_storage.get_json("private", f"tests/{found}.json", ttl=0)
+                    if saved["meta"]["id"] != found:
+                        raise ValueError("Stored ID mismatch")
                     await _attach(saved, item["location"])
                     item.pop("repair")
-                    item["imported_at"] = int(time.time())
+                    item.pop("repair_type", None)
+                    item.update(stored_id=found, imported_at=int(time.time()))
                 if item is not None and item.get("status") != "imported":
                     item.update(status="imported", error="")
                 skipped += 1
                 results.append({**source, "ok": True, "skipped": True, "test_id": found or it.id})
                 continue
 
+            if repair:
+                # The checkpoint survived but the manifest write did not. Preserve
+                # the admin's placement and access choice on an automatic retry.
+                loc = item["location"]
+                it = ImportItem(**source, board=loc["board_id"], exam=loc["exam_id"],
+                                src_file=loc["src_file"], list_key=loc["list_key"],
+                                kind=loc["kind"], type=item.get("repair_type", ""))
             from urllib.parse import quote
             url = f"{MMH_API}?id={quote(it.id, safe='')}"
             if it.section:
@@ -183,6 +195,8 @@ async def import_mmh_items(
             tid = str(meta.get("id") or it.id)
             sec_slug = re.sub(r"\s+", "", it.section.strip().lower()) if it.section else ""
             stored_id = f"{tid}-{sec_slug}" if sec_slug else tid
+            if repair and stored_id != repair:
+                raise ValueError("MMH returned a different test during recovery.")
             if "/" in stored_id or "\\" in stored_id:
                 raise ValueError("Invalid MMH response ID")
             resolved = mmh_catalog.manifest_id({**source, "id": tid}, existing)
@@ -193,6 +207,8 @@ async def import_mmh_items(
             elif resolved:
                 if item is not None:
                     item.update(status="imported", error="", stored_id=resolved)
+                    item.pop("repair", None)
+                    item.pop("repair_type", None)
                 skipped += 1
                 results.append({**source, "ok": True, "skipped": True, "test_id": resolved})
                 continue
@@ -297,18 +313,27 @@ async def import_mmh_items(
                     list_key=item.get("list_key") or "full_mocks", kind=item.get("kind") or "full")
             test_key = f"tests/{stored_id}.json"
             await b2_storage.upload_bytes("private", pack_key, pack_data, "application/json")
+            if not old and (eff_exam or eff_src):
+                # Persist intent before the manifest becomes visible to inventory.
+                # Exam attachment upserts by ID, so replay is safe after a hard stop.
+                if item is None:
+                    item = {**source, "status": "new", "board": eff_board, "exam": eff_exam,
+                            "src_file": eff_src, "kind": it.kind, "list_key": it.list_key}
+                    feed["items"].append(item)
+                    feed_map[mmh_catalog.identity(source)] = item
+                item.update(location=location, repair=stored_id, repair_type=eff_type)
+                await save_feed(feed)
             await b2_storage.upload_bytes("private", test_key, _encode(manifest), "application/json")
             existing[stored_id.casefold()] = stored_id
             if item is not None:
                 item.update(location=location, stored_id=stored_id)
-                if not old:
-                    item["repair"] = stored_id
             attached = await _attach(manifest, location)
             if item is not None:
                 if old:
                     item.update(item.pop("changes"))
                     item.pop("review", None)
                 item.pop("repair", None)
+                item.pop("repair_type", None)
                 item.update(status="imported", imported_at=int(time.time()), error="", duplicates=duplicates)
             imported += 1
             results.append({

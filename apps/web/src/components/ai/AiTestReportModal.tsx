@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Brain, CalendarCheck, Gauge, MessageCircle, Settings2, Sparkles, Target, X } from "lucide-react";
 import {
-  callAiChat,
+  AI_CFG_KEY,
   getActiveProvider,
   getActiveProviderShortLabel,
   loadAiConfig,
@@ -35,6 +35,8 @@ import {
   type ConceptNote,
   type MockSummary,
 } from "@/lib/ai-diagnosis";
+import { callSelectedModel, selectedModel } from "@/app/builder/teacher";
+import { getLocalProfile } from "@/lib/supabase";
 import type { AnalyzedQuestion, TestAnalysisResult } from "@/lib/analysis";
 import type { RankSummary } from "@/lib/types";
 import { TutorComposer, TutorMessages, useTutorChat, useTutorOwner } from "./TutorConversation";
@@ -86,6 +88,7 @@ export function AiTestReportModal(props: ReportProps) {
 function ReportSession({owner,open,onClose,quizTitle,quizId,examKey,runKey,submittedAt,analysis,score,maxScore,rankData}:
   ReportProps & {owner:string}) {
   const [tab, setTab] = useState<Tab>("verdict");
+  const diagnosis = useRef<AbortController | null>(null);
   const [diagnosing, setBusy] = useState(false);
   const storage = useMemo(()=>({
     getItem:(key:string)=>owner ? localStorage.getItem(key+":"+owner) : null,
@@ -184,20 +187,39 @@ function ReportSession({owner,open,onClose,quizTitle,quizId,examKey,runKey,submi
     await chat.send(prompt,label);
   };
 
+  useEffect(() => {
+    const stop = () => diagnosis.current?.abort();
+    const onStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === AI_CFG_KEY || getLocalProfile()?.id !== owner) stop();
+    };
+    window.addEventListener("spAiConfigUpdated", stop);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("spAiConfigUpdated", stop);
+      window.removeEventListener("storage", onStorage);
+      stop();
+      diagnosis.current = null;
+    };
+  }, [owner]);
+
   const runConcepts = async (qs: AnalyzedQuestion[]) => {
-    if (busy || !qs.length) return;
+    if (busy || diagnosis.current || !qs.length) return;
+    const controller = new AbortController();
+    diagnosis.current = controller;
+    const { signal } = controller;
     setBusy(true);
     setRunError("");
-    let all = { ...loadNotes(storage), ...notes };
     try {
+      const model = selectedModel();
+      let all = { ...loadNotes(storage), ...notes };
       for (let i = 0; i < qs.length; i += BATCH) {
         const batch = qs.slice(i, i + BATCH);
         setStep(`Checking ${i + 1}–${Math.min(i + BATCH, qs.length)} of ${qs.length}…`);
         const ask = () =>
-          callAiChat([
+          callSelectedModel(model, owner, [
             { role: "system", content: CONCEPT_SYSTEM_PROMPT },
             { role: "user", content: batch.map((q, k) => `#${k + 1}\n${questionDetail(q, questionLabel(q, multiSection))}`).join("\n\n") },
-          ]);
+          ], signal, () => {}, 90000);
         let mapped = notesFromAiItems(parseAiJsonArray((await ask()).reply), batch.length);
         if (!mapped.length) mapped = notesFromAiItems(parseAiJsonArray((await ask()).reply), batch.length);
         if (!mapped.length) throw new Error("the AI reply was not valid JSON");
@@ -205,14 +227,19 @@ function ReportSession({owner,open,onClose,quizTitle,quizId,examKey,runKey,submi
           const q = batch[idx];
           all = { ...all, [noteKey(q)]: { ...note, topic: q.topic } };
         }
+        if (signal.aborted || getLocalProfile()?.id !== owner || selectedModel().key !== model.key) return;
         setNotes(all);
         saveNotes(all, storage);
       }
     } catch (e) {
-      setRunError(`Stopped: ${e instanceof Error ? e.message : "AI request failed"}. Progress is saved — tap the button to continue.`);
+      if (diagnosis.current !== controller) return;
+      setRunError(signal.aborted ? "AI settings changed. Start diagnosis again to continue." : `Stopped: ${e instanceof Error ? e.message : "AI request failed"}. Progress is saved — tap the button to continue.`);
     } finally {
-      setStep("");
-      setBusy(false);
+      if (diagnosis.current === controller) {
+        diagnosis.current = null;
+        setStep("");
+        setBusy(false);
+      }
     }
   };
 

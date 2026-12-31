@@ -127,3 +127,40 @@ def test_session_expiry_preserves_queue_and_throttles_alerts(storage, monkeypatc
         assert info["remaining_pending"] == 1
     alert.assert_awaited_once()
     importer._http_get.assert_not_awaited()
+
+
+@pytest.mark.parametrize("mode", ["all", "queue"])
+def test_interrupted_import_recovers_exam_link(storage, mode):
+    storage[sync.FEED_KEY]["items"] = [{"id": "interrupted", "exam": "cgl", "status": "new"}]
+    attach = importer._attach_quiz_to_exam_hub
+    attach.side_effect = [asyncio.CancelledError(), {}]
+    with pytest.raises(asyncio.CancelledError):
+        auto("all")
+    assert "tests/interrupted.json" in storage
+    assert auto(mode)["remaining_pending"] == 0
+    assert storage[sync.FEED_KEY]["items"][0]["status"] == "imported"
+    assert auto("all")["imported"] == 0
+    assert attach.await_count == 2
+    assert attach.await_args_list[0] == attach.await_args_list[1]
+    assert attach.await_args.kwargs["exam_id"] == "cgl"
+    importer._http_get.assert_awaited_once()
+
+
+def test_interrupted_manual_import_keeps_placement_and_paid_access(storage, monkeypatch):
+    storage[sync.FEED_KEY]["items"] = [{"id": "paper", "exam": "original", "status": "new"}]
+    importer._http_get.return_value.json()["meta"]["type"] = "free"
+    upload = sync.b2_storage.upload_bytes
+
+    async def interrupt(scope, key, data, mime):
+        if key == "tests/paper.json":
+            raise asyncio.CancelledError()
+        await upload(scope, key, data, mime)
+
+    monkeypatch.setattr(sync.b2_storage, "upload_bytes", interrupt)
+    with pytest.raises(asyncio.CancelledError):
+        manual(id="paper", type="paid", exam="cgl", list_key="maths", kind="chapter")
+    monkeypatch.setattr(sync.b2_storage, "upload_bytes", upload)
+    assert auto("queue")["imported"] == 1
+    assert storage["tests/paper.json"]["meta"]["type"] == "paid"
+    linked = importer._attach_quiz_to_exam_hub.await_args.kwargs
+    assert (linked["exam_id"], linked["list_key"], linked["kind"]) == ("cgl", "maths", "chapter")

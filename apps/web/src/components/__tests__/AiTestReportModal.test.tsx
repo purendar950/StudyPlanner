@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => ({ id:"coach-student" }) }));
+vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => ({ id:localStorage.getItem("testProfile") || "coach-student" }) }));
 vi.mock("@/lib/api", () => ({ apiJson: vi.fn(), apiFetch: vi.fn() }));
 
 const callAiChat = vi.fn();
@@ -122,5 +122,28 @@ describe("AiTestReportModal", () => {
     expect(msgs[0].content).toMatch(/WEAK TOPICS/);
     expect(msgs[0].content).toMatch(/CURRENT 7-DAY PLAN/);
     expect(msgs[0].content).toMatch(/government job/);
+  });
+
+  it.each(["close", "account", "provider"])("stops diagnosis on %s without a retry or late note", async change => {
+    let finish!: (result: {reply: string}) => void;
+    callAiChat.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValue({reply: "[]"});
+    const modal = renderModal();
+    fireEvent.click(screen.getByRole("tab", { name: /Concepts/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Diagnose \d+ (more )?mistakes/ }));
+    await waitFor(() => expect(callAiChat).toHaveBeenCalledTimes(1));
+    if (change === "close") modal.unmount();
+    if (change === "account") localStorage.setItem("testProfile", "other-student");
+    if (change === "provider") {
+      localStorage.removeItem(AI_CFG_KEY);
+      act(() => { window.dispatchEvent(new Event("spAiConfigUpdated")); });
+    }
+    await act(async () => {
+      finish({reply: change === "close" ? "[]" : '[{"n":1,"concept":"Old concept","fix":"old fix"}]'});
+    });
+    expect(callAiChat).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(NOTES_KEY + ":coach-student")).toBeNull();
+    expect(localStorage.getItem(NOTES_KEY + ":other-student")).toBeNull();
+    expect(callAiChat.mock.calls[0][2].signal.aborted).toBe(true);
   });
 });

@@ -516,9 +516,10 @@ function extractPuterText(res: unknown): string {
 }
 
 async function callPuterBrowserChat(
-  messages: ChatMsg[]
+  messages: ChatMsg[], signal?: AbortSignal
 ): Promise<{ reply: string; provider: string; model: string }> {
   await ensurePuterSdk();
+  signal?.throwIfAborted();
   const w = window as PuterWindow;
   if (!w.puter?.ai?.chat) throw new Error("Puter.js AI SDK is not ready in this browser.");
   const payload = messages.map((m) => ({ role: m.role, content: m.content }));
@@ -565,7 +566,7 @@ async function callPollinationsDirect(
 }
 
 async function callHordeDirect(
-  messages: ChatMsg[]
+  messages: ChatMsg[], signal?: AbortSignal
 ): Promise<{ reply: string; provider: string; model: string }> {
   const prompt = [
     ...messages.map((m) =>
@@ -579,7 +580,7 @@ async function callHordeDirect(
   ].join("\n\n");
 
   const sub = await fetch("https://aihorde.net/api/v2/generate/text/async", {
-    method: "POST",
+    method: "POST", signal,
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
@@ -602,7 +603,9 @@ async function callHordeDirect(
 
   for (let i = 0; i < 30; i++) {
     await new Promise((r) => setTimeout(r, 1500));
+    signal?.throwIfAborted();
     const st = await fetch(`https://aihorde.net/api/v2/generate/text/status/${id}`, {
+      signal,
       headers: { Accept: "application/json" },
     });
     if (!st.ok) continue;
@@ -975,18 +978,21 @@ export async function callAiChat(
   override?: AiProviderEntry | BuiltinFreeId | null,
   stream?: ChatStream
 ): Promise<{ reply: string; provider: string; model: string }> {
-  if (override === "puter") return callPuterBrowserChat(messages);
+  stream?.signal.throwIfAborted();
+  if (override === "puter") return callPuterBrowserChat(messages, stream?.signal);
   if (override === "aihorde") {
+    const signal = stream?.signal;
     try {
       return await apiJson<{ reply: string; provider: string; model: string }>("/ai/chat", {
-        method: "POST",
+        method: "POST", signal,
         body: JSON.stringify({
           messages: messages.map((m) => ({ role: m.role, content: m.content })),
           provider: { mode: "horde", baseUrl: "https://aihorde.net/api/v2", apiKey: "0000000000", model: "auto" },
         }),
       });
     } catch {
-      return callHordeDirect(messages);
+      signal?.throwIfAborted();
+      return callHordeDirect(messages, signal);
     }
   }
   if (override === "pollinations") return callPollinationsDirect(messages, stream);
