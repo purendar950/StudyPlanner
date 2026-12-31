@@ -103,11 +103,38 @@ async def _attach(manifest: dict, location: dict) -> dict:
     }, **location)
 
 
+def _clear_repair(item: dict) -> None:
+    for key in ("repair", "repair_type", "repair_manifest"):
+        item.pop(key, None)
+
+
+async def _restore_manifest(item: dict) -> dict | None:
+    """Resume between the immutable pack write and the test manifest write."""
+    pending = item.get("repair_manifest")
+    if not pending:  # Legacy checkpoint
+        return None
+    test_id = item["repair"]
+    if (pending["meta"]["id"] != test_id or "/" in test_id or "\\" in test_id
+            or pending["meta"]["type"] != item["repair_type"]):
+        raise ValueError("Invalid MMH recovery metadata.")
+    key, = pending["pack_keys"]
+    if not re.fullmatch(re.escape(PACK_PREFIX) + r"[a-f0-9]{64}\.json", key):
+        raise ValueError("Invalid MMH question pack reference.")
+    try:
+        pack = await b2_storage.get_json("private", key, ttl=0)
+    except FileNotFoundError:
+        return None  # Interrupted before the pack was saved.
+    if key != f"{PACK_PREFIX}{hashlib.sha256(_encode(pack)).hexdigest()}.json":
+        raise ValueError("Stored question pack does not match the pending paper.")
+    await b2_storage.upload_bytes("private", f"tests/{test_id}.json", _encode(pending), "application/json")
+    return pending
+
+
 async def import_mmh_items(
     items: list[ImportItem],
     *,
-    token: str,
-    username: str,
+    token: str | None = None,
+    username: str = "",
     user: AuthUser | None = None,
     max_seconds: float = 0.0,
 ) -> dict:
@@ -120,6 +147,7 @@ async def import_mmh_items(
     results = []
     imported = failed = skipped = 0
     stopped_early = False
+    session_expired = False
 
     try:
         existing_keys = await b2_storage.list_keys("private", "tests/", ttl=0)
@@ -159,8 +187,7 @@ async def import_mmh_items(
                     if saved["meta"]["id"] != found:
                         raise ValueError("Stored ID mismatch")
                     await _attach(saved, item["location"])
-                    item.pop("repair")
-                    item.pop("repair_type", None)
+                    _clear_repair(item)
                     item.update(stored_id=found, imported_at=int(time.time()))
                 if item is not None and item.get("status") != "imported":
                     item.update(status="imported", error="")
@@ -169,12 +196,35 @@ async def import_mmh_items(
                 continue
 
             if repair:
+                restored = await _restore_manifest(item)
+                if restored:
+                    existing[repair.casefold()] = repair
+                    attached = await _attach(restored, item["location"])
+                    _clear_repair(item)
+                    item.update(status="imported", stored_id=repair, imported_at=int(time.time()), error="")
+                    imported += 1
+                    results.append({**source, "ok": True, "test_id": repair, "attached": attached,
+                                    "title": restored["meta"]["title"], "type": restored["meta"]["type"],
+                                    "questions": restored["meta"]["total_questions"]})
+                    continue
+                if item.get("changes"):
+                    raise ValueError("Source revision changed before the original pack was saved. Review this paper.")
                 # The checkpoint survived but the manifest write did not. Preserve
                 # the admin's placement and access choice on an automatic retry.
                 loc = item["location"]
                 it = ImportItem(**source, board=loc["board_id"], exam=loc["exam_id"],
                                 src_file=loc["src_file"], list_key=loc["list_key"],
                                 kind=loc["kind"], type=item.get("repair_type", ""))
+            # StudyPlanner admin/cron access is checked at the route. MMH
+            # credentials are only needed to download a paper from the source.
+            if token is None and not session_expired:
+                sess = await mmh_session.ensure_valid_session()
+                if sess and sess.get("access_token"):
+                    token = str(sess["access_token"])
+                    username = str(sess.get("username") or "")
+            if not token:
+                session_expired = True
+                continue
             from urllib.parse import quote
             url = f"{MMH_API}?id={quote(it.id, safe='')}"
             if it.section:
@@ -207,8 +257,7 @@ async def import_mmh_items(
             elif resolved:
                 if item is not None:
                     item.update(status="imported", error="", stored_id=resolved)
-                    item.pop("repair", None)
-                    item.pop("repair_type", None)
+                    _clear_repair(item)
                 skipped += 1
                 results.append({**source, "ok": True, "skipped": True, "test_id": resolved})
                 continue
@@ -312,8 +361,7 @@ async def import_mmh_items(
                     exam_id=item.get("exam") or "", src_file=item.get("src_file") or "",
                     list_key=item.get("list_key") or "full_mocks", kind=item.get("kind") or "full")
             test_key = f"tests/{stored_id}.json"
-            await b2_storage.upload_bytes("private", pack_key, pack_data, "application/json")
-            if not old and (eff_exam or eff_src):
+            if not old:
                 # Persist intent before the manifest becomes visible to inventory.
                 # Exam attachment upserts by ID, so replay is safe after a hard stop.
                 if item is None:
@@ -321,8 +369,10 @@ async def import_mmh_items(
                             "src_file": eff_src, "kind": it.kind, "list_key": it.list_key}
                     feed["items"].append(item)
                     feed_map[mmh_catalog.identity(source)] = item
-                item.update(location=location, repair=stored_id, repair_type=eff_type)
+                item.update(location=location, repair=stored_id, repair_type=eff_type,
+                            repair_manifest=manifest, duplicates=duplicates)
                 await save_feed(feed)
+            await b2_storage.upload_bytes("private", pack_key, pack_data, "application/json")
             await b2_storage.upload_bytes("private", test_key, _encode(manifest), "application/json")
             existing[stored_id.casefold()] = stored_id
             if item is not None:
@@ -332,8 +382,7 @@ async def import_mmh_items(
                 if old:
                     item.update(item.pop("changes"))
                     item.pop("review", None)
-                item.pop("repair", None)
-                item.pop("repair_type", None)
+                _clear_repair(item)
                 item.update(status="imported", imported_at=int(time.time()), error="", duplicates=duplicates)
             imported += 1
             results.append({
@@ -358,9 +407,11 @@ async def import_mmh_items(
                 item["error"] = message
             results.append({**source, "ok": False, "error": message})
 
-    await save_feed(feed)
+    if results:
+        await save_feed(feed)
     return {
-        "ok": True,
+        "ok": not session_expired,
+        "session_expired": session_expired,
         "imported": imported,
         "skipped": skipped,
         "failed": failed,
@@ -373,9 +424,8 @@ async def import_mmh_items(
 async def mmh_import(body: ImportReq, user: AuthUser = Depends(require_admin)) -> dict:
     if not body.items:
         raise HTTPException(status_code=400, detail="No mocks selected")
-    sess = await mmh_session.ensure_valid_session()
-    if not sess:
-        raise HTTPException(status_code=401, detail="MMH_SESSION_EXPIRED")
     async with sync_guard():
-        return await import_mmh_items(body.items, token=str(sess["access_token"]),
-                                      username=str(sess.get("username") or ""), user=user, max_seconds=35)
+        result = await import_mmh_items(body.items, user=user, max_seconds=35)
+    if result.get("session_expired"):
+        raise HTTPException(status_code=401, detail="MMH_SESSION_EXPIRED")
+    return result

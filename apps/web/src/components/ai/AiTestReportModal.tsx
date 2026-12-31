@@ -88,7 +88,7 @@ export function AiTestReportModal(props: ReportProps) {
 function ReportSession({owner,open,onClose,quizTitle,quizId,examKey,runKey,submittedAt,analysis,score,maxScore,rankData}:
   ReportProps & {owner:string}) {
   const [tab, setTab] = useState<Tab>("verdict");
-  const diagnosis = useRef<AbortController | null>(null);
+  const diagnosis = useRef<{ controller: AbortController; modelKey: string } | null>(null);
   const [diagnosing, setBusy] = useState(false);
   const storage = useMemo(()=>({
     getItem:(key:string)=>owner ? localStorage.getItem(key+":"+owner) : null,
@@ -188,16 +188,25 @@ function ReportSession({owner,open,onClose,quizTitle,quizId,examKey,runKey,submi
   };
 
   useEffect(() => {
-    const stop = () => diagnosis.current?.abort();
-    const onStorage = (event: StorageEvent) => {
-      if (!event.key || event.key === AI_CFG_KEY || getLocalProfile()?.id !== owner) stop();
+    const checkSelection = () => {
+      const run = diagnosis.current;
+      if (!run) return;
+      try {
+        if (getLocalProfile()?.id === owner && selectedModel().key === run.modelKey) return;
+      } catch {
+        // If the active provider disappeared, stop before another batch can start.
+      }
+      run.controller.abort();
     };
-    window.addEventListener("spAiConfigUpdated", stop);
+    const onStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === AI_CFG_KEY || getLocalProfile()?.id !== owner) checkSelection();
+    };
+    window.addEventListener("spAiConfigUpdated", checkSelection);
     window.addEventListener("storage", onStorage);
     return () => {
-      window.removeEventListener("spAiConfigUpdated", stop);
+      window.removeEventListener("spAiConfigUpdated", checkSelection);
       window.removeEventListener("storage", onStorage);
-      stop();
+      diagnosis.current?.controller.abort();
       diagnosis.current = null;
     };
   }, [owner]);
@@ -205,12 +214,13 @@ function ReportSession({owner,open,onClose,quizTitle,quizId,examKey,runKey,submi
   const runConcepts = async (qs: AnalyzedQuestion[]) => {
     if (busy || diagnosis.current || !qs.length) return;
     const controller = new AbortController();
-    diagnosis.current = controller;
+    diagnosis.current = { controller, modelKey: "" };
     const { signal } = controller;
     setBusy(true);
     setRunError("");
     try {
       const model = selectedModel();
+      diagnosis.current.modelKey = model.key;
       let all = { ...loadNotes(storage), ...notes };
       for (let i = 0; i < qs.length; i += BATCH) {
         const batch = qs.slice(i, i + BATCH);
@@ -232,10 +242,10 @@ function ReportSession({owner,open,onClose,quizTitle,quizId,examKey,runKey,submi
         saveNotes(all, storage);
       }
     } catch (e) {
-      if (diagnosis.current !== controller) return;
+      if (diagnosis.current?.controller !== controller) return;
       setRunError(signal.aborted ? "AI settings changed. Start diagnosis again to continue." : `Stopped: ${e instanceof Error ? e.message : "AI request failed"}. Progress is saved — tap the button to continue.`);
     } finally {
-      if (diagnosis.current === controller) {
+      if (diagnosis.current?.controller === controller) {
         diagnosis.current = null;
         setStep("");
         setBusy(false);

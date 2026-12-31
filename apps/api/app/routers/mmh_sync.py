@@ -193,13 +193,17 @@ def _reconcile(feed: dict, known: set[str], *scans: dict) -> int:
         for field in ("whats_new", "whats_new_title", "whats_new_date", "exam", "src_file", "list_key", "kind"):
             if item.get(field) and (field.startswith("whats_new") or not row.get(field)):
                 row[field] = item[field]
-        if row.get("status") != "imported":
+        # The checkpoint belongs to the downloaded revision. A later scan
+        # must queue changes for approval even while the original is linking.
+        if row.get("status") != "imported" and not row.get("repair"):
             for field in ("title", "qs", "revision", "type"):
                 if item.get(field):
                     row[field] = item[field]
             continue
         # Direct ticker links have a promotional headline, not the test title.
-        if item.get("path") == "whats-new" or not mmh_catalog.manifest_id(item, lookup, exact_section=True):
+        if item.get("path") == "whats-new":
+            continue
+        if not row.get("repair") and not mmh_catalog.manifest_id(item, lookup, exact_section=True):
             continue
         changes = dict(row.get("changes") or {})
         for field in ("title", "qs", "revision"):
@@ -269,10 +273,9 @@ async def run_auto_sync(
             return bool(row.get("whats_new"))
         return True
 
-    # Import prioritized What's New items first, then remaining new mocks from the full catalog
     pending_rows = [i for i in feed.get("items") or [] if _is_pending(i)]
-    pending_rows.sort(key=lambda r: (0 if r.get("whats_new") else 1, -(int(r.get("checked_at") or 0))))
-    total_pending = len(pending_rows)
+    # Finish local work even when the source login has expired.
+    pending_rows.sort(key=lambda r: (not r.get("repair"), not r.get("whats_new"), -int(r.get("checked_at") or 0)))
     state.update(last_imported=0, last_failed=0)
     state["last_sync_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     state["sync_mode"] = sync_mode
@@ -288,32 +291,6 @@ async def run_auto_sync(
             "skipped": feed.get("last_existing", 0),
             "failed": 0,
             "remaining_pending": 0,
-            "errors": errors,
-        }
-
-    sess = await mmh_session.ensure_valid_session()
-    if not sess:
-        state["remaining_pending"] = total_pending
-        now_ts = int(time.time())
-        last_alert = int(state.get("last_auth_alert_at") or 0)
-        if notify_telegram and (now_ts - last_alert) >= 43200:
-            await _notify_admins_telegram(
-                "⚠️ <b>MMH Auto-Sync Paused</b>\n\n"
-                f"Found <b>{total_pending}</b> new mock(s) waiting to import to STRG, "
-                "but the MMH session token expired.\n"
-                "Sign in once in <b>Admin → MMH Sync</b> so auto-import can resume."
-            )
-            state["last_auth_alert_at"] = now_ts
-        await save_whats_new_state(state)
-        return {
-            "ok": False,
-            "reason": "MMH_SESSION_EXPIRED",
-            "sync_mode": sync_mode,
-            "discovered_new": discovered_new,
-            "imported": 0,
-            "skipped": feed.get("last_existing", 0),
-            "failed": 0,
-            "remaining_pending": total_pending,
             "errors": errors,
         }
 
@@ -333,8 +310,6 @@ async def run_auto_sync(
     ]
     imp_res = await import_mmh_items(
         req_items,
-        token=str(sess["access_token"]),
-        username=str(sess.get("username") or ""),
         user=actor,
         max_seconds=max_seconds,
     )
@@ -344,6 +319,18 @@ async def run_auto_sync(
     state["remaining_pending"] = remaining_after
     state["last_imported"] = imp_res.get("imported", 0)
     state["last_failed"] = imp_res.get("failed", 0)
+    expired = bool(imp_res.get("session_expired"))
+    if expired:
+        now_ts = int(time.time())
+        last_alert = int(state.get("last_auth_alert_at") or 0)
+        if notify_telegram and (now_ts - last_alert) >= 43200:
+            await _notify_admins_telegram(
+                "⚠️ <b>MMH Auto-Sync Paused</b>\n\n"
+                f"Found <b>{remaining_after}</b> new mock(s) waiting to import to STRG, "
+                "but the MMH session token expired.\n"
+                "Sign in once in <b>Admin → MMH Sync</b> so auto-import can resume."
+            )
+            state["last_auth_alert_at"] = now_ts
     await save_whats_new_state(state)
 
     imported_cnt = int(imp_res.get("imported") or 0)
@@ -369,7 +356,8 @@ async def run_auto_sync(
         await _notify_admins_telegram("\n".join(msg_lines))
 
     return {
-        "ok": True,
+        "ok": not expired,
+        **({"reason": "MMH_SESSION_EXPIRED"} if expired else {}),
         "sync_mode": sync_mode,
         "discovered_new": discovered_new,
         "imported": imported_cnt,

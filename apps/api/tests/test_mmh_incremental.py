@@ -161,6 +161,101 @@ def test_interrupted_manual_import_keeps_placement_and_paid_access(storage, monk
         manual(id="paper", type="paid", exam="cgl", list_key="maths", kind="chapter")
     monkeypatch.setattr(sync.b2_storage, "upload_bytes", upload)
     assert auto("queue")["imported"] == 1
+    importer._http_get.assert_awaited_once()
     assert storage["tests/paper.json"]["meta"]["type"] == "paid"
     linked = importer._attach_quiz_to_exam_hub.await_args.kwargs
     assert (linked["exam_id"], linked["list_key"], linked["kind"]) == ("cgl", "maths", "chapter")
+
+
+def test_revision_seen_during_recovery_requires_separate_approval(storage):
+    paper = {"id": "paper", "exam": "cgl", "title": "First", "qs": 3, "revision": "v1"}
+    catalog.check_for_new.return_value = {"items": [paper]}
+    importer._attach_quiz_to_exam_hub.side_effect = [asyncio.CancelledError(), {}, {}]
+    with pytest.raises(asyncio.CancelledError):
+        auto("all")
+    catalog.check_for_new.return_value = {"existing": [{**paper, "title": "Second", "revision": "v2"}]}
+    auto("all")
+    row = storage[sync.FEED_KEY]["items"][0]
+    assert row["status"] == "imported" and row["revision"] == "v1"
+    assert row["changes"] == {"title": "Second", "revision": "v2"}
+    assert row["review"]
+    auto("all")
+    assert storage[sync.FEED_KEY]["items"][0]["review"] == row["review"]
+    assert storage["tests/paper.json"]["meta"]["title"] == "First"
+    importer._http_get.assert_awaited_once()
+    assert manual(id="paper", review=row["review"])["imported"] == 1
+    assert storage[sync.FEED_KEY]["items"][0]["revision"] == "v2"
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+def test_repair_works_without_session_and_keeps_new_downloads_queued(storage, mixed):
+    storage[sync.FEED_KEY]["items"] = [{"id": "paper", "exam": "cgl", "status": "new"}]
+    attach = importer._attach_quiz_to_exam_hub
+    attach.side_effect = [asyncio.CancelledError(), {}]
+    with pytest.raises(asyncio.CancelledError):
+        auto("all")
+    if mixed:
+        storage[sync.FEED_KEY]["items"].insert(0, {"id": "later", "status": "new", "whats_new": True})
+    sync.mmh_session.ensure_valid_session.reset_mock()
+    sync.mmh_session.ensure_valid_session.return_value = None
+    info = auto("queue")
+    assert info["remaining_pending"] == int(mixed)
+    assert info.get("reason") == ("MMH_SESSION_EXPIRED" if mixed else None)
+    assert sync.mmh_session.ensure_valid_session.await_count == int(mixed)
+    assert attach.await_count == 2
+    importer._http_get.assert_awaited_once()
+
+
+@pytest.mark.parametrize("cut", ["pack", "manifest", "exam", "runtime", "complete"])
+def test_replay_after_each_write_keeps_one_listing(storage, monkeypatch, cut):
+    from app.routers import admin
+
+    hub = "catalog/v2/cgl-data.json"
+    storage[hub] = {"lists": {"full_mocks": {"items": [{"id": "untouched"}]}}}
+    storage[sync.FEED_KEY]["items"] = [{
+        "id": "paper", "exam": "cgl", "src_file": "cgl-data.json", "status": "new",
+    }]
+    # Run the actual hub upsert. Only the external storage and DB are simulated.
+    monkeypatch.setattr(importer, "_attach_quiz_to_exam_hub", admin._attach_quiz_to_exam_hub)
+    runtime = {}
+    upload = sync.b2_storage.upload_bytes
+    interrupted = False
+
+    def interrupt_once(stage):
+        nonlocal interrupted
+        if stage == cut and not interrupted:
+            interrupted = True
+            raise asyncio.CancelledError()
+
+    async def write(scope, key, data, mime):
+        await upload(scope, key, data, mime)
+        if key.startswith(importer.PACK_PREFIX):
+            interrupt_once("pack")
+        elif key == "tests/paper.json":
+            interrupt_once("manifest")
+        elif key == hub:
+            interrupt_once("exam")
+        elif key == sync.FEED_KEY and storage[key]["items"][0]["status"] == "imported":
+            interrupt_once("complete")
+
+    async def upsert(url, *, headers, params, json):
+        assert params["on_conflict"] == "id"
+        assert "merge-duplicates" in headers["Prefer"]
+        runtime[json["id"]] = json
+        interrupt_once("runtime")
+        return SimpleNamespace(raise_for_status=lambda: None)
+
+    monkeypatch.setattr(sync.b2_storage, "upload_bytes", write)
+    monkeypatch.setattr(admin.db, "get_client", AsyncMock(return_value=SimpleNamespace(post=upsert)))
+    monkeypatch.setattr(admin.db, "_rest_url", lambda table: table)
+    monkeypatch.setattr(admin.db, "_headers", lambda prefer: {"Prefer": prefer})
+    with pytest.raises(asyncio.CancelledError):
+        auto("queue")
+    sync.mmh_session.ensure_valid_session.return_value = None
+    for mode in ("all", "queue"):
+        assert auto(mode)["remaining_pending"] == 0
+        assert [q["id"] for q in storage[hub]["lists"]["full_mocks"]["items"]] == ["paper", "untouched"]
+        assert list(runtime) == ["paper"]
+        row, = storage[sync.FEED_KEY]["items"]
+        assert row["status"] == "imported" and "repair" not in row and "repair_manifest" not in row
+    importer._http_get.assert_awaited_once()

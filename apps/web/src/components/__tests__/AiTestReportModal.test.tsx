@@ -124,6 +124,24 @@ describe("AiTestReportModal", () => {
     expect(msgs[0].content).toMatch(/government job/);
   });
 
+  it("keeps an in-flight diagnosis when settings refresh the same selection", async () => {
+    let finish!: (result: {reply: string}) => void;
+    const result = {reply: '[{"n":1,"concept":"OSI layers","fix":"Review routing"}]'};
+    callAiChat.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValue(result);
+    renderModal();
+    fireEvent.click(screen.getByRole("tab", { name: /Concepts/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Diagnose \d+ (more )?mistakes/ }));
+    await waitFor(() => expect(callAiChat).toHaveBeenCalledTimes(1));
+    act(() => {
+      window.dispatchEvent(new Event("spAiConfigUpdated"));
+      window.dispatchEvent(new StorageEvent("storage", { key: AI_CFG_KEY }));
+    });
+    expect(callAiChat.mock.calls[0][2].signal.aborted).toBe(false);
+    await act(async () => { finish(result); });
+    expect(localStorage.getItem(NOTES_KEY + ":coach-student")).toContain("OSI layers");
+  });
+
   it.each(["close", "account", "provider"])("stops diagnosis on %s without a retry or late note", async change => {
     let finish!: (result: {reply: string}) => void;
     callAiChat.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
