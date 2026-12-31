@@ -1,6 +1,6 @@
 {
   "month": "December 2026",
-  "total": 234,
+  "total": 241,
   "topics": [
     {
       "id": "polity",
@@ -101,9 +101,33 @@
           "url": "https://blackbook.co.in/current-affairs/news/government-introduces-gi-trade-marks-designs-amendment-bills-2026-7doqtq",
           "summary": "On 28 December 2026 the Government introduced three intellectual property Bills: the Geographical Indications of Goods (Registration and Protection) (Amendment) Bill, the Trade Marks (Amendment) Bill and the Designs (Amendment) Bill, 2026. The GI Bill makes GI registration valid in perpetuity.",
           "weight": 1
+        },
+        {
+          "date": "31 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/centre-constitutes-delimitation-commission-former-supreme-court-judge-4a1ikv",
+          "summary": "On 30 December 2026 the Ministry of Law and Justice constituted the Delimitation Commission under the Delimitation Act, 2026, with former Supreme Court judge Justice Satish Chandra Sharma as chairperson. Chief Election Commissioner Gyanesh Kumar is an ex officio member and the Commission has a tenure of two years.",
+          "weight": 3
+        },
+        {
+          "date": "31 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/four-union-territories-get-separate-election-commission-local-body-c4kdig",
+          "summary": "The Election Commission for Union Territories Regulation, 2026, published on 29 December 2026, provides for a separate Election Commission to oversee local body elections in four Union Territories. It will have a single Election Commissioner appointed by the President.",
+          "weight": 2
+        },
+        {
+          "date": "31 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/winter-session-2026-parliament-ends-seven-bills-passed-both-houses-eb42ih",
+          "summary": "Both Houses of Parliament were adjourned sine die on 30 December 2026, ending the Winter Session that began on 21 December 2026. In seven sittings, seven Bills were passed by both Houses; Lok Sabha productivity was about 141% and Rajya Sabha about 119%.",
+          "weight": 2
+        },
+        {
+          "date": "31 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/23rd-law-commission-submits-report-no-290-sentencing-policy-india-ip6f34",
+          "summary": "The 23rd Law Commission of India submitted its Report No. 290, 'Sentencing Policy in India: Principles, Guidelines and Institutional Reforms', to the Government on 30 December 2026. It recommends a structured sentencing framework and a statutory National Sentencing Council.",
+          "weight": 1
         }
       ],
-      "count": 18
+      "count": 22
     },
     {
       "id": "appointments",
@@ -237,9 +261,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/rbi-report-banks-gross-npa-ratio-falls-multi-decade-low-1-5-percent-oq787s",
           "summary": "The RBI released its 'Report on Trend and Progress of Banking in India 2025-26' on 28 December 2026. The gross NPA ratio of scheduled commercial banks fell to 1.7% in March 2026 and further to 1.5% at end-September 2026.",
           "weight": 2
+        },
+        {
+          "date": "31 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/india-records-highest-ever-foodgrain-output-3-785-4-lakh-tonnes-2025-91mnm0",
+          "summary": "Agriculture Minister Shivraj Singh Chouhan said on 30 December 2026 that India produced a record 3,785.4 lakh tonnes of foodgrains in 2025-26. He said India has overtaken China to become the world's largest rice producer.",
+          "weight": 2
         }
       ],
-      "count": 7
+      "count": 8
     },
     {
       "id": "schemes",
@@ -895,9 +925,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/v-pranav-wins-world-rapid-chess-championship-2026-istanbul-second-91ixte",
           "summary": "Indian Grandmaster V. Pranav, 20, won the FIDE World Rapid Chess Championship 2026 in Istanbul on 28 December 2026 with 10 points from 13 rounds. He is only the second Indian after Viswanathan Anand to win the open title; China's Lei Tingjie won the women's title.",
           "weight": 3
+        },
+        {
+          "date": "31 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/magnus-carlsen-wins-record-10th-world-blitz-chess-title-zhu-jiner-xo2f5i",
+          "summary": "Magnus Carlsen of Norway won the FIDE World Blitz Chess Championship 2026 in Istanbul on 30 December 2026, his record 10th blitz title, beating Ediz Gurel of Turkiye in the final. China's Zhu Jiner won the women's title, beating 11-year-old Bodhana Sivanandan of England.",
+          "weight": 2
         }
       ],
-      "count": 29
+      "count": 30
     },
     {
       "id": "awards-honours",
@@ -1061,9 +1097,15 @@
           "date": "24 December 2026",
           "summary": "Clint Eastwood, Oscar-winning Hollywood actor and director of \"Unforgiven\" and \"Million Dollar Baby\", died on 22 December 2026 at the age of 96 in Carmel, California.",
           "url": "https://blackbook.co.in/current-affairs/news/oscar-winning-hollywood-actor-director-clint-eastwood-dies-96-s6v5ek"
+        },
+        {
+          "date": "31 December 2026",
+          "url": "https://blackbook.co.in/current-affairs/news/gujarati-writer-padma-shri-awardee-gunvant-shah-dies-89-sh8m81",
+          "summary": "Gunvant Shah, the noted Gujarati essayist, columnist and educationist, died at his residence in Vadodara, Gujarat, on 30 December 2026 at the age of 89. He received the Padma Shri in 2015.",
+          "weight": 2
         }
       ],
-      "count": 6
+      "count": 7
     },
     {
       "id": "places-in-news",
