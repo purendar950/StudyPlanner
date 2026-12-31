@@ -20,6 +20,14 @@ jobs:
         env:
           STRG_ACCESS_KEY_ID: ${{ secrets.STRG_ACCESS_KEY_ID }}
           STRG_SECRET_ACCESS_KEY: ${{ secrets.STRG_SECRET_ACCESS_KEY }}
+      - name: Decrypt SSC Maths Best question source
+        env:
+          MATHS_BEST_KEY: ${{ secrets.MATHS_BEST_KEY }}
+        run: |
+          test -n "$MATHS_BEST_KEY"
+          mkdir -p "$BANK_SOURCE/maths-best-pyqs"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -md sha256 -in b2-seed/secure/maths-best.dat -out "$BANK_SOURCE/maths-best-pyqs/ssc-best.json.gz" -pass pass:"$MATHS_BEST_KEY"
+          gzip -dc "$BANK_SOURCE/maths-best-pyqs/ssc-best.json.gz" > "$BANK_SOURCE/maths-best-pyqs/ssc-best.json"
       - run: node scripts/build_pyq_banks.mjs "$RUNNER_TEMP/packs"
       - run: python scripts/upload_pyq_banks.py
         env:

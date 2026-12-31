@@ -13,7 +13,7 @@ s3 = client("https://s3.us-east-1.strg.net", "us-east-1", "STRG_ACCESS_KEY_ID", 
 out = Path(os.environ["PACK_DIR"])
 root = Path(os.environ.get("BANK_SOURCE", "apps/web/public"))
 files = [("qb/banks/" + f.name, f, False) for f in out.glob("*.json.gz")]
-for group in ("english", "maths"):
+for group in ("english", "maths", "maths-best"):
     for f in (root / (group + "-pyqs")).glob("*.json"):
         if f.name != "manifest.json":
             files.append(("bank-source/v1/" + f.name + ".gz", f, True))
@@ -53,7 +53,7 @@ def upload(job):
                 raise
 
 
-assert len(files) == len(json.loads((out / "banks.json").read_text())) + 5
+assert len(files) == len(json.loads((out / "banks.json").read_text())) + 6
 with ThreadPoolExecutor(max_workers=5) as pool:
     list(pool.map(upload, files))
 print("Verified uploads and denied anonymous access", len(files))

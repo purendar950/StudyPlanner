@@ -86,6 +86,15 @@ const DEFAULT_FEATURED: FeaturedCardItem[] = [
     href: "/maths-pyqs",
     tone: "teal",
   },
+  {
+    id: "maths-best-tool",
+    title: "SSC MATHS BEST QUESTIONS (CM 6.0)",
+    subtitle: "Chapter-wise · Quant Best TCS Questions · Answers & Solutions",
+    icon: "calculator",
+    badge: "NEW",
+    href: "/maths-best",
+    tone: "amber",
+  },
 ];
 
 function mergeFeaturedCards(apiCards: FeaturedCardItem[]): FeaturedCardItem[] {

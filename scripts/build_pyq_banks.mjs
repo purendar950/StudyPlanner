@@ -48,6 +48,17 @@ for(const cat of ['vocabulary','grammar','comprehension']){
   }
 }
 assert.equal(count,load('apps/web/public/english-pyqs/manifest.json').total);
+const mb=load(input+'/maths-best-pyqs/ssc-best.json');
+const mbChapters=mb.chapters||[];
+pack('ssc/best/index',{title:mb.title,subtitle:mb.subtitle,chapters:mbChapters.map(c=>({name:c.name,slug:c.slug,tests:c.tests.length,questions:c.tests.reduce((n,t)=>n+t.ids.length,0)}))});
+let mbQ=0,mbT=0;
+for(const c of mbChapters){
+  const questions={};
+  const tests=c.tests.map(t=>{const ids=t.ids.filter(id=>mb.questions[id]);for(const id of ids)questions[id]=mb.questions[id];mbQ+=ids.length;return{id:t.id,name:t.name,sub:t.sub||'',count:ids.length,ids};});
+  mbT+=tests.length;
+  pack('ssc/best/'+c.slug,{name:c.name,slug:c.slug,tests,questions});
+}
+console.log('Best',mbT,'tests',mbQ,'questions');
 console.log('English',count,'packs',Object.keys(index).length,'max',max,'total',total);
 assert(max<4000000);
 writeFileSync(out+'/banks.json',JSON.stringify(index));
