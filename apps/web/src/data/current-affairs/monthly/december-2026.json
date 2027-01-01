@@ -1,6 +1,6 @@
 {
   "month": "December 2026",
-  "total": 241,
+  "total": 250,
   "topics": [
     {
       "id": "polity",
@@ -125,9 +125,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/23rd-law-commission-submits-report-no-290-sentencing-policy-india-ip6f34",
           "summary": "The 23rd Law Commission of India submitted its Report No. 290, 'Sentencing Policy in India: Principles, Guidelines and Institutional Reforms', to the Government on 30 December 2026. It recommends a structured sentencing framework and a statutory National Sentencing Council.",
           "weight": 1
+        },
+        {
+          "date": "1 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/odisha-cabinet-approves-mahanadi-water-sharing-agreement-chhattisgarh-29kf0m",
+          "summary": "On 30 December 2026 the Odisha Cabinet approved the agreement on sharing Mahanadi river water reached between the Chief Ministers of Odisha and Chhattisgarh on 28 December 2026 at a meeting chaired by Union Home Minister Amit Shah. The settlement will be placed before the Mahanadi Water Disputes Tribunal.",
+          "weight": 2
         }
       ],
-      "count": 22
+      "count": 23
     },
     {
       "id": "appointments",
@@ -216,9 +222,21 @@
           "url": "https://blackbook.co.in/current-affairs/news/irs-officer-sunil-kumar-singh-appointed-cbdt-chairman-succeed-ravi-o8u9px",
           "summary": "The Government on 29 December 2026 appointed IRS officer Sunil Kumar Singh as Chairman of the Central Board of Direct Taxes (CBDT). He will replace Ravi Agrawal, who retires on 31 December 2026.",
           "weight": 2
+        },
+        {
+          "date": "1 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/centre-appoints-chief-justices-five-high-courts-justice-p-sam-koshy-0mtl39",
+          "summary": "On 31 December 2026 the Ministry of Law and Justice notified new Chief Justices for the Gujarat, Delhi, Telangana, Uttarakhand and Tripura High Courts. Justice P. Sam Koshy was appointed Chief Justice of the Delhi High Court.",
+          "weight": 3
+        },
+        {
+          "date": "1 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/ashim-kumar-ghosh-ceases-haryana-governor-gulab-chand-kataria-gets-ho4ync",
+          "summary": "On 31 December 2026 the President directed that Ashim Kumar Ghosh shall cease to hold office as Governor of Haryana with immediate effect. Punjab Governor Gulab Chand Kataria will discharge the functions of the Haryana Governor in addition to his own duties.",
+          "weight": 3
         }
       ],
-      "count": 16
+      "count": 18
     },
     {
       "id": "economy",
@@ -267,9 +285,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/india-records-highest-ever-foodgrain-output-3-785-4-lakh-tonnes-2025-91mnm0",
           "summary": "Agriculture Minister Shivraj Singh Chouhan said on 30 December 2026 that India produced a record 3,785.4 lakh tonnes of foodgrains in 2025-26. He said India has overtaken China to become the world's largest rice producer.",
           "weight": 2
+        },
+        {
+          "date": "1 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/mospi-releases-back-series-national-accounts-base-year-2022-23-rkz2nl",
+          "summary": "On 31 December 2026 the Ministry of Statistics and Programme Implementation (MoSPI) released the Back Series of National Accounts Estimates for the base year 2022-23. The new GDP series with base year 2022-23 had replaced the 2011-12 series on 27 February 2026.",
+          "weight": 2
         }
       ],
-      "count": 8
+      "count": 9
     },
     {
       "id": "schemes",
@@ -518,9 +542,15 @@
           "date": "22 December 2026",
           "summary": "India and Egypt exchanged Implementing Arrangements on Hydrography as Rajnath Singh met Egypt's Defence Minister Lt Gen Ashraf Salem Zaher in New Delhi on 21 December 2026.",
           "url": "https://blackbook.co.in/current-affairs/news/india-egypt-exchange-hydrography-arrangements-defence-ministers-meet-tm2fk2"
+        },
+        {
+          "date": "1 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/india-egypt-sign-mou-judicial-cooperation-during-cji-surya-kants-cairo-x0wthb",
+          "summary": "On 30 December 2026 Chief Justice of India Surya Kant and the President of Egypt's Supreme Constitutional Court, Boulos Fahmy Iskandar, signed an MoU on judicial cooperation in Cairo. India is the first country with which Egypt's Supreme Constitutional Court has signed such an MoU.",
+          "weight": 1
         }
       ],
-      "count": 25
+      "count": 26
     },
     {
       "id": "science-technology",
@@ -766,9 +796,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/new-deep-sea-fish-zenopsis-prokofievi-indian-mirror-dory-described-34oru3",
           "summary": "Scientists of the Zoological Survey of India and ICAR-CMFRI have described a new deep-sea fish, the Indian mirror dory (Zenopsis prokofievi), from the Arabian Sea off Kerala. The specimens came as bycatch at Sakthikulangara Fishing Harbour in Kollam.",
           "weight": 1
+        },
+        {
+          "date": "1 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/nine-new-earthworm-species-genus-perionyx-described-sikkim-west-bengal-8c5xy1",
+          "summary": "A 15-day survey in the Eastern Himalaya led to nine new earthworm species, all of the genus Perionyx; the study was published in the journal Zootaxa on 29 December 2026. Seven species are from Sikkim and two from Rangpo forest in West Bengal.",
+          "weight": 1
         }
       ],
-      "count": 16
+      "count": 17
     },
     {
       "id": "sports",
@@ -931,9 +967,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/magnus-carlsen-wins-record-10th-world-blitz-chess-title-zhu-jiner-xo2f5i",
           "summary": "Magnus Carlsen of Norway won the FIDE World Blitz Chess Championship 2026 in Istanbul on 30 December 2026, his record 10th blitz title, beating Ediz Gurel of Turkiye in the final. China's Zhu Jiner won the women's title, beating 11-year-old Bodhana Sivanandan of England.",
           "weight": 2
+        },
+        {
+          "date": "1 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/indian-mens-cricket-team-secures-direct-qualification-2028-los-angeles-5d3cgi",
+          "summary": "The ICC said India, Great Britain, Australia and South Africa have secured direct qualification for the men's cricket event at the 2028 Los Angeles Olympics, based on the T20I team rankings as on 31 December 2026. Cricket returns to the Olympics after 128 years, in the T20 format with six teams in each event.",
+          "weight": 2
         }
       ],
-      "count": 30
+      "count": 31
     },
     {
       "id": "awards-honours",
@@ -1103,9 +1145,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/gujarati-writer-padma-shri-awardee-gunvant-shah-dies-89-sh8m81",
           "summary": "Gunvant Shah, the noted Gujarati essayist, columnist and educationist, died at his residence in Vadodara, Gujarat, on 30 December 2026 at the age of 89. He received the Padma Shri in 2015.",
           "weight": 2
+        },
+        {
+          "date": "1 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/rajnath-singh-becomes-indias-longest-serving-defence-minister-passes-k-mbd7j1",
+          "summary": "On 30 December 2026 Rajnath Singh became India's longest-serving Defence Minister with a continuous tenure of seven years and 213 days. He went past A.K. Antony, who served for seven years and 212 days.",
+          "weight": 2
         }
       ],
-      "count": 7
+      "count": 8
     },
     {
       "id": "places-in-news",
@@ -1179,9 +1227,15 @@
           "url": "https://blackbook.co.in/current-affairs/news/president-murmu-inaugurates-132-acre-rashtrapati-udyan-dehradun-gfkgun",
           "summary": "President Droupadi Murmu inaugurated the Rashtrapati Udyan at Dehradun, Uttarakhand on 29 December 2026. The park of about 132 acres opens to the public from 1 January 2027.",
           "weight": 2
+        },
+        {
+          "date": "1 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/avalanche-buries-gund-gul-sheikh-village-gurez-bandipora-least-31-dead-93xkvn",
+          "summary": "Avalanches buried the high-altitude Gund Gul Sheikh village in the Gurez area of Bandipora district, north Kashmir; the disaster came to light on 31 December 2026. Police said at least 31 people were killed and 25 were missing.",
+          "weight": 2
         }
       ],
-      "count": 13
+      "count": 14
     },
     {
       "id": "important-days",
