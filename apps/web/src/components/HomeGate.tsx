@@ -48,6 +48,8 @@ export function HomeGate({
 
   return (
     <HomeClient
+      key={profile.id}
+      profile={profile}
       initialBoards={initialBoards}
       initialExams={initialExams}
       initialFeatured={initialFeatured}

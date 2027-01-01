@@ -12,6 +12,7 @@ import {
   BookOpen,
   Calculator,
   CalendarDays,
+  ChevronRight,
   ChevronsLeft,
   ChevronsRight,
   ChevronsUpDown,
@@ -26,6 +27,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  PanelLeft,
   PlaySquare,
   Search,
   ShieldCheck,
@@ -45,6 +47,7 @@ import { AiQuickMenu } from "./ai/AiQuickMenu";
 import { NotificationCenter } from "./NotificationCenter";
 import { OnboardingModal } from "./OnboardingModal";
 import { useAiShortLabel } from "./ai/FreeAiProviderStrip";
+import "./dashboard-shell.css";
 
 interface AppFlags {
   maintenance?: { enabled?: boolean; message?: string };
@@ -262,6 +265,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const isLandingMode = pathname === "/" && !profile;
+  const isDashboard = pathname === "/" && Boolean(profile);
   const needsLoginRedirect = authChecked && !profile && !isPublicPath;
 
   useEffect(() => {
@@ -318,10 +322,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [aiShortLabel, isAdmin]);
 
   const filteredItems = useMemo(() => {
+    if (isDashboard) return navItems;
     const q = navSearch.trim().toLowerCase();
     if (!q) return navItems;
     return navItems.filter((it) => it.label.toLowerCase().includes(q) || it.group.toLowerCase().includes(q));
-  }, [navItems, navSearch]);
+  }, [navItems, navSearch, isDashboard]);
 
   const groups: Array<"STUDY" | "WORKSPACE" | "ADMIN"> = isAdmin ? ["STUDY", "WORKSPACE", "ADMIN"] : ["STUDY", "WORKSPACE"];
 
@@ -392,8 +397,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const displayName = profile ? profile.full_name || profile.username || profile.email.split("@")[0] : "Guest Student";
   const displaySub = profile ? profile.email : "Sign in to sync & unlock ₹99 pass";
 
+  const accountMenu = userMenuOpen && (
+    <div className="sp-user-popover sp-card" role="menu">
+      <div className="sp-user-pop-head">
+        <strong>{displayName}</strong>
+        <span>{profile?.email || ""}</span>
+      </div>
+      <Link href="/profile" className="sp-user-pop-item" onNavigate={navigateTo("/profile", "My Profile")}>
+        <User size={15} /> My Profile
+      </Link>
+      <Link href="/my-passes" className="sp-user-pop-item" onNavigate={navigateTo("/my-passes", "My Passes")}>
+        <Crown size={15} /> My Passes &amp; UPI
+      </Link>
+      {isAdmin && (
+        <Link href="/admin" className="sp-user-pop-item" onNavigate={navigateTo("/admin", "Admin Panel")}>
+          <ShieldCheck size={15} /> Admin Panel
+        </Link>
+      )}
+      <button
+        type="button"
+        className="sp-user-pop-item"
+        onClick={() => {
+          setUserMenuOpen(false);
+          setAiSettingsOpen(true);
+        }}
+      >
+        <Sparkles size={15} /> AI · {aiShortLabel}
+      </button>
+      <button type="button" className="sp-user-pop-item is-danger" onClick={handleLogout}>
+        <LogOut size={15} /> Logout
+      </button>
+    </div>
+  );
+
   return (
-    <div className="sp-app-frame">
+    <div className={isDashboard ? `sp-app-frame sp-dashboard-shell${collapsed ? " sp-dashboard-mini" : ""}` : "sp-app-frame"}>
       <div className="sp-loading-line" aria-hidden="true" />
       {/* TOP BAR matching router.bynara.id/dashboard */}
       <header className="no-print sp-topbar">
@@ -414,6 +452,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="sp-brand-planner">Planner</span>
             </span>
           </Link>
+          {isDashboard && (
+            <>
+              <button
+                className="sp-dashboard-toggle"
+                type="button"
+                onClick={toggleCollapsed}
+                aria-expanded={!collapsed}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              >
+                <PanelLeft size={19} />
+              </button>
+              <button
+                className="sp-dashboard-find"
+                type="button"
+                aria-haspopup="dialog"
+                aria-label="Search exams, topics, study tools"
+                onClick={() => window.dispatchEvent(new Event("spDashboardSearch"))}
+              >
+                <Search size={18} />
+                <span>Search exams, topics, study tools…</span>
+                <kbd>/</kbd>
+              </button>
+            </>
+          )}
         </div>
 
         <div className="sp-topbar-right">
@@ -430,20 +492,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
           {profile && <NotificationCenter />}
 
-          <Link
+          {!isDashboard && <Link
             href="/my-passes"
             className={`sp-btn sp-topbar-pass-btn ${isPaid ? "is-paid" : "sp-btn-primary"}`}
             title={isPaid ? "Manage your active pass" : "Unlock 1-Year Pass ₹99 (SP2026)"}
           >
             <Crown size={14} />
             <span>{isPaid ? "Pro Pass" : "Unlock ₹99"}</span>
-          </Link>
+          </Link>}
 
           {!profile ? (
             <button type="button" className="sp-btn sp-topbar-login-btn" onClick={() => setAuthOpen(true)}>
               <LogIn size={14} />
               <span className="sp-hide-xs">Login</span>
             </button>
+          ) : isDashboard ? (
+            <div className="sp-dashboard-profile" ref={userCardRef}>
+              <button
+                type="button"
+                className="sp-topbar-avatar"
+                aria-label={`${displayName} · Account menu`}
+                aria-expanded={userMenuOpen}
+                onClick={() => setUserMenuOpen(open => !open)}
+              >
+                {initials}
+              </button>
+              {accountMenu}
+            </div>
           ) : (
             <Link href="/profile" className="sp-topbar-avatar" title={`${displayName} · View Profile`}>
               {initials}
@@ -502,7 +577,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         <aside
-          className={`no-print sp-sidebar ${collapsed ? "is-collapsed" : ""} ${mobileOpen ? "is-mobile-open" : ""}`}
+          className={`no-print sp-sidebar ${collapsed && !(isDashboard && mobileOpen) ? "is-collapsed" : ""} ${mobileOpen ? "is-mobile-open" : ""}`}
           aria-label="Primary Sidebar Navigation"
         >
           {/* Mobile Drawer Brand Header */}
@@ -525,7 +600,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Sidebar Header: Search + Collapse/Expand button */}
-          <div className="sp-sidebar-top">
+          {!isDashboard && <div className="sp-sidebar-top">
             {(!collapsed || mobileOpen) && (
               <div className="sp-sidebar-search">
                 <Search size={14} className="sp-sidebar-search-ico" />
@@ -558,7 +633,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
             </button>
-          </div>
+          </div>}
 
           {/* Navigation Groups */}
           <nav className="sp-sidebar-scroll">
@@ -627,7 +702,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           >
                             <Icon size={16} className="sp-nav-ico" />
                           </span>
-                          {!isMini && <span className="sp-nav-label">{item.label}</span>}
+                          {!isMini && <span className="sp-nav-label">{isDashboard && item.id === "builder" ? "Mock Builder" : item.label}</span>}
                         </Link>
                       );
                     })}
@@ -644,43 +719,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           {/* Bottom Pinned Footer: Pass Status Card + User Login/Account Card (like router.bynara.id/dashboard) */}
-          <div className="sp-sidebar-footer" ref={userCardRef}>
-            {/* User Account Popover */}
-            {userMenuOpen && (
-              <div className="sp-user-popover sp-card" role="menu">
-                <div className="sp-user-pop-head">
-                  <strong>{displayName}</strong>
-                  <span>{profile?.email || ""}</span>
-                </div>
-                <Link href="/profile" className="sp-user-pop-item" onNavigate={navigateTo("/profile", "My Profile")}>
-                  <User size={15} /> My Profile
-                </Link>
-                <Link href="/my-passes" className="sp-user-pop-item" onNavigate={navigateTo("/my-passes", "My Passes")}>
-                  <Crown size={15} /> My Passes &amp; UPI
-                </Link>
-                {isAdmin && (
-                  <Link href="/admin" className="sp-user-pop-item" onNavigate={navigateTo("/admin", "Admin Panel")}>
-                    <ShieldCheck size={15} /> Admin Panel
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  className="sp-user-pop-item"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    setAiSettingsOpen(true);
-                  }}
-                >
-                  <Sparkles size={15} /> AI · {aiShortLabel}
-                </button>
-                <button type="button" className="sp-user-pop-item is-danger" onClick={handleLogout}>
-                  <LogOut size={15} /> Logout
-                </button>
-              </div>
-            )}
+          <div className="sp-sidebar-footer" ref={isDashboard ? undefined : userCardRef}>
+            {!isDashboard && accountMenu}
 
-            {/* Tier / Pass Summary Box (matches Tier 0 card in reference) */}
-            {collapsed && !mobileOpen ? (
+            {isDashboard ? (
+              <Link
+                href="/my-passes"
+                onNavigate={navigateTo("/my-passes", "My Passes")}
+                className="sp-dashboard-pass"
+                title={isPaid ? "Manage Pro Pass" : "Explore passes"}
+              >
+                <Crown size={19} />
+                {(!collapsed || mobileOpen) && (
+                  <>
+                    <span>
+                      {isPaid ? "Pro Pass" : "Free Plan"}
+                      <small>{isPaid ? (hasAllExamsPass ? "All exams unlocked" : passScopeLabel) : "Unlock for ₹99"}</small>
+                    </span>
+                    <ChevronRight size={15} />
+                  </>
+                )}
+              </Link>
+            ) : collapsed && !mobileOpen ? (
               <Link
                 href="/my-passes"
                 onNavigate={navigateTo("/my-passes", "My Passes")}
@@ -717,8 +777,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             )}
 
-            {/* User Profile / Login Card (matches bottom Purendar Chauhan card in reference) */}
-            {collapsed && !mobileOpen ? (
+            {!isDashboard && (collapsed && !mobileOpen ? (
               profile ? (
                 <button
                   type="button"
@@ -767,7 +826,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
                 <ChevronsUpDown size={15} className="sp-user-chev" />
               </button>
-            )}
+            ))}
           </div>
         </aside>
 

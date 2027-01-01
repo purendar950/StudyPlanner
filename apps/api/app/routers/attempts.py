@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import json
 import re
 from typing import Any, Literal
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 import httpx
 from pydantic import BaseModel, Field, field_validator
 
@@ -12,6 +12,7 @@ from app.core.rate_limit import enforce_rate_limit, is_key_marked, mark_key_ttl
 from app.core.security import AuthUser, require_user
 from app.core.supabase_db import db
 from app.routers.mistakes import _load_manifest_for_quiz
+from app.services.dashboard_activity import dashboard_activity
 from app.services.attempt_scoring import (
     calc_percentile as _calc_percentile,
     compute_rank_and_toppers as _compute_rank_and_toppers,
@@ -413,7 +414,11 @@ async def save_progress(body: SaveProgressReq, user: AuthUser = Depends(require_
         "time_taken": max(0, min(86400, int(body.timeTaken))),
         "response_stream": body.responseStream,
         "sections": body.sections,
-        "resume_state": body.resumeState,
+        "resume_state": {
+            **body.resumeState,
+            "quizTitle": str((man.get("meta") or {}).get("title") or "")[:200],
+            "section": sec_filter,
+        },
         "created_at": now_iso,
     }
     if existing_paused:
@@ -832,6 +837,13 @@ async def rank_and_toppers(
         at_no=server_at_no,
         user_id=user.id,
     )
+
+
+@router.get("/dashboard")
+async def get_dashboard_activity(response: Response, user: AuthUser = Depends(require_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization"
+    return await dashboard_activity(user.id)
 
 
 @router.get("/all")
