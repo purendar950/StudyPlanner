@@ -6,10 +6,14 @@ import type { NextRouter } from "next/router";
 import { afterEach, expect, it, vi } from "vitest";
 import { AppShell } from "../AppShell";
 
+const session = vi.hoisted(() => ({
+  pathname: "/about-us",
+  profile: null as { id: string; username: string; email: string } | null,
+}));
 const router = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn().mockResolvedValue(undefined) }));
-vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/about-us" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => session.pathname }));
 vi.mock("@/lib/supabase", () => ({
-  getLocalProfile: () => null, getSupabase: () => null, fetchAndCacheProfile: async () => null,
+  getLocalProfile: () => session.profile, getSupabase: () => null, fetchAndCacheProfile: async () => session.profile,
   getActivePassSummary: () => ({ isPaid: false }),
 }));
 vi.mock("../AuthModal", () => ({ AuthModal: () => null }));
@@ -24,6 +28,9 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   router.push.mockReset();
+  session.profile = null;
+  session.pathname = "/about-us";
+  localStorage.clear();
 });
 
 function mountShell() {
@@ -71,4 +78,72 @@ it("lets a fast second sidebar selection replace a slow one", async () => {
   expect(await screen.findByText("Page /courses", {}, { timeout: 5000 })).toBeTruthy();
   expect(screen.queryByRole("status")).toBeNull();
   await act(async () => { finish(); });
+});
+
+function signedInPage() {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+  session.profile = { id: "student", username: "Learner", email: "learner@example.org" };
+  return (
+    <RouterContext.Provider value={router as unknown as NextRouter}>
+      <AppShell><main>Study page</main></AppShell>
+    </RouterContext.Provider>
+  );
+}
+
+it("keeps the same signed-in rail, labels, pass and account controls outside Home", async () => {
+  session.pathname = "/";
+  const page = render(signedInPage());
+  await screen.findByText("Mock Builder");
+  const rail = page.container.querySelector(".sp-sidebar");
+  const links = rail?.querySelector("nav")?.textContent;
+  for (const path of ["/planner", "/exams", "/courses", "/"]) {
+    session.pathname = path;
+    page.rerender(signedInPage());
+    expect(page.container.querySelector(".sp-dashboard-shell .sp-sidebar")).toBe(rail);
+    expect(rail?.querySelector("nav")?.textContent).toBe(links);
+    expect(rail?.querySelector(".sp-dashboard-pass")).toBeTruthy();
+    expect(page.container.querySelector(".sp-topbar .sp-dashboard-profile")).toBeTruthy();
+  }
+});
+
+it("keeps desktop collapse across pages without squeezing the open mobile drawer", async () => {
+  session.pathname = "/";
+  const page = render(signedInPage());
+  fireEvent.click(await screen.findByLabelText("Collapse sidebar"));
+  session.pathname = "/planner";
+  page.rerender(signedInPage());
+  expect(page.container.querySelector(".sp-sidebar.is-collapsed")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Open navigation menu"));
+  const drawer = page.container.querySelector(".sp-sidebar.is-mobile-open");
+  expect(drawer?.classList.contains("is-collapsed")).toBe(false);
+  expect(drawer?.querySelector(".sp-nav-label")?.textContent).toBe("Home");
+  fireEvent.click(screen.getByLabelText("Close navigation menu"));
+  expect(page.container.querySelector(".sp-sidebar.is-collapsed")).toBeTruthy();
+  expect(localStorage.getItem("sp_sidebar_collapsed")).toBe("1");
+});
+
+it("closes the drawer and releases the scroll lock when the viewport switches to desktop", async () => {
+  const query = new EventTarget();
+  vi.stubGlobal("matchMedia", () => query);
+  session.pathname = "/exams";
+  const page = render(signedInPage());
+  await screen.findByTitle("Exams");
+  fireEvent.click(screen.getByLabelText("Open navigation menu"));
+  expect(document.body.style.overflow).toBe("hidden");
+  act(() => { query.dispatchEvent(new Event("change")); });
+  expect(page.container.querySelector(".is-mobile-open")).toBeNull();
+  expect(document.body.style.overflow).toBe("");
+});
+
+it("keeps collapsed links available after a menu search and opens the account in the top bar", async () => {
+  session.pathname = "/planner";
+  const { container } = render(signedInPage());
+  fireEvent.change(await screen.findByLabelText("Search sidebar menu"), { target: { value: "Mock" } });
+  expect(screen.getByText("Mock Builder")).toBeTruthy();
+  expect(screen.queryByTitle("Courses")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Collapse sidebar"));
+  expect(screen.getByTitle("Courses")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText(/Account menu/));
+  expect(container.querySelector(".sp-topbar [role=menu]")).toBeTruthy();
+  expect(screen.getByText("My Profile").getAttribute("href")).toBe("/profile");
 });

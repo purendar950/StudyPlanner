@@ -123,6 +123,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [navSearch, setNavSearch] = useState("");
+  const signedIn = Boolean(profile);
+  // A desktop preference must never squeeze an open drawer into an icon rail.
+  const isMini = collapsed && !mobileOpen;
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [pending, startNavigation] = useTransition();
   const [destination, setDestination] = useState("");
@@ -211,10 +214,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     void syncAiConfigFromAccount();
   }, [authChecked, profile?.id]);
 
-  // Close mobile drawer and user popover on route change
+  // Keep the desktop width preference when moving between sections.
   useEffect(() => {
     setMobileOpen(false);
     setUserMenuOpen(false);
+    setNavSearch("");
   }, [pathname]);
 
   // Close user menu popover on click outside or Escape key
@@ -240,9 +244,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, [userMenuOpen]);
 
-  // Lock background page scroll while mobile drawer is open
+  // Use the same breakpoints as dashboard-shell.css and the guest navigation.
   useEffect(() => {
     if (!mobileOpen) return;
+    const media = window.matchMedia?.(signedIn ? "(min-width: 1020px)" : "(min-width: 900px)");
+    const closeDrawer = () => setMobileOpen(false);
+    media?.addEventListener("change", closeDrawer);
+    return () => media?.removeEventListener("change", closeDrawer);
+  }, [mobileOpen, signedIn]);
+
+  // Lock background page scroll while mobile drawer is open
+  useEffect(() => {
+    if (!mobileOpen) {
+      setNavSearch("");
+      return;
+    }
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -255,6 +271,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const toggleCollapsed = () => {
+    setNavSearch("");
     setCollapsed((prev) => {
       const next = !prev;
       try {
@@ -265,7 +282,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const isLandingMode = pathname === "/" && !profile;
-  const isDashboard = pathname === "/" && Boolean(profile);
+  const isDashboard = pathname === "/" && signedIn;
   const needsLoginRedirect = authChecked && !profile && !isPublicPath;
 
   useEffect(() => {
@@ -311,7 +328,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       { id: "attempts", label: "My Attempts", href: "/attempts", matchPrefix: ["/attempts"], icon: ClipboardCheck, group: "WORKSPACE", color: "#06b6d4", bg: "rgba(6, 182, 212, 0.15)" },
       { id: "saved", label: "Saved", href: "/saved", matchPrefix: ["/saved"], icon: Bookmark, group: "WORKSPACE", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.16)" },
       { id: "mistakes", label: "Mistakes", href: "/mistakes", matchPrefix: ["/mistakes"], icon: Flame, group: "WORKSPACE", color: "#f97316", bg: "rgba(249, 115, 22, 0.16)" },
-      { id: "builder", label: "Builder", href: "/builder", matchPrefix: ["/builder"], icon: Wand2, group: "WORKSPACE", color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.16)" },
+      { id: "builder", label: signedIn ? "Mock Builder" : "Builder", href: "/builder", matchPrefix: ["/builder"], icon: Wand2, group: "WORKSPACE", color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.16)" },
       { id: "reports", label: "Reports", href: "/reported", matchPrefix: ["/reported"], icon: Flag, group: "WORKSPACE", color: "#f43f5e", bg: "rgba(244, 63, 94, 0.15)" },
       { id: "ai", label: `AI · ${aiShortLabel}`, icon: Sparkles, group: "WORKSPACE", color: "#d946ef", bg: "rgba(217, 70, 239, 0.16)", isAi: true },
     ];
@@ -319,14 +336,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       base.push({ id: "admin", label: "Admin Panel", href: "/admin", matchPrefix: ["/admin"], icon: ShieldCheck, group: "ADMIN", color: "#14b8a6", bg: "rgba(20, 184, 166, 0.16)" });
     }
     return base;
-  }, [aiShortLabel, isAdmin]);
+  }, [aiShortLabel, isAdmin, signedIn]);
 
   const filteredItems = useMemo(() => {
-    if (isDashboard) return navItems;
+    if (isMini || (isDashboard && !mobileOpen)) return navItems;
     const q = navSearch.trim().toLowerCase();
     if (!q) return navItems;
     return navItems.filter((it) => it.label.toLowerCase().includes(q) || it.group.toLowerCase().includes(q));
-  }, [navItems, navSearch, isDashboard]);
+  }, [navItems, navSearch, isMini, isDashboard, mobileOpen]);
 
   const groups: Array<"STUDY" | "WORKSPACE" | "ADMIN"> = isAdmin ? ["STUDY", "WORKSPACE", "ADMIN"] : ["STUDY", "WORKSPACE"];
 
@@ -395,7 +412,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const passScopeLabel = passSummary.scopeLabel;
   const initials = getInitials(profile);
   const displayName = profile ? profile.full_name || profile.username || profile.email.split("@")[0] : "Guest Student";
-  const displaySub = profile ? profile.email : "Sign in to sync & unlock ₹99 pass";
+  const menuSearch = (
+    <div className="sp-sidebar-search">
+      <Search size={16} className="sp-sidebar-search-ico" />
+      <input
+        type="text"
+        value={navSearch}
+        onChange={(e) => {
+          if (isMini) toggleCollapsed();
+          setNavSearch(e.target.value);
+        }}
+        placeholder="Search menu…"
+        aria-label="Search sidebar menu"
+      />
+      {navSearch && (
+        <button type="button" onClick={() => setNavSearch("")} aria-label="Clear search" className="sp-sidebar-clear-btn">
+          <X size={14} />
+        </button>
+      )}
+    </div>
+  );
 
   const accountMenu = userMenuOpen && (
     <div className="sp-user-popover sp-card" role="menu">
@@ -431,9 +467,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className={isDashboard ? `sp-app-frame sp-dashboard-shell${collapsed ? " sp-dashboard-mini" : ""}` : "sp-app-frame"}>
+    <div className={signedIn ? `sp-app-frame sp-dashboard-shell${isDashboard ? " sp-dashboard-home" : ""}${isMini ? " sp-dashboard-mini" : ""}` : "sp-app-frame"}>
       <div className="sp-loading-line" aria-hidden="true" />
-      {/* TOP BAR matching router.bynara.id/dashboard */}
       <header className="no-print sp-topbar">
         <div className="sp-topbar-left">
           <button
@@ -441,6 +476,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="sp-btn sp-mobile-menu-btn"
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation menu"
+            aria-controls="study-sidebar"
+            aria-expanded={mobileOpen}
           >
             <Menu size={18} />
           </button>
@@ -452,28 +489,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="sp-brand-planner">Planner</span>
             </span>
           </Link>
-          {isDashboard && (
+          {signedIn && (
             <>
               <button
                 className="sp-dashboard-toggle"
                 type="button"
                 onClick={toggleCollapsed}
+                aria-controls="study-sidebar"
                 aria-expanded={!collapsed}
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
                 <PanelLeft size={19} />
               </button>
-              <button
-                className="sp-dashboard-find"
-                type="button"
-                aria-haspopup="dialog"
-                aria-label="Search exams, topics, study tools"
-                onClick={() => window.dispatchEvent(new Event("spDashboardSearch"))}
-              >
-                <Search size={18} />
-                <span>Search exams, topics, study tools…</span>
-                <kbd>/</kbd>
-              </button>
+              {isDashboard ? (
+                <button
+                  className="sp-dashboard-find"
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-label="Search exams, topics, study tools"
+                  onClick={() => window.dispatchEvent(new Event("spDashboardSearch"))}
+                >
+                  <Search size={18} />
+                  <span>Search exams, topics, study tools…</span>
+                  <kbd>/</kbd>
+                </button>
+              ) : (
+                !mobileOpen && <div className="sp-menu-filter">{menuSearch}</div>
+              )}
             </>
           )}
         </div>
@@ -492,7 +534,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
           {profile && <NotificationCenter />}
 
-          {!isDashboard && <Link
+          {!signedIn && <Link
             href="/my-passes"
             className={`sp-btn sp-topbar-pass-btn ${isPaid ? "is-paid" : "sp-btn-primary"}`}
             title={isPaid ? "Manage your active pass" : "Unlock 1-Year Pass ₹99 (SP2026)"}
@@ -506,7 +548,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <LogIn size={14} />
               <span className="sp-hide-xs">Login</span>
             </button>
-          ) : isDashboard ? (
+          ) : (
             <div className="sp-dashboard-profile" ref={userCardRef}>
               <button
                 type="button"
@@ -519,10 +561,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               {accountMenu}
             </div>
-          ) : (
-            <Link href="/profile" className="sp-topbar-avatar" title={`${displayName} · View Profile`}>
-              {initials}
-            </Link>
           )}
         </div>
       </header>
@@ -577,7 +615,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         <aside
-          className={`no-print sp-sidebar ${collapsed && !(isDashboard && mobileOpen) ? "is-collapsed" : ""} ${mobileOpen ? "is-mobile-open" : ""}`}
+          id="study-sidebar"
+          className={`no-print sp-sidebar ${isMini ? "is-collapsed" : ""} ${mobileOpen ? "is-mobile-open" : ""}`}
           aria-label="Primary Sidebar Navigation"
         >
           {/* Mobile Drawer Brand Header */}
@@ -599,41 +638,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
 
-          {/* Sidebar Header: Search + Collapse/Expand button */}
-          {!isDashboard && <div className="sp-sidebar-top">
-            {(!collapsed || mobileOpen) && (
-              <div className="sp-sidebar-search">
-                <Search size={14} className="sp-sidebar-search-ico" />
-                <input
-                  type="text"
-                  value={navSearch}
-                  onChange={(e) => setNavSearch(e.target.value)}
-                  placeholder="Search menu..."
-                  aria-label="Search sidebar menu"
-                />
-                {navSearch ? (
-                  <button
-                    type="button"
-                    onClick={() => setNavSearch("")}
-                    aria-label="Clear search"
-                    className="sp-sidebar-clear-btn"
-                  >
-                    <X size={12} />
-                  </button>
-                ) : null}
-              </div>
-            )}
-
-            <button
-              type="button"
-              className="sp-sidebar-toggle-btn sp-desktop-only"
-              onClick={toggleCollapsed}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
-            </button>
-          </div>}
+          {signedIn ? (
+            mobileOpen && <div className="sp-sidebar-top">{menuSearch}</div>
+          ) : (
+            <div className="sp-sidebar-top">
+              {!isMini && menuSearch}
+              <button
+                type="button"
+                className="sp-sidebar-toggle-btn sp-desktop-only"
+                onClick={toggleCollapsed}
+                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              >
+                {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+              </button>
+            </div>
+          )}
 
           {/* Navigation Groups */}
           <nav className="sp-sidebar-scroll">
@@ -642,7 +662,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               if (items.length === 0) return null;
               return (
                 <div key={grp} className="sp-nav-group">
-                  {(!collapsed || mobileOpen) ? (
+                  {!isMini ? (
                     <div className="sp-nav-group-label">{grp}</div>
                   ) : grpIdx > 0 ? (
                     <div className="sp-nav-rail-divider" />
@@ -652,7 +672,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {items.map((item) => {
                       const Icon = item.icon;
                       const active = item.isAi ? aiSettingsOpen : isRouteActive(item);
-                      const isMini = collapsed && !mobileOpen;
 
                       if (item.isAi) {
                         return (
@@ -692,6 +711,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           onNavigate={navigateTo(item.href || "/", item.label)}
                           className={`sp-nav-item ${active ? "is-active" : ""}`}
                           title={item.label}
+                          aria-current={active ? "page" : undefined}
                         >
                           <span
                             className="sp-nav-ico-wrap"
@@ -702,7 +722,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           >
                             <Icon size={16} className="sp-nav-ico" />
                           </span>
-                          {!isMini && <span className="sp-nav-label">{isDashboard && item.id === "builder" ? "Mock Builder" : item.label}</span>}
+                          {!isMini && <span className="sp-nav-label">{item.label}</span>}
                         </Link>
                       );
                     })}
@@ -711,18 +731,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
 
-            {filteredItems.length === 0 && (!collapsed || mobileOpen) && (
+            {filteredItems.length === 0 && !isMini && (
               <div style={{ fontSize: 12.5, color: "var(--muted)", padding: "12px 10px", textAlign: "center" }}>
                 No menu item matches “{navSearch}”
               </div>
             )}
           </nav>
 
-          {/* Bottom Pinned Footer: Pass Status Card + User Login/Account Card (like router.bynara.id/dashboard) */}
-          <div className="sp-sidebar-footer" ref={isDashboard ? undefined : userCardRef}>
-            {!isDashboard && accountMenu}
-
-            {isDashboard ? (
+          <div className="sp-sidebar-footer">
+            {signedIn ? (
               <Link
                 href="/my-passes"
                 onNavigate={navigateTo("/my-passes", "My Passes")}
@@ -730,7 +747,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 title={isPaid ? "Manage Pro Pass" : "Explore passes"}
               >
                 <Crown size={19} />
-                {(!collapsed || mobileOpen) && (
+                {!isMini && (
                   <>
                     <span>
                       {isPaid ? "Pro Pass" : "Free Plan"}
@@ -740,7 +757,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </>
                 )}
               </Link>
-            ) : collapsed && !mobileOpen ? (
+            ) : isMini ? (
               <Link
                 href="/my-passes"
                 onNavigate={navigateTo("/my-passes", "My Passes")}
@@ -777,39 +794,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             )}
 
-            {!isDashboard && (collapsed && !mobileOpen ? (
-              profile ? (
-                <button
-                  type="button"
-                  className="sp-rail-avatar-btn"
-                  onClick={() => setUserMenuOpen((s) => !s)}
-                  title={`${displayName} (${profile.email})`}
-                >
-                  {initials}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="sp-rail-footer-btn is-login"
-                  onClick={() => setAuthOpen(true)}
-                  title="Login / Sign Up"
-                >
-                  <LogIn size={17} />
-                </button>
-              )
-            ) : profile ? (
+            {!signedIn && (isMini ? (
               <button
                 type="button"
-                className="sp-user-card"
-                onClick={() => setUserMenuOpen((s) => !s)}
-                aria-expanded={userMenuOpen}
+                className="sp-rail-footer-btn is-login"
+                onClick={() => setAuthOpen(true)}
+                title="Login / Sign Up"
               >
-                <span className="sp-user-avatar">{initials}</span>
-                <span className="sp-user-meta">
-                  <strong>{displayName}</strong>
-                  <small>{displaySub}</small>
-                </span>
-                <ChevronsUpDown size={15} className="sp-user-chev" />
+                <LogIn size={17} />
               </button>
             ) : (
               <button
@@ -822,7 +814,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
                 <span className="sp-user-meta">
                   <strong>Login / Sign Up</strong>
-                  <small>{displaySub}</small>
+                  <small>Sign in to sync &amp; unlock ₹99 pass</small>
                 </span>
                 <ChevronsUpDown size={15} className="sp-user-chev" />
               </button>
@@ -832,7 +824,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Main Content Column */}
         <div className="sp-page-stack">
-          <div className="sp-main-area" inert={pending} aria-busy={pending}>{children}</div>
+          <div className="sp-main-area" inert={pending || mobileOpen} aria-busy={pending}>{children}</div>
           {pending && <SidebarWait title={destination} />}
         </div>
       </div>

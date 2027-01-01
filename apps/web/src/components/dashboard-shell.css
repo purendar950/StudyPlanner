@@ -1,4 +1,11 @@
-/* Signed-in homepage only. Share the existing navigation and account controls. */
+@font-face {
+  font-family: "Dashboard Geist";
+  src: url("/fonts/dashboard-geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Shared navigation for signed-in pages. Page content keeps its own theme. */
 .sp-dashboard-shell {
   --ds-rail: 220px;
   --ds-pad: clamp(22px, 2.9vw, 57px);
@@ -11,8 +18,6 @@
   --ds-green: #06785d;
   --ds-selected: #e0f8ef;
   --ds-hover: #f0f5fd;
-  background: #f5f8fd;
-  font-family: "Dashboard Geist", system-ui, sans-serif;
 }
 html.dark-mode .sp-dashboard-shell {
   --ds-shell: #0e1627;
@@ -23,8 +28,19 @@ html.dark-mode .sp-dashboard-shell {
   --ds-green: #53e3bb;
   --ds-selected: #143334;
   --ds-hover: #1a2941;
-  background: #090f1d;
 }
+.sp-dashboard-home { background: #f5f8fd; }
+html.dark-mode .sp-dashboard-home { background: #090f1d; }
+.sp-dashboard-shell :is(.sp-topbar, .sp-sidebar) {
+  font-family: "Dashboard Geist", system-ui, sans-serif;
+}
+.sp-menu-filter { flex: 1; max-width: 510px; min-width: 0; }
+.sp-menu-filter input {
+  height: 41px; border-radius: 11px; border-color: var(--ds-line); background: var(--ds-field);
+  font: inherit; font-size: 13.5px; padding-left: 40px;
+}
+.sp-menu-filter .sp-sidebar-search-ico { left: 13px; }
+.sp-menu-filter input::placeholder, .sp-menu-filter .sp-sidebar-search-ico { color: var(--ds-dim); }
 .sp-dashboard-shell .sp-topbar {
   --ds-inset: calc(var(--ds-pad) + max(0px, (100% - var(--ds-rail) - 1410px) / 2));
   background: var(--ds-shell);
@@ -147,7 +163,7 @@ html.dark-mode .sp-dashboard-shell .sp-topbar .aiq-trigger { color: #b8aeff; }
   .sp-dashboard-shell .sp-topbar { padding: 0 19px; }
   .sp-dashboard-shell .sp-topbar-left, .sp-dashboard-shell .sp-topbar-right { gap: 10px; }
   .sp-dashboard-shell .sp-topbar-left .sp-brand-link { width: auto; border: none; padding: 0; box-shadow: none; }
-  .sp-dashboard-toggle { display: none; }
+  .sp-dashboard-toggle, .sp-menu-filter { display: none; }
   .sp-dashboard-shell .sp-mobile-menu-btn { display: inline-flex; }
   .sp-dashboard-shell .sp-mobile-drawer-head {
     display: flex; justify-content: space-between; align-items: center; border: none; padding: 0;
@@ -161,7 +177,8 @@ html.dark-mode .sp-dashboard-shell .sp-topbar .aiq-trigger { color: #b8aeff; }
     transform: translateX(-105%); transition: transform .2s ease, visibility .2s;
   }
   .sp-dashboard-shell .sp-sidebar.is-mobile-open { visibility: visible; transform: none; }
-  .sp-dashboard-shell .sp-sidebar-scroll { padding-top: 12px; }
+  .sp-dashboard-shell .sp-sidebar-scroll { padding-top: 6px; }
+  .sp-dashboard-shell:has(.is-mobile-open) .sp-main-area { overflow: hidden; }
   .sp-dashboard-find { width: auto; flex: 1; }
   .sp-dashboard-find kbd { display: none; }
   .sp-dashboard-shell .aiq-pop { right: min(0px, calc(100vw - 810px)); }
