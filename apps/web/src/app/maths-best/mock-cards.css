@@ -22,3 +22,20 @@
   .mb-mocks .mmh-mc-acts button { flex: 1 1 auto; min-height: 40px; padding-inline: 8px; }
   .mb-mocks .mmh-mc-foot { padding-inline: 12px; }
 }
+
+/* Match the real quiz rows while reusing the app's shimmer and reduced-motion rules. */
+.mb-loading .mmh-mock-card { border-left-color: var(--border); background-image: none; }
+.mb-loading .mmh-rec-heading { height: 22px; }
+.mb-loading .mmh-rec-heading i { width: 155px; }
+.mb-loading .mmh-divider i { width: 98px; }
+.mb-loading .mmh-mc-info { display: grid; gap: 11px; padding-block: 5px; }
+.mb-loading .mmh-mc-info i:first-child { width: 68%; }
+.mb-loading .mmh-mock-card:nth-child(even) .mmh-mc-info i:first-child { width: 48%; }
+.mb-loading .mmh-mc-info i:last-child { width: min(220px, 85%); height: 10px; }
+.mb-loading .mb-placeholder-action { width: 102px; height: 36px; border-radius: 9px; }
+.mb-loading .mmh-mc-foot { min-height: 41px; }
+.mb-loading .mmh-mc-foot i { width: 100px; height: 10px; }
+.mb-loading .mmh-mc-foot i:last-child { width: 56px; }
+@container (max-width: 550px) {
+  .mb-loading .mb-placeholder-action { width: 100%; height: 40px; }
+}

@@ -5,6 +5,8 @@ import { loadStudyBank } from "@/lib/study-bank";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { MockListSkeleton } from "./MockListSkeleton";
 import { MockCards, testMinutes, type BestTest } from "./MockCards";
 import { spStore } from "@/lib/sp-store";
 import { getLocalProfile } from "@/lib/supabase";
@@ -26,6 +28,18 @@ function countLabel(count: number, label: string) {
 
 function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+function pendingTitle(slug: string) {
+  switch (slug) {
+    case "profit-loss": return "Profit & Loss";
+    case "time-work": return "Time & Work";
+    case "ratio-proportion": return "Ratio & Proportion";
+    case "height-distance": return "Height & Distance";
+    case "hcf-lcm": return "HCF & LCM";
+    case "d-i": return "Data Interpretation";
+    default: return slug.replace(/-/g, " ").replace(/\b[a-z]/g, c => c.toUpperCase());
+  }
 }
 
 type Selection = { test: BestTest; section: string; questions: BestQ[] };
@@ -51,6 +65,7 @@ export function MathsBestClient({ chapterName }: { chapterName?: string } = {}) 
   const [index, setIndex] = useState<BestIndex | null>(null);
   const [chapter, setChapter] = useState<(Omit<BestChapter, "tests"> & { tests: BestTest[] }) | null>(null);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState<Selection | null>(null);
   const [launchError, setLaunchError] = useState("");
@@ -74,7 +89,7 @@ export function MathsBestClient({ chapterName }: { chapterName?: string } = {}) 
     run.catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Failed to load."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [chapterName, slug]);
+  }, [chapterName, slug, attempt]);
 
   function launch(selection: Selection, opts: LaunchOptions, action: "start" | "resume" | "analysis") {
     const { test, questions } = selection;
@@ -110,33 +125,43 @@ export function MathsBestClient({ chapterName }: { chapterName?: string } = {}) 
     else setPicker(selection);
   }
 
+  const failure = error && <p className="mp-err" role="alert">
+    {error} <button type="button" className="sp-btn" onClick={() => setAttempt(n => n + 1)}>Retry</button>
+  </p>;
+
   if (!chapterName) {
     return <div className="spca">
       <header className="spca-head">
-        <div><h1>SSC Maths Best Questions</h1><p className="spca-sub">{index?.subtitle || "CM 6.0 · Best TCS Questions Chapterwise Mocks"} · Answers and solutions included</p></div>
+        <div>
+          <h1>SSC Maths Best Questions</h1>
+          {index && <p className="spca-sub">{index.subtitle || "CM 6.0 · Best TCS Questions Chapterwise Mocks"} · Answers and solutions included</p>}
+        </div>
       </header>
-      {loading && <p className="spca-sub">Loading chapters…</p>}
-      {error && <p className="mp-err">{error}</p>}
-      <nav className="mmh-nav-list mp-cards" aria-label="Maths chapters">
-        {(index?.chapters || []).map(c => <Link key={c.slug} href={"/maths-best/" + c.slug} className="mmh-nav-card">
+      {loading && <PageSkeleton inline title="chapters" />}
+      {failure}
+      {index && <nav className="mmh-nav-list mp-cards" aria-label="Maths chapters">
+        {index.chapters.map(c => <Link key={c.slug} href={"/maths-best/" + c.slug} className="mmh-nav-card">
           <span className="mmh-ico-wrap mmh-ico-violet"><ListChecks size={19} /></span>
           <span className="mmh-nc-body"><span className="mmh-nc-title">{c.name.replace(/,(?=[A-Za-z])/g, ", ")}</span>
             <span className="mmh-nc-meta">{countLabel(c.tests, "mock set")} · {countLabel(c.questions, "question")}</span></span>
           <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
         </Link>)}
-      </nav>
+      </nav>}
     </div>;
   }
 
+  const title = chapter?.name || pendingTitle(slug);
   const tests = chapter?.tests || [];
   const qcount = tests.reduce((n, t) => n + t.count, 0);
   return <div className="spca">
-    <nav className="spca-crumb"><Link href="/maths-best" className="spca-linkbtn">SSC Maths Best Questions</Link> › <b>{chapter?.name || chapterName}</b></nav>
+    <nav className="spca-crumb"><Link href="/maths-best" className="spca-linkbtn">SSC Maths Best Questions</Link> › <b>{title}</b></nav>
     <header className="spca-head">
-      <div><h1>{chapter?.name || chapterName}</h1><p className="spca-sub">{countLabel(tests.length, "mock set")} · {countLabel(qcount, "question")} · answers &amp; solutions included</p></div>
+      <div><h1>{title}</h1>
+        {chapter && <p className="spca-sub">{countLabel(tests.length, "mock set")} · {countLabel(qcount, "question")} · answers &amp; solutions included</p>}
+      </div>
     </header>
-    {loading && <p className="spca-sub">Loading questions…</p>}
-    {error && <p className="mp-err">{error}</p>}
+    {loading && <MockListSkeleton />}
+    {failure}
     {launchError && <p className="mp-err" role="alert">{launchError}</p>}
     {chapter && (tests.length
       ? <MockCards tests={tests} onStart={test => select(test)} onReview={test => select(test, true)} />

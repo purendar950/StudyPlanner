@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { loadStudyBank } from "@/lib/study-bank";
 import { MathsBestClient } from "./MathsBestClient";
 
 const push = vi.fn();
 vi.mock("@/lib/supabase", () => ({ getLocalProfile: () => ({ username: "student" }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/study-bank", () => ({
-  loadStudyBank: async (key: string) => {
+  loadStudyBank: vi.fn(async (key: string) => {
     if (key === "ssc/best/index") return { chapters: [
       { name: "Mensuration", slug: "mensuration", tests: 6, questions: 174 },
       { name: "Percentage", slug: "percentage", tests: 6, questions: 141 },
@@ -20,14 +21,16 @@ vi.mock("@/lib/study-bank", () => ({
         q2: { id: "q2", q: "2 + 2?", o: ["4", "5", "6", "7"], a: 0 } },
     };
     throw new Error("Unexpected bank");
-  },
+  }),
 }));
 
 afterEach(() => { cleanup(); sessionStorage.clear(); localStorage.clear(); push.mockClear(); vi.unstubAllGlobals(); });
 
 it("groups chapter links in the shared responsive card grid", async () => {
   render(<MathsBestClient />);
+  expect(screen.getByRole("status").querySelectorAll(".sp-loading-card")).toHaveLength(6);
   const links = await screen.findAllByRole("link");
+  expect(screen.queryByRole("status")).toBeNull();
   expect(links.map(link => link.getAttribute("href"))).toEqual(["/maths-best/mensuration", "/maths-best/percentage"]);
   expect(links[0].textContent).toContain("6 mock sets · 174 questions");
   const grid = links[0].closest(".mmh-nav-list");
@@ -85,4 +88,29 @@ it("shares a link to the exact set without question data", async () => {
   fireEvent.click(within(card).getByRole("button", { name: "Share" }));
   await within(card).findByText("Copied");
   expect(writeText).toHaveBeenCalledWith(location.origin + "/maths-best/mensuration#" + card.id);
+});
+
+it("shows quiz placeholders instead of empty counts while the bank is pending", async () => {
+  let finish!: (data: unknown) => void;
+  vi.mocked(loadStudyBank).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  render(<MathsBestClient chapterName="profit-loss" />);
+  expect(screen.getByRole("heading").textContent).toBe("Profit & Loss");
+  expect(screen.getByRole("status").querySelectorAll(".mmh-mock-card").length).toBeGreaterThan(1);
+  expect(screen.queryByText(/0 mock sets|0 questions|No mocks/)).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+  finish({ name: "Profit & Loss", tests: [], questions: {} });
+  await screen.findByText(/No mocks available/);
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("stops the animation on failure and can retry the same chapter", async () => {
+  vi.mocked(loadStudyBank).mockRejectedValueOnce(new Error("Offline"));
+  render(<MathsBestClient chapterName="mensuration" />);
+  expect((await screen.findByRole("alert")).textContent).toContain("Offline");
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByText(/0 mock sets/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(screen.getByRole("status")).toBeTruthy();
+  await screen.findByRole("region", { name: "All mocks" });
+  expect(screen.queryByRole("status")).toBeNull();
 });

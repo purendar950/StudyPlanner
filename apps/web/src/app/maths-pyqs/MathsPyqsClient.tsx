@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { loadStudyBank } from "@/lib/study-bank";
 import catalogue from "./maths-catalog.json";
 import Link from "next/link";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { useRouter } from "next/navigation";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
 import { BookOpen, CalendarDays, ChevronRight, Layers, Sparkles } from "lucide-react";
@@ -46,7 +47,7 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
   const [ready, setReady] = useState(false);
   const route = [board, mode, nodeName].join("/");
   const [result, setResult] = useState<{ route: string; data: BoardData } | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [attempt, retry] = useState(0);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState<{ title: string; section: string; questions: Q[] } | null>(null);
   const [launchError, setLaunchError] = useState("");
@@ -70,15 +71,13 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
     if (!ready || !mode) return;
     setError("");
     setPicker(null);
-    if (!nodeName) { setLoading(false); return; }
+    if (!nodeName) return;
     const controller = new AbortController();
-    setLoading(true);
     loadStudyBank<BoardData>(route, controller.signal)
       .then(data => { if (!controller.signal.aborted) setResult({ route, data }); })
-      .catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Failed to load."); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+      .catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Failed to load."); });
     return () => controller.abort();
-  }, [mode, route, ready, nodeName]);
+  }, [mode, route, ready, nodeName, attempt]);
 
   const bd = nodeName ? (result?.route === route ? result.data : undefined)
     : catalogue[board] as unknown as BoardData;
@@ -178,6 +177,13 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
       {crumbs.map((c, i) => <span key={i}>{i > 0 ? " › " : ""}{c.href && i < crumbs.length - 1
         ? <Link href={c.href} className="spca-linkbtn">{c.label}</Link> : <b>{c.label}</b>}</span>)}
     </nav>;
+    if (!bd) return <div className="spca">
+      {crumb}
+      {tabs}
+      {error ? <p className="mp-err" role="alert">
+        {error} <button type="button" className="sp-btn" onClick={() => retry(n => n + 1)}>Retry</button>
+      </p> : <PageSkeleton inline title="questions" />}
+    </div>;
     const examList = rootNode && !isExam && !examNode && (
         <div className="mmh-nav-list mp-cards">
           {(rootNode.exams || []).map(e => <Link key={e.name} href={base + "/" + mpSlug(rootNode.name) + "/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">
@@ -191,7 +197,7 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
     if (bd && examList && rootNode?.exams) {
       return <div className="spca">
         {crumb}
-        <Suspense fallback={<p className="spca-sub">Loading practice sets…</p>}>
+        <Suspense fallback={<PageSkeleton inline title="practice sets" />}>
           <TopicSets key={board + rootNode.name} topic={rootNode.name} board={board} exams={rootNode.exams} questions={bd.questions} boards={tabs} onStart={askTest}>
             {examList}
           </TopicSets>
@@ -214,8 +220,6 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
       </header>
       {tabs}
       {!rootNode && <div className="spca-searchbar"><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={isExam ? "Search exams…" : "Search topics…"} aria-label="Search" /></div>}
-      {loading && <p className="spca-sub">Loading questions…</p>}
-      {error && <p className="mp-err">{error}</p>}
       {!isExam && examNode ? (
         <div style={{ display: "grid", gap: 10 }}>
           <div className="mmh-nav-card" role="button" tabIndex={0}

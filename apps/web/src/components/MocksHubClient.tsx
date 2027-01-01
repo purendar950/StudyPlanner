@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Calendar,
@@ -218,10 +219,11 @@ export function MocksHubClient({
   }, []);
 
   const [root, setRoot] = useState<HubNode | null>(() => initialBuild?.rootNode || null);
-  const [screenAnchor, setScreenAnchor] = useState<HubNode | null>(() => initialBuild?.anchor || null);
-  const [chipChain, setChipChain] = useState<HubNode[]>(() => initialBuild?.chain || []);
+  const [screenAnchor, setScreenAnchor] = useState<HubNode | null>(() => initialBuild?.complete ? initialBuild.anchor : null);
+  const [chipChain, setChipChain] = useState<HubNode[]>(() => initialBuild?.complete ? initialBuild.chain : []);
   const [activeTab, setActiveTab] = useState(urlTab);
   const [activeSec, setActiveSec] = useState(urlSec);
+  const [attempt, retry] = useState(0);
   const [loading, setLoading] = useState(() => !initialBuild?.complete);
   const [err, setErr] = useState("");
   const [query, setQuery] = useState("");
@@ -398,7 +400,11 @@ export function MocksHubClient({
     let active = true;
     async function boot() {
       const ready = root?.id.toLowerCase() === exam.toLowerCase() && initialBoard === board;
-      if (!ready) setLoading(true);
+      if (!ready) {
+        setScreenAnchor(null);
+        setChipChain([]);
+        setLoading(true);
+      }
       setErr("");
       let displayed = ready;
       try {
@@ -537,7 +543,7 @@ export function MocksHubClient({
     return () => {
       active = false;
     };
-  }, [exam, board]);
+  }, [exam, board, attempt]);
 
   useEffect(() => {
     setQuery("");
@@ -548,6 +554,7 @@ export function MocksHubClient({
     let active = true;
     const apply = (res: { anchor: HubNode; chain: HubNode[] }) => {
       if (!active) return;
+      setErr("");
       setScreenAnchor(res.anchor);
       setChipChain(res.chain);
       setActiveTab(urlTab);
@@ -556,11 +563,17 @@ export function MocksHubClient({
     };
     const syncRes = resolveTreeSync(root, pIds);
     if (syncRes.complete) apply(syncRes);
-    else void resolveTreeAtPath(root, pIds).then(apply).catch(() => {
-      if (active) { setErr("Failed to load exam catalog"); setLoading(false); }
-    });
+    else {
+      setScreenAnchor(null);
+      setChipChain([]);
+      setErr("");
+      setLoading(true);
+      void resolveTreeAtPath(root, pIds).then(apply).catch(() => {
+        if (active) { setErr("Failed to load exam catalog"); setLoading(false); }
+      });
+    }
     return () => { active = false; };
-  }, [root, exam, pIds.join("/"), urlTab, urlSec, resolveTreeAtPath]);
+  }, [root, exam, pIds.join("/"), urlTab, urlSec, resolveTreeAtPath, attempt]);
 
   const attemptsKey = root && screenAnchor
     ? String(nearestField(chipChain[chipChain.length - 1] || screenAnchor, "attemptsKey") || exam).toLowerCase()
@@ -1045,25 +1058,11 @@ export function MocksHubClient({
         </div>
       )}
 
-      {loading && !screenAnchor && (
-        <div className="mmh-nav-list">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="mmh-nav-card has-hit" style={{ opacity: 0.55 }}>
-              <div className="mmh-nav-card-hit" style={{ cursor: "default" }}>
-                <span className="mmh-ico-wrap mmh-ico-blue" />
-                <span className="mmh-nc-body">
-                  <span className="mmh-nc-title">Loading exam catalog...</span>
-                  <span className="mmh-nc-meta">Fetching Backblaze B2 nodes</span>
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {loading && !screenAnchor && <PageSkeleton inline title="exam catalog" />}
 
       {err && !screenAnchor && (
-        <div className="sp-card" style={{ color: "var(--rose)" }}>
-          {err}
+        <div className="sp-card" role="alert" style={{ color: "var(--rose)" }}>
+          {err} <button type="button" className="sp-btn" onClick={() => retry(n => n + 1)}>Retry</button>
         </div>
       )}
 

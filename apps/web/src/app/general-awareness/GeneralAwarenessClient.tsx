@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Recap } from "./Recap";
 import { OneLiners } from "./OneLiners";
 import Link from "next/link";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { useRouter } from "next/navigation";
 import { BookOpen, Calendar, ChevronRight, Clock, FlaskConical, Globe2, Landmark, Leaf, ListChecks, Palette, Scale, Share2, Sprout, Target, TrendingUp, Zap } from "lucide-react";
 import type { AssembledQuiz, QuizQuestion } from "@/lib/types";
@@ -151,6 +152,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
   const [mixing, setMixing] = useState(false);
   const [mixError, setMixError] = useState("");
   const [locked, setLocked] = useState(false);
+  const [attempt, retry] = useState(0);
   const [loading, setLoading] = useState(Boolean(subjectKey));
   const [error, setError] = useState("");
 
@@ -188,7 +190,7 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
       else setError(e.message || "Could not load catalogue.");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; controller.abort(); };
-  }, [subjectKey, groupSlug, topicSlug]);
+  }, [subjectKey, groupSlug, topicSlug, attempt]);
 
   function warmCatalog() {
     void catalog().catch(() => {});
@@ -258,7 +260,9 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
       {locked ? <>
         <p>A paid pass unlocks all nine subjects, lessons, illustrations, one-liners, quizzes and Recap.</p>
         <Link href="/my-passes#explore" className="spca-btn gold">Explore passes</Link>
-      </> : <p role="status">{error || "Loading questions…"}</p>}
+      </> : error ? <p className="ga-err" role="alert">
+        {error} <button type="button" className="sp-btn" onClick={() => retry(n => n + 1)}>Retry</button>
+      </p> : <PageSkeleton inline title="questions" />}
     </div>;
   }
 
@@ -498,8 +502,6 @@ export function GeneralAwarenessClient({ subjectKey, groupSlug, topicSlug }: { s
           <p className="spca-sub">Paid pass · 9 subjects · 298 topics · 77,703 PYQ MCQs · Topic-wise tests in the StudyPlanner test engine</p>
         </div>
       </header>
-      {loading && <p className="spca-sub">Loading questions…</p>}
-      {error && <p className="ga-err">{error}</p>}
       <div className="ga-hcards">
         {SUBJECTS.map(({ id, name, topics, questions, ico, Icon }) => (
           <Link key={id} onPointerEnter={warmCatalog} onFocus={warmCatalog} href={"/general-awareness/" + id} className="mmh-nav-card">

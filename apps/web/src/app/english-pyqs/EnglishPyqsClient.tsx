@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loadStudyBank } from "@/lib/study-bank";
 import Link from "next/link";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpen, ChevronRight, ClipboardList, Play, RotateCcw } from "lucide-react";
 import { readEnglishProgress, reviewKey, storeEnglishProgress, type EnglishProgress, type PracticeRun } from "@/lib/english-review";
@@ -50,7 +51,7 @@ export function EnglishPyqsClient({ category, subcategory }: { category: string;
   if (!data) return <div className="spca ep-bank">
     <Link href={"/english-pyqs/" + category} className="spca-linkbtn">← English PYQs</Link>
     {error ? <p className="ep-err" role="alert">{error} <button className="ep-button" onClick={() => retry(n => n+1)}>Retry</button></p>
-      : <p className="spca-sub" role="status">Loading questions…</p>}
+      : <PageSkeleton inline title="questions" />}
   </div>;
   return <TopicWorkspace key={category + "/" + subcategory} category={category} {...data}/>;
 }
