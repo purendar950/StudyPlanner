@@ -8,3 +8,9 @@
 .mp-qtext{font-size:14px;line-height:1.5;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
 .mp-opts{margin-top:7px;font-size:13px;color:var(--muted);line-height:1.6}
 .mp-sol{margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--ca-remember);border:1px solid var(--border);font-size:13px;line-height:1.5}
+
+.spca-head + .mp-cards { margin-top: 18px; }
+.mp-cards .mmh-nav-card { min-width: 0; font-family: inherit; }
+.mp-cards .mmh-nc-title { overflow-wrap: anywhere; line-height: 1.35; }
+.mp-cards .mmh-nc-meta { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.mp-cards .mmh-nav-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }

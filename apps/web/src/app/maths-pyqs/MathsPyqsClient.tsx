@@ -133,7 +133,7 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
       <header className="spca-head">
         <div><h1>Maths PYQs</h1><p className="spca-sub">SSC & Railway Previous Year Questions with answers and solutions</p></div>
       </header>
-      <div className="ga-hcards">
+      <div className="mmh-nav-list mp-cards">
         <Link href="/maths-pyqs/exam" className="mmh-nav-card">
           <span className="mmh-ico-wrap mmh-ico-emerald"><CalendarDays size={20} /></span>
           <span className="mmh-nc-body"><span className="mmh-nc-title"><span>EXAM & YEAR-WISE</span><span className="mmh-nc-badge new">NEW</span></span>
@@ -179,7 +179,7 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
         ? <Link href={c.href} className="spca-linkbtn">{c.label}</Link> : <b>{c.label}</b>}</span>)}
     </nav>;
     const examList = rootNode && !isExam && !examNode && (
-        <div className="ga-hcards">
+        <div className="mmh-nav-list mp-cards">
           {(rootNode.exams || []).map(e => <Link key={e.name} href={base + "/" + mpSlug(rootNode.name) + "/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">
             <span className="mmh-ico-wrap mmh-ico-blue"><BookOpen size={19} /></span>
             <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{e.name}</span></span>
@@ -245,7 +245,7 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
           })()}
         </div>
       ) : rootNode && isExam ? (
-        <div className="ga-hcards">
+        <div className="mmh-nav-list mp-cards">
           {(rootNode.years || []).map(y => {
             const n = y.mocks.reduce((a, m) => a + m.ids.length, 0);
             return <Link key={y.year} href={base + "/" + mpSlug(rootNode.name) + "/" + mpSlug(y.year) + boardLink(board)} className="mmh-nav-card">
@@ -259,7 +259,7 @@ export function MathsPyqsClient({ mode, examName, topicName, year }: { mode?: "e
       ) : rootNode ? (
         examList
       ) : (
-        <div className="ga-hcards">
+        <div className="mmh-nav-list mp-cards">
           {rootList.filter(e => !query.trim() || e.name.toLowerCase().includes(query.trim().toLowerCase())).map(e => <Link key={e.name} href={base + "/" + mpSlug(e.name) + boardLink(board)} className="mmh-nav-card">
             <span className="mmh-ico-wrap mmh-ico-violet">{isExam ? <BookOpen size={19} /> : <Sparkles size={19} />}</span>
             <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{e.name}</span><span className="mmh-nc-badge new">NEW</span></span>

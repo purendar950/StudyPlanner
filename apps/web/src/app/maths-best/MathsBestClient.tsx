@@ -16,6 +16,10 @@ type BestTest = { id: string; name: string; sub?: string; count: number; ids: st
 type BestQ = { id: string; q: string; o: string[]; a: number; s?: string; chap?: string; sub?: string };
 type BestChapter = { name: string; slug: string; tests: BestTest[]; questions: Record<string, BestQ> };
 
+function countLabel(count: number, label: string) {
+  return `${count} ${label}${count === 1 ? "" : "s"}`;
+}
+
 function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
@@ -89,20 +93,19 @@ export function MathsBestClient({ chapterName }: { chapterName?: string } = {}) 
 
   if (!chapterName) {
     return <div className="spca">
-      <nav className="spca-crumb"><b>SSC Maths Best Questions</b></nav>
       <header className="spca-head">
-        <div><h1>SSC Maths Best Questions</h1><p className="spca-sub">{index?.subtitle || "CM 6.0 · Best TCS Questions Chapterwise Mocks"} · chapter-wise with answers and solutions</p></div>
+        <div><h1>SSC Maths Best Questions</h1><p className="spca-sub">{index?.subtitle || "CM 6.0 · Best TCS Questions Chapterwise Mocks"} · Answers and solutions included</p></div>
       </header>
       {loading && <p className="spca-sub">Loading chapters…</p>}
       {error && <p className="mp-err">{error}</p>}
-      <div className="ga-hcards">
+      <nav className="mmh-nav-list mp-cards" aria-label="Maths chapters">
         {(index?.chapters || []).map(c => <Link key={c.slug} href={"/maths-best/" + c.slug} className="mmh-nav-card">
           <span className="mmh-ico-wrap mmh-ico-violet"><ListChecks size={19} /></span>
-          <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{c.name}</span></span>
-            <span className="mmh-nc-meta">{c.tests} mock sets · {c.questions} questions</span></span>
+          <span className="mmh-nc-body"><span className="mmh-nc-title">{c.name.replace(/,(?=[A-Za-z])/g, ", ")}</span>
+            <span className="mmh-nc-meta">{countLabel(c.tests, "mock set")} · {countLabel(c.questions, "question")}</span></span>
           <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
         </Link>)}
-      </div>
+      </nav>
     </div>;
   }
 
@@ -111,20 +114,23 @@ export function MathsBestClient({ chapterName }: { chapterName?: string } = {}) 
   return <div className="spca">
     <nav className="spca-crumb"><Link href="/maths-best" className="spca-linkbtn">SSC Maths Best Questions</Link> › <b>{chapter?.name || chapterName}</b></nav>
     <header className="spca-head">
-      <div><h1>{chapter?.name || chapterName}</h1><p className="spca-sub">{tests.length} mock sets · {qcount} questions · answers &amp; solutions included</p></div>
+      <div><h1>{chapter?.name || chapterName}</h1><p className="spca-sub">{countLabel(tests.length, "mock set")} · {countLabel(qcount, "question")} · answers &amp; solutions included</p></div>
     </header>
     {loading && <p className="spca-sub">Loading questions…</p>}
     {error && <p className="mp-err">{error}</p>}
-    {tests.map(t => <div key={t.id} style={{ display: "grid", gap: 10, marginBottom: 10 }}>
-      <div className="mmh-nav-card" role="button" tabIndex={0}
-        onClick={() => askTest(t.name, chapter?.name || chapterName || "Maths", t.ids)}
-        onKeyDown={e => { if (e.key === "Enter") askTest(t.name, chapter?.name || chapterName || "Maths", t.ids); }}>
-        <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
-        <span className="mmh-nc-body"><span className="mmh-nc-title"><span>{t.name}</span></span>
-          <span className="mmh-nc-meta">{t.sub ? t.sub + " · " : ""}{t.count} questions · {Math.max(5, Math.round(t.count * 0.72))} Min</span></span>
-        <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
-      </div>
-    </div>)}
+    <div className="mmh-nav-list mp-cards">
+      {tests.map(t => (
+        <button key={t.id} type="button" className="mmh-nav-card"
+          onClick={() => askTest(t.name, chapter?.name || chapterName, t.ids)}>
+          <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
+          <span className="mmh-nc-body">
+            <span className="mmh-nc-title">{t.name}</span>
+            <span className="mmh-nc-meta">{t.sub ? t.sub + " · " : ""}{countLabel(t.count, "question")} · {Math.max(5, Math.round(t.count * 0.72))} min</span>
+          </span>
+          <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
+        </button>
+      ))}
+    </div>
     {pickerModal}
   </div>;
 }
