@@ -1,0 +1,24 @@
+.mb-mocks { container-type: inline-size; margin-top: 20px; }
+.mb-mocks .mmh-rec-heading { margin-bottom: 17px; }
+.mb-mocks .mmh-rec-ribbon { top: -9px; border-radius: 6px; text-transform: uppercase; }
+.mb-mocks .mmh-mock-list { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.mb-mocks .mmh-divider { margin: 20px 0 16px; }
+.mb-mocks .mmh-mock-card { min-width: 0; padding: 0; gap: 0; scroll-margin-top: 90px; }
+.mb-mocks .mmh-mock-card:target { outline: 2px solid var(--primary); outline-offset: 2px; }
+.mb-mocks .mmh-mc-top { padding: 14px 16px 12px; }
+.mb-mocks .is-recommended .mmh-mc-top { padding-top: 20px; }
+.mb-mocks .mmh-mc-title { overflow-wrap: anywhere; line-height: 1.45; }
+.mb-mocks .mmh-type-pill { margin-left: 4px; vertical-align: middle; }
+.mb-mocks .mb-sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; margin-top: 3px; }
+.mb-mocks .mmh-mc-meta { row-gap: 5px; }
+.mb-mocks .mmh-mc-meta span { white-space: nowrap; }
+.mb-mocks .mmh-mc-foot { padding: 2px 16px; background: color-mix(in srgb, var(--surface-2) 45%, transparent); border-radius: 0 0 13px 10px; }
+.mb-mocks .mmh-mc-foot > span { display: inline-flex; align-items: center; gap: 5px; }
+.mb-mocks button { min-height: 36px; justify-content: center; font-family: inherit; }
+.mb-mocks button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.mb-mocks .mmh-share-btn { color: var(--primary); text-transform: uppercase; padding: 0 2px; }
+@container (max-width: 550px) {
+  .mb-mocks .mmh-mc-top { flex-direction: column; align-items: stretch; padding-inline: 12px; gap: 10px; }
+  .mb-mocks .mmh-mc-acts button { flex: 1 1 auto; min-height: 40px; padding-inline: 8px; }
+  .mb-mocks .mmh-mc-foot { padding-inline: 12px; }
+}

@@ -10,6 +10,7 @@ import { apiFetch, apiJson } from "@/lib/api";
 import { plannerBackLink, readPlannerItemId, shouldSync } from "@/lib/planner-sync";
 import { consumePrefetchedQuiz, fetchQuizPayload } from "@/lib/quiz-prefetch";
 import { loadNewsQuiz } from "@/lib/news-quiz-storage";
+import { mathsSetPath, mathsStorageId } from "@/lib/maths-best";
 import { spStore } from "@/lib/sp-store";
 import { computeQuizScores, decodeResponseStream, encodeResponseStream } from "@/lib/stream-codec";
 import {
@@ -62,6 +63,7 @@ function TestEngineInner() {
   const sectionParam = sp.get("section") || "";
   const boardParam = sp.get("b") || "";
   const akParam = sp.get("ak") || "";
+  const mathsSet = quizId === "saved-custom" && akParam === "maths-best" ? sp.get("mathsSet") : null;
   const newsQuiz = quizId === "saved-custom" && akParam === "current-affairs";
   const newsId = newsQuiz ? sp.get("newsId") : null;
   const initialIface: TestInterfaceMode = (sp.get("interface") || "").toLowerCase() === "tcs" ? "tcs" : "ediquity";
@@ -124,13 +126,13 @@ function TestEngineInner() {
       const raw = sessionStorage.getItem("sp_test_preview");
       if (!raw) return;
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.id === quizId && String(parsed.section || "") === sectionParam) {
+      if (parsed && parsed.id === quizId && String(parsed.section || "") === sectionParam && (parsed.mathsBestSet ?? null) === mathsSet) {
         setPreviewMeta(parsed);
       }
     } catch {
       // ignore storage errors
     }
-  }, [quizId, sectionParam, newsQuiz]);
+  }, [quizId, sectionParam, newsQuiz, mathsSet]);
   const [exitOpen, setExitOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [submitSectionOpen, setSubmitSectionOpen] = useState(false);
@@ -243,7 +245,8 @@ function TestEngineInner() {
   const profile = typeof window !== "undefined" ? getLocalProfile() : null;
   const username = profile?.username || "Guest";
   const englishKey = quizId === "saved-custom" && /^[a-z0-9-]+$/.test(sp.get("english") || "") ? sp.get("english") : null;
-  const storageId = newsId ? "news-" + newsId : englishKey ? "english-pyqs-" + englishKey : effectiveQuizId;
+  const mathsBack = mathsSet ? mathsSetPath(mathsSet) : null;
+  const storageId = mathsSet ? mathsStorageId(mathsSet) : newsId ? "news-" + newsId : englishKey ? "english-pyqs-" + englishKey : effectiveQuizId;
   const stateKey = `state_${username}_${storageId}`;
   const resultKey = `result_${username}_${storageId}`;
   const qsumKey = `qsum_${username}_${storageId}`;
@@ -325,6 +328,9 @@ function TestEngineInner() {
             loaded = JSON.parse(rawCustom) as AssembledQuiz;
             if (loaded.meta.attemptsKey === "current-affairs") {
               throw new Error("This test has been replaced. Please start a new quiz.");
+            }
+            if ((mathsSet || loaded.meta.mathsBestSet) && loaded.meta.mathsBestSet !== mathsSet) {
+              throw new Error("This test has been replaced. Reopen it from Maths Best Questions.");
             }
             if (englishKey && loaded.meta.englishTopic?.topic !== englishKey) {
               throw new Error("This test has been replaced. Reopen it from your English topic.");
@@ -751,7 +757,7 @@ function TestEngineInner() {
     return () => {
       active = false;
     };
-  }, [quizId, newsQuiz, newsId, sectionParam, effectiveQuizId, isReattempt, isResume, wantsInstantWelcome, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
+  }, [quizId, newsQuiz, newsId, mathsSet, sectionParam, effectiveQuizId, isReattempt, isResume, wantsInstantWelcome, initialRunMode, customMins, resultKey, stateKey, username, loadAttemptList, bootNonce]);
 
   const activeQuestions = useMemo(() => sections[activeSection] || [], [sections, activeSection]);
   const currentQ = activeQuestions[qIdx] || null;
@@ -1256,6 +1262,7 @@ function TestEngineInner() {
       stateKey,
       JSON.stringify({
         sessionId: attemptSessionRef.current,
+        ...(mathsSet ? { iface, runMode, customMins } : {}),
         answers,
         marked,
         visited,
@@ -1289,6 +1296,7 @@ function TestEngineInner() {
     activeSection,
     qIdx,
     submitting,
+    mathsSet, iface, runMode, customMins,
     stateKey,
   ]);
 
@@ -1572,7 +1580,7 @@ function TestEngineInner() {
     : Number(previewMeta?.marks || 0);
   const loaderBackFn = () =>
     quizId === "saved-custom"
-      ? router.push(newsQuiz ? "/current-affairs?tab=quiz" : englishBackPath(quiz?.meta) ?? "/saved")
+      ? router.push(newsQuiz ? "/current-affairs?tab=quiz" : mathsBack ?? englishBackPath(quiz?.meta) ?? "/saved")
       : quizId.startsWith("CUSTOM-") || (quiz?.meta.attemptsKey || akParam) === "ai-builder"
       ? router.push("/builder")
       : router.push(
@@ -1680,7 +1688,7 @@ function TestEngineInner() {
         onSelectAttempt={switchToAttempt}
         onBack={() =>
           quizId === "saved-custom"
-            ? router.push(newsQuiz ? "/current-affairs?tab=quiz" : englishBackPath(quiz.meta, true) ?? "/saved")
+            ? router.push(newsQuiz ? "/current-affairs?tab=quiz" : mathsBack ?? englishBackPath(quiz.meta, true) ?? "/saved")
             : quizId.startsWith("CUSTOM-") || quiz.meta.attemptsKey === "ai-builder"
             ? router.push("/builder")
             : router.push(plannerBackLink(`/exams/mocks?exam=${encodeURIComponent(quiz.meta.attemptsKey || "cgl")}&b=${encodeURIComponent(resolveExamBoard(quiz.meta, boardParam))}`, plannerItemId))
@@ -2520,6 +2528,14 @@ function TestEngineInner() {
         marked={marked}
         visited={visited}
         onSaveAndExit={async () => {
+          if (mathsBack) {
+            if (!spStore.get(stateKey)) {
+              setSubmitError("Could not save this test. Check device storage.");
+              return;
+            }
+            router.push(mathsBack);
+            return;
+          }
           const englishPath = englishBackPath(quiz.meta);
           if (quizId === "saved-custom" && englishPath && quiz.meta.englishTopic) {
             const key = reviewKey(quiz.meta.englishTopic);

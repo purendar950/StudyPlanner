@@ -5,16 +5,20 @@ import { loadStudyBank } from "@/lib/study-bank";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InterfacePickerModal } from "@/components/InterfacePickerModal";
-import { BookOpen, ChevronRight, ListChecks } from "lucide-react";
+import { MockCards, testMinutes, type BestTest } from "./MockCards";
+import { spStore } from "@/lib/sp-store";
+import { getLocalProfile } from "@/lib/supabase";
+import { readSetAttempt, type LaunchOptions } from "@/lib/maths-best";
+import { ChevronRight, ListChecks } from "lucide-react";
 import type { AssembledQuiz, QuizQuestion } from "@/lib/types";
 import "@/components/current-affairs/monthly.css";
 import "../maths-pyqs/maths-pyqs.css";
 
 type BestChapterInfo = { name: string; slug: string; tests: number; questions: number };
 type BestIndex = { title: string; subtitle: string; chapters: BestChapterInfo[] };
-type BestTest = { id: string; name: string; sub?: string; count: number; ids: string[] };
+type BankTest = Omit<BestTest, "set" | "attempt">;
 type BestQ = { id: string; q: string; o: string[]; a: number; s?: string; chap?: string; sub?: string };
-type BestChapter = { name: string; slug: string; tests: BestTest[]; questions: Record<string, BestQ> };
+type BestChapter = { name: string; slug: string; tests: BankTest[]; questions: Record<string, BestQ> };
 
 function countLabel(count: number, label: string) {
   return `${count} ${label}${count === 1 ? "" : "s"}`;
@@ -24,7 +28,9 @@ function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
-function buildQuiz(title: string, section: string, questions: BestQ[]): AssembledQuiz {
+type Selection = { test: BestTest; section: string; questions: BestQ[] };
+
+function buildQuiz({ test, section, questions }: Selection): AssembledQuiz {
   const list: QuizQuestion[] = questions.map((q, idx) => ({
     id: `mb_${idx + 1}`, quid: q.id, subject: "Quantitative Aptitude", topic: section,
     question: { en: q.q, hi: "" },
@@ -34,8 +40,8 @@ function buildQuiz(title: string, section: string, questions: BestQ[]): Assemble
     solution_text: { en: q.s || "", hi: "" },
     correct_score: 2, negative_score: 0.5,
   }));
-  return { meta: { id: "saved-custom", title, attemptsKey: "maths-best", type: "free",
-    duration_seconds: Math.max(5, Math.round(list.length * 0.72)) * 60,
+  return { meta: { id: "saved-custom", title: test.name, mathsBestSet: test.set, attemptsKey: "maths-best", type: "paid",
+    duration_seconds: testMinutes(list.length) * 60,
     section_order: [section], qualifying_sections: [], optional_subject: "" },
     sections: { [section]: list } };
 }
@@ -43,53 +49,66 @@ function buildQuiz(title: string, section: string, questions: BestQ[]): Assemble
 export function MathsBestClient({ chapterName }: { chapterName?: string } = {}) {
   const router = useRouter();
   const [index, setIndex] = useState<BestIndex | null>(null);
-  const [chapter, setChapter] = useState<BestChapter | null>(null);
+  const [chapter, setChapter] = useState<(Omit<BestChapter, "tests"> & { tests: BestTest[] }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [picker, setPicker] = useState<{ title: string; section: string; questions: BestQ[] } | null>(null);
+  const [picker, setPicker] = useState<Selection | null>(null);
   const [launchError, setLaunchError] = useState("");
   const slug = chapterName ? slugify(chapterName) : "";
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError(""); setPicker(null);
+    setLoading(true); setError(""); setPicker(null); setLaunchError(""); setChapter(null); setIndex(null);
     const run = chapterName
-      ? loadStudyBank<BestChapter>("ssc/best/" + slug, controller.signal).then(d => { setChapter(d); setIndex(null); })
-      : loadStudyBank<BestIndex>("ssc/best/index", controller.signal).then(d => { setIndex(d); setChapter(null); });
+      ? Promise.all([loadStudyBank<BestChapter>("ssc/best/" + slug, controller.signal), spStore.ready]).then(([data]) => {
+          if (controller.signal.aborted) return;
+          const user = getLocalProfile()?.username || "Guest";
+          const tests = data.tests.map(t => {
+            const set = slug + ":" + t.id;
+            const ids = [...new Set(t.ids)].filter(id => data.questions[id]);
+            return { ...t, set, ids, count: ids.length, attempt: readSetAttempt(user, set) };
+          });
+          setChapter({ ...data, tests });
+        })
+      : loadStudyBank<BestIndex>("ssc/best/index", controller.signal).then(d => { if (!controller.signal.aborted) setIndex(d); });
     run.catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Failed to load."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [chapterName, slug]);
 
-  function askTest(title: string, section: string, ids: string[]) {
-    if (!chapter) return;
-    const seen = new Set<string>();
-    const questions = ids.filter(id => { if (seen.has(id) || !chapter.questions[id]) return false; seen.add(id); return true; })
-      .map(id => chapter.questions[id]);
-    if (!questions.length) return;
-    setLaunchError("");
-    setPicker({ title, section, questions });
+  function launch(selection: Selection, opts: LaunchOptions, action: "start" | "resume" | "analysis") {
+    const { test, questions } = selection;
+    const q = new URLSearchParams({ id: "saved-custom", run: opts.runMode, ak: "maths-best", mathsSet: test.set });
+    if (opts.iface === "tcs") q.set("interface", "tcs");
+    if (opts.mins > 0) q.set("mins", String(opts.mins));
+    if (action === "analysis") q.set("view", "analysis");
+    else if (action === "resume") q.set("resume", "1");
+    else if (test.attempt) q.set("mode", "reattempt");
+    setPicker(null);
+    try {
+      sessionStorage.setItem("sp_saved_custom_quiz", JSON.stringify(buildQuiz(selection)));
+    } catch {
+      setLaunchError("Couldn’t save this test in browser storage. Free up space or enable site storage and try again.");
+      return;
+    }
+    try {
+      sessionStorage.setItem("sp_test_preview", JSON.stringify({
+        id: "saved-custom", mathsBestSet: test.set, title: test.name, qs: questions.length, marks: questions.length * 2,
+        mins: opts.mins || testMinutes(questions.length),
+      }));
+    } catch { /* The preview is optional. */ }
+    router.push("/test?" + q.toString());
   }
 
-  const pickerModal = <>
-    {launchError && <p className="mp-err" role="alert">{launchError}</p>}
-    <InterfacePickerModal open={Boolean(picker)} title={picker?.title || ""}
-      defaultMinutes={picker ? Math.max(5, Math.round(picker.questions.length * 0.72)) : 15}
-      onClose={() => setPicker(null)}
-      onConfirm={opts => {
-        if (!picker) return;
-        const payload = JSON.stringify(buildQuiz(picker.title, picker.section, picker.questions));
-        try { sessionStorage.setItem("sp_saved_custom_quiz", payload); }
-        catch { setPicker(null); setLaunchError("Couldn’t save this test in browser storage. Free up space or enable site storage and try again."); return; }
-        try { sessionStorage.setItem("sp_test_preview", JSON.stringify({ id: "saved-custom", section: picker.section, title: picker.title, qs: picker.questions.length, marks: picker.questions.length * 2, mins: opts.mins || 0 })); } catch {}
-        setPicker(null);
-        const q = new URLSearchParams({ id: "saved-custom", run: opts.runMode, ak: "maths-best" });
-        if (opts.iface === "tcs") q.set("interface", "tcs");
-        if (opts.mins > 0) q.set("mins", String(opts.mins));
-        router.push("/test?" + q.toString());
-      }}
-    />
-  </>;
+  function select(test: BestTest, review = false) {
+    if (!chapter) return;
+    if (!test.count) { setLaunchError("This mock has no available questions."); return; }
+    setLaunchError("");
+    const selection = { test, section: chapter.name, questions: test.ids.map(id => chapter.questions[id]) };
+    if (review) launch(selection, { iface: "ediquity", runMode: "cbt", mins: 0 }, "analysis");
+    else if (test.attempt && "resume" in test.attempt) launch(selection, test.attempt.resume, "resume");
+    else setPicker(selection);
+  }
 
   if (!chapterName) {
     return <div className="spca">
@@ -118,19 +137,14 @@ export function MathsBestClient({ chapterName }: { chapterName?: string } = {}) 
     </header>
     {loading && <p className="spca-sub">Loading questions…</p>}
     {error && <p className="mp-err">{error}</p>}
-    <div className="mmh-nav-list mp-cards">
-      {tests.map(t => (
-        <button key={t.id} type="button" className="mmh-nav-card"
-          onClick={() => askTest(t.name, chapter?.name || chapterName, t.ids)}>
-          <span className="mmh-ico-wrap mmh-ico-emerald"><BookOpen size={19} /></span>
-          <span className="mmh-nc-body">
-            <span className="mmh-nc-title">{t.name}</span>
-            <span className="mmh-nc-meta">{t.sub ? t.sub + " · " : ""}{countLabel(t.count, "question")} · {Math.max(5, Math.round(t.count * 0.72))} min</span>
-          </span>
-          <span className="mmh-nc-chev"><ChevronRight size={18} /></span>
-        </button>
-      ))}
-    </div>
-    {pickerModal}
+    {launchError && <p className="mp-err" role="alert">{launchError}</p>}
+    {chapter && (tests.length
+      ? <MockCards tests={tests} onStart={test => select(test)} onReview={test => select(test, true)} />
+      : <p className="spca-sub">No mocks available for this chapter yet.</p>)}
+    <InterfacePickerModal open={Boolean(picker)} title={picker?.test.name || ""}
+      defaultMinutes={picker ? testMinutes(picker.questions.length) : 15}
+      onClose={() => setPicker(null)}
+      onConfirm={opts => { if (picker) launch(picker, opts, "start"); }}
+    />
   </div>;
 }
