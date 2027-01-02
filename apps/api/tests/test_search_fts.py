@@ -138,10 +138,24 @@ def test_snapshot_checks_verify_real_postings_and_capacity(snapshots, monkeypatc
     info["stats"]["questionFts"] = search_fts.VERSION
     assert bank_search.search_readiness(info) == "fts5"
     monkeypatch.setattr(bank_search.shutil, "disk_usage", lambda path: SimpleNamespace(free=20))
+    assert bank_search.search_readiness(info) == "fts5-memory"
+    info["stats"]["snapshotBytes"] = 2**31
     assert bank_search.search_readiness(info) == "insufficient space"
+    info["stats"]["snapshotBytes"] = 100
     monkeypatch.setattr(bank_search, "_cache", (0, indexed, {}))
     assert bank_search.search_readiness(info) == "fts5"
     with closing(sqlite3.connect(indexed)) as db:
         db.execute("INSERT INTO questions(stem,terms) VALUES(' discount ',' discount ')")
         with pytest.raises(ValueError, match="coverage mismatch"):
             search_fts.verify(db)
+
+
+def test_memory_reader_matches_file_and_legacy_scans(snapshots):
+    from app.services.search_memory import MemorySnapshot
+
+    for path in snapshots:
+        data = path.read_bytes()
+        image = MemorySnapshot(path, len(data), [data])
+        for query in ("discount", "simple interest", "छूट", "train speed", "2.5 × 3"):
+            assert matches(path, query) == matches(image, query)
+        assert matches(path, "train", phrases=["train"], exams=["cgl"]) == matches(image, "train", phrases=["train"], exams=["cgl"])

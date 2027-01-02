@@ -124,6 +124,12 @@ def _check_target():
     return "verified"
 
 
+@app.post("/api/admin/search/check", dependencies=[Depends(mmh_sync.require_cron_secret)])
+def check_search_snapshot():
+    from app.services.bank_search import check_published_search
+    return check_published_search()
+
+
 @app.get("/health")
 @app.get("/api/health")
 async def health(check_search: bool = False):

@@ -4,6 +4,7 @@ permissions:
   contents: read
 jobs:
   verify:
+    timeout-minutes: 15
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -21,3 +22,31 @@ jobs:
           STRG_SECRET_ACCESS_KEY: ${{ secrets.STRG_SECRET_ACCESS_KEY }}
           B2_WORKER_URL: https://studyplanner-pack-cache.purendarchauhan70.workers.dev
           B2_WORKER_SECRET: ${{ secrets.PACK_SECRET }}
+  production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Query the deployed index and check every Maths Best chapter
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -eu
+          test -n "$CRON_SECRET"
+          curl --fail --silent --show-error --max-time 260 \
+            -X POST https://study-planner-sepia.vercel.app/api/admin/search/check \
+            -H "Authorization: Bearer $CRON_SECRET" -o "$RUNNER_TEMP/index-status.json"
+          python3 - "$RUNNER_TEMP/index-status.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as f:
+              status = json.load(f)
+          with open("apps/api/app/routers/banks.json") as f:
+              banks = json.load(f)
+          chapters = sum(k.startswith("ssc/best/") and k != "ssc/best/index" for k in banks)
+          assert status["mode"] in ("fts5", "fts5-memory")
+          assert status["rows"] >= 150000 and status["mathsBest"] == chapters > 0
+          print("Production search passed", status["mode"], status["rows"], "entries,", chapters, "Maths Best chapters")
+          PY

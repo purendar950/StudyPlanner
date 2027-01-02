@@ -29,6 +29,23 @@ _lock = threading.Lock()
 _cache = None
 
 
+# Keep headroom for the rest of the API and reject unreasonable allocations.
+_MEMORY_LIMIT = 1024 * 1024 * 1024
+
+
+def _needs_memory(path, required):
+    if not required or path.is_file():
+        return False
+    available = shutil.disk_usage(path.parent).free
+    current = _cache
+    if current and isinstance(current[1], Path):
+        try:
+            available += current[1].stat().st_size
+        except FileNotFoundError:
+            pass
+    return available < required
+
+
 def search_readiness(info):
     """Check the published format and this worker without downloading the bank."""
     stats = info["stats"]
@@ -36,18 +53,17 @@ def search_readiness(info):
     if info["schema"] != 1 or not re.fullmatch("[a-f0-9]{64}", digest):
         return "error"
     required = stats.get("snapshotBytes", 0)
-    if required:
-        folder = Path(tempfile.gettempdir())
-        path = folder / ("pyq-" + digest + ".sqlite")
-        current = _cache
-        if not path.is_file():
-            available = shutil.disk_usage(folder).free
-            if current and current[1].is_file():
-                available += current[1].stat().st_size
-            if available < required:
-                return "insufficient space"
+    path = Path(tempfile.gettempdir()) / ("pyq-" + digest + ".sqlite")
+    memory = _needs_memory(path, required)
+    if memory and required > _MEMORY_LIMIT:
+        return "insufficient space"
     if stats.get("questionFts") != search_fts.VERSION:
         return "scan"
+    if memory:
+        import apsw
+        with closing(apsw.Connection(":memory:")) as probe:
+            probe.execute("CREATE VIRTUAL TABLE probe USING fts5(text)")
+        return "fts5-memory"
     with closing(sqlite3.connect(":memory:")) as probe:
         try:
             probe.execute("CREATE VIRTUAL TABLE probe USING fts5(text)")
@@ -56,10 +72,21 @@ def search_readiness(info):
     return "fts5"
 
 
+def _inflate(blocks):
+    inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    while blocks:
+        block = blocks.pop(0)
+        for pos in range(0, len(block), 65536):
+            yield inflater.decompress(block[pos:pos+65536])
+    yield inflater.flush()
+    if not inflater.eof or inflater.unused_data:
+        raise ValueError("Invalid compressed search catalogue")
+
+
 def snapshot():
     global _cache
     with _lock:
-        if _cache and _cache[0] > time.monotonic() and _cache[1].is_file():
+        if _cache and _cache[0] > time.monotonic() and (not isinstance(_cache[1], Path) or _cache[1].is_file()):
             return _cache[1:]
         client = b2_storage._get_client()
         bucket = get_settings().b2_private_bucket
@@ -68,6 +95,9 @@ def snapshot():
         if not re.fullmatch("[a-f0-9]{64}", digest) or info["schema"] != 1:
             raise ValueError("Unsupported search catalogue")
         path = Path(tempfile.gettempdir()) / ("pyq-" + digest + ".sqlite")
+        if _cache and not isinstance(_cache[1], Path) and _cache[1].path == path:
+            _cache = (time.monotonic()+600, _cache[1], info["stats"])
+            return _cache[1:]
         if not path.exists():
             key = "search/" + digest + ".sqlite.gz"
             params = dict(Bucket=bucket, Key=key)
@@ -89,33 +119,59 @@ def snapshot():
                 checksum.update(block)
             if checksum.hexdigest() != digest:
                 raise ValueError("Invalid search catalogue")
-            # Verify the new compressed bytes before
-            # evicting the expired file, then expand only one copy on local disk.
-            # Already-open read-only SQLite connections retain their file handles.
-            if _cache and _cache[1] != path:
-                _cache[1].unlink(missing_ok=True)
+            del block
+            required = info["stats"].get("snapshotBytes", 0)
+            memory = _needs_memory(path, required)
+            if memory and required > _MEMORY_LIMIT:
+                raise ValueError("Search catalogue exceeds worker capacity")
+            # Retire only after checking the replacement digest. In-flight
+            # readers retain their own file handle or immutable memory view.
+            if _cache:
+                if isinstance(_cache[1], Path):
+                    _cache[1].unlink(missing_ok=True)
                 _cache = None
-            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
-                try:
-                    inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
-                    for block in blocks:
-                        for pos in range(0, len(block), 65536):
-                            out.write(inflater.decompress(block[pos:pos+65536]))
-                    out.write(inflater.flush())
-                    if not inflater.eof:
-                        raise ValueError("Truncated search catalogue")
-                    out.flush()
-                    os.replace(out.name, path)
-                finally:
-                    Path(out.name).unlink(missing_ok=True)
-        if _cache and _cache[1] != path:
+            if memory:
+                from app.services.search_memory import MemorySnapshot
+                path = MemorySnapshot(path, required, _inflate(blocks))
+            else:
+                with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
+                    try:
+                        out.writelines(_inflate(blocks))
+                        if required and out.tell() != required:
+                            raise ValueError("Invalid search catalogue size")
+                        out.flush()
+                        os.replace(out.name, path)
+                    finally:
+                        Path(out.name).unlink(missing_ok=True)
+        if _cache and isinstance(_cache[1], Path) and _cache[1] != path:
             _cache[1].unlink(missing_ok=True)
         _cache = (time.monotonic()+600, path, info["stats"])
         return path, info["stats"]
 
 
 def connect(path):
+    if not isinstance(path, Path):
+        return path.connect()
     return sqlite3.connect(path.as_uri()+"?mode=ro&immutable=1", uri=True)
+
+
+def check_published_search():
+    """Authenticated deployment smoke test. Return aggregates only."""
+    path, stats = snapshot()
+    if stats.get("questionFts") != search_fts.VERSION:
+        raise ValueError("Search snapshot needs a refresh")
+    with closing(connect(path)) as db:
+        for term in ("discount", "synonym"):
+            hit = db.execute(
+                f"SELECT 1 FROM {search_fts.TABLE} f JOIN questions q ON q.rowid=f.rowid "
+                f"WHERE {search_fts.TABLE} MATCH ? AND instr(q.stem,?) LIMIT 1",
+                (term, " " + term + " "),
+            ).fetchone()
+            if not hit:
+                raise ValueError("Missing expected search result")
+        chapters = db.execute("SELECT count(DISTINCT src) FROM questions WHERE src GLOB 'BANK-ssc-best-*'").fetchone()[0]
+    return {"mode": "fts5" if isinstance(path, Path) else "fts5-memory",
+            "rows": stats["rows"], "mathsBest": chapters}
 
 
 def question_fingerprints(path, uid):

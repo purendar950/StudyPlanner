@@ -10,3 +10,6 @@ python-multipart>=0.0.12,<1.0.0
 python-dotenv>=1.0.1,<2.0.0
 yt-dlp>=2025.1.0,<2027.0.0
 cryptography>=43,<50
+
+# Read-only SQLite VFS for snapshots larger than serverless temporary storage.
+apsw>=3.46,<4
