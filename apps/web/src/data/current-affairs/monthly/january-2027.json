@@ -1,0 +1,97 @@
+{
+  "month": "January 2027",
+  "total": 8,
+  "topics": [
+    {
+      "id": "appointments",
+      "name": "Appointments",
+      "count": 3,
+      "items": [
+        {
+          "date": "2 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/punjab-governor-gulab-chand-kataria-sworn-20th-governor-haryana-wdoed1",
+          "summary": "Punjab Governor Gulab Chand Kataria took oath as the 20th Governor of Haryana on 1 January 2027 in Chandigarh. He holds Haryana in addition to his own duties after Ashim Kumar Ghosh ceased to hold the office.",
+          "weight": 3
+        },
+        {
+          "date": "2 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/anup-saha-takes-charge-md-ceo-kotak-mahindra-bank-6pwjex",
+          "summary": "Anup Saha took charge as Managing Director and CEO of Kotak Mahindra Bank on 1 January 2027. He succeeds Ashok Vaswani, whose term ended on 31 December 2026.",
+          "weight": 2
+        },
+        {
+          "date": "2 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/sunil-kumar-singh-takes-charge-cbdt-chairman-succeeds-ravi-agrawal-g233jt",
+          "summary": "IRS officer Sunil Kumar Singh took charge as Chairman of the Central Board of Direct Taxes (CBDT) in New Delhi on 1 January 2027. He replaces Ravi Agrawal.",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "id": "international",
+      "name": "International",
+      "count": 1,
+      "items": [
+        {
+          "date": "2 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/india-pakistan-exchange-lists-nuclear-installations-36th-consecutive-lhx8fi",
+          "summary": "On 1 January 2027 India and Pakistan exchanged lists of their nuclear installations and facilities through diplomatic channels in New Delhi and Islamabad. They also exchanged lists of civil prisoners and fishermen in each other's custody.",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "id": "environment",
+      "name": "Environment and Ecology",
+      "count": 1,
+      "items": [
+        {
+          "date": "2 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/five-cheetah-cubs-born-kuno-new-years-day-indias-count-reaches-68-c3d1lw",
+          "summary": "Female cheetah Veera gave birth to five cubs at Kuno National Park, Madhya Pradesh, on 1 January 2027. India's cheetah population has risen to 68, of which 49 were born in India.",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "id": "art-culture",
+      "name": "Art, Culture and Heritage",
+      "count": 1,
+      "items": [
+        {
+          "date": "2 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/swabhiman-suryotsav-marks-1-000-years-modhera-sun-temple-gujarat-afxcjc",
+          "summary": "'Swabhiman Suryotsav' was held at the Modhera Sun Temple in Mehsana district, Gujarat, on 1 January 2027 to mark 1,000 years of the temple. A commemorative coin and a special postage stamp were released.",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "id": "economy",
+      "name": "Economy and Banking",
+      "count": 1,
+      "items": [
+        {
+          "date": "2 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/gross-gst-collections-rise-24-percent-rs-2-16-lakh-crore-december-2026-ssp996",
+          "summary": "Data released on 1 January 2027 showed gross GST collections of about Rs 2.16 lakh crore in December 2026, up 24% over December 2025. Net GST revenue was Rs 1.75 lakh crore.",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "important-days",
+      "name": "Important Days",
+      "count": 1,
+      "items": [
+        {
+          "date": "2 January 2027",
+          "url": "https://blackbook.co.in/current-affairs/news/drdo-celebrates-69th-foundation-day-1-january-2027-3p25vo",
+          "summary": "The Defence Research and Development Organisation (DRDO) celebrated its 69th Foundation Day on 1 January 2027. DRDO was set up in 1958 as the research and development wing of the Ministry of Defence.",
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "pdfs": []
+}
