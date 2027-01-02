@@ -681,7 +681,14 @@ async def list_courses(user: AuthUser = Depends(require_user)) -> list[dict[str,
         total = len(vids)
         done = sum(1 for v in vids if v.get("completed"))
         total_sec = sum(int(v.get("duration_sec") or 0) for v in vids)
-        nxt = next((v for v in vids if not v.get("completed")), vids[0] if vids else None)
+        next_idx = next((i for i, v in enumerate(vids) if not v.get("completed")), 0)
+        nxt = vids[next_idx] if vids else None
+        # A learner may skip ahead. Resume that lecture until they finish it.
+        last_id = e.get("last_video_id")
+        resume_idx = next(
+            (i for i, v in enumerate(vids) if v.get("youtube_video_id") == last_id and not v.get("completed")),
+            next_idx,
+        )
         out.append({
             **e,
             "totalVideos": total,
@@ -689,6 +696,8 @@ async def list_courses(user: AuthUser = Depends(require_user)) -> list[dict[str,
             "progressPct": round((done / total) * 100) if total else 0,
             "totalDurationSec": total_sec,
             "nextVideoId": nxt.get("youtube_video_id") if nxt else e.get("last_video_id") or "",
+            "resumeLecture": resume_idx + 1 if vids else None,
+            "resumeVideoId": vids[resume_idx].get("youtube_video_id") if vids else None,
         })
     return out
 

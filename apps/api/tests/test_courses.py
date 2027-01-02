@@ -382,6 +382,33 @@ class CourseListTests(unittest.IsolatedAsyncioTestCase):
             out = await courses_router.list_courses(user=SimpleNamespace(id="u1"))
         self.assertEqual([c["progressPct"] for c in out], [50, 0])
         self.assertEqual(out[0]["nextVideoId"], "b")
+        self.assertEqual((out[0]["resumeLecture"], out[0]["resumeVideoId"]), (2, "b"))
+        self.assertIsNone(out[1]["resumeLecture"])
+        self.assertIsNone(out[1]["resumeVideoId"])
+
+    async def test_resume_respects_last_unfinished_lecture_in_playlist_order(self):
+        rows = {
+            "course_enrollments": [
+                {"id": "skipped", "last_video_id": "c"},
+                {"id": "missing", "last_video_id": "removed"},
+                {"id": "finished", "last_video_id": "b"},
+                {"id": "review", "last_video_id": "b"},
+            ],
+            "course_videos": [
+                {"enrollment_id": eid, "youtube_video_id": vid, "completed": eid == "review" or vid == "b"}
+                for vid in ("a", "b", "c")
+                for eid in ("skipped", "missing", "finished", "review")
+            ],
+        }
+        select = AsyncMock(side_effect=lambda table, **_: (rows[table], None))
+        with patch.object(courses_router.db, "select", select):
+            out = await courses_router.list_courses(user=SimpleNamespace(id="u1"))
+        self.assertEqual(select.await_count, 2)
+        self.assertEqual([c["nextVideoId"] for c in out], ["a"] * 4)
+        self.assertEqual(
+            [(c["resumeLecture"], c["resumeVideoId"]) for c in out],
+            [(3, "c"), (1, "a"), (1, "a"), (1, "a")],
+        )
 
     async def test_database_failure_is_not_an_empty_list(self):
         failing = AsyncMock(side_effect=httpx.ConnectError("down"))

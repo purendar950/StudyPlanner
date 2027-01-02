@@ -25,6 +25,8 @@ export interface CourseEnrollment {
   progressPct?: number;
   totalDurationSec?: number;
   nextVideoId?: string;
+  resumeLecture?: number | null;
+  resumeVideoId?: string | null;
 }
 
 export interface CourseVideo {
