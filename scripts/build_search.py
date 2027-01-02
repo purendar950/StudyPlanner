@@ -13,7 +13,9 @@ from functools import lru_cache
 from itertools import islice
 
 from check_strg import client
+from search_banks import maths_chapter, question_routes
 from search_resources import index_material
+from app.services import search_fts
 from app.services.builder_matcher import question_has_diagram
 from app.services.question_finder import _clean, _TOKEN, _terms
 
@@ -171,27 +173,18 @@ def bank(route,k):
         groups=[(slug+' '+str(t.get('group','')),t['questions']) for t in doc]
         subject='General Awareness'
     else:
-        root=doc['topicTree'][0]
-        questions=doc['questions']
+        title,questions=maths_chapter(route,doc)
         methods=json.loads(subprocess.check_output(['node','--no-warnings','scripts/builder_patterns.mjs'],
-                                                    input=encode([root['name'],questions])))
+                                                    input=encode([title,questions])))
         for ref,rep in methods.items():
             questions[ref]['_method']=sha(encode([tid,rep]))[:24]
-        for exam in root.get('exams',[]):
-            for yr in exam['years']:
-                for mock in yr['mocks']:
-                    for ref in mock['ids']:
-                        q=questions.get(str(ref))
-                        if q is not None:
-                            q['e']=q.get('e') or exam['name']
-                            q['y']=q.get('y') or yr['year']
-        groups=[(root['name'],questions.values())]
+        groups=[(title,questions.values())]
         subject='Maths'
     write_source(tid,revision,meta,bank_items(groups,subject,board))
 
-for route,h in json.loads(Path('apps/api/app/routers/banks.json').read_text()).items():
-    if '/exam/' not in route:
-        bank(route,'qb/banks/'+h+'.json.gz')
+banks_manifest=json.loads(Path('apps/api/app/routers/banks.json').read_text())
+for route,h in question_routes(banks_manifest):
+    bank(route,'qb/banks/'+h+'.json.gz')
 for k in sorted(files):
     if k.startswith('general-awareness/v1/mixed/') and k.endswith('.json.gz'):
         bank('ga/mixed/'+k.split('/')[-1][:-8],k)
@@ -287,13 +280,29 @@ stats['papers']=sum(not k.startswith('BANK-') for k in seen)
 print('Coverage',dict(stats))
 if stats['rows']<150000 or stats['rows']<previous.get('stats',{}).get('rows',0)*0.95:
     raise ValueError('Incomplete index')
-if not material_changed and not stats['updated'] and set(known)==seen and previous.get('stats',{}).get('catalog')==stats['catalog']:
+old_stats=previous.get('stats',{})
+if (not material_changed and not stats['updated'] and set(known)==seen
+        and old_stats.get('catalog')==stats['catalog']
+        and old_stats.get('questionFts')==search_fts.VERSION):
     print('Unchanged snapshot')
     raise SystemExit(0)
+# Reclaim the old postings first. VACUUM can renumber implicit rowids, so
+# the new external-content index must be created after the final VACUUM.
+db.execute(f'DROP TABLE IF EXISTS {search_fts.TABLE}')
+db.execute('VACUUM')
+with db:
+    search_fts.rebuild(db)
 if db.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
     raise ValueError('Failed SQLite integrity check')
-db.execute('VACUUM')
+expected={'BANK-'+route.replace('/','-') for route,_ in question_routes(banks_manifest)}
+indexed={row[0] for row in db.execute("SELECT DISTINCT src FROM questions WHERE src LIKE 'BANK-%'")}
+if not expected.issubset(indexed):
+    raise ValueError('Empty question banks: '+str(sorted(expected-indexed)))
+search_fts.verify(db)
+stats['questionFts']=search_fts.VERSION
+print('FTS5 integrity and lookup checks passed')
 db.close()
+stats['snapshotBytes']=tmp.stat().st_size
 payload=gzip.compress(tmp.read_bytes(),compresslevel=4,mtime=0)
 digest=sha(payload)
 key='search/'+digest+'.sqlite.gz'

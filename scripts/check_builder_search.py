@@ -6,6 +6,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from fastapi import Response
 from app.routers import builder, study_chat
+from app.services import search_fts
+from search_banks import question_routes
 from app.services.chat_plan import Turn
 from app.services import bank_search, overrides, catalog_policy, material_search
 from app.services.quiz_assembler import assemble_question_bank_v4
@@ -24,7 +26,10 @@ async def main():
     from app.routers.study_banks import BANKS
     with closing(bank_search.connect(path)) as db:
         sources = dict(db.execute("SELECT src, count(*) FROM questions GROUP BY src"))
-        expected = {"BANK-" + route.replace("/", "-") for route in BANKS if "/exam/" not in route}
+        expected = {"BANK-" + route.replace("/", "-") for route, _ in question_routes(BANKS)}
+        assert stats["questionFts"] == search_fts.VERSION and stats["snapshotBytes"] == path.stat().st_size
+        search_fts.verify(db)
+        print("FTS5 search matches scan results", stats["questionFts"])
         assert expected.issubset(sources), "Missing a topic bank"
         assert sum(sources.values()) == stats["rows"]
         for board in ("ssc", "railway", "english", "ga"):

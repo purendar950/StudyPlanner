@@ -11,6 +11,7 @@ from pathlib import Path
 import random
 import re
 import sqlite3
+import shutil
 import tempfile
 import threading
 import time
@@ -19,12 +20,40 @@ from fastapi import HTTPException
 
 from app.core.b2 import b2_storage
 from app.core.config import get_settings
+from app.services import search_fts
 from app.services.catalog_policy import _user_has_pkg_access, enforce_effective_quiz_access
 from app.services.question_finder import prepare_search, _terms, _TOKEN, _clean
 from app.services.builder_matcher import expand_topic_terms, match_question_topic
 
 _lock = threading.Lock()
 _cache = None
+
+
+def search_readiness(info):
+    """Check the published format and this worker without downloading the bank."""
+    stats = info["stats"]
+    digest = info["digest"]
+    if info["schema"] != 1 or not re.fullmatch("[a-f0-9]{64}", digest):
+        return "error"
+    required = stats.get("snapshotBytes", 0)
+    if required:
+        folder = Path(tempfile.gettempdir())
+        path = folder / ("pyq-" + digest + ".sqlite")
+        current = _cache
+        if not path.is_file():
+            available = shutil.disk_usage(folder).free
+            if current and current[1].is_file():
+                available += current[1].stat().st_size
+            if available < required:
+                return "insufficient space"
+    if stats.get("questionFts") != search_fts.VERSION:
+        return "scan"
+    with closing(sqlite3.connect(":memory:")) as probe:
+        try:
+            probe.execute("CREATE VIRTUAL TABLE probe USING fts5(text)")
+        except sqlite3.OperationalError:
+            return "scan"
+    return "fts5"
 
 
 def snapshot():
@@ -60,7 +89,7 @@ def snapshot():
                 checksum.update(block)
             if checksum.hexdigest() != digest:
                 raise ValueError("Invalid search catalogue")
-            # A single snapshot is ~400 MiB. Verify the new compressed bytes before
+            # Verify the new compressed bytes before
             # evicting the expired file, then expand only one copy on local disk.
             # Already-open read-only SQLite connections retain their file handles.
             if _cache and _cache[1] != path:
@@ -130,6 +159,8 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
             "ssc-top" in bp.exams and exam not in ("rrb-sub-top","cop-section") and "-top-" in tid.lower())
     phrases = getattr(finder, "phrases", [])
     options = []
+    groups = []
+    by_source = False
     if chat:
         personal = finder.personal
         if personal is not None:
@@ -138,6 +169,7 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
             clauses.append("uid IN (SELECT value FROM json_each(?))")
             args.append(json.dumps(list(personal)))
         if bp.exams or bp.years or chat.tier:
+            by_source = True
             sources = []
             for tid,(meta,entry) in allowed.items():
                 if entry and ((not allowed_exam(tid,entry["exam"])) or
@@ -176,6 +208,7 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
                 return []
             predicates = []
             for terms in options:
+                groups.append((terms, len(terms)))
                 predicates.append("("+" AND ".join("instr(terms,?)" for _ in terms)+")")
                 args.extend(" "+t+" " for t in terms)
             clauses.append("("+" OR ".join(predicates)+")")
@@ -187,6 +220,8 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
         if not search.phrase:
             return []
         if finder.mode == "exact":
+            words = set(search.phrase.split())
+            groups = [(words, len(words))]
             clauses.append("instr(stem,?)")
             args.append(" "+search.phrase+" ")
         elif finder.mode == "pattern":
@@ -216,7 +251,7 @@ def sql_matches(path, allowed, bp, sec, finder, norm, attempted, mistakes, seen)
     if clauses:
         query += " WHERE "+" AND ".join(clauses)
     with closing(connect(path)) as db:
-        for tid,name,lid,uid,pack,subject,topic,exam,yr,stem,diagram,fp,pattern in db.execute(query,args):
+        for tid,name,lid,uid,pack,subject,topic,exam,yr,stem,diagram,fp,pattern in search_fts.execute(db,query,args,groups,by_source=by_source):
             if tid not in allowed or tid in excluded or uid in seen:
                 continue
             m,e = allowed[tid]

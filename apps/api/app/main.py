@@ -126,7 +126,7 @@ def _check_target():
 
 @app.get("/health")
 @app.get("/api/health")
-async def health():
+async def health(check_search: bool = False):
     t0 = time.perf_counter()
     checks: dict[str, str] = {"supabase": "unconfigured", "b2": "fallback"}
     supa_failed = False
@@ -139,6 +139,14 @@ async def health():
             logger.error("Health check supabase error: %s", exc)
             checks["supabase"] = "error"
             supa_failed = True
+
+    if check_search:
+        from app.services.bank_search import search_readiness
+        try:
+            info = await b2_storage.get_json("private", "search/current.json", ttl=60)
+            checks["question_search"] = search_readiness(info)
+        except Exception:
+            checks["question_search"] = "error"
 
     if settings.b2_enabled:
         try:
@@ -163,7 +171,7 @@ async def health():
 
     latency_ms = round((time.perf_counter() - t0) * 1000, 1)
     payload = {
-        "status": "degraded" if (supa_failed or "error" in checks.values()) else "ok",
+        "status": "degraded" if (supa_failed or "error" in checks.values() or "insufficient space" in checks.values()) else "ok",
         "b2_enabled": settings.b2_enabled,
         "storage_origin": "strg" if settings.strg_enabled else ("b2" if settings.b2_enabled else "local"),
         "checks": checks,
