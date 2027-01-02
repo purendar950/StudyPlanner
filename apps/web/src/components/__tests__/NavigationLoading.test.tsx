@@ -106,6 +106,29 @@ it("keeps the same signed-in rail, labels, pass and account controls outside Hom
   }
 });
 
+it("keeps a labelled collapse and expand control in the signed-in sidebar", async () => {
+  session.pathname = "/";
+  const page = render(signedInPage());
+  await screen.findByText("Mock Builder");
+  const sidebar = screen.getByRole("complementary", { name: "Primary Sidebar Navigation" });
+  const collapse = screen.getByRole("button", { name: "Collapse sidebar" });
+  expect(sidebar.contains(collapse)).toBe(true);
+  expect(collapse.textContent).toContain("Collapse");
+  expect(collapse.getAttribute("aria-controls")).toBe(sidebar.id);
+  expect(collapse.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(collapse);
+
+  session.pathname = "/planner";
+  page.rerender(signedInPage());
+  const expand = screen.getByRole("button", { name: "Expand sidebar" });
+  expect(sidebar.contains(expand)).toBe(true);
+  expect(expand.getAttribute("aria-expanded")).toBe("false");
+  expect(expand.title).toBe("Expand sidebar");
+  fireEvent.click(expand);
+  expect(sidebar.classList.contains("is-collapsed")).toBe(false);
+  expect(localStorage.getItem("sp_sidebar_collapsed")).toBe("0");
+});
+
 it("keeps desktop collapse across pages without squeezing the open mobile drawer", async () => {
   session.pathname = "/";
   const page = render(signedInPage());

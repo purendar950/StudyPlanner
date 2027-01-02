@@ -27,7 +27,6 @@ import {
   LogOut,
   Menu,
   Moon,
-  PanelLeft,
   PlaySquare,
   Search,
   ShieldCheck,
@@ -412,6 +411,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const passScopeLabel = passSummary.scopeLabel;
   const initials = getInitials(profile);
   const displayName = profile ? profile.full_name || profile.username || profile.email.split("@")[0] : "Guest Student";
+  const sidebarAction = collapsed ? "Expand sidebar" : "Collapse sidebar";
   const menuSearch = (
     <div className="sp-sidebar-search">
       <Search size={16} className="sp-sidebar-search-ico" />
@@ -489,34 +489,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="sp-brand-planner">Planner</span>
             </span>
           </Link>
-          {signedIn && (
-            <>
-              <button
-                className="sp-dashboard-toggle"
-                type="button"
-                onClick={toggleCollapsed}
-                aria-controls="study-sidebar"
-                aria-expanded={!collapsed}
-                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              >
-                <PanelLeft size={19} />
-              </button>
-              {isDashboard ? (
-                <button
-                  className="sp-dashboard-find"
-                  type="button"
-                  aria-haspopup="dialog"
-                  aria-label="Search exams, topics, study tools"
-                  onClick={() => window.dispatchEvent(new Event("spDashboardSearch"))}
-                >
-                  <Search size={18} />
-                  <span>Search exams, topics, study tools…</span>
-                  <kbd>/</kbd>
-                </button>
-              ) : (
-                !mobileOpen && <div className="sp-menu-filter">{menuSearch}</div>
-              )}
-            </>
+          {isDashboard ? (
+            <button
+              className="sp-dashboard-find"
+              type="button"
+              aria-haspopup="dialog"
+              aria-label="Search exams, topics, study tools"
+              onClick={() => window.dispatchEvent(new Event("spDashboardSearch"))}
+            >
+              <Search size={18} />
+              <span>Search exams, topics, study tools…</span>
+              <kbd>/</kbd>
+            </button>
+          ) : (
+            signedIn && !mobileOpen && <div className="sp-menu-filter">{menuSearch}</div>
           )}
         </div>
 
@@ -638,22 +624,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
 
-          {signedIn ? (
-            mobileOpen && <div className="sp-sidebar-top">{menuSearch}</div>
-          ) : (
-            <div className="sp-sidebar-top">
-              {!isMini && menuSearch}
-              <button
-                type="button"
-                className="sp-sidebar-toggle-btn sp-desktop-only"
-                onClick={toggleCollapsed}
-                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              >
-                {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
-              </button>
-            </div>
-          )}
+          <div className="sp-sidebar-top">
+            {(signedIn ? mobileOpen : !isMini) && menuSearch}
+            <button
+              type="button"
+              className="sp-sidebar-toggle-btn sp-desktop-only"
+              onClick={toggleCollapsed}
+              title={sidebarAction}
+              aria-label={sidebarAction}
+              aria-controls="study-sidebar"
+              aria-expanded={!collapsed}
+            >
+              {collapsed ? <ChevronsRight size={18} /> : <ChevronsLeft size={18} />}
+              {signedIn && !collapsed && <span>{sidebarAction}</span>}
+            </button>
+          </div>
 
           {/* Navigation Groups */}
           <nav className="sp-sidebar-scroll">

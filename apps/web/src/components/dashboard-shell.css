@@ -60,16 +60,15 @@ html.dark-mode .sp-dashboard-home { background: #090f1d; }
   padding-left: 20px; border-right: 1px solid var(--ds-line);
   box-shadow: 0 1px var(--ds-shell);
 }
-.sp-dashboard-shell .sp-topbar :is(.sp-topbar-icon-btn, .sp-mobile-menu-btn, .sp-dashboard-toggle) {
+.sp-dashboard-shell .sp-topbar :is(.sp-topbar-icon-btn, .sp-mobile-menu-btn) {
   width: 35px; height: 35px; padding: 0;
   background: transparent; color: var(--ds-label); border: 0; border-radius: 8px;
   flex: none; cursor: pointer; align-items: center; justify-content: center;
 }
 .sp-dashboard-shell .sp-topbar .sp-topbar-icon-btn svg { width: 19px; height: 19px; }
-.sp-dashboard-shell .sp-topbar :is(.sp-topbar-icon-btn, .sp-mobile-menu-btn, .sp-dashboard-toggle):hover {
+.sp-dashboard-shell .sp-topbar :is(.sp-topbar-icon-btn, .sp-mobile-menu-btn):hover {
   background: var(--ds-hover);
 }
-.sp-dashboard-toggle { display: flex; margin-left: calc(var(--ds-inset) - 21px); }
 .sp-dashboard-find {
   display: flex; align-items: center; gap: 11px; width: 510px; min-width: 0;
   background: var(--ds-field); color: var(--ds-dim);
@@ -152,6 +151,17 @@ html.dark-mode .sp-dashboard-shell .sp-topbar .aiq-trigger { color: #b8aeff; }
   .sp-dashboard-pass { padding-inline: 9px; }
 }
 @media (min-width: 1020px) {
+  .sp-dashboard-shell .sp-topbar-left { gap: var(--ds-inset); }
+  .sp-dashboard-shell .sp-sidebar-top { padding-top: 12px; }
+  .sp-dashboard-shell .sp-sidebar-top .sp-sidebar-toggle-btn {
+    width: 100%; height: 38px; padding: 0; gap: 9px;
+    font: 550 13px "Dashboard Geist", system-ui, sans-serif;
+    background: var(--ds-field); border-color: var(--ds-line); color: var(--ds-label);
+  }
+  .sp-dashboard-shell .sp-sidebar-top .sp-sidebar-toggle-btn:is(:hover, :focus-visible) {
+    color: var(--ds-green); border-color: currentColor; background: var(--ds-hover);
+  }
+  .sp-dashboard-shell .sp-sidebar-scroll { padding-top: 4px; }
   .sp-dashboard-shell.sp-dashboard-mini { --ds-rail: 74px; }
   .sp-dashboard-mini .sp-topbar-left .sp-brand-link { padding: 0; justify-content: center; }
   .sp-dashboard-mini .sp-topbar-left .sp-brand-word { display: none; }
@@ -163,7 +173,7 @@ html.dark-mode .sp-dashboard-shell .sp-topbar .aiq-trigger { color: #b8aeff; }
   .sp-dashboard-shell .sp-topbar { padding: 0 19px; }
   .sp-dashboard-shell .sp-topbar-left, .sp-dashboard-shell .sp-topbar-right { gap: 10px; }
   .sp-dashboard-shell .sp-topbar-left .sp-brand-link { width: auto; border: none; padding: 0; box-shadow: none; }
-  .sp-dashboard-toggle, .sp-menu-filter { display: none; }
+  .sp-dashboard-shell .sp-sidebar-top .sp-desktop-only, .sp-menu-filter { display: none; }
   .sp-dashboard-shell .sp-mobile-menu-btn { display: inline-flex; }
   .sp-dashboard-shell .sp-mobile-drawer-head {
     display: flex; justify-content: space-between; align-items: center; border: none; padding: 0;
