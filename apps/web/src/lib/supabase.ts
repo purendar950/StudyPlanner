@@ -116,7 +116,8 @@ export interface ActivePassSummary {
 }
 
 export function getActivePassSummary(profile?: UserProfile | null): ActivePassSummary {
-  const p = profile ?? getLocalProfile();
+  // AppShell passes null on the server and its first client render, before it loads the profile.
+  const p = profile === undefined ? getLocalProfile() : profile;
   if (!p) {
     return { isPaid: false, hasAllExams: false, activePass: null, activePasses: [], scopeLabel: "₹99 Offer" };
   }
